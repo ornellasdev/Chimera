@@ -1,0 +1,62 @@
+import type { ChildProcess } from 'node:child_process'
+import { EventEmitter } from 'node:events'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Biblioteca } from '../src/main/biblioteca'
+import { Sessoes } from '../src/main/sessoes'
+
+let pasta: string
+let biblioteca: Biblioteca
+let processo: EventEmitter
+let agora: number
+let sessoes: Sessoes
+let id: string
+const iniciar = vi.fn(() => processo as ChildProcess)
+
+beforeEach(() => {
+  pasta = mkdtempSync(join(tmpdir(), 'sessoes-'))
+  biblioteca = new Biblioteca(join(pasta, 'b.json'))
+  biblioteca.adicionar('Jogo', '/jogo')
+  id = biblioteca.listar()[0]!.id
+  processo = new EventEmitter()
+  agora = 0
+  iniciar.mockClear()
+  sessoes = new Sessoes({ biblioteca, iniciar, aoMudar: () => {}, relogio: () => agora })
+})
+afterEach(() => rmSync(pasta, { recursive: true, force: true }))
+
+const segundos = () => biblioteca.buscar(id)!.segundosJogados
+
+describe('Sessoes', () => {
+  it('soma o tempo sem contar duas vezes o que já foi gravado', async () => {
+    const abrindo = sessoes.abrir(id)
+    processo.emit('spawn')
+    expect(await abrindo).toEqual({ ok: true })
+    expect(sessoes.rodando(id)).toBe(true)
+
+    agora = 60_000
+    sessoes.contarTodas()
+    expect(segundos()).toBe(60)
+    agora = 90_000
+    processo.emit('exit')
+    expect(segundos()).toBe(90)
+    expect(sessoes.rodando(id)).toBe(false)
+  })
+
+  it('não abre o mesmo jogo duas vezes', async () => {
+    void sessoes.abrir(id)
+    expect((await sessoes.abrir(id)).ok).toBe(false)
+    expect(iniciar).toHaveBeenCalledTimes(1)
+  })
+
+  it('explica por que o jogo não abriu e libera nova tentativa', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const abrindo = sessoes.abrir(id)
+    processo.emit('error', Object.assign(new Error(), { code: 'EACCES' }))
+    expect(await abrindo).toMatchObject({ ok: false, erro: expect.stringContaining('permissão') })
+    expect(sessoes.rodando(id)).toBe(false)
+    expect(biblioteca.buscar(id)!.ultimaVez).toBeNull()
+  })
+})

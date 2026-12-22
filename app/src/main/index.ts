@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, Menu, screen, session } from 'electron'
 import { CANAIS, type InfoApp } from '../compartilhado/api'
+import { registrarJogos } from './jogos-ipc'
 import { gravarJanela, lerJanela, TAMANHO_MINIMO } from './janela-salva'
 
 let janela: BrowserWindow | null = null
@@ -23,7 +24,9 @@ function criarJanela(): void {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      // O corretor baixaria dicionários de um servidor do Google.
+      spellcheck: false
     }
   })
 
@@ -69,6 +72,7 @@ if (!app.requestSingleInstanceLock()) {
     if (app.isPackaged) Menu.setApplicationMenu(null)
     session.defaultSession.setPermissionRequestHandler((_, __, responder) => responder(false))
     ipcMain.handle(CANAIS.infoApp, infoApp)
+    registrarJogos()
     criarJanela()
   })
 

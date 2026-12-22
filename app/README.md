@@ -16,3 +16,9 @@ npm run pacote:windows # gera o instalador e o pacote da loja; rode no Windows
 - `src/preload`: a única ponte entre a interface e o sistema.
 - `src/renderer`: a interface, sem acesso direto ao Node.js.
 - `src/compartilhado`: tipos usados pelos dois lados.
+
+## Biblioteca
+
+Os jogos ficam em `biblioteca.json`, na pasta de dados do aplicativo. As horas contam enquanto o processo aberto pelo Chimera está em execução e são gravadas a cada minuto. Se o arquivo escolhido só abre outro programa e fecha, ou se o Chimera for fechado antes do jogo, o restante da partida não é contado.
+
+No Linux, arquivos `.exe` são abertos com o Wine, que precisa estar instalado.

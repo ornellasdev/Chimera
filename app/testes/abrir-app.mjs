@@ -1,46 +1,104 @@
-// Abre o aplicativo de verdade e confere as telas. Uso: node testes/abrir-app.mjs [executável] [pasta das capturas]
+// Abre o aplicativo de verdade e usa as telas. Uso: node testes/abrir-app.mjs [executável] [pasta das capturas]
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron } from 'playwright-core'
 
 const [executavel, capturas] = process.argv.slice(2)
-const dados = mkdtempSync(join(tmpdir(), 'chimera-'))
-const args = [`--user-data-dir=${dados}`]
+const windows = process.platform === 'win32'
+const pasta = mkdtempSync(join(tmpdir(), 'chimera-'))
+const args = [`--user-data-dir=${join(pasta, 'dados')}`]
 if (process.env.CHIMERA_SEM_SANDBOX) args.push('--no-sandbox')
 
-const app = await _electron.launch(
-  executavel ? { executablePath: executavel, args } : { args: ['.', ...args] }
-)
-try {
+/** Jogo de mentira: no Linux fica aberto por 3 segundos; no Windows é o próprio Node, que fecha logo. */
+const jogo = join(pasta, windows ? 'Jogo_de-Teste.exe' : 'Jogo_de-Teste.sh')
+if (windows) copyFileSync(process.execPath, jogo)
+else {
+  writeFileSync(jogo, '#!/bin/sh\nsleep 3\n')
+  chmodSync(jogo, 0o755)
+}
+
+const erros = []
+async function abrir() {
+  const app = await _electron.launch(
+    executavel ? { executablePath: executavel, args } : { args: ['.', ...args] }
+  )
   const pagina = await app.firstWindow()
-  const erros = []
+  pagina.setDefaultTimeout(15_000)
   pagina.on('pageerror', (e) => erros.push(e.message))
   pagina.on('console', (m) => m.type() === 'error' && erros.push(m.text()))
+  return { app, pagina }
+}
+const titulo = (pagina, nome) => pagina.getByRole('heading', { level: 1, name: nome }).waitFor()
+const botao = (pagina, nome) => pagina.getByRole('button', { name: nome, exact: true })
 
-  const titulo = (nome) => pagina.getByRole('heading', { level: 1, name: nome }).waitFor()
-  const foto = async (nome) => {
-    if (capturas) await pagina.screenshot({ path: join(capturas, `${nome}.png`) })
-  }
-
-  await titulo('Seus jogos, em um só lugar.')
-  await foto('inicio')
-  await pagina.getByRole('button', { name: 'Abrir biblioteca' }).click()
-  await titulo('Minha biblioteca')
-  await foto('biblioteca')
-  await pagina.getByRole('button', { name: 'Perfil' }).click()
-  await titulo('Perfil')
-  await foto('perfil')
-  await pagina.getByRole('button', { name: 'Configurações' }).click()
-  await titulo('Configurações')
+let { app, pagina } = await abrir()
+const foto = async (nome) => {
+  if (capturas) await pagina.screenshot({ path: join(capturas, `${nome}.png`) })
+}
+try {
+  await titulo(pagina, 'Seus jogos, em um só lugar.')
+  await botao(pagina, 'Perfil').click()
+  await titulo(pagina, 'Perfil')
+  await botao(pagina, 'Configurações').click()
   await pagina.getByTestId('versao').filter({ hasText: /^\d+\.\d+\.\d+$/ }).waitFor()
-  await foto('configuracoes')
-
   assert.equal(await pagina.evaluate(() => typeof window.require), 'undefined')
+
+  // Um arquivo que não passou pela janela do sistema não pode entrar na biblioteca.
+  const recusado = await pagina.evaluate(() => window.chimera.adicionarJogo('x', '/bin/sh'))
+  assert.equal(recusado.ok, false)
+
+  await botao(pagina, 'Biblioteca').click()
+  await foto('biblioteca-vazia')
+  await app.evaluate(({ dialog }, caminho) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [caminho] })
+  }, jogo)
+  await botao(pagina, 'Adicionar jogo').click()
+  assert.equal(await pagina.getByRole('textbox', { name: 'Nome' }).inputValue(), 'Jogo de Teste')
+  await foto('adicionar')
+  await botao(pagina, 'Adicionar').click()
+  await pagina.getByText('Nunca jogado').waitFor()
+
+  await botao(pagina, 'Adicionar jogo').click()
+  await botao(pagina, 'Adicionar').click()
+  await pagina.getByText('já está na biblioteca').waitFor()
+  await pagina.keyboard.press('Escape')
+  await pagina.getByRole('dialog').waitFor({ state: 'hidden' })
+
+  await botao(pagina, 'Jogar Jogo de Teste').click()
+  if (!windows) await botao(pagina, 'Jogo de Teste está aberto').waitFor()
+  await pagina.getByText('Jogado hoje').waitFor()
+  await foto('jogando')
+  await botao(pagina, 'Jogar Jogo de Teste').waitFor()
+
+  await botao(pagina, 'Renomear Jogo de Teste').click()
+  await pagina.getByRole('textbox', { name: 'Nome' }).fill('Órbita')
+  await botao(pagina, 'Salvar').click()
+  await pagina.getByRole('heading', { name: 'Órbita' }).waitFor()
+  await pagina.getByLabel('Buscar jogos').fill('orb')
+  await pagina.getByRole('heading', { name: 'Órbita' }).waitFor()
+
+  // A biblioteca continua lá depois de fechar, e o último jogo vai para o início.
+  await app.close()
+  ;({ app, pagina } = await abrir())
+  await titulo(pagina, 'Órbita')
+  await foto('inicio')
+
+  rmSync(jogo)
+  await botao(pagina, 'Jogar Órbita').click()
+  await pagina.getByText('O jogo não foi encontrado').waitFor()
+  await foto('erro')
+
+  await botao(pagina, 'Biblioteca').click()
+  await botao(pagina, 'Remover Órbita').click()
+  await foto('remover')
+  await botao(pagina, 'Remover').click()
+  await pagina.getByText('Sua biblioteca está vazia').waitFor()
+
   assert.deepEqual(erros, [])
-  console.log('Aplicativo abriu e as quatro telas funcionam.')
+  console.log('Aplicativo abriu, e a biblioteca funciona do começo ao fim.')
 } finally {
   await app.close()
-  rmSync(dados, { recursive: true, force: true })
+  rmSync(pasta, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 }
