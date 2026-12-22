@@ -1,10 +1,14 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, ipcMain, Menu, screen, session } from 'electron'
-import { CANAIS, type InfoApp } from '../compartilhado/api'
+import { app, BrowserWindow, ipcMain, Menu, protocol, screen, session } from 'electron'
+import { CANAIS, PROTOCOLO_CAPA, type InfoApp } from '../compartilhado/api'
 import { registrarJogos } from './jogos-ipc'
 import { gravarJanela, lerJanela, TAMANHO_MINIMO } from './janela-salva'
 
 let janela: BrowserWindow | null = null
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: PROTOCOLO_CAPA, privileges: { standard: true, secure: true } }
+])
 
 function criarJanela(): void {
   const arquivo = join(app.getPath('userData'), 'janela.json')

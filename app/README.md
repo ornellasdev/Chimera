@@ -22,3 +22,9 @@ npm run pacote:windows # gera o instalador e o pacote da loja; rode no Windows
 Os jogos ficam em `biblioteca.json`, na pasta de dados do aplicativo. As horas contam enquanto o processo aberto pelo Chimera está em execução e são gravadas a cada minuto. Se o arquivo escolhido só abre outro programa e fecha, ou se o Chimera for fechado antes do jogo, o restante da partida não é contado.
 
 No Linux, arquivos `.exe` são abertos com o Wine, que precisa estar instalado.
+
+## Steam
+
+"Importar da Steam" mostra os jogos já instalados, com as horas, as datas e as capas que a própria Steam guarda neste computador. Nada é enviado pela internet e nenhuma chave é usada. A lista é lida de novo quando o aplicativo abre e quando a janela volta a ter foco. Para abrir um jogo, o Chimera chama a Steam, que também conta as horas.
+
+As horas são da última conta que entrou na Steam. Jogos comprados e não instalados, conquistas e amigos ainda não aparecem. Para usar outra pasta da Steam, defina a variável `CHIMERA_PASTA_STEAM`.

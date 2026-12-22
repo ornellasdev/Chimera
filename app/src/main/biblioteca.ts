@@ -21,12 +21,65 @@ function ehJogo(v: unknown): v is Jogo {
   )
 }
 
+/** O que a pessoa escolheu sobre a Steam. Os jogos em si são lidos da Steam a cada vez. */
+export interface EscolhasSteam {
+  ativa: boolean
+  ocultos: string[]
+  /** Última vez que cada jogo foi aberto pelo Chimera, em ISO 8601. */
+  abertos: Record<string, string>
+}
+
+interface Estado {
+  jogos: Jogo[]
+  steam: EscolhasSteam
+}
+
+const ESTADO_INICIAL: Estado = { jogos: [], steam: { ativa: false, ocultos: [], abertos: {} } }
+
+function lerEscolhasSteam(v: unknown): EscolhasSteam {
+  if (v === undefined) return ESTADO_INICIAL.steam
+  const s = v as Partial<EscolhasSteam> | null
+  const validas =
+    typeof s === 'object' &&
+    s !== null &&
+    typeof s.ativa === 'boolean' &&
+    Array.isArray(s.ocultos) &&
+    s.ocultos.every((o) => typeof o === 'string') &&
+    typeof s.abertos === 'object' &&
+    s.abertos !== null &&
+    Object.values(s.abertos).every((d) => typeof d === 'string')
+  if (!validas) throw new Error('formato inesperado')
+  return s as EscolhasSteam
+}
+
 /** Lista de jogos guardada em um arquivo JSON neste computador. */
 export class Biblioteca {
-  private jogos: Jogo[]
+  private estado: Estado
 
   constructor(private readonly arquivo: string) {
-    this.jogos = this.ler()
+    this.estado = this.ler()
+  }
+
+  private get jogos(): Jogo[] {
+    return this.estado.jogos
+  }
+
+  get steam(): Readonly<EscolhasSteam> {
+    return this.estado.steam
+  }
+
+  /** Liga a importação e volta a mostrar o que estava oculto. */
+  ativarSteam(): Resultado {
+    return this.gravar({ steam: { ...this.steam, ativa: true, ocultos: [] } })
+  }
+
+  ocultarSteam(appId: string): Resultado {
+    return this.gravar({ steam: { ...this.steam, ocultos: [...this.steam.ocultos, appId] } })
+  }
+
+  registrarAberturaSteam(appId: string, quando: Date): Resultado {
+    const abertos = { ...this.steam.abertos, [appId]: quando.toISOString() }
+    return this.gravar({ steam: { ...this.steam, abertos } })
   }
 
   listar(): Jogo[] {
@@ -44,17 +97,15 @@ export class Biblioteca {
     const repetido = this.jogos.find((j) => j.executavel === executavel)
     if (repetido) return falha(`Esse arquivo já está na biblioteca como "${repetido.nome}".`)
 
-    return this.gravar([
-      ...this.jogos,
-      {
-        id: randomUUID(),
-        nome: limpo,
-        executavel,
-        segundosJogados: 0,
-        ultimaVez: null,
-        adicionadoEm: new Date().toISOString()
-      }
-    ])
+    const novo: Jogo = {
+      id: randomUUID(),
+      nome: limpo,
+      executavel,
+      segundosJogados: 0,
+      ultimaVez: null,
+      adicionadoEm: new Date().toISOString()
+    }
+    return this.gravar({ jogos: [...this.jogos, novo] })
   }
 
   renomear(id: string, nome: string): Resultado {
@@ -66,7 +117,7 @@ export class Biblioteca {
 
   remover(id: string): Resultado {
     if (!this.buscar(id)) return falha('Esse jogo não está mais na biblioteca.')
-    return this.gravar(this.jogos.filter((j) => j.id !== id))
+    return this.gravar({ jogos: this.jogos.filter((j) => j.id !== id) })
   }
 
   registrarTempo(id: string, segundos: number, quando: Date): Resultado {
@@ -78,37 +129,40 @@ export class Biblioteca {
 
   private alterar(id: string, mudar: (jogo: Jogo) => Partial<Jogo>): Resultado {
     if (!this.buscar(id)) return falha('Esse jogo não está mais na biblioteca.')
-    return this.gravar(this.jogos.map((j) => (j.id === id ? { ...j, ...mudar(j) } : j)))
+    return this.gravar({
+      jogos: this.jogos.map((j) => (j.id === id ? { ...j, ...mudar(j) } : j))
+    })
   }
 
-  private ler(): Jogo[] {
-    if (!existsSync(this.arquivo)) return []
+  private ler(): Estado {
+    if (!existsSync(this.arquivo)) return ESTADO_INICIAL
     try {
       const dados: unknown = JSON.parse(readFileSync(this.arquivo, 'utf8'))
-      const jogos = (dados as { jogos?: unknown } | null)?.jogos
+      const { jogos, steam } = (dados ?? {}) as Record<string, unknown>
       if (!Array.isArray(jogos) || !jogos.every(ehJogo)) throw new Error('formato inesperado')
-      return jogos
+      return { jogos, steam: lerEscolhasSteam(steam) }
     } catch (erro) {
       // Guarda o arquivo com problema em vez de apagá-lo na próxima gravação.
       const copia = `${this.arquivo}.com-erro-${Date.now()}`
       console.error(`Biblioteca ilegível, guardada em ${copia}:`, erro)
       renameSync(this.arquivo, copia)
-      return []
+      return ESTADO_INICIAL
     }
   }
 
   /** Grava em um arquivo temporário e troca, para uma queda não corromper a biblioteca. */
-  private gravar(jogos: Jogo[]): Resultado {
+  private gravar(mudanca: Partial<Estado>): Resultado {
+    const estado = { ...this.estado, ...mudanca }
     try {
       mkdirSync(dirname(this.arquivo), { recursive: true })
       const temporario = `${this.arquivo}.tmp`
-      writeFileSync(temporario, JSON.stringify({ versao: 1, jogos }, null, 2))
+      writeFileSync(temporario, JSON.stringify({ versao: 2, ...estado }, null, 2))
       renameSync(temporario, this.arquivo)
     } catch (erro) {
       console.error('Não foi possível gravar a biblioteca:', erro)
       return falha('Não foi possível salvar a biblioteca neste computador.')
     }
-    this.jogos = jogos
+    this.estado = estado
     return OK
   }
 }

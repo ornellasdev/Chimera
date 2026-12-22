@@ -16,6 +16,35 @@ afterEach(() => rmSync(pasta, { recursive: true, force: true }))
 const primeiro = (b: Biblioteca) => b.listar()[0]!
 
 describe('Biblioteca', () => {
+  it('abre arquivos da versão anterior e guarda as escolhas da Steam', () => {
+    const jogo = {
+      id: 'a',
+      nome: 'Celeste',
+      executavel: '/jogos/celeste',
+      segundosJogados: 1,
+      ultimaVez: null,
+      adicionadoEm: '2026-01-01T00:00:00.000Z'
+    }
+    writeFileSync(arquivo, JSON.stringify({ versao: 1, jogos: [jogo] }))
+    const b = new Biblioteca(arquivo)
+    expect(b.listar()).toEqual([jogo])
+    expect(b.steam.ativa).toBe(false)
+
+    b.ativarSteam()
+    b.ocultarSteam('100')
+    b.registrarAberturaSteam('200', new Date('2026-01-02T03:04:05Z'))
+    const relida = new Biblioteca(arquivo)
+    expect(relida.listar()).toEqual([jogo])
+    expect(relida.steam).toEqual({
+      ativa: true,
+      ocultos: ['100'],
+      abertos: { '200': '2026-01-02T03:04:05.000Z' }
+    })
+
+    relida.ativarSteam()
+    expect(relida.steam.ocultos).toEqual([])
+  })
+
   it('guarda os jogos entre uma abertura e outra', () => {
     const b = new Biblioteca(arquivo)
     expect(b.adicionar('  Celeste ', '/jogos/celeste')).toEqual({ ok: true })

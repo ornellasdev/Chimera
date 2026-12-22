@@ -1,0 +1,131 @@
+import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { blocoVdf, lerVdf, textoVdf, type Vdf } from './vdf'
+
+export interface JogoSteam {
+  appId: string
+  nome: string
+  segundosJogados: number
+  ultimaVez: string | null
+  capa: string | null
+}
+
+/** Itens que a Steam instala junto com os jogos, mas que não são jogos. */
+const FERRAMENTAS = /^(proton\b|steam linux runtime|steamworks common redistributables)/i
+const INSTALADO = 4
+const CAPAS = ['library_600x900.jpg', 'library_capsule.jpg']
+
+function lerArquivoVdf(arquivo: string): Vdf | undefined {
+  try {
+    return lerVdf(readFileSync(arquivo, 'utf8'))
+  } catch (erro) {
+    if ((erro as NodeJS.ErrnoException).code !== 'ENOENT') {
+      console.error(`Não foi possível ler ${arquivo}:`, erro)
+    }
+    return undefined
+  }
+}
+
+function pastaNoRegistro(): string | undefined {
+  try {
+    const saida = execFileSync('reg', ['query', 'HKCU\\Software\\Valve\\Steam', '/v', 'SteamPath'], {
+      encoding: 'utf8',
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'ignore']
+    })
+    return /SteamPath\s+REG_SZ\s+(.+)/.exec(saida)?.[1]?.trim()
+  } catch {
+    return undefined
+  }
+}
+
+/** Pasta de instalação da Steam, ou `null` se ela não estiver neste computador. */
+export function encontrarSteam(): string | null {
+  const casa = homedir()
+  const candidatas = process.env.CHIMERA_PASTA_STEAM
+    ? [process.env.CHIMERA_PASTA_STEAM]
+    : process.platform === 'win32'
+      ? [pastaNoRegistro(), 'C:\\Program Files (x86)\\Steam']
+      : [
+          join(casa, '.local/share/Steam'),
+          join(casa, '.steam/steam'),
+          join(casa, '.var/app/com.valvesoftware.Steam/.local/share/Steam'),
+          join(casa, 'snap/steam/common/.local/share/Steam')
+        ]
+  return candidatas.find((p): p is string => !!p && existsSync(join(p, 'steamapps'))) ?? null
+}
+
+function pastasDeJogos(raiz: string): string[] {
+  const lista = blocoVdf(lerArquivoVdf(join(raiz, 'steamapps/libraryfolders.vdf')), 'libraryfolders')
+  const outras = Object.values(lista ?? {}).map((v) =>
+    typeof v === 'string' ? v : textoVdf(v, 'path')
+  )
+  const reais = new Set<string>()
+  for (const pasta of [raiz, ...outras]) {
+    if (!pasta) continue
+    const steamapps = join(pasta, 'steamapps')
+    // Um disco externo pode estar desconectado.
+    if (existsSync(steamapps)) reais.add(realpathSync(steamapps))
+  }
+  return [...reais]
+}
+
+/** Horas e datas da conta usada por último, que a própria Steam guarda no computador. */
+function usoDaConta(raiz: string): Vdf | undefined {
+  const contas = blocoVdf(lerArquivoVdf(join(raiz, 'config/loginusers.vdf')), 'users') ?? {}
+  const steamId = Object.entries(contas).find(
+    ([, conta]) => typeof conta === 'object' && textoVdf(conta, 'MostRecent') === '1'
+  )?.[0]
+  if (!steamId || !/^\d+$/.test(steamId)) return undefined
+  const conta = String(BigInt(steamId) & 0xffffffffn)
+  const config = lerArquivoVdf(join(raiz, 'userdata', conta, 'config/localconfig.vdf'))
+  return blocoVdf(config, 'UserLocalConfigStore', 'Software', 'Valve', 'Steam', 'apps')
+}
+
+/** A Steam já guardou as capas de três jeitos diferentes, conforme a versão. */
+function encontrarCapa(raiz: string, appId: string): string | null {
+  const cache = join(raiz, 'appcache/librarycache')
+  const antiga = join(cache, `${appId}_library_600x900.jpg`)
+  if (existsSync(antiga)) return antiga
+  const pasta = join(cache, appId)
+  if (!existsSync(pasta)) return null
+  const itens = readdirSync(pasta, { withFileTypes: true })
+  const pastas = [pasta, ...itens.filter((i) => i.isDirectory()).map((i) => join(pasta, i.name))]
+  for (const nome of CAPAS) {
+    for (const p of pastas) if (existsSync(join(p, nome))) return join(p, nome)
+  }
+  return null
+}
+
+const inteiro = (texto: string | undefined) => {
+  const n = Number(texto)
+  return Number.isSafeInteger(n) && n > 0 ? n : 0
+}
+
+export function lerJogosSteam(raiz: string): JogoSteam[] {
+  const uso = usoDaConta(raiz)
+  const jogos = new Map<string, JogoSteam>()
+  for (const pasta of pastasDeJogos(raiz)) {
+    for (const arquivo of readdirSync(pasta)) {
+      if (!/^appmanifest_\d+\.acf$/i.test(arquivo)) continue
+      const app = blocoVdf(lerArquivoVdf(join(pasta, arquivo)), 'AppState')
+      const appId = textoVdf(app, 'appid')
+      const nome = textoVdf(app, 'name')
+      if (!appId || !/^\d+$/.test(appId) || !nome || FERRAMENTAS.test(nome)) continue
+      if (!(inteiro(textoVdf(app, 'StateFlags')) & INSTALADO)) continue
+
+      const meuUso = blocoVdf(uso, appId)
+      const ultima = inteiro(textoVdf(meuUso, 'LastPlayed'))
+      jogos.set(appId, {
+        appId,
+        nome,
+        segundosJogados: inteiro(textoVdf(meuUso, 'Playtime')) * 60,
+        ultimaVez: ultima ? new Date(ultima * 1000).toISOString() : null,
+        capa: encontrarCapa(raiz, appId)
+      })
+    }
+  }
+  return [...jogos.values()]
+}
