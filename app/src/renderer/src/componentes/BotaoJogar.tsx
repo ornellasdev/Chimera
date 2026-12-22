@@ -1,4 +1,4 @@
-import { Play } from 'lucide-react'
+import { Download, Play } from 'lucide-react'
 import type { JogoNaTela } from '../../../compartilhado/api'
 
 interface Props {
@@ -10,6 +10,19 @@ export function BotaoJogar({ jogo, aoFalhar }: Props) {
   const abrir = async () => {
     const resultado = await window.kimera.abrirJogo(jogo.id)
     if (!resultado.ok) aoFalhar(`${jogo.nome}: ${resultado.erro}`)
+  }
+  if (!jogo.instalado) {
+    return (
+      <button
+        type="button"
+        className="principal instalar"
+        aria-label={`Instalar ${jogo.nome}`}
+        onClick={abrir}
+      >
+        <Download aria-hidden size={16} />
+        Instalar
+      </button>
+    )
   }
   return (
     <button

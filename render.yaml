@@ -1,0 +1,19 @@
+# Hospedagem do servidor no plano grátis do Render. As chaves são preenchidas no site, nunca aqui.
+services:
+  - type: web
+    name: kimera-servidor
+    runtime: node
+    plan: free
+    region: virginia
+    rootDir: servidor
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /saude
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_VERSION
+        value: 22.24.0
+      - key: STEAM_CHAVE
+        sync: false
+      - key: SEGREDO
+        generateValue: true

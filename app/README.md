@@ -27,6 +27,12 @@ No Linux, arquivos `.exe` são abertos com o Wine, que precisa estar instalado.
 
 ## Steam
 
-"Importar da Steam" mostra os jogos já instalados, com as horas, as datas e as capas que a própria Steam guarda neste computador. Nada é enviado pela internet e nenhuma chave é usada. A lista é lida de novo quando o aplicativo abre e quando a janela volta a ter foco. Para abrir um jogo, o Kimera chama a Steam, que também conta as horas.
+"Importar da Steam" mostra os jogos já instalados, com as horas, as datas e as capas que a própria Steam guarda neste computador. Sem login, nada é enviado pela internet. A lista é lida de novo quando o aplicativo abre e quando a janela volta a ter foco. Para abrir um jogo, o Kimera chama a Steam, que também conta as horas.
 
-As horas são da última conta que entrou na Steam. Jogos comprados e não instalados, conquistas e amigos ainda não aparecem. Para usar outra pasta da Steam, defina a variável `KIMERA_PASTA_STEAM`.
+Sem login, as horas são da última conta que entrou na Steam neste computador. Para usar outra pasta da Steam, defina a variável `KIMERA_PASTA_STEAM`.
+
+### Login
+
+"Entrar com a Steam", no perfil, acrescenta os jogos da conta que não estão instalados. Ele passa pelo [servidor do Kimera](../servidor/README.md), e só aparece quando há um endereço configurado em `SERVIDOR` ou na variável `KIMERA_SERVIDOR`. A sessão fica em `conta.json`, cifrada com o cofre de senhas do sistema; se o sistema não tiver um, só as permissões do arquivo a protegem. Com a conta ligada, o aplicativo também baixa da Steam o avatar e as capas que faltam.
+
+Se os detalhes de jogos da conta forem privados na Steam, só os jogos instalados aparecem. Conquistas ainda não são importadas.

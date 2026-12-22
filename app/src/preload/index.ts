@@ -1,5 +1,11 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { CANAIS, type ApiKimera, type JogoNaTela } from '../compartilhado/api'
+import { CANAIS, type ApiKimera } from '../compartilhado/api'
+
+function ouvir<T>(canal: string, avisar: (dados: T) => void): () => void {
+  const receber = (_: IpcRendererEvent, dados: T) => avisar(dados)
+  ipcRenderer.on(canal, receber)
+  return () => ipcRenderer.off(canal, receber)
+}
 
 const api: ApiKimera = {
   infoApp: () => ipcRenderer.invoke(CANAIS.infoApp),
@@ -10,11 +16,12 @@ const api: ApiKimera = {
   removerJogo: (id) => ipcRenderer.invoke(CANAIS.removerJogo, id),
   abrirJogo: (id) => ipcRenderer.invoke(CANAIS.abrirJogo, id),
   importarSteam: () => ipcRenderer.invoke(CANAIS.importarSteam),
-  aoMudarJogos: (avisar) => {
-    const ouvir = (_: IpcRendererEvent, jogos: JogoNaTela[]) => avisar(jogos)
-    ipcRenderer.on(CANAIS.jogosMudaram, ouvir)
-    return () => ipcRenderer.off(CANAIS.jogosMudaram, ouvir)
-  }
+  aoMudarJogos: (avisar) => ouvir(CANAIS.jogosMudaram, avisar),
+  verConta: () => ipcRenderer.invoke(CANAIS.verConta),
+  entrar: () => ipcRenderer.invoke(CANAIS.entrar),
+  cancelarEntrada: () => ipcRenderer.invoke(CANAIS.cancelarEntrada),
+  sair: () => ipcRenderer.invoke(CANAIS.sair),
+  aoMudarConta: (avisar) => ouvir(CANAIS.contaMudou, avisar)
 }
 
 contextBridge.exposeInMainWorld('kimera', api)

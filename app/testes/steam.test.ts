@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { encontrarSteam, lerJogosSteam } from '../src/main/steam'
+import { encontrarSteam, juntarJogosSteam, lerJogosSteam } from '../src/main/steam'
 import { lerVdf } from '../src/main/vdf'
 import { criarSteam } from './steam-de-mentira.mjs'
 
@@ -59,5 +59,23 @@ describe('Steam', () => {
     rmSync(join(raiz, 'config'), { recursive: true })
     const farol = lerJogosSteam(raiz).find((j) => j.appId === '100')
     expect(farol).toMatchObject({ segundosJogados: 0, ultimaVez: null })
+  })
+
+  it('junta os jogos instalados com os da conta', () => {
+    const daConta = [
+      { appId: '100', nome: 'Farol (conta)', minutosJogados: 200, ultimaVez: '2025-01-01T00:00:00.000Z' },
+      { appId: '600', nome: 'Maré', minutosJogados: 0, ultimaVez: null }
+    ]
+    const jogos = juntarJogosSteam(lerJogosSteam(raiz), daConta)
+    expect(jogos.map((j) => [j.appId, j.instalado]).sort()).toEqual([
+      ['100', true],
+      ['200', true],
+      ['600', false]
+    ])
+    expect(jogos.find((j) => j.appId === '100')).toMatchObject({
+      nome: 'Farol',
+      segundosJogados: 12_000,
+      ultimaVez: '2026-01-02T03:04:05.000Z'
+    })
   })
 })
