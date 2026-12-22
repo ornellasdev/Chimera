@@ -4,6 +4,7 @@ import { chmodSync, copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron } from 'playwright-core'
+import { criarSteam } from './steam-de-mentira.mjs'
 
 const [executavel, capturas] = process.argv.slice(2)
 const windows = process.platform === 'win32'
@@ -19,10 +20,13 @@ else {
   chmodSync(jogo, 0o755)
 }
 
+const steam = criarSteam(pasta)
+const env = { ...process.env, CHIMERA_PASTA_STEAM: join(pasta, 'sem-steam') }
+
 const erros = []
 async function abrir() {
   const app = await _electron.launch(
-    executavel ? { executablePath: executavel, args } : { args: ['.', ...args] }
+    executavel ? { executablePath: executavel, args, env } : { args: ['.', ...args], env }
   )
   const pagina = await app.firstWindow()
   pagina.setDefaultTimeout(15_000)
@@ -95,6 +99,40 @@ try {
   await foto('remover')
   await botao(pagina, 'Remover').click()
   await pagina.getByText('Sua biblioteca está vazia').waitFor()
+
+  await botao(pagina, 'Importar da Steam').click()
+  await pagina.getByText('A Steam não foi encontrada').waitFor()
+
+  await app.close()
+  env.CHIMERA_PASTA_STEAM = steam
+  ;({ app, pagina } = await abrir())
+  await botao(pagina, 'Biblioteca').click()
+  await botao(pagina, 'Importar da Steam').click()
+  await pagina.getByRole('heading', { name: 'Farol' }).waitFor()
+  await pagina.getByText('2 jogos').waitFor()
+  await pagina.waitForFunction(() => document.querySelector('.capa img')?.naturalWidth === 1)
+  await foto('steam')
+
+  await app.evaluate(({ shell }) => {
+    shell.openExternal = async (endereco) => void (globalThis.enderecoAberto = endereco)
+  })
+  await botao(pagina, 'Jogar Dunas "II"').click()
+  await pagina.getByText('Jogado hoje').waitFor()
+  assert.equal(await app.evaluate(() => globalThis.enderecoAberto), 'steam://rungameid/200')
+
+  await botao(pagina, 'Ocultar Farol').click()
+  await foto('ocultar')
+  await botao(pagina, 'Ocultar').click()
+  await pagina.getByText('1 jogo', { exact: true }).waitFor()
+
+  await app.close()
+  ;({ app, pagina } = await abrir())
+  await titulo(pagina, 'Dunas "II"')
+  await foto('inicio-steam')
+  await botao(pagina, 'Biblioteca').click()
+  await pagina.getByText('1 jogo', { exact: true }).waitFor()
+  await botao(pagina, 'Importar da Steam').click()
+  await pagina.getByRole('heading', { name: 'Farol' }).waitFor()
 
   assert.deepEqual(erros, [])
   console.log('Aplicativo abriu, e a biblioteca funciona do começo ao fim.')

@@ -9,6 +9,7 @@ const api: ApiChimera = {
   renomearJogo: (id, nome) => ipcRenderer.invoke(CANAIS.renomearJogo, id, nome),
   removerJogo: (id) => ipcRenderer.invoke(CANAIS.removerJogo, id),
   abrirJogo: (id) => ipcRenderer.invoke(CANAIS.abrirJogo, id),
+  importarSteam: () => ipcRenderer.invoke(CANAIS.importarSteam),
   aoMudarJogos: (avisar) => {
     const ouvir = (_: IpcRendererEvent, jogos: JogoNaTela[]) => avisar(jogos)
     ipcRenderer.on(CANAIS.jogosMudaram, ouvir)

@@ -1,4 +1,4 @@
-import { Gamepad2, Plus, SearchX } from 'lucide-react'
+import { Download, Gamepad2, Plus, SearchX } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { ExecutavelEscolhido, JogoNaTela } from '../../../compartilhado/api'
 import { CartaoJogo } from '../componentes/CartaoJogo'
@@ -38,13 +38,23 @@ export function Biblioteca({ jogos, aoFalhar }: Props) {
     const escolhido = await window.chimera.escolherExecutavel()
     if (escolhido) setDialogo({ tipo: 'adicionar', escolhido })
   }
+  const importar = async () => {
+    const resultado = await window.chimera.importarSteam()
+    if (!resultado.ok) aoFalhar(resultado.erro)
+  }
   const fechar = () => setDialogo(null)
 
-  const botaoAdicionar = (
-    <button type="button" className="principal" onClick={escolher}>
-      <Plus aria-hidden size={18} />
-      Adicionar jogo
-    </button>
+  const botoes = (
+    <div className="acoes">
+      <button type="button" className="secundario" onClick={importar}>
+        <Download aria-hidden size={18} />
+        Importar da Steam
+      </button>
+      <button type="button" className="principal" onClick={escolher}>
+        <Plus aria-hidden size={18} />
+        Adicionar jogo
+      </button>
+    </div>
   )
 
   return (
@@ -52,16 +62,16 @@ export function Biblioteca({ jogos, aoFalhar }: Props) {
       <header className="cabecalho">
         <h1>Minha biblioteca</h1>
         <span>{jogos.length === 1 ? '1 jogo' : `${jogos.length} jogos`}</span>
-        {jogos.length > 0 && botaoAdicionar}
+        {jogos.length > 0 && botoes}
       </header>
 
       {jogos.length === 0 ? (
         <Vazio
           icone={Gamepad2}
           titulo="Sua biblioteca está vazia"
-          texto="Escolha o arquivo que abre o jogo neste computador."
+          texto="Traga os jogos instalados da Steam ou escolha o arquivo de um jogo."
         >
-          {botaoAdicionar}
+          {botoes}
         </Vazio>
       ) : (
         <>

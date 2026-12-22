@@ -1,7 +1,7 @@
 import { Library } from 'lucide-react'
 import type { JogoNaTela } from '../../../compartilhado/api'
 import { BotaoJogar } from '../componentes/BotaoJogar'
-import { formatarTempo, formatarUltimaVez } from '../formato'
+import { formatarUso } from '../formato'
 
 interface Props {
   jogos: JogoNaTela[]
@@ -21,9 +21,7 @@ export function Inicio({ jogos, abrirBiblioteca, aoFalhar }: Props) {
     return (
       <section className="destaque">
         <h1>{jogo.nome}</h1>
-        <p>
-          {formatarTempo(jogo.segundosJogados)} · {formatarUltimaVez(jogo.ultimaVez)}
-        </p>
+        <p>{formatarUso(jogo)}</p>
         <BotaoJogar jogo={jogo} aoFalhar={aoFalhar} />
       </section>
     )

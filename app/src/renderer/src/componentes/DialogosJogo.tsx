@@ -49,15 +49,21 @@ export function RenomearJogo({ jogo, aoFechar }: { jogo: JogoNaTela; aoFechar: (
 }
 
 export function RemoverJogo({ jogo, aoFechar }: { jogo: JogoNaTela; aoFechar: () => void }) {
+  const daSteam = jogo.origem === 'steam'
+  const acao = daSteam ? 'Ocultar' : 'Remover'
   return (
     <Dialogo
-      titulo={`Remover ${jogo.nome}?`}
-      confirmar="Remover"
-      perigo
+      titulo={`${acao} ${jogo.nome}?`}
+      confirmar={acao}
+      perigo={!daSteam}
       aoConfirmar={() => window.chimera.removerJogo(jogo.id)}
       aoFechar={aoFechar}
     >
-      <p>As horas contadas pelo Chimera serão apagadas. O jogo continua instalado.</p>
+      <p>
+        {daSteam
+          ? 'O jogo continua na Steam. Para mostrar os ocultos de novo, importe da Steam outra vez.'
+          : 'As horas contadas pelo Chimera serão apagadas. O jogo continua instalado.'}
+      </p>
     </Dialogo>
   )
 }

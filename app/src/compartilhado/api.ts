@@ -3,6 +3,7 @@ export interface InfoApp {
   sistema: 'windows' | 'linux' | 'outro'
 }
 
+/** Jogo adicionado pelo arquivo que o abre. */
 export interface Jogo {
   id: string
   nome: string
@@ -13,8 +14,16 @@ export interface Jogo {
   adicionadoEm: string
 }
 
-export interface JogoNaTela extends Jogo {
+export interface JogoNaTela {
+  id: string
+  origem: 'manual' | 'steam'
+  nome: string
+  segundosJogados: number
+  ultimaVez: string | null
+  adicionadoEm: string
   rodando: boolean
+  /** Endereço da capa, quando existe uma neste computador. */
+  capa: string | null
 }
 
 export interface ExecutavelEscolhido {
@@ -33,6 +42,8 @@ export interface ApiChimera {
   renomearJogo(id: string, nome: string): Promise<Resultado>
   removerJogo(id: string): Promise<Resultado>
   abrirJogo(id: string): Promise<Resultado>
+  /** Traz os jogos instalados da Steam e passa a acompanhá-los. */
+  importarSteam(): Promise<Resultado>
   /** Avisa quando a biblioteca muda. Devolve a função que cancela o aviso. */
   aoMudarJogos(avisar: (jogos: JogoNaTela[]) => void): () => void
 }
@@ -45,5 +56,9 @@ export const CANAIS = {
   renomearJogo: 'jogos:renomear',
   removerJogo: 'jogos:remover',
   abrirJogo: 'jogos:abrir',
+  importarSteam: 'jogos:importar-steam',
   jogosMudaram: 'jogos:mudaram'
 } as const
+
+/** Protocolo interno que entrega as capas à interface. */
+export const PROTOCOLO_CAPA = 'capa'

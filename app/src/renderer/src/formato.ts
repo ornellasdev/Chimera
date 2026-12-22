@@ -1,3 +1,5 @@
+import type { JogoNaTela } from '../../compartilhado/api'
+
 export function formatarTempo(segundos: number): string {
   const minutos = Math.floor(segundos / 60)
   if (minutos < 1) return 'Menos de 1 min'
@@ -17,6 +19,13 @@ export function formatarUltimaVez(iso: string | null, agora = new Date()): strin
   return `Jogado em ${data.toLocaleDateString('pt-BR')}`
 }
 
+/** Tempo e última vez. A Steam pode demorar a gravar o tempo, então zero fica de fora. */
+export function formatarUso(jogo: Pick<JogoNaTela, 'origem' | 'segundosJogados' | 'ultimaVez'>) {
+  const ultima = formatarUltimaVez(jogo.ultimaVez)
+  const mostrarTempo = jogo.segundosJogados > 0 || (jogo.ultimaVez && jogo.origem === 'manual')
+  return mostrarTempo ? `${formatarTempo(jogo.segundosJogados)} · ${ultima}` : ultima
+}
+
 /** Texto sem acentos nem maiúsculas, para a busca. */
 export const normalizar = (texto: string) =>
   texto
@@ -25,10 +34,11 @@ export const normalizar = (texto: string) =>
     .toLowerCase()
 
 export function iniciais(nome: string): string {
-  const palavras = nome.split(/\s+/).filter((p) => /[\p{L}\p{N}]/u.test(p))
-  return palavras
+  return nome
+    .split(/\s+/)
+    .map((palavra) => /[\p{L}\p{N}]/u.exec(palavra)?.[0].toLocaleUpperCase('pt-BR'))
+    .filter(Boolean)
     .slice(0, 2)
-    .map((p) => [...p][0]!.toLocaleUpperCase('pt-BR'))
     .join('')
 }
 
