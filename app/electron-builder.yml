@@ -1,0 +1,35 @@
+appId: br.chimera.launcher
+productName: Chimera
+publish: null
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**
+  - package.json
+extraFiles:
+  - from: ../LICENSE
+    to: LICENSE.Chimera.txt
+linux:
+  syncDesktopName: true
+  target: [AppImage]
+  category: Game
+  icon: build/icon.png
+win:
+  target: [nsis, appx]
+  icon: build/icon.png
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  artifactName: Chimera-Instalador-${version}.${ext}
+appImage:
+  artifactName: Chimera-${version}.${ext}
+# Pacote para a Microsoft Store. A identidade é provisória: a definitiva vem do cadastro na loja.
+appx:
+  identityName: Chimera.Launcher
+  publisher: CN=Chimera
+  publisherDisplayName: Chimera
+  displayName: Chimera
+  backgroundColor: '#14171d'
+  languages: [pt-BR]
+  artifactName: Chimera-Loja-${version}.${ext}
