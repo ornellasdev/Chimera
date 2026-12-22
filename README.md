@@ -5,7 +5,7 @@
 Chimera é a proposta de um launcher social para PC, juntando bibliotecas de jogos, páginas de jogos, perfis e comunidade. A identidade visual parte da Quimera da mitologia grega, com tratamento minimalista, tecnológico e elegante.
 
 > **Estado atual**
-> Este repositório guarda conceitos visuais e sons originais. O aplicativo, suas integrações e a infraestrutura ainda não foram implementados. Os prints são mockups: números, nomes, estados e preços exibidos neles são exemplos ilustrativos.
+> Este repositório guarda conceitos visuais, sons originais e o início do aplicativo. A base do aplicativo está em [`app/`](app/README.md); as integrações e a infraestrutura ainda não foram implementadas. Os prints são mockups: números, nomes, estados e preços exibidos neles são exemplos ilustrativos.
 
 ## Visão rápida
 
@@ -134,6 +134,7 @@ Valores anuais discutidos: Brasil — R$ 69 para Lite, R$ 249 para Chimera+ e R$
 
 ## Arquivos do repositório
 
+- [`app/`](app/README.md) — aplicativo em Electron e TypeScript, em construção.
 - [`conceitos/`](conceitos/README.md) — galeria e arquivos da identidade visual.
 - [`Sons/`](Sons/README.md) — sons originais de chat, avisos, conquista e platina, em WAV e OGG.
 - [`Sons/src/compose.py`](Sons/src/compose.py) — script para compor as versões WAV.
@@ -148,4 +149,8 @@ Valores anuais discutidos: Brasil — R$ 69 para Lite, R$ 249 para Chimera+ e R$
 
 ## Licença
 
-Todos os direitos reservados. O código, as imagens, a marca e os sons deste repositório não podem ser copiados, modificados ou distribuídos sem autorização dos titulares.
+O Chimera usa a [Apache License 2.0 com a Commons Clause](LICENSE): você pode usar, modificar e compartilhar, mas não pode vender. As versões publicadas antes desta mudança continuam sob a GPLv3.
+
+Marcas e imagens de jogos e lojas que aparecem nos conceitos pertencem aos seus donos e não são cobertas por esta licença.
+
+O projeto não aceita pull requests externos; veja [CONTRIBUTING.md](CONTRIBUTING.md).
