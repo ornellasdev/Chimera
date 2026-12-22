@@ -2,81 +2,146 @@
 
 **Biblioteca de jogos, comunidade e perfil gamer em um só lugar.**
 
-O Chimera está sendo planejado como um launcher social para PC. A visão combina uma biblioteca universal, perfis gamer e comunidades com servidores de texto e voz.
+Chimera é a proposta de um launcher social para PC, juntando bibliotecas de jogos, páginas de jogos, perfis e comunidade. A identidade visual parte da Quimera da mitologia grega, com tratamento minimalista, tecnológico e elegante.
 
-> **Estado do projeto**
-> Este repositório reúne conceitos visuais e sons originais. O aplicativo, as integrações e a infraestrutura ainda não foram implementados. As telas contêm dados, preços e exemplos ilustrativos.
+> **Estado atual**
+> Este repositório guarda conceitos visuais e sons originais. O aplicativo, suas integrações e a infraestrutura ainda não foram implementados. Os prints são mockups: números, nomes, estados e preços exibidos neles são exemplos ilustrativos.
 
-![Tela inicial conceitual do Chimera](conceitos/Chimera-Inicio-Hibrido.png)
+## Visão rápida
 
-## Navegação
+- Launcher para PC com biblioteca unificada e suporte a jogos locais.
+- Páginas de jogos com informações, análises, progresso e comparação de ofertas legais.
+- Perfil gamer com horas, jogos mais jogados, conquistas e conclusão dos jogos.
+- Servidores, mensagens, voz, webcam e transmissão de tela.
+- Saves sincronizados com o Google Drive do próprio jogador.
+- Assinaturas Chimera+ e Chimera Pro, com personalização, Boosts e transmissão 4K planejada no Pro.
+- Interface Big Picture planejada para jogar com controle.
 
-- [Galeria de imagens e logo](conceitos/README.md)
-- [Sons de notificação](Sons/README.md)
-- [Logo em SVG](conceitos/Chimera-02.svg)
-- [Conceito da biblioteca](conceitos/Chimera-Biblioteca.png)
-- [Conceito de servidor](conceitos/Chimera-Servidor-Chat.png)
-- [Conceito do overlay](conceitos/Chimera-Overlay-Aberto.png)
+## Conceitos visuais
 
-## Visão do produto
+As telas abaixo mostram o que já foi desenhado. Elas são referências de produto, não telas de um aplicativo funcional.
+
+### Identidade e tela inicial
+
+A marca usa a Quimera como referência mitológica. A direção aprovada é elegante, tecnológica e minimalista.
+
+[Abrir o símbolo vetorial em SVG](conceitos/Chimera-02.svg).
+
+<p align="center"><img src="conceitos/Chimera-02.png" alt="Símbolo da marca Chimera" width="220"></p>
+<p align="center"><img src="conceitos/Chimera-02-previa.png" alt="Prévia da logo Chimera sobre fundo grafite" width="720"></p>
+
+A tela inicial combina a biblioteca e as áreas sociais do launcher.
+
+<p align="center"><img src="conceitos/Chimera-Inicio-Hibrido.png" alt="Tela inicial híbrida do Chimera" width="900"></p>
 
 ### Launcher e biblioteca
 
-- Começar pelo **PC**, com suporte planejado a Windows. Linux e SteamOS podem vir em uma etapa posterior.
-- Unificar bibliotecas de outros launchers e importar jogos locais.
-- Permitir que o jogador associe executáveis externos, emuladores e recompilações.
-- Deixar o usuário adicionar arquivos torrent ou links magnet próprios. O Chimera não pretende fornecer arquivos de jogos.
-- Exibir informações do jogo, progresso, conquistas, análises da comunidade e jogos que os amigos compartilham.
-- Comparar preços e abrir ofertas de lojas oficiais ou revendedores autorizados. A comparação deve indicar região, plataforma, edição e horário de atualização.
-- Oferecer uma interface **Big Picture** navegável pelo controle.
+A biblioteca deverá reunir jogos de outros launchers e títulos adicionados localmente. A primeira etapa do produto será para PC; a lista de sistemas operacionais e conectores será definida durante a implementação. Uma interface Big Picture navegável por controle também faz parte da visão, mas ainda não tem mockup próprio.
 
-### Perfil gamer
+<p align="center"><img src="conceitos/Chimera-Biblioteca.png" alt="Biblioteca universal do Chimera" width="900"></p>
 
-O perfil deverá reunir horas jogadas, jogos, conquistas, platinas e progresso entre as plataformas que autorizarem esse acesso. As vitrines poderão ser reorganizadas e ocultadas. As configurações de privacidade permitirão controlar o que cada pessoa vê.
+O jogador poderá adicionar um jogo instalado ou associar um executável externo. A ideia também contempla emuladores e recompilações que o próprio usuário configurar.
 
-A personalização premium planejada inclui editor de perfil, imagens animadas e temas. Os sons de notificação distinguem mensagens, avisos gerais e conquistas. O som de conquista segue uma direção mágica com sinos e uma pequena melodia crescente.
+<p align="center"><img src="conceitos/Chimera-Adicionar-Jogo.png" alt="Adicionar jogo à biblioteca" width="760"></p>
 
-### Comunidade
+Existe um conceito de formulário para adicionar torrent. A proposta é o usuário inserir suas próprias referências, arquivos ou links; Chimera não hospeda jogos nem fornece mirrors.
 
-- Servidores com categorias, canais de texto e voz, cargos, permissões, convites e eventos.
-- Chat individual e em grupo, webcam, transmissão de tela e controles individuais de áudio.
-- Partidas agendadas a partir de jogos em comum entre as pessoas convidadas.
-- Multiview para acompanhar transmissões simultâneas, com destaque e volume por tela.
-- Overlay opcional com chat, chamadas, conquistas, transmissões e estatísticas de desempenho durante o jogo.
+<p align="center"><img src="conceitos/Chimera-Adicionar-Torrent.png" alt="Adicionar uma referência de torrent" width="760"></p>
 
-### Saves
+### Página do jogo, análises e preços
 
-O plano inicial prevê backup e sincronização de saves usando a conta de Google Drive do próprio jogador. A integração depende da implementação do login e das permissões OAuth do Google.
+A página de um jogo deverá reunir informações, progresso, conquistas e opiniões da comunidade. O comparador deve mostrar onde comprar legalmente, o preço por plataforma e região e qual oferta está melhor no momento, identificando edição e horário da consulta.
 
-## Planos e valores discutidos
+<p align="center"><img src="conceitos/Chimera-Elden-Ring.png" alt="Página de jogo no Chimera" width="900"></p>
 
-Os valores abaixo são propostas do brainstorming e precisam ser revistos antes de qualquer lançamento. Os benefícios e a transmissão em 4K dependem de testes técnicos e de custos de infraestrutura.
+<p align="center"><img src="conceitos/Chimera-Elden-Ring-Visao-Geral.png" alt="Visão geral do jogo e comparação de ofertas" width="900"></p>
 
-| Plano | Brasil, mensal | EUA, mensal | Boosts incluídos |
-|---|---:|---:|---:|
-| Gratuito | Grátis | Grátis | 0 |
-| Chimera+ Lite | R$ 6,90 | US$ 5 | 0 |
-| Chimera+ | R$ 24,90 | US$ 10 | 4 |
-| Chimera Pro | R$ 49,90 | US$ 20 | 6 |
+<p align="center"><img src="conceitos/Chimera-Onde-Comprar.png" alt="Comparador de lojas e preços" width="900"></p>
 
-O plano anual discutido para o Brasil é R$ 69 para Lite, R$ 249 para Chimera+ e R$ 499 para Pro. Nos EUA, os valores sugeridos são US$ 50, US$ 100 e US$ 200 por ano.
+<p align="center"><img src="conceitos/Chimera-Analises.png" alt="Análises da comunidade sobre o jogo" width="900"></p>
 
-Os **Chimera Boosts** apoiam servidores e liberam melhorias coletivas. Os boosts mensais da assinatura ficam ativos enquanto ela estiver vigente e não acumulam entre meses. No Brasil, o preço sugerido para um Boost adicional é R$ 6,90. Nos EUA, US$ 5.
+### Perfil e progresso
 
-## Materiais deste repositório
+O perfil, inspirado na apresentação de perfis da Steam, deverá exibir horas jogadas no total, jogos mais jogados, conquistas liberadas e o progresso de conclusão de cada jogo. O nível da conta deve refletir o avanço e a conclusão dos jogos, incluindo o marco de 100%.
 
-- `conceitos/` contém os PNGs das telas e o símbolo vetorial aprovado.
-- `Sons/WAV/` contém as versões PCM originais em 48 kHz.
-- `Sons/OGG/` contém versões compactas dos sons.
-- `Sons/src/compose.py` recria as versões WAV com Python, NumPy e SciPy.
-- `Sons/README.md` descreve cada efeito sonoro.
+A visão futura inclui dados de PlayStation, Xbox e Nintendo, como horas, percentual concluído e conquistas. A disponibilidade dependerá das APIs e permissões oferecidas por cada plataforma.
 
-## Próximas etapas de produto
+No Chimera+, a pessoa poderá editar o perfil e usar GIFs como imagem de perfil. As vitrines de jogos e conquistas poderão ser organizadas para destacar o que ela quiser mostrar.
 
-1. Detalhar o escopo do MVP para PC.
-2. Validar as integrações com launchers e serviços externos.
-3. Prototipar a biblioteca, o perfil e os servidores como interfaces navegáveis.
-4. Medir o custo de voz e transmissão antes de finalizar os planos.
-5. Definir privacidade, segurança e moderação para a camada social.
+<p align="center"><img src="conceitos/Chimera-Perfil.png" alt="Perfil gamer no Chimera" width="900"></p>
 
-As etapas ainda são planejamento. Os arquivos presentes são materiais de referência, não funcionalidades executáveis.
+<p align="center"><img src="conceitos/Chimera-Vitrines.png" alt="Edição das vitrines do perfil" width="900"></p>
+
+### Servidores e comunidade
+
+A área social prevê servidores completos, com canais de texto e voz, além de conversas individuais e em grupo. Nas salas de voz, a proposta inclui webcam, compartilhamento de tela e controles de áudio.
+
+<p align="center"><img src="conceitos/Chimera-Servidor-Chat.png" alt="Chat de texto dentro de um servidor" width="900"></p>
+
+A descoberta de jogos em comum pode ajudar a organizar uma partida com outras pessoas.
+
+<p align="center"><img src="conceitos/Chimera-Servidor-Jogos.png" alt="Jogos em comum entre membros do servidor" width="900"></p>
+
+<p align="center"><img src="conceitos/Chimera-Servidor-Criar-Partida.png" alt="Criar uma partida com membros do servidor" width="900"></p>
+
+<p align="center"><img src="conceitos/Chimera-Sala-de-Voz.png" alt="Sala de voz e vídeo do Chimera" width="900"></p>
+
+A transmissão de tela poderá ser vista em uma janela em destaque ou em Multiview, acompanhando várias transmissões ao mesmo tempo.
+
+<p align="center"><img src="conceitos/Chimera-Transmissao.png" alt="Transmissão de tela em destaque" width="900"></p>
+
+<p align="center"><img src="conceitos/Chimera-Multiview.png" alt="Multiview com transmissões simultâneas" width="900"></p>
+
+Em servidores, os emojis personalizados serão um benefício exclusivo do Chimera+. Os **Chimera Boosts** servem para apoiar servidores e liberar melhorias coletivas.
+
+### Chimera Overlay
+
+O overlay planejado permite acessar funções sociais sem sair do jogo: chat, chamada, transmissões, conquistas e estatísticas. Também deverá ter visual compacto e ajustes para cada pessoa.
+
+<p align="center"><img src="conceitos/Chimera-Overlay-Aberto.png" alt="Overlay aberto durante o jogo" width="900"></p>
+
+<p align="center"><img src="conceitos/Chimera-Overlay-Compacto.png" alt="Overlay compacto sobre o jogo" width="900"></p>
+
+<p align="center"><img src="conceitos/Chimera-Overlay-Ajustes.png" alt="Configurações do Chimera Overlay" width="900"></p>
+
+### Saves e notificações
+
+A ideia é o usuário gerenciar seus próprios saves com a conta dele no Google Drive. Backup e sincronização dependem da futura integração com o Google e das permissões concedidas pelo usuário. Ainda não existe um print dessa área.
+
+Os sons de chat, avisos gerais e conquistas serão diferentes. O efeito de conquista tem uma direção mágica, com sinos e uma pequena melodia crescente. Há também um som próprio para platina. Os arquivos de áudio estão em [Sons](Sons/README.md); não há telas de notificações desenhadas até o momento.
+
+## Planos discutidos
+
+Estes valores e benefícios são propostas do brainstorming, não preços publicados. Os valores regionais precisam ser validados antes do lançamento. Chimera+ e Pro não têm uma camada Pro Max; a proposta atual é manter três níveis pagos e uma opção gratuita.
+
+| Plano | Brasil, mensal | EUA, mensal | Boosts incluídos | Benefício definido |
+|---|---:|---:|---:|---|
+| Gratuito | Grátis | Grátis | 0 | Recursos básicos do launcher e da comunidade |
+| Chimera+ Lite | R$ 6,90 | US$ 5 | 0 | Entrada paga; demais benefícios a definir |
+| Chimera+ | R$ 24,90 | US$ 10 | 4 | Edição de perfil, avatar em GIF e emojis personalizados por servidor |
+| Chimera Pro | R$ 49,90 | US$ 20 | 6 | Transmissão em até 4K, sujeita a validação técnica |
+
+Valores anuais discutidos: Brasil — R$ 69 para Lite, R$ 249 para Chimera+ e R$ 499 para Pro; EUA — US$ 50, US$ 100 e US$ 200, respectivamente. Um Boost adicional foi discutido por R$ 6,90 no Brasil e US$ 5 nos EUA. Boosts mensais ficam ativos durante a assinatura e não acumulam para os meses seguintes.
+
+## Escopo e dependências
+
+- **Primeiro lançamento:** PC. Integrações com PlayStation, Xbox e Nintendo são uma visão futura, condicionada ao acesso oficial a dados e às permissões de cada conta.
+- **Biblioteca externa:** integrações com outros launchers e importação de jogos locais ainda precisam ser especificadas e implementadas.
+- **Fontes adicionadas pelo usuário:** o conceito permite registrar executáveis, emuladores, recompilações e referências fornecidas pela própria pessoa. O Chimera não hospeda nem entrega arquivos de jogos.
+- **Saves:** armazenamento na conta Google Drive do usuário requer autenticação, consentimento e sincronização segura.
+- **Voz, vídeo e streaming:** os custos de servidores, largura de banda e transmissão precisam ser medidos antes de confirmar limites dos planos.
+- **Privacidade e segurança:** perfis, mensagens, servidores e integrações precisam de regras próprias de consentimento, moderação e proteção de conta.
+
+## Arquivos do repositório
+
+- [`conceitos/`](conceitos/README.md) — galeria e arquivos da identidade visual.
+- [`Sons/`](Sons/README.md) — sons originais de chat, avisos, conquista e platina, em WAV e OGG.
+- [`Sons/src/compose.py`](Sons/src/compose.py) — script para compor as versões WAV.
+
+## Próximos passos
+
+1. Definir o MVP de PC e os sistemas operacionais suportados.
+2. Especificar as integrações com launchers, lojas e serviços de terceiros.
+3. Prototipar saves, Big Picture e fluxos de descoberta de jogos.
+4. Estimar infraestrutura de voz, vídeo e streaming, incluindo a opção 4K do Pro.
+5. Definir privacidade, moderação, segurança e critérios de sincronização.
