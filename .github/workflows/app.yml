@@ -18,8 +18,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { sistema: ubuntu-latest, nome: linux, executavel: dist/linux-unpacked/chimera }
-          - { sistema: windows-latest, nome: windows, executavel: dist/win-unpacked/Chimera.exe }
+          - { sistema: ubuntu-latest, nome: linux, executavel: dist/linux-unpacked/kimera }
+          - { sistema: windows-latest, nome: windows, executavel: dist/win-unpacked/Kimera.exe }
     runs-on: ${{ matrix.sistema }}
     timeout-minutes: 20
     defaults:
@@ -40,14 +40,14 @@ jobs:
       - name: Abrir o aplicativo empacotado (Linux)
         if: matrix.nome == 'linux'
         env:
-          CHIMERA_SEM_SANDBOX: 1
+          KIMERA_SEM_SANDBOX: 1
         run: xvfb-run -a node testes/abrir-app.mjs ${{ matrix.executavel }}
       - name: Abrir o aplicativo empacotado (Windows)
         if: matrix.nome == 'windows'
         run: node testes/abrir-app.mjs ${{ matrix.executavel }}
       - uses: actions/upload-artifact@v4
         with:
-          name: chimera-${{ matrix.nome }}
+          name: kimera-${{ matrix.nome }}
           retention-days: 3
           if-no-files-found: error
           path: |

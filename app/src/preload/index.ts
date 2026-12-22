@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { CANAIS, type ApiChimera, type JogoNaTela } from '../compartilhado/api'
+import { CANAIS, type ApiKimera, type JogoNaTela } from '../compartilhado/api'
 
-const api: ApiChimera = {
+const api: ApiKimera = {
   infoApp: () => ipcRenderer.invoke(CANAIS.infoApp),
   listarJogos: () => ipcRenderer.invoke(CANAIS.listarJogos),
   escolherExecutavel: () => ipcRenderer.invoke(CANAIS.escolherExecutavel),
@@ -17,4 +17,4 @@ const api: ApiChimera = {
   }
 }
 
-contextBridge.exposeInMainWorld('chimera', api)
+contextBridge.exposeInMainWorld('kimera', api)

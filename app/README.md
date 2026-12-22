@@ -1,4 +1,4 @@
-# Aplicativo Chimera
+# Aplicativo Kimera
 
 Launcher em Electron, React e TypeScript para Windows e Linux. Requer Node.js 22.
 
@@ -19,12 +19,14 @@ npm run pacote:windows # gera o instalador e o pacote da loja; rode no Windows
 
 ## Biblioteca
 
-Os jogos ficam em `biblioteca.json`, na pasta de dados do aplicativo. As horas contam enquanto o processo aberto pelo Chimera está em execução e são gravadas a cada minuto. Se o arquivo escolhido só abre outro programa e fecha, ou se o Chimera for fechado antes do jogo, o restante da partida não é contado.
+Os jogos ficam em `biblioteca.json`, na pasta de dados do aplicativo. As horas contam enquanto o processo aberto pelo Kimera está em execução e são gravadas a cada minuto. Se o arquivo escolhido só abre outro programa e fecha, ou se o Kimera for fechado antes do jogo, o restante da partida não é contado.
+
+Na primeira abertura, a biblioteca salva pelo aplicativo quando ele se chamava Chimera (até a versão 0.3.0) é copiada para a pasta nova. A antiga não é apagada.
 
 No Linux, arquivos `.exe` são abertos com o Wine, que precisa estar instalado.
 
 ## Steam
 
-"Importar da Steam" mostra os jogos já instalados, com as horas, as datas e as capas que a própria Steam guarda neste computador. Nada é enviado pela internet e nenhuma chave é usada. A lista é lida de novo quando o aplicativo abre e quando a janela volta a ter foco. Para abrir um jogo, o Chimera chama a Steam, que também conta as horas.
+"Importar da Steam" mostra os jogos já instalados, com as horas, as datas e as capas que a própria Steam guarda neste computador. Nada é enviado pela internet e nenhuma chave é usada. A lista é lida de novo quando o aplicativo abre e quando a janela volta a ter foco. Para abrir um jogo, o Kimera chama a Steam, que também conta as horas.
 
-As horas são da última conta que entrou na Steam. Jogos comprados e não instalados, conquistas e amigos ainda não aparecem. Para usar outra pasta da Steam, defina a variável `CHIMERA_PASTA_STEAM`.
+As horas são da última conta que entrou na Steam. Jogos comprados e não instalados, conquistas e amigos ainda não aparecem. Para usar outra pasta da Steam, defina a variável `KIMERA_PASTA_STEAM`.

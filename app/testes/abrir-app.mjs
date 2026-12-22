@@ -1,6 +1,6 @@
 // Abre o aplicativo de verdade e usa as telas. Uso: node testes/abrir-app.mjs [executável] [pasta das capturas]
 import assert from 'node:assert/strict'
-import { chmodSync, copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron } from 'playwright-core'
@@ -8,9 +8,9 @@ import { criarSteam } from './steam-de-mentira.mjs'
 
 const [executavel, capturas] = process.argv.slice(2)
 const windows = process.platform === 'win32'
-const pasta = mkdtempSync(join(tmpdir(), 'chimera-'))
+const pasta = mkdtempSync(join(tmpdir(), 'kimera-'))
 const args = [`--user-data-dir=${join(pasta, 'dados')}`]
-if (process.env.CHIMERA_SEM_SANDBOX) args.push('--no-sandbox')
+if (process.env.KIMERA_SEM_SANDBOX) args.push('--no-sandbox')
 
 /** Jogo de mentira: no Linux fica aberto por 3 segundos; no Windows é o próprio Node, que fecha logo. */
 const jogo = join(pasta, windows ? 'Jogo_de-Teste.exe' : 'Jogo_de-Teste.sh')
@@ -21,7 +21,7 @@ else {
 }
 
 const steam = criarSteam(pasta)
-const env = { ...process.env, CHIMERA_PASTA_STEAM: join(pasta, 'sem-steam') }
+const env = { ...process.env, KIMERA_PASTA_STEAM: join(pasta, 'sem-steam') }
 
 const erros = []
 async function abrir() {
@@ -50,7 +50,7 @@ try {
   assert.equal(await pagina.evaluate(() => typeof window.require), 'undefined')
 
   // Um arquivo que não passou pela janela do sistema não pode entrar na biblioteca.
-  const recusado = await pagina.evaluate(() => window.chimera.adicionarJogo('x', '/bin/sh'))
+  const recusado = await pagina.evaluate(() => window.kimera.adicionarJogo('x', '/bin/sh'))
   assert.equal(recusado.ok, false)
 
   await botao(pagina, 'Biblioteca').click()
@@ -104,7 +104,7 @@ try {
   await pagina.getByText('A Steam não foi encontrada').waitFor()
 
   await app.close()
-  env.CHIMERA_PASTA_STEAM = steam
+  env.KIMERA_PASTA_STEAM = steam
   ;({ app, pagina } = await abrir())
   await botao(pagina, 'Biblioteca').click()
   await botao(pagina, 'Importar da Steam').click()
@@ -133,6 +133,18 @@ try {
   await pagina.getByText('1 jogo', { exact: true }).waitFor()
   await botao(pagina, 'Importar da Steam').click()
   await pagina.getByRole('heading', { name: 'Farol' }).waitFor()
+
+  // Quem usou o aplicativo com o nome antigo continua com a biblioteca. Só o Linux deixa trocar a pasta padrão.
+  if (!windows) {
+    await app.close()
+    const antiga = join(pasta, 'config/Chimera')
+    mkdirSync(antiga, { recursive: true })
+    copyFileSync(join(pasta, 'dados/biblioteca.json'), join(antiga, 'biblioteca.json'))
+    env.XDG_CONFIG_HOME = join(pasta, 'config')
+    args.shift()
+    ;({ app, pagina } = await abrir())
+    await titulo(pagina, 'Dunas "II"')
+  }
 
   assert.deepEqual(erros, [])
   console.log('Aplicativo abriu, e a biblioteca funciona do começo ao fim.')
