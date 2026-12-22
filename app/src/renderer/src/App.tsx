@@ -1,7 +1,7 @@
 import { Settings, X } from 'lucide-react'
 import { useState } from 'react'
 import { PainelAmigos } from './componentes/PainelAmigos'
-import logo from './logo.svg'
+import logo from './logo-pequena.svg'
 import { Biblioteca } from './telas/Biblioteca'
 import { Configuracoes } from './telas/Configuracoes'
 import { Inicio } from './telas/Inicio'
