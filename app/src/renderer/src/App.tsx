@@ -1,4 +1,4 @@
-import { Settings } from 'lucide-react'
+import { Settings, X } from 'lucide-react'
 import { useState } from 'react'
 import { PainelAmigos } from './componentes/PainelAmigos'
 import logo from './logo.svg'
@@ -6,6 +6,7 @@ import { Biblioteca } from './telas/Biblioteca'
 import { Configuracoes } from './telas/Configuracoes'
 import { Inicio } from './telas/Inicio'
 import { Perfil } from './telas/Perfil'
+import { useJogos } from './useJogos'
 
 const ABAS = [
   { id: 'inicio', nome: 'Início' },
@@ -17,6 +18,13 @@ type Tela = (typeof ABAS)[number]['id'] | 'configuracoes'
 
 export function App() {
   const [tela, setTela] = useState<Tela>('inicio')
+  const [erro, setErro] = useState<string | null>(null)
+  const jogos = useJogos()
+
+  const irPara = (destino: Tela) => {
+    setErro(null)
+    setTela(destino)
+  }
 
   return (
     <div className="app">
@@ -31,7 +39,7 @@ export function App() {
               key={aba.id}
               type="button"
               aria-current={tela === aba.id ? 'page' : undefined}
-              onClick={() => setTela(aba.id)}
+              onClick={() => irPara(aba.id)}
             >
               {aba.nome}
             </button>
@@ -42,18 +50,28 @@ export function App() {
           className="icone"
           aria-label="Configurações"
           aria-current={tela === 'configuracoes' ? 'page' : undefined}
-          onClick={() => setTela('configuracoes')}
+          onClick={() => irPara('configuracoes')}
         >
           <Settings aria-hidden size={20} />
         </button>
       </header>
       <main key={tela}>
-        {tela === 'inicio' && <Inicio abrirBiblioteca={() => setTela('biblioteca')} />}
-        {tela === 'biblioteca' && <Biblioteca />}
+        {tela === 'inicio' && jogos && (
+          <Inicio jogos={jogos} abrirBiblioteca={() => irPara('biblioteca')} aoFalhar={setErro} />
+        )}
+        {tela === 'biblioteca' && jogos && <Biblioteca jogos={jogos} aoFalhar={setErro} />}
         {tela === 'perfil' && <Perfil />}
         {tela === 'configuracoes' && <Configuracoes />}
       </main>
       <PainelAmigos />
+      {erro && (
+        <div className="aviso" role="alert">
+          <p>{erro}</p>
+          <button type="button" className="icone" aria-label="Fechar aviso" onClick={() => setErro(null)}>
+            <X aria-hidden size={18} />
+          </button>
+        </div>
+      )}
     </div>
   )
 }

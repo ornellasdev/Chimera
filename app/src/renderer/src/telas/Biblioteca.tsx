@@ -1,18 +1,111 @@
-import { Gamepad2 } from 'lucide-react'
+import { Gamepad2, Plus, SearchX } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import type { ExecutavelEscolhido, JogoNaTela } from '../../../compartilhado/api'
+import { CartaoJogo } from '../componentes/CartaoJogo'
+import { AdicionarJogo, RemoverJogo, RenomearJogo } from '../componentes/DialogosJogo'
 import { Vazio } from '../componentes/Vazio'
+import { normalizar } from '../formato'
 
-export function Biblioteca() {
+type Ordem = 'recentes' | 'nome' | 'tempo'
+
+type Dialogo =
+  | { tipo: 'adicionar'; escolhido: ExecutavelEscolhido }
+  | { tipo: 'renomear' | 'remover'; jogo: JogoNaTela }
+
+const COMPARAR: Record<Ordem, (a: JogoNaTela, b: JogoNaTela) => number> = {
+  recentes: (a, b) =>
+    (b.ultimaVez ?? b.adicionadoEm).localeCompare(a.ultimaVez ?? a.adicionadoEm),
+  nome: (a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }),
+  tempo: (a, b) => b.segundosJogados - a.segundosJogados
+}
+
+interface Props {
+  jogos: JogoNaTela[]
+  aoFalhar: (erro: string) => void
+}
+
+export function Biblioteca({ jogos, aoFalhar }: Props) {
+  const [busca, setBusca] = useState('')
+  const [ordem, setOrdem] = useState<Ordem>('recentes')
+  const [dialogo, setDialogo] = useState<Dialogo | null>(null)
+
+  const visiveis = useMemo(() => {
+    const termo = normalizar(busca.trim())
+    return jogos.filter((j) => normalizar(j.nome).includes(termo)).sort(COMPARAR[ordem])
+  }, [jogos, busca, ordem])
+
+  const escolher = async () => {
+    const escolhido = await window.chimera.escolherExecutavel()
+    if (escolhido) setDialogo({ tipo: 'adicionar', escolhido })
+  }
+  const fechar = () => setDialogo(null)
+
+  const botaoAdicionar = (
+    <button type="button" className="principal" onClick={escolher}>
+      <Plus aria-hidden size={18} />
+      Adicionar jogo
+    </button>
+  )
+
   return (
     <>
       <header className="cabecalho">
         <h1>Minha biblioteca</h1>
-        <span>0 jogos</span>
+        <span>{jogos.length === 1 ? '1 jogo' : `${jogos.length} jogos`}</span>
+        {jogos.length > 0 && botaoAdicionar}
       </header>
-      <Vazio
-        icone={Gamepad2}
-        titulo="Sua biblioteca está vazia"
-        texto="A próxima versão permite adicionar os jogos instalados neste computador."
-      />
+
+      {jogos.length === 0 ? (
+        <Vazio
+          icone={Gamepad2}
+          titulo="Sua biblioteca está vazia"
+          texto="Escolha o arquivo que abre o jogo neste computador."
+        >
+          {botaoAdicionar}
+        </Vazio>
+      ) : (
+        <>
+          <div className="filtros">
+            <input
+              type="search"
+              placeholder="Buscar jogos"
+              aria-label="Buscar jogos"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+            />
+            <select
+              aria-label="Ordenar por"
+              value={ordem}
+              onChange={(e) => setOrdem(e.target.value as Ordem)}
+            >
+              <option value="recentes">Mais recentes</option>
+              <option value="nome">Nome</option>
+              <option value="tempo">Mais jogados</option>
+            </select>
+          </div>
+          {visiveis.length === 0 ? (
+            <Vazio icone={SearchX} titulo="Nenhum jogo encontrado" texto="Tente outro nome." />
+          ) : (
+            <ul className="grade">
+              {visiveis.map((jogo) => (
+                <CartaoJogo
+                  key={jogo.id}
+                  jogo={jogo}
+                  aoFalhar={aoFalhar}
+                  aoRenomear={() => setDialogo({ tipo: 'renomear', jogo })}
+                  aoRemover={() => setDialogo({ tipo: 'remover', jogo })}
+                />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+
+      {dialogo?.tipo === 'adicionar' && (
+        <AdicionarJogo escolhido={dialogo.escolhido} aoFechar={fechar} />
+      )}
+      {dialogo?.tipo === 'renomear' && <RenomearJogo jogo={dialogo.jogo} aoFechar={fechar} />}
+      {dialogo?.tipo === 'remover' && <RemoverJogo jogo={dialogo.jogo} aoFechar={fechar} />}
     </>
   )
 }
