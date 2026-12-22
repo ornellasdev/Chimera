@@ -8,7 +8,7 @@ interface Props {
 
 export function BotaoJogar({ jogo, aoFalhar }: Props) {
   const abrir = async () => {
-    const resultado = await window.chimera.abrirJogo(jogo.id)
+    const resultado = await window.kimera.abrirJogo(jogo.id)
     if (!resultado.ok) aoFalhar(`${jogo.nome}: ${resultado.erro}`)
   }
   return (

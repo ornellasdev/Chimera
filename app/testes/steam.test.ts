@@ -35,9 +35,9 @@ describe('Steam', () => {
   })
 
   it('só aceita uma pasta que tenha a Steam', () => {
-    vi.stubEnv('CHIMERA_PASTA_STEAM', raiz)
+    vi.stubEnv('KIMERA_PASTA_STEAM', raiz)
     expect(encontrarSteam()).toBe(raiz)
-    vi.stubEnv('CHIMERA_PASTA_STEAM', join(pasta, 'nada'))
+    vi.stubEnv('KIMERA_PASTA_STEAM', join(pasta, 'nada'))
     expect(encontrarSteam()).toBeNull()
   })
 

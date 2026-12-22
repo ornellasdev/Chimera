@@ -1,4 +1,4 @@
-# Sons do Chimera
+# Sons do Kimera
 
 Quatro efeitos sonoros originais para notificações, sintetizados para esta identidade sonora. O arquivo WAV é a versão sem perdas. A versão OGG é compacta para prévias e uso em software.
 

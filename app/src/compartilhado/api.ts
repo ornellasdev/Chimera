@@ -34,7 +34,7 @@ export interface ExecutavelEscolhido {
 export type Resultado = { ok: true } | { ok: false; erro: string }
 
 /** Tudo o que a interface pode pedir ao processo principal. */
-export interface ApiChimera {
+export interface ApiKimera {
   infoApp(): Promise<InfoApp>
   listarJogos(): Promise<JogoNaTela[]>
   escolherExecutavel(): Promise<ExecutavelEscolhido | null>

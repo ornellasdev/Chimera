@@ -164,7 +164,7 @@ export function registrarJogos(): void {
     return eAvisar(biblioteca.ativarSteam())
   })
 
-  // Quem volta para o Chimera pode ter instalado, removido ou jogado algo na Steam.
+  // Quem volta para o Kimera pode ter instalado, removido ou jogado algo na Steam.
   app.on('browser-window-focus', () => {
     if (!biblioteca.steam.ativa) return
     const antes = JSON.stringify(jogosSteam)
