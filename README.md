@@ -145,3 +145,7 @@ Valores anuais discutidos: Brasil — R$ 69 para Lite, R$ 249 para Chimera+ e R$
 3. Prototipar saves, Big Picture e fluxos de descoberta de jogos.
 4. Estimar infraestrutura de voz, vídeo e streaming, incluindo a opção 4K do Pro.
 5. Definir privacidade, moderação, segurança e critérios de sincronização.
+
+## Licença
+
+Todos os direitos reservados. O código, as imagens, a marca e os sons deste repositório não podem ser copiados, modificados ou distribuídos sem autorização dos titulares.
