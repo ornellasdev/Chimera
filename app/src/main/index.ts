@@ -1,0 +1,76 @@
+import { join } from 'node:path'
+import { app, BrowserWindow, ipcMain, Menu, screen, session } from 'electron'
+import { CANAIS, type InfoApp } from '../compartilhado/api'
+import { gravarJanela, lerJanela, TAMANHO_MINIMO } from './janela-salva'
+
+let janela: BrowserWindow | null = null
+
+function criarJanela(): void {
+  const arquivo = join(app.getPath('userData'), 'janela.json')
+  const { maximizada, ...limites } = lerJanela(
+    arquivo,
+    screen.getAllDisplays().map((t) => t.workArea)
+  )
+
+  janela = new BrowserWindow({
+    ...limites,
+    minWidth: TAMANHO_MINIMO.width,
+    minHeight: TAMANHO_MINIMO.height,
+    show: false,
+    backgroundColor: '#0c0e13',
+    title: 'Chimera',
+    webPreferences: {
+      preload: join(__dirname, '../preload/index.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  })
+
+  janela.once('ready-to-show', () => {
+    if (maximizada) janela?.maximize()
+    janela?.show()
+  })
+  janela.on('close', () => {
+    if (!janela) return
+    gravarJanela(arquivo, { ...janela.getNormalBounds(), maximizada: janela.isMaximized() })
+  })
+  janela.on('closed', () => {
+    janela = null
+  })
+
+  // A interface nunca abre outras janelas nem sai do próprio aplicativo.
+  janela.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  janela.webContents.on('will-navigate', (evento) => evento.preventDefault())
+
+  const enderecoDev = process.env.ELECTRON_RENDERER_URL
+  if (!app.isPackaged && enderecoDev) void janela.loadURL(enderecoDev)
+  else void janela.loadFile(join(__dirname, '../renderer/index.html'))
+}
+
+function infoApp(): InfoApp {
+  const sistemas: Partial<Record<NodeJS.Platform, InfoApp['sistema']>> = {
+    win32: 'windows',
+    linux: 'linux'
+  }
+  return { versao: app.getVersion(), sistema: sistemas[process.platform] ?? 'outro' }
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (!janela) return
+    if (janela.isMinimized()) janela.restore()
+    janela.focus()
+  })
+
+  void app.whenReady().then(() => {
+    if (app.isPackaged) Menu.setApplicationMenu(null)
+    session.defaultSession.setPermissionRequestHandler((_, __, responder) => responder(false))
+    ipcMain.handle(CANAIS.infoApp, infoApp)
+    criarJanela()
+  })
+
+  app.on('window-all-closed', () => app.quit())
+}

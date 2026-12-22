@@ -1,0 +1,236 @@
+:root {
+  color-scheme: dark;
+  --fundo: #0c0e13;
+  --superficie: #14171d;
+  --linha: #262a32;
+  --texto: #f3f5f7;
+  --texto-suave: #a3a9b4;
+  --destaque: #7bf3bb;
+  --sobre-destaque: #06281a;
+  font-family: 'Figtree Variable', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  background: var(--fundo);
+  color: var(--texto);
+  overflow: hidden;
+  user-select: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.app {
+  display: grid;
+  grid-template: 60px minmax(0, 1fr) / minmax(0, 1fr) 280px;
+  height: 100vh;
+}
+
+.barra {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--linha);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+}
+
+.marca img {
+  width: 36px;
+  height: 36px;
+}
+
+nav {
+  display: flex;
+  align-self: stretch;
+  gap: 8px;
+  flex: 1;
+}
+
+nav button {
+  position: relative;
+  padding: 0 14px;
+  color: var(--texto-suave);
+  font-weight: 500;
+}
+
+nav button:hover,
+nav button[aria-current],
+.icone:hover {
+  color: var(--texto);
+}
+
+nav button[aria-current]::after {
+  content: '';
+  position: absolute;
+  inset: auto 14px 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--destaque);
+}
+
+.icone {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  color: var(--texto-suave);
+}
+
+.icone[aria-current] {
+  color: var(--destaque);
+}
+
+main {
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.amigos {
+  display: flex;
+  flex-direction: column;
+  padding: 24px 20px;
+  border-left: 1px solid var(--linha);
+}
+
+.cabecalho {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.cabecalho span {
+  color: var(--texto-suave);
+}
+
+.vazio {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--texto-suave);
+}
+
+.vazio h2 {
+  color: var(--texto);
+}
+
+.amigos .vazio h2 {
+  font-size: 1rem;
+}
+
+.vazio p {
+  max-width: 38ch;
+  text-wrap: balance;
+}
+
+.destaque {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 40px;
+  border-radius: 14px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--superficie);
+}
+
+.destaque::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('./logo.svg') no-repeat right -90px center / auto 100%;
+  opacity: 0.07;
+}
+
+.destaque h1 {
+  max-width: 14ch;
+  font-size: 2.75rem;
+  letter-spacing: -0.02em;
+}
+
+.destaque p {
+  max-width: 40ch;
+  color: var(--texto-suave);
+}
+
+.principal {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 11px 22px;
+  border-radius: 8px;
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+  font-weight: 650;
+}
+
+.principal:hover {
+  background: #97f7ca;
+}
+
+.sobre {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.sobre dt {
+  color: var(--texto-suave);
+}
+
+.sobre dd {
+  user-select: text;
+}
