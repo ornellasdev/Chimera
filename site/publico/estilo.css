@@ -1,0 +1,58 @@
+:root {
+  color-scheme: dark;
+  font-family: Figtree, system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  padding: 24px;
+  background: #0c0e13;
+  color: #f3f5f7;
+  text-align: center;
+}
+
+main {
+  align-self: center;
+  justify-self: center;
+  max-width: 560px;
+}
+
+h1 {
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+h1 img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.resumo {
+  margin-top: 24px;
+  font-size: 1.25rem;
+  text-wrap: balance;
+}
+
+.aviso {
+  margin-top: 8px;
+  color: #7bf3bb;
+}
+
+a {
+  color: #7bf3bb;
+}
+
+footer {
+  color: #a3a9b4;
+  font-size: 0.875rem;
+}
