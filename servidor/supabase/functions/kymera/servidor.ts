@@ -3,6 +3,8 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
+import { rotasDeAmigos } from './amigos.ts'
+import type { Banco } from './banco.ts'
 import { Memoria } from './memoria.ts'
 import { Selo } from './selo.ts'
 import {
@@ -33,13 +35,14 @@ export interface Configuracao {
   segredo: string
   /** Endereço em que a internet vê este servidor, sem barra no fim. */
   enderecoPublico: string
+  banco: Banco
   buscar?: typeof fetch
 }
 
 const falha = (status: 400 | 401 | 502, erro: string) =>
   new HTTPException(status, { res: Response.json({ erro }, { status }) })
 
-export function criarServidor({ chaveSteam, segredo, enderecoPublico, buscar = fetch }: Configuracao) {
+export function criarServidor({ chaveSteam, segredo, enderecoPublico, banco, buscar = fetch }: Configuracao) {
   const selo = new Selo(segredo)
   const steam = new ApiSteam(chaveSteam, buscar)
   const perfis = new Memoria<PerfilSteam>(5 * MINUTO * 1000)
@@ -47,6 +50,7 @@ export function criarServidor({ chaveSteam, segredo, enderecoPublico, buscar = f
   const conquistas = new Memoria<Conquistas | null>(5 * MINUTO * 1000, 5000)
   const detalhes = new Memoria<Conquista[]>(5 * MINUTO * 1000)
   const icones = new Memoria<Map<string, Icones>>(DIA * 1000)
+  const perfil = (id: string) => perfis.obter(id, () => steam.perfil(id))
   const volta = new URL(`${enderecoPublico}/entrar/volta`)
 
   const app = new Hono<{ Variables: { steamId: string } }>().basePath(PREFIXO)
@@ -124,8 +128,10 @@ export function criarServidor({ chaveSteam, segredo, enderecoPublico, buscar = f
 
   app.get('/eu/perfil', async (c) => {
     const id = c.get('steamId')
-    return c.json(await perfis.obter(id, () => steam.perfil(id)))
+    return c.json(await perfil(id))
   })
+
+  app.route('/eu', rotasDeAmigos(banco, perfil))
 
   /** `jogos` é `null` quando os detalhes de jogos da conta são privados. */
   app.get('/eu/jogos', async (c) => {

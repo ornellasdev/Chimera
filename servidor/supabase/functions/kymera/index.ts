@@ -1,3 +1,4 @@
+import { criarBanco } from './banco.ts'
 import { criarServidor } from './servidor.ts'
 
 const variavel = (nome: string): string => {
@@ -12,7 +13,8 @@ const { default: segredo } = JSON.parse(variavel('SUPABASE_SECRET_KEYS')) as Rec
 const app = criarServidor({
   chaveSteam: Deno.env.get('STEAM_KEY') ?? '',
   segredo: segredo ?? '',
-  enderecoPublico: Deno.env.get('ENDERECO_PUBLICO') || 'https://kymera.ornsoft.com.br/api'
+  enderecoPublico: Deno.env.get('ENDERECO_PUBLICO') || 'https://kymera.ornsoft.com.br/api',
+  banco: criarBanco(variavel('SUPABASE_URL'), segredo ?? '')
 })
 
 Deno.serve((pedido) => app.fetch(pedido))

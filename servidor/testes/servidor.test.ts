@@ -78,6 +78,7 @@ function criar({ valido = true, privado = false, fora = false, chaveSteam = 'cha
     chaveSteam,
     segredo: SEGREDO,
     enderecoPublico: 'https://kymera.exemplo/functions/v1/kymera',
+    banco: () => assert.fail('estas rotas não usam o banco'),
     buscar
   })
   return { app, pedidos }

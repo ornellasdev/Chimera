@@ -1,0 +1,8 @@
+{
+  "imports": {
+    "@electric-sql/pglite": "npm:@electric-sql/pglite@0.6.4",
+    "hono": "npm:hono@5.0.4",
+    "hono/": "npm:/hono@5.0.4/"
+  },
+  "lock": false
+}
