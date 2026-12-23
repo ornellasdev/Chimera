@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, Menu, protocol, screen, session } from 'electron'
 import { CANAIS, PROTOCOLO_CAPA, type InfoApp } from '../compartilhado/api'
+import { registrarAtualizacao } from './atualizacao-ipc'
 import { limparAmbiente } from './comando'
 import { NOMES_ANTIGOS, trazerDadosAntigos } from './dados-antigos'
 import { registrarJogos } from './jogos-ipc'
@@ -89,7 +90,7 @@ if (!app.requestSingleInstanceLock()) {
       trazerDadosAntigos(antigas, app.getPath('userData'))
     }
     ipcMain.handle(CANAIS.infoApp, infoApp)
-    registrarJogos()
+    registrarAtualizacao(registrarJogos())
     criarJanela()
   })
 

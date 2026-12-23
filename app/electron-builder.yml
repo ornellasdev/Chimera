@@ -1,6 +1,12 @@
 appId: br.kymera.launcher
 productName: Kymera Launcher
-publish: null
+# De onde o aplicativo baixa as atualizações.
+publish:
+  provider: github
+  owner: ornellasdev
+  repo: KymeraLauncher
+releaseInfo:
+  releaseNotesFile: novidades.md
 directories:
   output: dist
   buildResources: build
@@ -11,13 +17,11 @@ electronLanguages: [pt-BR, en-US]
 extraFiles:
   - from: ../LICENSE
     to: LICENSE.Kymera.txt
-  # O código e a fonte destes pacotes vão dentro da interface.
-  - from: node_modules/react/LICENSE
-    to: licencas/react.txt
-  - from: node_modules/lucide-react/LICENSE
-    to: licencas/lucide-react.txt
-  - from: node_modules/@fontsource-variable/figtree/LICENSE
-    to: licencas/figtree.txt
+  # Licenças dos pacotes que vão dentro do código.
+  - from: out/main/licencas.md
+    to: licencas/aplicativo.md
+  - from: out/renderer/licencas.md
+    to: licencas/interface.md
 linux:
   syncDesktopName: true
   target: [AppImage, pacman]

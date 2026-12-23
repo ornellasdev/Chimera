@@ -4,13 +4,29 @@ import type { Resultado } from '../../../compartilhado/api'
 interface Props {
   titulo: string
   confirmar: string
+  /** Texto do botão que fecha, ou `null` para deixar só o de confirmar. */
+  cancelar?: string | null
+  /** Impede de confirmar enquanto algo já está em andamento. */
+  ocupado?: boolean
+  /** Falso quando quem usa o diálogo decide a hora de fechar. */
+  fecharAoConfirmar?: boolean
   perigo?: boolean
   aoConfirmar: () => Promise<Resultado>
   aoFechar: () => void
   children: ReactNode
 }
 
-export function Dialogo({ titulo, confirmar, perigo, aoConfirmar, aoFechar, children }: Props) {
+export function Dialogo({
+  titulo,
+  confirmar,
+  cancelar = 'Cancelar',
+  ocupado = false,
+  fecharAoConfirmar = true,
+  perigo,
+  aoConfirmar,
+  aoFechar,
+  children
+}: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const idTitulo = useId()
   const [erro, setErro] = useState<string | null>(null)
@@ -24,11 +40,12 @@ export function Dialogo({ titulo, confirmar, perigo, aoConfirmar, aoFechar, chil
 
   const enviar = async (evento: FormEvent) => {
     evento.preventDefault()
+    setErro(null)
     setEnviando(true)
     const resultado = await aoConfirmar()
     setEnviando(false)
-    if (resultado.ok) aoFechar()
-    else setErro(resultado.erro)
+    if (!resultado.ok) setErro(resultado.erro)
+    else if (fecharAoConfirmar) aoFechar()
   }
 
   return (
@@ -49,10 +66,12 @@ export function Dialogo({ titulo, confirmar, perigo, aoConfirmar, aoFechar, chil
           </p>
         )}
         <div className="acoes">
-          <button type="button" className="secundario" onClick={aoFechar}>
-            Cancelar
-          </button>
-          <button type="submit" className={perigo ? 'perigo' : 'principal'} disabled={enviando}>
+          {cancelar !== null && (
+            <button type="button" className="secundario" onClick={aoFechar}>
+              {cancelar}
+            </button>
+          )}
+          <button type="submit" className={perigo ? 'perigo' : 'principal'} disabled={enviando || ocupado}>
             {confirmar}
           </button>
         </div>

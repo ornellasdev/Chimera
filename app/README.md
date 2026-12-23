@@ -4,12 +4,13 @@ Launcher em Electron, React e TypeScript para Windows e Linux. Requer Node.js 22
 
 ```sh
 npm install
-npm run dev            # abre em modo de desenvolvimento
-npm run tipos          # confere os tipos
-npm run teste          # testes de unidade
-npm run teste:app      # abre o aplicativo e confere as telas
-npm run pacote:linux   # gera o AppImage e o pacote do Arch em dist/
-npm run pacote:windows # gera o instalador e o pacote da loja; rode no Windows
+npm run dev             # abre em modo de desenvolvimento
+npm run tipos           # confere os tipos
+npm run teste           # testes de unidade
+npm run teste:app       # abre o aplicativo e confere as telas
+npm run teste:atualizar # testa a atualização com o pacote do Linux já gerado
+npm run pacote:linux    # gera o AppImage e o pacote do Arch em dist/
+npm run pacote:windows  # gera o instalador e o pacote da loja; rode no Windows
 ```
 
 - `src/main`: janela e acesso ao sistema.
@@ -22,6 +23,19 @@ npm run pacote:windows # gera o instalador e o pacote da loja; rode no Windows
 Os jogos ficam em `biblioteca.json`, na pasta de dados do aplicativo. As horas contam enquanto o processo aberto pelo Kymera está em execução e são gravadas a cada minuto. Se o arquivo escolhido só abre outro programa e fecha, ou se o Kymera for fechado antes do jogo, o restante da partida não é contado.
 
 Na primeira abertura, a biblioteca salva pelo aplicativo quando ele se chamava Kimera (versões 0.4.0 e 0.5.0) ou Chimera (até a 0.3.0) é copiada para a pasta nova. A antiga não é apagada.
+
+## Atualizações
+
+O Kymera procura uma versão nova 5 segundos depois de abrir e a cada 6 horas, na página de [versões do GitHub](https://github.com/ornellasdev/KymeraLauncher/releases). Ele mostra as novidades, baixa quando a pessoa aceita e confere o arquivo antes de instalar:
+
+- **AppImage:** troca o próprio arquivo.
+- **Pacote do Arch:** instala com o `pacman`, e o sistema pede a senha.
+- **Instalador do Windows:** roda o instalador novo em silêncio.
+- **Microsoft Store:** quem atualiza é a loja.
+
+Para publicar uma versão, mude `version` em `package.json` e escreva as novidades em `build/novidades.md`, com o número da versão no título. Quando a mudança chega à `main`, o fluxo "Publicar versão" gera os pacotes e cria a versão no GitHub. As mesmas novidades aparecem no pop-up do aplicativo.
+
+`KYMERA_ATUALIZACOES` troca o endereço das versões ou, vazia, desliga a procura.
 
 ## Linux
 

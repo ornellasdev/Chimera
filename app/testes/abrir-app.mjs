@@ -29,7 +29,8 @@ const env = {
   KYMERA_PASTA_STEAM: join(pasta, 'sem-steam'),
   KYMERA_PASTA_EPIC: join(pasta, 'sem-epic'),
   KYMERA_REGISTRO_GOG: join(pasta, 'sem-gog.reg'),
-  KYMERA_SERVIDOR: ''
+  KYMERA_SERVIDOR: '',
+  KYMERA_ATUALIZACOES: ''
 }
 
 const erros = []

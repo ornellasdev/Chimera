@@ -88,7 +88,8 @@ function iniciarProcesso({ programa, argumentos, pasta, literal, ambiente }: Com
   return processo
 }
 
-export function registrarJogos(): void {
+/** Devolve uma função que diz se há um jogo aberto. */
+export function registrarJogos(): () => boolean {
   const biblioteca = new Biblioteca(join(app.getPath('userData'), 'biblioteca.json'))
   /** Só entram na biblioteca arquivos que a pessoa escolheu na janela do sistema. */
   const escolhidos = new Set<string>()
@@ -335,4 +336,5 @@ export function registrarJogos(): void {
 
   setInterval(() => sessoes.contarTodas(), INTERVALO_CONTAGEM_MS)
   app.on('before-quit', () => sessoes.contarTodas())
+  return () => sessoes.algumaAberta
 }

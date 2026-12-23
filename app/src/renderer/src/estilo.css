@@ -259,7 +259,14 @@ button:disabled {
   margin-top: 12px;
 }
 
-.sobre + h2 {
+.botoes {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.sobre + h2,
+.botoes + h2 {
   margin-top: 28px;
 }
 
@@ -380,6 +387,17 @@ dialog::backdrop {
 dialog form {
   display: grid;
   gap: 16px;
+}
+
+dialog progress {
+  width: 100%;
+  accent-color: var(--destaque);
+}
+
+.novidades {
+  display: grid;
+  gap: 8px;
+  padding-left: 20px;
 }
 
 dialog .acoes {
