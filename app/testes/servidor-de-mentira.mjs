@@ -4,8 +4,24 @@ import { createServer } from 'node:http'
 const PERFIL = { steamId: '76561197972611406', nome: 'Ana', avatar: null }
 const JOGOS = [
   { appId: '100', nome: 'Farol', minutosJogados: 180, ultimaVez: '2026-02-01T00:00:00.000Z' },
-  { appId: '600', nome: 'Maré', minutosJogados: 0, ultimaVez: null }
+  { appId: '600', nome: 'Maré', minutosJogados: 0, ultimaVez: null },
+  // Com o Farol, passam dos 5 jogos que o perfil mostra de início.
+  ...['Neblina', 'Orvalho', 'Pedra', 'Quilha', 'Rochedo'].map((nome, i) => ({
+    appId: String(700 + i),
+    nome,
+    minutosJogados: 50 - i,
+    ultimaVez: null
+  }))
 ]
+
+/** Pedra não tem conquistas, e a Steam não respondeu sobre Quilha. */
+const CONQUISTAS = {
+  100: { feitas: 12, total: 40 },
+  700: { feitas: 1230, total: 1230 },
+  701: { feitas: 0, total: 8 },
+  702: null,
+  704: { feitas: 3, total: 9 }
+}
 
 /** Como no Supabase, o servidor fica dentro de um caminho. */
 const PREFIXO = '/functions/v1/kymera'
@@ -13,6 +29,8 @@ const PREFIXO = '/functions/v1/kymera'
 /** Imita o servidor do Kymera, com um login que a Steam aceita na hora. */
 export async function criarServidor() {
   let desafio = ''
+  /** Jogos pedidos em cada consulta de conquistas. */
+  const consultas = []
   const servidor = createServer(async (pedido, resposta) => {
     const url = new URL(pedido.url, 'http://127.0.0.1')
     const json = (dados, status = 200) =>
@@ -34,11 +52,18 @@ export async function criarServidor() {
     if (pedido.headers.authorization !== 'Bearer sessao-certa') {
       return json({ erro: 'Entre de novo com a Steam.' }, 401)
     }
+    if (url.pathname === `${PREFIXO}/eu/conquistas`) {
+      const pedidos = url.searchParams.get('jogos').split(',')
+      consultas.push(pedidos)
+      const conquistas = pedidos.filter((id) => id in CONQUISTAS).map((id) => [id, CONQUISTAS[id]])
+      return json({ conquistas: Object.fromEntries(conquistas) })
+    }
     json(url.pathname === `${PREFIXO}/eu/perfil` ? PERFIL : { jogos: JOGOS })
   })
   await new Promise((pronto) => servidor.listen(0, '127.0.0.1', pronto))
   return {
     endereco: `http://127.0.0.1:${servidor.address().port}${PREFIXO}`,
+    consultas,
     fechar() {
       servidor.close()
       servidor.closeAllConnections()

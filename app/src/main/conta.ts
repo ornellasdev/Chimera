@@ -3,10 +3,12 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { dirname } from 'node:path'
-import type { ContaNaTela, Resultado } from '../compartilhado/api'
+import type { Conquistas, ContaNaTela, Resultado } from '../compartilhado/api'
 
 const PRAZO_LOGIN_MS = 10 * 60_000
 const ESPERA_SERVIDOR_MS = 40_000
+/** O máximo de jogos que o servidor aceita por pedido de conquistas. */
+const JOGOS_POR_PEDIDO = 20
 
 export interface JogoDaConta {
   appId: string
@@ -21,11 +23,18 @@ interface Perfil {
   avatar: string | null
 }
 
+interface ConquistasGuardadas extends Conquistas {
+  /** Tempo de jogo quando a consulta foi feita. Se ele mudar, pode haver conquistas novas. */
+  minutosJogados: number
+}
+
 interface Guardado {
   token: string
   perfil: Perfil
   /** `null` quando os detalhes de jogos da conta são privados na Steam. */
   jogos: JogoDaConta[] | null
+  /** Por jogo. O total é zero nos que não têm conquistas. */
+  conquistas: Record<string, ConquistasGuardadas>
 }
 
 /** Protege a sessão no disco. */
@@ -61,6 +70,8 @@ const PAGINA = (texto: string) =>
 export class Conta {
   private guardado: Guardado | null = null
   private cancelarLogin: (() => void) | null = null
+  /** Sessão que está buscando conquistas agora. */
+  private buscandoConquistas: string | null = null
 
   constructor(private readonly opcoes: Opcoes) {}
 
@@ -72,6 +83,11 @@ export class Conta {
 
   get jogos(): JogoDaConta[] {
     return this.guardado?.jogos ?? []
+  }
+
+  conquistas(appId: string): Conquistas | null {
+    const guardadas = this.guardado?.conquistas[appId]
+    return guardadas?.total ? { feitas: guardadas.feitas, total: guardadas.total } : null
   }
 
   get avatar(): string | null {
@@ -132,11 +148,51 @@ export class Conta {
     try {
       const novo = await this.buscar(token)
       // A pessoa pode ter saído enquanto o servidor respondia.
-      if (this.guardado?.token === token) await this.guardar(novo)
+      if (this.guardado?.token === token) {
+        await this.guardar({ ...novo, conquistas: this.guardado.conquistas })
+      }
       return { ok: true }
     } catch (erro) {
       if (erro instanceof ErroConta && erro.sessaoVencida && this.guardado?.token === token) this.sair()
       return this.falhar(erro)
+    }
+  }
+
+  /** Busca, aos poucos, as conquistas dos jogos que ganharam horas desde a última consulta. */
+  async atualizarConquistas(): Promise<void> {
+    if (!this.guardado) return
+    const { token, conquistas } = this.guardado
+    if (this.buscandoConquistas === token) return
+    const pendentes = this.jogos
+      .filter((j) => j.minutosJogados > 0 && conquistas[j.appId]?.minutosJogados !== j.minutosJogados)
+      .sort((a, b) => b.minutosJogados - a.minutosJogados)
+    const headers = { Authorization: `Bearer ${token}` }
+    this.buscandoConquistas = token
+    try {
+      for (let i = 0; i < pendentes.length; i += JOGOS_POR_PEDIDO) {
+        const parte = pendentes.slice(i, i + JOGOS_POR_PEDIDO)
+        const lista = parte.map((j) => j.appId).join(',')
+        const recebido = await this.pedir<{ conquistas: Record<string, Conquistas | null> }>(
+          `/eu/conquistas?jogos=${lista}`,
+          { headers }
+        )
+        // A pessoa pode ter saído enquanto o servidor respondia.
+        if (this.guardado?.token !== token) return
+        const novas = { ...this.guardado.conquistas }
+        for (const { appId, minutosJogados } of parte) {
+          // Quem ficou de fora da resposta é consultado de novo na próxima vez.
+          const doJogo = recebido.conquistas[appId]
+          if (doJogo !== undefined) {
+            novas[appId] = { minutosJogados, feitas: doJogo?.feitas ?? 0, total: doJogo?.total ?? 0 }
+          }
+        }
+        await this.guardar({ ...this.guardado, conquistas: novas })
+      }
+    } catch (erro) {
+      // O perfil funciona sem as conquistas, então a falha não vira aviso.
+      console.error('Conquistas:', erro)
+    } finally {
+      if (this.buscandoConquistas === token) this.buscandoConquistas = null
     }
   }
 
@@ -152,7 +208,7 @@ export class Conta {
       this.pedir<Perfil>('/eu/perfil', { headers }),
       this.pedir<{ jogos: JogoDaConta[] | null }>('/eu/jogos', { headers })
     ])
-    return { token, perfil, jogos }
+    return { token, perfil, jogos, conquistas: {} }
   }
 
   private async pedir<T>(caminho: string, opcoes: RequestInit): Promise<T> {
@@ -243,11 +299,14 @@ export class Conta {
     const { arquivo, cofre } = this.opcoes
     if (!existsSync(arquivo)) return null
     try {
-      const { token, perfil, jogos } = JSON.parse(readFileSync(arquivo, 'utf8')) as Guardado
+      // As primeiras versões com conta não guardavam conquistas.
+      const { token, perfil, jogos, conquistas = {} } = JSON.parse(
+        readFileSync(arquivo, 'utf8')
+      ) as Guardado
       if (typeof perfil.nome !== 'string' || (jogos !== null && !Array.isArray(jogos))) {
         throw new Error('formato inesperado')
       }
-      return { token: await cofre.decifrar(token), perfil, jogos }
+      return { token: await cofre.decifrar(token), perfil, jogos, conquistas }
     } catch (erro) {
       // Sem a sessão, basta entrar de novo.
       console.error('Não foi possível ler a conta:', erro)

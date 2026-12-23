@@ -4,13 +4,13 @@ Launcher em Electron, React e TypeScript para Windows e Linux. Requer Node.js 22
 
 ```sh
 npm install
-npm run dev            # abre em modo de desenvolvimento
-npm run tipos          # confere os tipos
-npm run teste          # testes de unidade
-npm run teste:app      # abre o aplicativo e confere as telas
+npm run dev # abre em modo de desenvolvimento
+npm run tipos           # confere os tipos
+npm run teste           # testes de unidade
+npm run teste:app       # abre o aplicativo e confere as telas
 npm run teste:atualizar # testa a atualização com o pacote do Linux já gerado
-npm run pacote:linux   # gera o AppImage e o pacote do Arch em dist/
-npm run pacote:windows # gera o instalador e o pacote da loja; rode no Windows
+npm run pacote:linux    # gera o AppImage e o pacote do Arch em dist/
+npm run pacote:windows  # gera o instalador e o pacote da loja; rode no Windows
 ```
 
 - `src/main`: janela e acesso ao sistema.
@@ -77,6 +77,6 @@ Sem login, as horas são da última conta que entrou na Steam neste computador. 
 
 ### Login
 
-"Entrar com a Steam", no perfil, acrescenta os jogos da conta que não estão instalados. Ele passa pelo [servidor do Kymera](../servidor/README.md), que fica em `SERVIDOR`, em `src/main/jogos-ipc.ts`. A variável `KYMERA_SERVIDOR` troca o endereço ou, vazia, esconde o login. A sessão fica em `conta.json`, cifrada com o cofre de senhas do sistema; se o sistema não tiver um, só as permissões do arquivo a protegem. Com a conta ligada, o aplicativo também baixa da Steam o avatar e as capas que faltam.
+"Entrar com a Steam", no perfil, acrescenta os jogos da conta que não estão instalados. Ele passa pelo [servidor do Kymera](../servidor/README.md), que fica em `SERVIDOR`, em `src/main/jogos-ipc.ts`. A variável `KYMERA_SERVIDOR` troca o endereço ou, vazia, esconde o login. A sessão fica em `conta.json`, cifrada com o cofre de senhas do sistema; se o sistema não tiver um, só as permissões do arquivo a protegem. O perfil mostra as conquistas da Steam dos jogos com horas. Elas chegam aos poucos, 20 jogos por pedido, e só são consultadas de novo quando o jogo ganha horas. Com a conta ligada, o aplicativo também baixa da Steam o avatar e as capas que faltam.
 
 Se os detalhes de jogos da conta forem privados na Steam, só os jogos instalados aparecem. Conquistas ainda não são importadas.

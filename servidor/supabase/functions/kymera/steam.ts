@@ -17,6 +17,11 @@ export interface JogoDaConta {
   ultimaVez: string | null
 }
 
+export interface Conquistas {
+  feitas: number
+  total: number
+}
+
 /** A Steam não respondeu como esperado. A mensagem nunca leva a chave. */
 export class ErroSteam extends Error {}
 
@@ -63,14 +68,20 @@ export async function conferirLogin(
   return texto.split('\n').includes('is_valid:true') ? steamId : null
 }
 
-async function pedir(url: string | URL, buscar: Buscar, opcoes: RequestInit = {}): Promise<Response> {
+/** `aceito` é um status de erro cuja resposta interessa a quem pediu. */
+async function pedir(
+  url: string | URL,
+  buscar: Buscar,
+  opcoes: RequestInit = {},
+  aceito?: number
+): Promise<Response> {
   let resposta: Response
   try {
     resposta = await buscar(url, { ...opcoes, signal: AbortSignal.timeout(ESPERA_MS) })
   } catch {
     throw new ErroSteam('sem resposta')
   }
-  if (!resposta.ok) throw new ErroSteam(`resposta ${resposta.status}`)
+  if (!resposta.ok && resposta.status !== aceito) throw new ErroSteam(`resposta ${resposta.status}`)
   return resposta
 }
 
@@ -110,11 +121,27 @@ export class ApiSteam {
       }))
   }
 
-  async #consultar(metodo: string, parametros: Record<string, string>): Promise<any> {
+  /** Quantas conquistas a pessoa tem no jogo, ou `null` se ele não tiver conquistas. */
+  async conquistas(steamId: string, appId: string): Promise<Conquistas | null> {
+    const { playerstats } = await this.#consultar(
+      'ISteamUserStats/GetPlayerAchievements/v1/',
+      { steamid: steamId, appid: appId },
+      400
+    )
+    if (playerstats?.success === true) {
+      const lista: any[] = playerstats.achievements ?? []
+      return lista.length > 0 ? { feitas: lista.filter((c) => c.achieved === 1).length, total: lista.length } : null
+    }
+    // A Steam responde 400 quando o jogo não tem conquistas nem estatísticas.
+    if (playerstats?.error === 'Requested app has no stats') return null
+    throw new ErroSteam('conquistas indisponíveis')
+  }
+
+  async #consultar(metodo: string, parametros: Record<string, string>, aceito?: number): Promise<any> {
     if (!this.#chave) throw new ErroSteam('falta STEAM_KEY')
     const url = new URL(metodo, `${API}/`)
     url.search = new URLSearchParams({ ...parametros, key: this.#chave }).toString()
-    const resposta = await pedir(url, this.#buscar)
+    const resposta = await pedir(url, this.#buscar, {}, aceito)
     try {
       return await resposta.json()
     } catch {
