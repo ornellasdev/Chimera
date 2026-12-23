@@ -5,7 +5,15 @@ import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
 import { Memoria } from './memoria.ts'
 import { Selo } from './selo.ts'
-import { ApiSteam, conferirLogin, enderecoDeLogin, ErroSteam, type JogoDaConta, type PerfilSteam } from './steam.ts'
+import {
+  ApiSteam,
+  conferirLogin,
+  enderecoDeLogin,
+  ErroSteam,
+  type Conquistas,
+  type JogoDaConta,
+  type PerfilSteam
+} from './steam.ts'
 
 /** Nome da função, que o Supabase mantém no começo do caminho. */
 export const PREFIXO = '/kymera'
@@ -14,6 +22,9 @@ const MINUTO = 60
 const DIA = 24 * 60 * MINUTO
 
 const VALIDADE = { estado: 15 * MINUTO, codigo: 2 * MINUTO, sessao: 90 * DIA }
+
+/** De 1 a 20 jogos separados por vírgula, porque cada um é uma consulta à Steam. */
+const LISTA_DE_JOGOS = /^\d{1,10}(,\d{1,10}){0,19}$/
 
 export interface Configuracao {
   chaveSteam: string
@@ -31,6 +42,7 @@ export function criarServidor({ chaveSteam, segredo, enderecoPublico, buscar = f
   const steam = new ApiSteam(chaveSteam, buscar)
   const perfis = new Memoria<PerfilSteam>(5 * MINUTO * 1000)
   const jogos = new Memoria<JogoDaConta[] | null>(5 * MINUTO * 1000)
+  const conquistas = new Memoria<Conquistas | null>(5 * MINUTO * 1000, 5000)
   const volta = new URL(`${enderecoPublico}/entrar/volta`)
 
   const app = new Hono<{ Variables: { steamId: string } }>().basePath(PREFIXO)
@@ -115,6 +127,25 @@ export function criarServidor({ chaveSteam, segredo, enderecoPublico, buscar = f
   app.get('/eu/jogos', async (c) => {
     const id = c.get('steamId')
     return c.json({ jogos: await jogos.obter(id, () => steam.jogos(id)) })
+  })
+
+  /** Conquistas de cada jogo, `null` em quem não tem. Os jogos que a Steam não respondeu ficam de fora. */
+  app.get('/eu/conquistas', async (c) => {
+    const id = c.get('steamId')
+    const lista = c.req.query('jogos') ?? ''
+    if (!LISTA_DE_JOGOS.test(lista)) throw falha(400, 'Lista de jogos inválida.')
+    const pares = await Promise.all(
+      [...new Set(lista.split(','))].map(async (appId) => {
+        try {
+          return [appId, await conquistas.obter(`${id}:${appId}`, () => steam.conquistas(id, appId))] as const
+        } catch (erro) {
+          if (!(erro instanceof ErroSteam)) throw erro
+          console.error('Steam:', erro.message)
+          return null
+        }
+      })
+    )
+    return c.json({ conquistas: Object.fromEntries(pares.filter((par) => par !== null)) })
   })
 
   return app

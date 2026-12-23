@@ -1,6 +1,6 @@
 # Servidor do Kymera Launcher
 
-Faz o login com a Steam e entrega o perfil e a biblioteca completa da conta ao aplicativo. É uma [Edge Function](https://supabase.com/docs/guides/functions) do Supabase, em TypeScript, no projeto Kymera. O aplicativo chega a ela por `https://kymera.ornsoft.com.br/api`, que o [`site/`](../site/README.md) repassa ao Supabase.
+Faz o login com a Steam e entrega o perfil, a biblioteca completa e as conquistas da conta ao aplicativo. É uma [Edge Function](https://supabase.com/docs/guides/functions) do Supabase, em TypeScript, no projeto Kymera. O aplicativo chega a ela por `https://kymera.ornsoft.com.br/api`, que o [`site/`](../site/README.md) repassa ao Supabase.
 
 O código fica em `supabase/functions/kymera`. Os testes rodam no Node.js 22.18 ou mais novo e no Deno, que o Supabase usa:
 

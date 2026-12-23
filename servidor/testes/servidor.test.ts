@@ -10,6 +10,20 @@ const SEGREDO = 'segredo-de-teste-com-mais-de-32-letras'
 const VERIFICADOR = 'v'.repeat(43)
 const DESAFIO = createHash('sha256').update(VERIFICADOR).digest('base64url')
 
+/** Respostas da Steam para as conquistas de cada jogo. */
+function conquistas(appId: string): Response {
+  const falha = (error: string, status: number) =>
+    Response.json({ playerstats: { error, success: false } }, { status })
+  if (appId === '100') {
+    const achievements = [1, 0, 1].map((achieved, i) => ({ apiname: `c${i}`, achieved, unlocktime: 0 }))
+    return Response.json({ playerstats: { steamID: STEAM_ID, achievements, success: true } })
+  }
+  if (appId === '200') return Response.json({ playerstats: { steamID: STEAM_ID, success: true } })
+  if (appId === '300') return falha('Requested app has no stats', 400)
+  if (appId === '400') return falha('Profile is not public', 403)
+  return new Response('chave-secreta', { status: 500 })
+}
+
 /** Steam de mentira. */
 function criar({ valido = true, privado = false, fora = false, chaveSteam = 'chave-secreta' } = {}) {
   const pedidos: URL[] = []
@@ -26,6 +40,7 @@ function criar({ valido = true, privado = false, fora = false, chaveSteam = 'cha
     if (url.pathname.includes('GetPlayerSummaries')) {
       return Response.json({ response: { players: [{ personaname: 'Ana', avatarfull: 'https://a/b.jpg' }] } })
     }
+    if (url.pathname.includes('GetPlayerAchievements')) return conquistas(url.searchParams.get('appid')!)
     if (privado) return Response.json({ response: {} })
     return Response.json({
       response: {
@@ -182,6 +197,33 @@ describe('conta', () => {
     const { app } = criar({ privado: true })
     const resposta = await app.request('/kymera/eu/jogos', { headers: await entrar(app) })
     assert.deepEqual(await resposta.json(), { jogos: null })
+  })
+
+  it('conta as conquistas e deixa de fora os jogos que a Steam não respondeu', async (t) => {
+    t.mock.method(console, 'error', () => {})
+    const { app, pedidos } = criar()
+    const headers = await entrar(app)
+    pedidos.length = 0
+    const resposta = await app.request('/kymera/eu/conquistas?jogos=100,200,300,400,500', { headers })
+    assert.deepEqual(await resposta.json(), {
+      conquistas: { 100: { feitas: 2, total: 3 }, 200: null, 300: null }
+    })
+    assert.equal(pedidos.length, 5)
+    await app.request('/kymera/eu/conquistas?jogos=100', { headers })
+    assert.equal(pedidos.length, 5)
+  })
+
+  it('recusa listas de jogos inválidas sem perguntar à Steam', async () => {
+    const { app, pedidos } = criar()
+    const headers = await entrar(app)
+    pedidos.length = 0
+    const muitos = Array.from({ length: 21 }, (_, i) => i + 1).join(',')
+    for (const lista of ['', 'abc', '100,', '100%26key=x', muitos]) {
+      const resposta = await app.request(`/kymera/eu/conquistas?jogos=${lista}`, { headers })
+      assert.equal(resposta.status, 400, lista)
+    }
+    assert.equal((await app.request('/kymera/eu/conquistas?jogos=100')).status, 401)
+    assert.equal(pedidos.length, 0)
   })
 
   it('não vaza a chave quando a Steam falha', async (t) => {

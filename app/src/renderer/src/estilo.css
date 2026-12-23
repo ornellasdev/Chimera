@@ -499,9 +499,36 @@ dialog .acoes {
   border-bottom: 1px solid var(--linha);
 }
 
-.mais-jogados span:last-child {
+.mais-jogados li > span:first-child {
+  flex: 1;
+}
+
+.mais-jogados li > span:last-child {
   flex: none;
+  min-width: 72px;
   color: var(--texto-suave);
+  text-align: right;
+}
+
+.progresso {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--texto-suave);
+}
+
+.progresso.completo {
+  color: var(--destaque);
+}
+
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .mostrar {

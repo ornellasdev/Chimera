@@ -1,1 +1,5 @@
-export function criarServidor(): Promise<{ endereco: string; fechar(): void }>
+export function criarServidor(): Promise<{
+  endereco: string
+  consultas: string[][]
+  fechar(): void
+}>
