@@ -2,7 +2,7 @@ import type { JogoNaTela } from '../../compartilhado/api'
 import { estaCompleto } from './jogos'
 
 const XP_POR_CONQUISTA = 100
-const XP_POR_HORA = 150
+const XP_POR_HORA = 50
 
 export const REGRA_DO_NIVEL =
   `Cada conquista vale ${XP_POR_CONQUISTA} XP, e cada hora jogada, ${XP_POR_HORA} XP. ` +
