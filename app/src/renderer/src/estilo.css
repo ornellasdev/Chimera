@@ -503,3 +503,9 @@ dialog .acoes {
   flex: none;
   color: var(--texto-suave);
 }
+
+.mostrar {
+  align-self: flex-start;
+  justify-self: start;
+  margin-top: 20px;
+}
