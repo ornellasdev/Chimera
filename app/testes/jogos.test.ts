@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import type { JogoNaTela } from '../src/compartilhado/api'
 import { escolherJogos, jogadosRecentemente, maisJogados, pertoDeCompletar } from '../src/renderer/src/jogos'
+import { atividades, maisRaras, vitrine, type ConquistaComJogo } from '../src/renderer/src/colecao'
+import { calcularNivel } from '../src/renderer/src/nivel'
 
 const jogo = (nome: string, mudanca: Partial<JogoNaTela> = {}): JogoNaTela => ({
   id: nome,
@@ -44,4 +46,37 @@ it('separa os jogos do início e do perfil', () => {
   expect(nomes(jogadosRecentemente(JOGOS))).toEqual(['Pedra', 'Farol'])
   expect(nomes(maisJogados(JOGOS))).toEqual(['Maré', 'Farol'])
   expect(nomes(pertoDeCompletar(JOGOS))).toEqual(['Maré', 'Farol'])
+})
+
+it('calcula o nível pelas conquistas, pelos jogos completos e pelas horas', () => {
+  expect(calcularNivel([])).toEqual({ numero: 1, feito: 0, meta: 100 })
+  // 32 conquistas, a platina delas e 2 horas dão 3.200 + 3.200 + 100 XP.
+  const completo = [jogo('A', { segundosJogados: 2 * 3600, conquistas: { feitas: 32, total: 32 } })]
+  expect(calcularNivel(completo)).toEqual({ numero: 11, feito: 1000, meta: 1100 })
+  // Sem a última conquista não há bônus: 3.100 XP.
+  const quase = [jogo('B', { conquistas: { feitas: 31, total: 32 } })]
+  expect(calcularNivel(quase)).toEqual({ numero: 8, feito: 300, meta: 800 })
+})
+
+const conquista = (nome: string, de: JogoNaTela, raridade: number | null, dia = '2026-01-02'): ConquistaComJogo => ({
+  nome,
+  jogo: de,
+  raridade,
+  descricao: null,
+  icone: null,
+  feitaEm: `${dia}T12:00:00Z`
+})
+
+it('a vitrine mostra a mais rara de cada jogo', () => {
+  const [a, b] = [jogo('A'), jogo('B')]
+  const colecao = [conquista('1', a, 9), conquista('2', a, 1), conquista('3', a, 2), conquista('4', b, 5), conquista('5', b, null)]
+  expect(maisRaras(colecao).map((c) => c.nome)).toEqual(['2', '3', '4', '1', '5'])
+  expect(vitrine(colecao).map((c) => c.nome)).toEqual(['2', '4'])
+})
+
+it('junta a atividade de cada jogo por dia', () => {
+  const a = jogo('A', { ultimaVez: '2026-01-02T12:00:00Z' })
+  const colecao = [conquista('1', a, 9), conquista('2', a, 1), conquista('3', a, 1, '2026-01-01')]
+  const lista = atividades([a, jogo('B')], colecao)
+  expect(lista.map((x) => [x.dia, x.conquistas.length])).toEqual([['2026-01-02', 2], ['2026-01-01', 1]])
 })

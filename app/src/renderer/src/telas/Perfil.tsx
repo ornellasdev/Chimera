@@ -1,15 +1,38 @@
-import { Clock, Gamepad2, Gem, LogIn, Trophy, UserRound, type LucideIcon } from 'lucide-react'
+import {
+  ArrowRight,
+  Clock,
+  Gamepad2,
+  Gem,
+  Hexagon,
+  LogIn,
+  Pencil,
+  Trophy,
+  UserRound,
+  Users,
+  type LucideIcon
+} from 'lucide-react'
+import { useState } from 'react'
 import type { ContaNaTela, JogoNaTela } from '../../../compartilhado/api'
+import { vitrine, type ConquistaComJogo } from '../colecao'
 import { Avatar } from '../componentes/Avatar'
+import { CartaoJogo } from '../componentes/CartaoJogo'
+import { ListaVitrine, TodasAsConquistas } from '../componentes/Conquistas'
+import { EditarPerfil } from '../componentes/EditarPerfil'
 import { Fileira } from '../componentes/Fileira'
 import { Arte } from '../componentes/Imagens'
+import { ListaAtividade } from '../componentes/ListaAtividade'
+import { IconeLoja } from '../componentes/Loja'
+import { Progresso } from '../componentes/Progresso'
 import { Vazio } from '../componentes/Vazio'
-import { escolherJogos, maisJogados, type Filtro, type Ordem } from '../jogos'
+import { NOMES_DAS_LOJAS } from '../formato'
+import { estaCompleto, jogadosRecentemente, maisJogados } from '../jogos'
+import { calcularNivel, REGRA_DO_NIVEL } from '../nivel'
+import { useGuardado } from '../useGuardado'
 
 interface Props {
   conta: ContaNaTela
   jogos: JogoNaTela[]
-  abrirBiblioteca: (filtro: Filtro, ordem?: Ordem) => void
+  colecao: ConquistaComJogo[]
   aoAbrir: (id: string) => void
   aoFalhar: (erro: string) => void
 }
@@ -67,71 +90,177 @@ export function Perfil(props: Props) {
   )
 }
 
-function PerfilConectado({
-  conta,
-  nome,
-  jogos,
-  abrirBiblioteca,
-  aoAbrir,
-  aoFalhar
-}: Props & { nome: string }) {
-  const jogados = maisJogados(jogos)
-  const completos = escolherJogos(jogos, '', 'completos', 'recentes')
-  const segundos = jogados.reduce((soma, j) => soma + j.segundosJogados, 0)
-  const conquistas = jogos.reduce((soma, j) => soma + (j.conquistas?.feitas ?? 0), 0)
-  const horas = Math.floor(segundos / 3600)
-  const [favorito] = jogados
+const ABAS = [
+  { id: 'geral', nome: 'Visão geral' },
+  { id: 'jogos', nome: 'Jogos' },
+  { id: 'conquistas', nome: 'Conquistas' },
+  { id: 'atividade', nome: 'Atividade' },
+  { id: 'amigos', nome: 'Amigos' }
+] as const
 
-  const numeros: [LucideIcon, number, string][] = [
-    [Clock, horas, horas === 1 ? 'hora jogada' : 'horas jogadas'],
-    [Gamepad2, jogos.length, jogos.length === 1 ? 'jogo' : 'jogos'],
-    [Trophy, conquistas, conquistas === 1 ? 'conquista' : 'conquistas'],
-    [Gem, completos.length, completos.length === 1 ? 'jogo 100%' : 'jogos 100%']
-  ]
+function PerfilConectado({ conta, nome, jogos, colecao, aoAbrir, aoFalhar }: Props & { nome: string }) {
+  const [aba, setAba] = useState<(typeof ABAS)[number]['id']>('geral')
+  const [editando, setEditando] = useState(false)
+  const [fundo, setFundo] = useGuardado('perfil-fundo')
+  const jogados = maisJogados(jogos)
+  const capa = jogos.find((j) => j.id === fundo) ?? jogados[0]
+  const comum = { aoAbrir, aoFalhar }
 
   return (
     <>
       <header className="destaque perfil">
-        {favorito && <Arte key={favorito.id} jogo={favorito} />}
+        {capa && <Arte key={capa.id} jogo={capa} />}
         <Avatar conta={conta} />
         <div>
           <h1>{nome}</h1>
-          <p>Conta da Steam</p>
+          <Situacao jogos={jogos} />
+          <Lojas jogos={jogos} />
         </div>
-        <button type="button" className="secundario" onClick={() => void window.kymera.sair()}>
-          Sair
-        </button>
+        {jogados.length > 0 && (
+          <button type="button" className="secundario" onClick={() => setEditando(true)}>
+            <Pencil aria-hidden size={18} />
+            Editar perfil
+          </button>
+        )}
       </header>
-      <ul className="numeros">
-        {numeros.map(([Icone, valor, texto]) => (
-          <li key={texto}>
-            <Icone aria-hidden size={26} strokeWidth={1.75} />
-            <span>
-              <strong>{valor.toLocaleString('pt-BR')}</strong> {texto}
-            </span>
-          </li>
-        ))}
-      </ul>
+      <Numeros jogos={jogos} />
       {conta.jogosPrivados && (
         <p className="nota">
           A Steam não mostrou os jogos da sua conta. Na Steam, abra Editar perfil, Privacidade, e
           deixe “Detalhes dos jogos” como Público. Depois, use “Importar jogos” na biblioteca.
         </p>
       )}
-      <Fileira
-        titulo="Mais jogados"
-        jogos={jogados}
-        mais={{ nome: 'Ver todos', abrir: () => abrirBiblioteca('todos', 'tempo') }}
-        aoAbrir={aoAbrir}
-        aoFalhar={aoFalhar}
-      />
-      <Fileira
-        titulo="100% completos"
-        jogos={completos}
-        mais={{ nome: 'Ver completos', abrir: () => abrirBiblioteca('completos') }}
-        aoAbrir={aoAbrir}
-        aoFalhar={aoFalhar}
-      />
+      <nav className="abas" aria-label="Perfil">
+        {ABAS.map(({ id, nome }) => (
+          <button
+            key={id}
+            type="button"
+            aria-current={aba === id ? 'page' : undefined}
+            onClick={() => setAba(id)}
+          >
+            {nome}
+          </button>
+        ))}
+      </nav>
+      {aba === 'geral' && (
+        <div className="geral">
+          <Fileira
+            titulo="Mais jogados"
+            jogos={jogados}
+            colunas={3}
+            mais={{ nome: 'Ver todos', abrir: () => setAba('jogos') }}
+            {...comum}
+          />
+          <section className="fileira" aria-label="Vitrine de conquistas">
+            <header>
+              <h2>Vitrine de conquistas</h2>
+              {colecao.length > 0 && (
+                <button type="button" className="mais" onClick={() => setAba('conquistas')}>
+                  Ver todas
+                  <ArrowRight aria-hidden size={16} />
+                </button>
+              )}
+            </header>
+            {colecao.length > 0 ? (
+              <ListaVitrine conquistas={vitrine(colecao).slice(0, 3)} aoAbrir={aoAbrir} />
+            ) : (
+              <p className="nota">Suas conquistas mais raras aparecem aqui assim que a Steam responder.</p>
+            )}
+          </section>
+        </div>
+      )}
+      {aba === 'jogos' && (
+        <ul className="grade todos">
+          {jogados.map((jogo) => (
+            <CartaoJogo key={jogo.id} jogo={jogo} {...comum} />
+          ))}
+        </ul>
+      )}
+      {aba === 'conquistas' && <TodasAsConquistas conquistas={colecao} aoAbrir={aoAbrir} />}
+      {aba === 'atividade' && <ListaAtividade jogos={jogos} colecao={colecao} aoAbrir={aoAbrir} />}
+      {aba === 'amigos' && (
+        <Vazio
+          icone={Users}
+          titulo="Nenhum amigo ainda"
+          texto="Adicionar amigos chega na próxima etapa do Kymera."
+        />
+      )}
+      {editando && (
+        <EditarPerfil
+          jogos={jogados}
+          atual={fundo}
+          aoEscolher={setFundo}
+          aoFechar={() => setEditando(false)}
+        />
+      )}
     </>
+  )
+}
+
+/** Jogo aberto agora ou, sem um, o último. */
+function Situacao({ jogos }: { jogos: JogoNaTela[] }) {
+  const aberto = jogos.find((j) => j.rodando)
+  const [ultimo] = jogadosRecentemente(jogos)
+  const jogo = aberto ?? ultimo
+  if (!jogo) return null
+  return (
+    <p className={aberto ? 'situacao jogando' : 'situacao'}>
+      <Gamepad2 aria-hidden size={22} />
+      {aberto ? 'Jogando' : 'Jogou por último'} {jogo.nome}
+    </p>
+  )
+}
+
+function Lojas({ jogos }: { jogos: JogoNaTela[] }) {
+  const lojas = (['steam', 'epic', 'gog'] as const).filter((o) => jogos.some((j) => j.origem === o))
+  return (
+    <ul className="lojas">
+      {lojas.map((origem) => (
+        <li key={origem} title={NOMES_DAS_LOJAS[origem]}>
+          <IconeLoja origem={origem} size={24} />
+          <span className="so-leitor">{NOMES_DAS_LOJAS[origem]}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Numeros({ jogos }: { jogos: JogoNaTela[] }) {
+  const { numero, feito, meta } = calcularNivel(jogos)
+  const horas = Math.floor(jogos.reduce((soma, j) => soma + j.segundosJogados, 0) / 3600)
+  const conquistas = jogos.reduce((soma, j) => soma + (j.conquistas?.feitas ?? 0), 0)
+  const platinas = jogos.filter(estaCompleto).length
+  const numeros: [string, LucideIcon, number, string][] = [
+    ['horas', Clock, horas, horas === 1 ? 'Hora jogada' : 'Horas jogadas'],
+    ['jogos', Gamepad2, jogos.length, jogos.length === 1 ? 'Jogo' : 'Jogos'],
+    ['conquistas-ganhas', Trophy, conquistas, conquistas === 1 ? 'Conquista' : 'Conquistas'],
+    ['platinas', Gem, platinas, platinas === 1 ? 'Platina' : 'Platinas']
+  ]
+  return (
+    <ul className="numeros">
+      <li className="nivel" title={REGRA_DO_NIVEL}>
+        <span className="hexagono" aria-hidden>
+          <Hexagon strokeWidth={1.5} />
+          <b>{numero}</b>
+        </span>
+        <div>
+          <p>
+            <strong>Nível {numero}</strong>
+            <span>
+              {feito.toLocaleString('pt-BR')} / {meta.toLocaleString('pt-BR')} XP
+            </span>
+          </p>
+          <Progresso feitas={feito} total={meta} />
+        </div>
+      </li>
+      {numeros.map(([id, Icone, valor, texto]) => (
+        <li key={id} className={id} title={id === 'platinas' ? 'Jogos com todas as conquistas' : undefined}>
+          <Icone aria-hidden size={34} strokeWidth={1.75} />
+          <span>
+            <strong>{valor.toLocaleString('pt-BR')}</strong> {texto}
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }

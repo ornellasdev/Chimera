@@ -16,6 +16,7 @@ import {
 import {
   CANAIS,
   PROTOCOLO_CAPA,
+  type ConquistaFeita,
   type ContaNaTela,
   type ExecutavelEscolhido,
   type JogoNaTela,
@@ -24,6 +25,7 @@ import {
   type SobreOJogo
 } from '../compartilhado/api'
 import { Biblioteca } from './biblioteca'
+import { Colecao } from './colecao'
 import { limparAmbiente, montarComando, sugerirNome, type Comando } from './comando'
 import { Conta, type Cofre } from './conta'
 import { ehDeWindows, montarComandoLinux, procurarFerramentas } from './linux'
@@ -112,6 +114,32 @@ export function registrarJogos(): () => boolean {
       avisar()
     }
   })
+
+  const colecao = new Colecao({
+    arquivo: join(app.getPath('userData'), 'conquistas.json'),
+    listar: (appId) => conta.listarConquistas(appId),
+    raridades: (appId) => lojaSteam.raridades(appId),
+    aoMudar: () => enviar(CANAIS.colecaoMudou, verColecao())
+  })
+
+  const verColecao = (): ConquistaFeita[] =>
+    (conta.conectada ? jogosSteam() : []).flatMap(({ appId }) =>
+      colecao.doJogo(appId).map((c) => ({
+        ...c,
+        jogo: PREFIXO_STEAM + appId,
+        // O nome do arquivo identifica o ícone sem mostrar o endereço à interface.
+        icone: c.icone && `${PROTOCOLO_CAPA}://feita/${appId}/${c.icone.split('/').pop()}`
+      }))
+    )
+
+  /** As contagens primeiro, porque são elas que dizem quais jogos têm conquistas novas. */
+  const atualizarConquistas = async () => {
+    await conta.atualizarConquistas()
+    const jogos = [...conta.jogos].sort((a, b) => b.minutosJogados - a.minutosJogados)
+    await colecao.sincronizar(
+      jogos.map(({ appId }) => ({ appId, feitas: conta.conquistas(appId)?.feitas ?? 0 }))
+    )
+  }
 
   const jogosSteam = (): JogoSteamNaLista[] =>
     biblioteca.steam.ativa ? juntarJogosSteam(instalados, conta.jogos) : []
@@ -297,7 +325,7 @@ export function registrarJogos(): () => boolean {
     }
     const encontrada = atualizarSteam()
     const atualizada = await conta.atualizar()
-    void conta.atualizarConquistas()
+    void atualizarConquistas()
     if (!atualizada.ok) return atualizada
     if (instalados.length > 0 || conta.jogos.length > 0) return eAvisar(biblioteca.ativarSteam())
     if (jogosDasLojas.length > 0) return { ok: true }
@@ -326,13 +354,17 @@ export function registrarJogos(): () => boolean {
   ipcMain.handle(CANAIS.verConquistas, async (_, id: unknown): Promise<ResultadoConquistas> => {
     const jogo = buscarSteam(String(id))
     if (!jogo) return { ok: false, erro: 'Esse jogo não está mais na biblioteca.' }
-    const resultado = await conta.listarConquistas(jogo.appId)
+    const [resultado, raridades] = await Promise.all([
+      conta.listarConquistas(jogo.appId),
+      lojaSteam.raridades(jogo.appId).catch(() => null)
+    ])
     if (!resultado.ok) return resultado
     icones = { appId: jogo.appId, enderecos: resultado.conquistas.map((c) => c.icone) }
     return {
       ok: true,
       conquistas: resultado.conquistas.map((c, i) => ({
         ...c,
+        raridade: (c.nome !== null && raridades?.get(c.nome)) || null,
         icone: c.icone?.startsWith('https://') ? `${PROTOCOLO_CAPA}://conquista/${jogo.appId}/${i}` : null
       }))
     }
@@ -351,7 +383,9 @@ export function registrarJogos(): () => boolean {
   ipcMain.handle(CANAIS.verConta, (): ContaNaTela => conta.naTela())
   ipcMain.handle(CANAIS.entrar, async (): Promise<Resultado> => {
     const resultado = await conta.entrar()
-    void conta.atualizarConquistas()
+    // A coleção pode ser de outra conta, se a sessão anterior venceu.
+    if (resultado.ok && conta.conectada) colecao.apagar()
+    void atualizarConquistas()
     if (conta.conectada && !biblioteca.steam.ativa) {
       atualizarSteam()
       return eAvisar(biblioteca.ativarSteam())
@@ -359,11 +393,15 @@ export function registrarJogos(): () => boolean {
     return resultado
   })
   ipcMain.handle(CANAIS.cancelarEntrada, () => conta.cancelar())
-  ipcMain.handle(CANAIS.sair, () => conta.sair())
+  ipcMain.handle(CANAIS.sair, () => {
+    conta.sair()
+    colecao.apagar()
+  })
+  ipcMain.handle(CANAIS.verColecao, verColecao)
   void conta
     .carregar()
     .then(() => conta.atualizar())
-    .then(() => conta.atualizarConquistas())
+    .then(atualizarConquistas)
 
   protocol.handle(PROTOCOLO_CAPA, async (pedido) => {
     const { hostname, pathname } = new URL(pedido.url)
@@ -374,6 +412,11 @@ export function registrarJogos(): () => boolean {
     if (hostname === 'conquista') {
       const [appId, posicao] = pathname.slice(1).split('/')
       const icone = appId === icones.appId ? icones.enderecos[Number(posicao)] : null
+      return icone?.startsWith('https://') ? net.fetch(icone).catch(() => ausente) : ausente
+    }
+    if (hostname === 'feita') {
+      const [appId = '', arquivo = ''] = pathname.slice(1).split('/')
+      const icone = colecao.doJogo(appId).find((c) => c.icone?.endsWith(`/${arquivo}`))?.icone
       return icone?.startsWith('https://') ? net.fetch(icone).catch(() => ausente) : ausente
     }
     const jogo = jogosSteam().find((j) => j.appId === pathname.slice(1))

@@ -3,6 +3,7 @@ import type { JogoNaTela } from '../../../compartilhado/api'
 import { BotaoJogar } from '../componentes/BotaoJogar'
 import { Fileira } from '../componentes/Fileira'
 import { Arte } from '../componentes/Imagens'
+import { IconeLoja } from '../componentes/Loja'
 import { NOMES_DAS_LOJAS, formatarUso } from '../formato'
 import { jogadosRecentemente, pertoDeCompletar, type Filtro } from '../jogos'
 
@@ -56,7 +57,12 @@ export function Inicio({ jogos, abrirBiblioteca, aoAbrir, aoFalhar }: Props) {
         mais={{ nome: 'Ver favoritos', abrir: () => abrirBiblioteca('favoritos') }}
         {...comum}
       />
-      <Fileira titulo="Perto dos 100%" jogos={pertoDeCompletar(jogos)} {...comum} />
+      <Fileira
+        titulo="Perto dos 100%"
+        jogos={pertoDeCompletar(jogos)}
+        legenda="conquistas"
+        {...comum}
+      />
     </>
   )
 }
@@ -65,7 +71,12 @@ export function DadosDoJogo({ jogo }: { jogo: JogoNaTela }) {
   const loja = NOMES_DAS_LOJAS[jogo.origem]
   return (
     <ul className="dados">
-      {loja && <li>{loja}</li>}
+      {loja && (
+        <li>
+          <IconeLoja origem={jogo.origem} />
+          {loja}
+        </li>
+      )}
       <li>
         <Clock aria-hidden size={16} />
         {formatarUso(jogo)}

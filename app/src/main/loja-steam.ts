@@ -1,6 +1,7 @@
 import type { SobreOJogo } from '../compartilhado/api'
 
 const API = 'https://api.steampowered.com/IStoreBrowseService/GetItems/v1/'
+const CONQUISTAS = 'https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/'
 const IMAGENS = 'https://shared.akamai.steamstatic.com/store_item_assets/'
 const ESPERA_MS = 15_000
 const ESPERA_DA_FILA_MS = 20
@@ -71,6 +72,28 @@ export class LojaSteam {
     return item
   }
 
+  /**
+   * Porcentagem de jogadores que têm cada conquista, pelo nome em português. Nomes repetidos no mesmo
+   * jogo ficam de fora, porque não dá para saber de qual conquista se trata.
+   */
+  async raridades(appId: string): Promise<Map<string, number>> {
+    const dados = await this.pedir(CONQUISTAS, { appid: appId, language: 'brazilian' })
+    const lista: any[] = dados?.response?.achievements ?? []
+    const nomes = lista.map((c) => c.localized_name)
+    return new Map(
+      lista
+        .map((c): [string, number] => [c.localized_name, Number.parseFloat(c.player_percent_unlocked)])
+        .filter(([nome, p]) => Number.isFinite(p) && nomes.indexOf(nome) === nomes.lastIndexOf(nome))
+    )
+  }
+
+  private async pedir(endereco: string, parametros: Record<string, string>): Promise<any> {
+    const url = `${endereco}?${new URLSearchParams(parametros)}`
+    const resposta = await this.buscar(url, { signal: AbortSignal.timeout(ESPERA_MS) })
+    if (!resposta.ok) throw new Error(`Loja da Steam: resposta ${resposta.status}`)
+    return resposta.json()
+  }
+
   private consultarFila(): void {
     const fila = this.fila
     this.fila = []
@@ -84,18 +107,13 @@ export class LojaSteam {
   }
 
   private async consultar(appIds: string[]): Promise<Map<string, ItemDaLoja>> {
-    const url = new URL(API)
-    url.searchParams.set(
-      'input_json',
-      JSON.stringify({
+    const dados = await this.pedir(API, {
+      input_json: JSON.stringify({
         ids: appIds.map((id) => ({ appid: Number(id) })),
         context: { language: 'brazilian', country_code: 'BR' },
         data_request: { include_assets: true, include_basic_info: true, include_release: true }
       })
-    )
-    const resposta = await this.buscar(url.href, { signal: AbortSignal.timeout(ESPERA_MS) })
-    if (!resposta.ok) throw new Error(`Loja da Steam: resposta ${resposta.status}`)
-    const dados: any = await resposta.json()
+    })
     const itens: any[] = dados?.response?.store_items ?? []
     return new Map(itens.map((item) => [String(item.appid), lerItem(item)]))
   }

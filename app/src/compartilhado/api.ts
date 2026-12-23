@@ -33,6 +33,19 @@ export interface ConquistaNaTela {
   icone: string | null
   feita: boolean
   feitaEm: string | null
+  /** Porcentagem de jogadores que têm a conquista, ou `null` se a Steam não disser. */
+  raridade: number | null
+}
+
+/** Conquista que a pessoa já fez, de qualquer jogo. */
+export interface ConquistaFeita {
+  /** Id do jogo na biblioteca. */
+  jogo: string
+  nome: string
+  descricao: string | null
+  icone: string | null
+  feitaEm: string | null
+  raridade: number | null
 }
 
 /** O que a loja da Steam conta sobre um jogo. */
@@ -114,6 +127,7 @@ export type ResultadoConquistas =
 /** Tudo o que a interface pode pedir ao processo principal. */
 export interface ApiKymera {
   infoApp(): Promise<InfoApp>
+  alternarTelaCheia(): Promise<void>
   listarJogos(): Promise<JogoNaTela[]>
   escolherExecutavel(): Promise<ExecutavelEscolhido | null>
   adicionarJogo(nome: string, executavel: string): Promise<Resultado>
@@ -128,6 +142,9 @@ export interface ApiKymera {
   aoMudarJogos(avisar: (jogos: JogoNaTela[]) => void): () => void
   /** Cada conquista de um jogo da conta da Steam. */
   verConquistas(id: string): Promise<ResultadoConquistas>
+  /** Todas as conquistas feitas. Elas chegam aos poucos depois do login. */
+  verColecao(): Promise<ConquistaFeita[]>
+  aoMudarColecao(avisar: (colecao: ConquistaFeita[]) => void): () => void
   /** `null` se a loja não tiver o jogo ou não responder, e para quem não entrou com a Steam. */
   verSobre(id: string): Promise<SobreOJogo | null>
   verConta(): Promise<ContaNaTela>
@@ -149,6 +166,7 @@ export interface ApiKymera {
 
 export const CANAIS = {
   infoApp: 'app:info',
+  telaCheia: 'app:tela-cheia',
   listarJogos: 'jogos:listar',
   escolherExecutavel: 'jogos:escolher-executavel',
   adicionarJogo: 'jogos:adicionar',
@@ -160,6 +178,8 @@ export const CANAIS = {
   jogosMudaram: 'jogos:mudaram',
   verConquistas: 'conta:conquistas',
   verSobre: 'jogos:sobre',
+  verColecao: 'colecao:ver',
+  colecaoMudou: 'colecao:mudou',
   verConta: 'conta:ver',
   entrar: 'conta:entrar',
   cancelarEntrada: 'conta:cancelar',

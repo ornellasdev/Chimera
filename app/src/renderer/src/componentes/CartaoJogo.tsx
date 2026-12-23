@@ -18,18 +18,7 @@ export function CartaoJogo({ jogo, aoAbrir, aoFalhar }: Props) {
   const { conquistas } = jogo
   return (
     <li className="cartao">
-      <div className="moldura">
-        <button
-          type="button"
-          className="abrir"
-          aria-label={`Ver ${jogo.nome}`}
-          onClick={() => aoAbrir(jogo.id)}
-        >
-          <Capa jogo={jogo} />
-        </button>
-        <BotaoFavorito jogo={jogo} aoFalhar={aoFalhar} />
-        <BotaoJogar jogo={jogo} aoFalhar={aoFalhar} />
-      </div>
+      <Moldura jogo={jogo} aoAbrir={aoAbrir} aoFalhar={aoFalhar} />
       <h3 title={jogo.nome}>{jogo.nome}</h3>
       <p>
         <span>
@@ -46,5 +35,24 @@ export function CartaoJogo({ jogo, aoAbrir, aoFalhar }: Props) {
       </p>
       {conquistas && <Progresso {...conquistas} />}
     </li>
+  )
+}
+
+/** Capa que abre a página do jogo, com os botões que aparecem ao passar o mouse. */
+export function Moldura({ jogo, aoAbrir, aoFalhar }: Props) {
+  return (
+    <div className="moldura">
+      <button
+        type="button"
+        className="abrir"
+        aria-label={`Ver ${jogo.nome}`}
+        title={jogo.nome}
+        onClick={() => aoAbrir(jogo.id)}
+      >
+        <Capa jogo={jogo} />
+      </button>
+      <BotaoFavorito jogo={jogo} aoFalhar={aoFalhar} />
+      <BotaoJogar jogo={jogo} aoFalhar={aoFalhar} />
+    </div>
   )
 }

@@ -53,16 +53,292 @@ h2 {
 
 .app {
   display: grid;
-  grid-template: 64px minmax(0, 1fr) / minmax(0, 1fr);
+  grid-template: 70px minmax(0, 1fr) / 80px minmax(0, 1fr) 330px;
   height: 100vh;
 }
 
+.app.sem-amigos {
+  grid-template-columns: 80px minmax(0, 1fr) 56px;
+}
+
 .barra {
+  z-index: 2;
   display: flex;
+  grid-column: 1 / -1;
   align-items: center;
-  gap: 32px;
+  gap: 14px;
   padding: 0 20px;
   border-bottom: 1px solid var(--linha);
+}
+
+.barra .icone {
+  flex: none;
+  color: var(--texto);
+}
+
+.barra nav {
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  gap: 6px;
+  margin-left: 6px;
+  padding-left: 10px;
+}
+
+nav button {
+  position: relative;
+  padding: 0 14px;
+  color: #d5d9e0;
+  font-size: 1.0625rem;
+  font-weight: 500;
+}
+
+nav button:hover,
+nav button[aria-current],
+.icone:hover {
+  color: var(--texto);
+}
+
+nav button[aria-current] {
+  font-weight: 650;
+}
+
+nav button[aria-current]::after,
+.conta > [aria-current]::after {
+  content: '';
+  position: absolute;
+  inset: auto 12px 0;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--destaque);
+}
+
+main {
+  display: flex;
+  grid-row: 2;
+  grid-column: 2;
+  flex-direction: column;
+  padding: 18px 18px 40px;
+  overflow-y: auto;
+  container-type: inline-size;
+}
+
+.aviso {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 440px;
+  padding: 10px 10px 10px 18px;
+  border: 1px solid #7a3b3f;
+  border-radius: 10px;
+  background: #2a171a;
+}
+
+/* Barra lateral */
+
+.lateral {
+  display: flex;
+  grid-row: 2;
+  grid-column: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 0;
+  border-right: 1px solid var(--linha);
+}
+
+.lateral .icone {
+  color: var(--texto);
+}
+
+.lateral .icone[aria-current] {
+  color: var(--destaque);
+}
+
+.lateral .icone:last-child {
+  margin-top: auto;
+}
+
+.lateral hr {
+  width: 48px;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--linha);
+}
+
+.redondo {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 1px solid var(--linha);
+  border-radius: 50%;
+  background: var(--superficie);
+}
+
+.redondo:hover {
+  border-color: var(--destaque);
+  color: var(--destaque);
+}
+
+/* Coluna de amigos */
+
+.amigos {
+  display: flex;
+  grid-row: 2;
+  grid-column: 3;
+  flex-direction: column;
+  padding: 18px 20px;
+  overflow-y: auto;
+  border-left: 1px solid var(--linha);
+}
+
+.amigos.fechado {
+  align-items: center;
+  padding: 14px 0;
+}
+
+.amigos header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.amigos h2 {
+  font-size: 1.3125rem;
+  font-weight: 650;
+}
+
+.amigos .vazio h2 {
+  font-size: 1rem;
+}
+
+.amigos > section {
+  padding: 18px 0;
+  border-top: 1px solid var(--linha);
+  color: var(--texto-suave);
+}
+
+.amigos > section h2 {
+  margin-bottom: 4px;
+  color: var(--texto);
+}
+
+.amigos footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  background: var(--superficie);
+  color: var(--texto-suave);
+}
+
+.amigos footer p {
+  flex: 1;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+}
+
+.amigos footer strong {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* Conta e quadros do topo */
+
+.conta {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  padding-left: 12px;
+}
+
+.conta > button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  gap: 12px;
+  max-width: 190px;
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.conta > button > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conta > button .avatar {
+  width: 44px;
+  height: 44px;
+}
+
+.conta .icone {
+  width: 30px;
+}
+
+.menu {
+  position: relative;
+}
+
+.menu .icone {
+  position: relative;
+}
+
+.ponto {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--destaque);
+}
+
+.quadro {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 3;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  min-width: 180px;
+  max-width: 300px;
+  padding: 8px;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  background: var(--elevada);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 0.5);
+}
+
+.quadro > * {
+  padding: 9px 12px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.quadro > p {
+  color: var(--texto-suave);
+}
+
+.quadro > button:hover {
+  background: #2a303b;
+}
+
+.quadro strong {
+  display: block;
+  color: var(--destaque);
 }
 
 .marca {
@@ -86,35 +362,6 @@ h2 {
   height: 36px;
 }
 
-nav {
-  display: flex;
-  align-self: stretch;
-  gap: 8px;
-  flex: 1;
-}
-
-nav button {
-  position: relative;
-  padding: 0 14px;
-  color: var(--texto-suave);
-  font-weight: 500;
-}
-
-nav button:hover,
-nav button[aria-current],
-.icone:hover {
-  color: var(--texto);
-}
-
-nav button[aria-current]::after {
-  content: '';
-  position: absolute;
-  inset: auto 14px 0;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
-  background: var(--destaque);
-}
-
 .icone {
   display: grid;
   place-items: center;
@@ -126,13 +373,6 @@ nav button[aria-current]::after {
 
 .icone[aria-current] {
   color: var(--destaque);
-}
-
-main {
-  display: flex;
-  flex-direction: column;
-  padding: 24px 28px 40px;
-  overflow-y: auto;
 }
 
 /* A tela de baixo continua montada para guardar a rolagem. */
@@ -317,20 +557,6 @@ dialog .acoes {
   color: #ff9d9d;
 }
 
-.aviso {
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: 440px;
-  padding: 10px 10px 10px 18px;
-  border: 1px solid #7a3b3f;
-  border-radius: 10px;
-  background: #2a171a;
-}
-
 .voltar {
   display: inline-flex;
   align-items: center;
@@ -444,32 +670,6 @@ dialog .acoes {
   color: var(--texto);
 }
 
-.barra .busca {
-  margin-right: -12px;
-}
-
-.barra > .icone {
-  margin-left: -24px;
-}
-
-.conta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  max-width: 200px;
-  padding: 5px 12px 5px 5px;
-  overflow: hidden;
-  border-radius: 999px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.conta:hover,
-.conta[aria-current] {
-  background: var(--elevada);
-}
-
 .avatar {
   display: grid;
   flex: none;
@@ -488,10 +688,6 @@ dialog .acoes {
   height: 100%;
 }
 
-.conta[aria-current] .avatar {
-  outline: 2px solid var(--destaque);
-}
-
 /* Imagens dos jogos */
 
 .capa {
@@ -502,8 +698,16 @@ dialog .acoes {
   border-radius: 10px;
   background: linear-gradient(160deg, hsl(var(--matiz) 38% 34%), hsl(var(--matiz) 42% 13%));
   color: hsl(var(--matiz) 60% 86%);
-  font-size: 2.75rem;
-  font-weight: 700;
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.capa span {
+  max-width: 100%;
+  padding: 12px;
+  overflow-wrap: anywhere;
 }
 
 .capa img {
@@ -635,6 +839,10 @@ dialog .acoes {
   margin-top: 32px;
 }
 
+.cabecalho + .fileira {
+  margin-top: 0;
+}
+
 .fileira header {
   display: flex;
   align-items: baseline;
@@ -675,7 +883,8 @@ dialog .acoes {
 }
 
 /* Com centenas de jogos, só desenha os cartões perto da tela. */
-.estante .cartao {
+.estante .cartao,
+.todos .cartao {
   content-visibility: auto;
   contain-intrinsic-size: auto 158px auto 300px;
 }
@@ -877,35 +1086,69 @@ dialog .acoes {
 
 .perfil {
   flex-direction: row;
-  align-items: flex-end;
+  align-items: center;
   justify-content: flex-start;
-  gap: 24px;
-  min-height: 250px;
+  gap: 26px;
+  min-height: 272px;
+  padding: 24px 40px;
   border-radius: 14px 14px 0 0;
 }
 
-.perfil .avatar {
-  width: 116px;
-  height: 116px;
-  outline: 3px solid var(--destaque);
-  outline-offset: 3px;
-  font-size: 2.25rem;
+.perfil > div:not(.arte) {
+  min-width: 0;
 }
 
-.perfil p {
-  margin-top: 4px;
-  color: #d5d9e0;
+/* A arte pode ser clara atrás do nome. */
+.perfil h1,
+.situacao {
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.7);
+}
+
+.perfil h1 {
+  font-size: 2.75rem;
+}
+
+.perfil .avatar {
+  width: 164px;
+  height: 164px;
+  border: 5px solid var(--destaque);
+  box-shadow: 0 0 22px rgb(123 243 187 / 0.35);
+  font-size: 3rem;
 }
 
 .perfil .secundario {
-  margin-left: auto;
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  border-color: var(--texto);
+}
+
+.situacao {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  font-size: 1.125rem;
+}
+
+.situacao.jogando {
+  color: var(--destaque);
+}
+
+.lojas {
+  display: flex;
+  gap: 18px;
+  margin-top: 14px;
+  padding: 0;
+  list-style: none;
 }
 
 .numeros {
-  display: grid;
+  display: flex;
   flex: none;
-  grid-template-columns: repeat(4, 1fr);
-  padding: 20px 12px;
+  flex-wrap: wrap;
+  gap: 16px 0;
+  padding: 18px 0;
   border: 1px solid var(--linha);
   border-top: 0;
   border-radius: 0 0 14px 14px;
@@ -915,29 +1158,349 @@ dialog .acoes {
 
 .numeros li {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
-  gap: 16px;
-  padding: 0 24px;
+  gap: 14px;
+  padding: 0 20px;
 }
 
 .numeros li + li {
   border-left: 1px solid var(--linha);
 }
 
-.numeros svg {
-  flex: none;
-  color: var(--destaque);
-}
-
-.numeros span {
+.numeros li > span:not(.hexagono) {
   color: var(--texto-suave);
+  white-space: nowrap;
 }
 
-.numeros strong {
+.numeros li > span > strong {
   display: block;
   color: var(--texto);
   font-size: 1.5rem;
-  line-height: 1.2;
+  line-height: 1.15;
+}
+
+.numeros .conquistas-ganhas svg {
+  color: #f2c94c;
+}
+
+.numeros .platinas svg {
+  color: #7fd6f7;
+}
+
+.numeros .nivel {
+  flex: 3 1 270px;
+  padding-left: 28px;
+}
+
+.nivel > div {
+  flex: 1;
+}
+
+.nivel p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.nivel p strong {
+  color: var(--texto);
+  font-size: 1.375rem;
+}
+
+.nivel .progresso {
+  height: 10px;
+  margin-top: 4px;
+}
+
+.hexagono {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  font-size: 1.375rem;
+}
+
+.hexagono svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--destaque);
+}
+
+@container (max-width: 1000px) {
+  .numeros li {
+    gap: 10px;
+    padding: 0 12px;
+  }
+
+  .numeros li > svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .numeros li > span > strong {
+    font-size: 1.25rem;
+  }
+
+  .numeros li > span:not(.hexagono) {
+    font-size: 0.875rem;
+  }
+
+  .numeros .nivel {
+    flex-basis: 210px;
+    padding-left: 16px;
+  }
+
+  .hexagono {
+    width: 48px;
+    height: 48px;
+    font-size: 1.125rem;
+  }
+
+  .nivel p strong {
+    font-size: 1.125rem;
+  }
+}
+
+.abas {
+  display: flex;
+  flex: none;
+  gap: 14px;
+  height: 54px;
+  margin-top: 8px;
+  border-bottom: 1px solid var(--linha);
+}
+
+/* Mais jogados e vitrine, lado a lado quando há espaço. */
+.geral {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+  gap: 0 40px;
+}
+
+.geral .fileira {
+  margin-top: 22px;
+}
+
+.geral .fileira + .fileira {
+  position: relative;
+}
+
+.geral .fileira + .fileira::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 -20px;
+  border-left: 1px solid var(--linha);
+}
+
+.grade.todos {
+  flex: none;
+  margin-top: 24px;
+}
+
+/* Conquistas feitas */
+
+.vitrine,
+.atividade {
+  padding: 0;
+  list-style: none;
+}
+
+.vitrine li {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--linha);
+}
+
+.vitrine li:first-child {
+  padding-top: 0;
+}
+
+.vitrine li > :is(img, .sem-icone) {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border: 1px solid #596070;
+  border-radius: 10px;
+}
+
+.geral .vitrine li > :is(img, .sem-icone) {
+  width: 84px;
+  height: 84px;
+}
+
+.geral .vitrine li:last-child {
+  border: 0;
+}
+
+.vitrine li > button,
+.atividade li > button {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+}
+
+:is(.vitrine, .atividade) button :is(strong, span) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:is(.vitrine, .atividade) button strong {
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+
+:is(.vitrine, .atividade) button span {
+  color: var(--texto-suave);
+}
+
+:is(.vitrine, .atividade) button:hover strong {
+  color: var(--destaque);
+}
+
+.raridade {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--destaque);
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.conquistas .raridade {
+  min-width: 80px;
+  font-size: 0.9375rem;
+}
+
+.sem-icone {
+  display: grid;
+  place-items: center;
+  background: var(--superficie);
+  color: var(--texto-suave);
+}
+
+.secao.larga {
+  flex: none;
+  max-width: none;
+}
+
+.secao.larga > header {
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.atividade li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--linha);
+}
+
+.atividade .capa {
+  flex: none;
+  width: 44px;
+  margin-right: 8px;
+  border-radius: 6px;
+  font-size: 0;
+}
+
+.icone-conquista > * {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+}
+
+.atividade time {
+  min-width: 96px;
+  color: var(--texto-suave);
+  text-align: right;
+}
+
+/* Cartão das fileiras: capa e uma informação. */
+.cartao.simples p {
+  align-items: center;
+  justify-content: flex-start;
+  font-size: 0.9375rem;
+}
+
+.escolha {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 10px;
+  max-height: 320px;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.escolha button {
+  padding: 0;
+  border-radius: 10px;
+}
+
+.escolha button[aria-pressed='true'] {
+  outline: 3px solid var(--destaque);
+}
+
+.escolha .capa {
+  font-size: 0.75rem;
+}
+
+@media (max-width: 1400px) {
+  .app {
+    grid-template-columns: 80px minmax(0, 1fr) 280px;
+  }
+
+  .marca small,
+  .amigos footer svg:first-child {
+    display: none;
+  }
+}
+
+/* Sem espaço para tudo, a coluna de amigos sai primeiro e o texto da marca depois. */
+@media (max-width: 1180px) {
+  .app,
+  .app.sem-amigos {
+    grid-template-columns: 72px minmax(0, 1fr);
+  }
+
+  .amigos {
+    display: none;
+  }
+
+  .barra .busca {
+    flex: 1 1 140px;
+    width: auto;
+    min-width: 120px;
+  }
+
+  .barra nav {
+    flex: none;
+    gap: 0;
+  }
+
+  .barra nav button {
+    padding: 0 10px;
+  }
+
+  .marca span {
+    display: none;
+  }
 }
 
 /* Página do jogo */

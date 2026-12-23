@@ -9,6 +9,7 @@ function ouvir<T>(canal: string, avisar: (dados: T) => void): () => void {
 
 const api: ApiKymera = {
   infoApp: () => ipcRenderer.invoke(CANAIS.infoApp),
+  alternarTelaCheia: () => ipcRenderer.invoke(CANAIS.telaCheia),
   listarJogos: () => ipcRenderer.invoke(CANAIS.listarJogos),
   escolherExecutavel: () => ipcRenderer.invoke(CANAIS.escolherExecutavel),
   adicionarJogo: (nome, executavel) => ipcRenderer.invoke(CANAIS.adicionarJogo, nome, executavel),
@@ -19,6 +20,8 @@ const api: ApiKymera = {
   importarJogos: () => ipcRenderer.invoke(CANAIS.importarJogos),
   aoMudarJogos: (avisar) => ouvir(CANAIS.jogosMudaram, avisar),
   verConquistas: (id) => ipcRenderer.invoke(CANAIS.verConquistas, id),
+  verColecao: () => ipcRenderer.invoke(CANAIS.verColecao),
+  aoMudarColecao: (avisar) => ouvir(CANAIS.colecaoMudou, avisar),
   verSobre: (id) => ipcRenderer.invoke(CANAIS.verSobre, id),
   verConta: () => ipcRenderer.invoke(CANAIS.verConta),
   entrar: () => ipcRenderer.invoke(CANAIS.entrar),

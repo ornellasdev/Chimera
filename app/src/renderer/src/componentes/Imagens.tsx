@@ -1,10 +1,10 @@
 import { useState, type CSSProperties } from 'react'
 import type { JogoNaTela } from '../../../compartilhado/api'
-import { iniciais, matiz } from '../formato'
+import { matiz } from '../formato'
 
 const cor = (jogo: JogoNaTela) => ({ '--matiz': matiz(jogo.id) }) as CSSProperties
 
-/** Capa em pé. Sem uma imagem, mostra as iniciais do jogo. */
+/** Capa em pé. Sem uma imagem, mostra o nome do jogo. */
 export function Capa({ jogo }: { jogo: JogoNaTela }) {
   const [falhou, setFalhou] = useState(false)
   return (
@@ -12,7 +12,7 @@ export function Capa({ jogo }: { jogo: JogoNaTela }) {
       {jogo.capa && !falhou ? (
         <img src={jogo.capa} alt="" loading="lazy" onError={() => setFalhou(true)} />
       ) : (
-        iniciais(jogo.nome)
+        <span>{jogo.nome}</span>
       )}
     </span>
   )

@@ -42,3 +42,14 @@ it('aceita jogos fora da loja e tenta de novo depois de uma falha', async () => 
   await expect(loja.item('100')).rejects.toThrow('500')
   expect(await loja.item('100')).toEqual({ capa: null, arte: null, sobre: null })
 })
+
+it('lê a raridade das conquistas, menos a das que têm o mesmo nome', async () => {
+  const conquista = (localized_name: string, player_percent_unlocked: string) => ({
+    localized_name,
+    player_percent_unlocked
+  })
+  const achievements = [conquista('Luz', '8.2'), conquista('Mar', '1'), conquista('Mar', '2')]
+  const loja = new LojaSteam(async () => Response.json({ response: { achievements } }))
+  expect(await loja.raridades('100')).toEqual(new Map([['Luz', 8.2]]))
+  expect(await new LojaSteam(async () => Response.json({ response: {} })).raridades('1')).toEqual(new Map())
+})

@@ -26,6 +26,8 @@ Na primeira abertura, a biblioteca salva pelo aplicativo quando ele se chamava K
 
 Clicar na capa abre a página do jogo, onde ficam renomear, remover e ocultar. Os favoritos valem para jogos de qualquer origem e ficam no mesmo arquivo.
 
+O nível do perfil é calculado no aplicativo: 100 XP por conquista e 50 por hora jogada. A platina dá um bônus de 100 XP por conquista do jogo: com 32 conquistas, são 3.200. O nível 1 pede 100 XP, o 2 pede 200 e assim por diante (`src/renderer/src/nivel.ts`).
+
 ## Atualizações
 
 O Kymera procura uma versão nova 5 segundos depois de abrir e a cada 6 horas, na página de [versões do GitHub](https://github.com/ornellasdev/KymeraLauncher/releases). Ele mostra as novidades, baixa quando a pessoa aceita e confere o arquivo antes de instalar:
@@ -79,6 +81,6 @@ Sem login, as horas são da última conta que entrou na Steam neste computador. 
 
 ### Login
 
-"Entrar com a Steam", no perfil, acrescenta os jogos da conta que não estão instalados. Ele passa pelo [servidor do Kymera](../servidor/README.md), que fica em `SERVIDOR`, em `src/main/jogos-ipc.ts`. A variável `KYMERA_SERVIDOR` troca o endereço ou, vazia, esconde o login. A sessão fica em `conta.json`, cifrada com o cofre de senhas do sistema; se o sistema não tiver um, só as permissões do arquivo a protegem. O perfil mostra as conquistas da Steam dos jogos com horas. Elas chegam aos poucos, 20 jogos por pedido, e só são consultadas de novo quando o jogo ganha horas. A página de um jogo busca cada conquista dele, com nome, ícone e data. Com a conta ligada, o aplicativo também baixa da Steam o avatar, as capas e artes que faltam e, da loja, a descrição dos jogos.
+"Entrar com a Steam", no perfil, acrescenta os jogos da conta que não estão instalados. Ele passa pelo [servidor do Kymera](../servidor/README.md), que fica em `SERVIDOR`, em `src/main/jogos-ipc.ts`. A variável `KYMERA_SERVIDOR` troca o endereço ou, vazia, esconde o login. A sessão fica em `conta.json`, cifrada com o cofre de senhas do sistema; se o sistema não tiver um, só as permissões do arquivo a protegem. O perfil mostra as conquistas da Steam dos jogos com horas. Elas chegam aos poucos, 20 jogos por pedido, e só são consultadas de novo quando o jogo ganha horas. A página de um jogo busca cada conquista dele, com nome, ícone e data. As conquistas feitas ficam em `conquistas.json`, com a raridade que a Steam publica, e são apagadas ao sair da conta. Com a conta ligada, o aplicativo também baixa da Steam o avatar, as capas e artes que faltam e, da loja, a descrição dos jogos.
 
 Se os detalhes de jogos da conta forem privados na Steam, só os jogos instalados aparecem.

@@ -1,22 +1,32 @@
-import { Search, Settings, X } from 'lucide-react'
+import { Bell, ChevronDown, Monitor, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { NovidadesNaTela } from '../../compartilhado/api'
+import { useColecao } from './colecao'
 import { Avatar } from './componentes/Avatar'
+import { BarraLateral } from './componentes/BarraLateral'
 import { DialogoAtualizacao, DialogoNovidades } from './componentes/DialogosVersao'
+import { Menu } from './componentes/Menu'
+import { PainelAmigos } from './componentes/PainelAmigos'
 import type { Filtro, Ordem } from './jogos'
 import logo from './logo-pequena.svg'
 import { Biblioteca, type Vista } from './telas/Biblioteca'
 import { Configuracoes } from './telas/Configuracoes'
+import { Conquistas } from './telas/Conquistas'
+import { EmBreve } from './telas/EmBreve'
 import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
 import { Perfil } from './telas/Perfil'
 import { useAtualizacao } from './useAtualizacao'
 import { useConta } from './useConta'
+import { useGuardado } from './useGuardado'
 import { useJogos } from './useJogos'
 
 const ABAS = [
   { id: 'inicio', nome: 'Início' },
-  { id: 'biblioteca', nome: 'Biblioteca' }
+  { id: 'biblioteca', nome: 'Biblioteca' },
+  { id: 'social', nome: 'Social' },
+  { id: 'conquistas', nome: 'Conquistas' },
+  { id: 'saves', nome: 'Saves' }
 ] as const
 
 type Tela = (typeof ABAS)[number]['id'] | 'perfil' | 'configuracoes'
@@ -31,6 +41,8 @@ export function App() {
   const origem = useRef<HTMLElement | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const jogos = useJogos()
+  const colecao = useColecao(jogos)
+  const [amigosFechados, setAmigosFechados] = useGuardado('amigos-fechados')
   const conta = useConta()
   const atualizacao = useAtualizacao()
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
@@ -48,6 +60,8 @@ export function App() {
         ? 'instalar'
         : null
   const aviso = etapa && `${etapa} ${atualizacao?.versao}`
+
+  const abrirNovidades = () => void window.kymera.verNovidades().then(setNovidades)
 
   const irPara = (destino: Tela) => {
     setErro(null)
@@ -78,6 +92,11 @@ export function App() {
 
   useEffect(() => {
     const atalho = (e: KeyboardEvent) => {
+      if (e.key === 'F11') {
+        e.preventDefault()
+        void window.kymera.alternarTelaCheia()
+        return
+      }
       if (!(e.ctrlKey || e.metaKey) || !['f', 'k'].includes(e.key.toLowerCase())) return
       e.preventDefault()
       busca.current?.select()
@@ -87,7 +106,7 @@ export function App() {
   }, [])
 
   return (
-    <div className="app">
+    <div className={amigosFechados ? 'app sem-amigos' : 'app'}>
       <header className="barra">
         <div className="marca">
           <img src={logo} alt="" />
@@ -122,28 +141,57 @@ export function App() {
             }}
           />
         </label>
-        {conta && (
-          <button
-            type="button"
-            className="conta"
-            aria-label="Perfil"
-            aria-current={tela === 'perfil' ? 'page' : undefined}
-            onClick={() => irPara('perfil')}
-          >
-            <Avatar key={conta.nome} conta={conta} />
-            {conta.nome ?? 'Entrar'}
-          </button>
-        )}
         <button
           type="button"
           className="icone"
-          aria-label="Configurações"
-          aria-current={tela === 'configuracoes' ? 'page' : undefined}
-          onClick={() => irPara('configuracoes')}
+          aria-label="Tela cheia"
+          title="Tela cheia (F11)"
+          onClick={() => void window.kymera.alternarTelaCheia()}
         >
-          <Settings aria-hidden size={20} />
+          <Monitor aria-hidden size={24} />
         </button>
+        <Menu nome="Avisos" icone={<Bell aria-hidden size={24} />} aviso={etapa !== null}>
+          {etapa ? (
+            <button type="button" onClick={() => setAdiado(null)}>
+              <strong>Kymera {atualizacao?.versao}</strong>
+              {etapa === 'baixar' ? 'Há uma versão nova para baixar.' : 'A versão nova está pronta.'}
+            </button>
+          ) : (
+            <p>Nenhum aviso novo.</p>
+          )}
+          <button type="button" onClick={abrirNovidades}>
+            Novidades desta versão
+          </button>
+        </Menu>
+        {conta && (
+          <div className="conta">
+            <button
+              type="button"
+              aria-label="Perfil"
+              aria-current={tela === 'perfil' ? 'page' : undefined}
+              onClick={() => irPara('perfil')}
+            >
+              <Avatar key={conta.nome} conta={conta} />
+              <span>{conta.nome ?? 'Entrar'}</span>
+            </button>
+            {conta.nome !== null && (
+              <Menu nome="Menu da conta" icone={<ChevronDown aria-hidden size={20} />}>
+                <button type="button" onClick={() => irPara('perfil')}>
+                  Ver perfil
+                </button>
+                <button type="button" onClick={() => void window.kymera.sair()}>
+                  Sair
+                </button>
+              </Menu>
+            )}
+          </div>
+        )}
       </header>
+      <BarraLateral
+        tela={tela}
+        abrirSocial={() => irPara('social')}
+        abrirConfiguracoes={() => irPara('configuracoes')}
+      />
       <main key={tela} hidden={jogo !== undefined}>
         {tela === 'inicio' && jogos && (
           <Inicio
@@ -166,16 +214,20 @@ export function App() {
           <Perfil
             conta={conta}
             jogos={jogos}
-            abrirBiblioteca={abrirBiblioteca}
+            colecao={colecao}
             aoAbrir={abrirJogo}
             aoFalhar={setErro}
           />
         )}
+        {tela === 'conquistas' && jogos && (
+          <Conquistas jogos={jogos} colecao={colecao} aoAbrir={abrirJogo} aoFalhar={setErro} />
+        )}
+        {(tela === 'social' || tela === 'saves') && <EmBreve area={tela} />}
         {tela === 'configuracoes' && atualizacao && (
           <Configuracoes
             atualizacao={atualizacao}
             abrirAtualizacao={() => setAdiado(null)}
-            abrirNovidades={() => void window.kymera.verNovidades().then(setNovidades)}
+            abrirNovidades={abrirNovidades}
             aoFalhar={setErro}
           />
         )}
@@ -185,6 +237,10 @@ export function App() {
           <Jogo jogo={jogo} aoVoltar={voltar} aoFalhar={setErro} />
         </main>
       )}
+      <PainelAmigos
+        fechado={amigosFechados !== null}
+        aoAlternar={() => setAmigosFechados(amigosFechados ? null : 'sim')}
+      />
       {novidades ? (
         <DialogoNovidades
           novidades={novidades}
