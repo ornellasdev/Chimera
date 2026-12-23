@@ -79,7 +79,8 @@ returns jsonb language sql volatile set search_path = '' as $$
   select jsonb_build_object(
     'quando', floor(extract(epoch from clock_timestamp()) * 1000),
     'pessoas', coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nome', p.nome, 'avatar', p.avatar,
-      'mudo', v.mudo, 'surdo', v.surdo, 'tela', v.tela) order by v.entrou_em, p.id), '[]'))
+      -- Muda a cada entrada, para os outros saberem que a conexão é nova.
+      'entrou', floor(extract(epoch from v.entrou_em) * 1000), 'mudo', v.mudo, 'surdo', v.surdo, 'tela', v.tela) order by v.entrou_em, p.id), '[]'))
   from public.na_voz v join public.pessoas p on p.id = v.pessoa
   where v.sala = p_sala and v.sessao is not null;
 $$;

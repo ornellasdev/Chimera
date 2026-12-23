@@ -305,3 +305,270 @@
   padding: 10px;
   color: var(--texto-suave);
 }
+
+/* Voz */
+
+.tipos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tipos legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 500;
+}
+
+.tipos label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tipos input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--destaque);
+}
+
+.na-sala {
+  margin: 0;
+  list-style: none;
+}
+
+.na-sala li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  color: var(--texto-suave);
+  font-size: 0.9375rem;
+}
+
+.na-sala li > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.na-sala .foto,
+.na-sala .foto .avatar {
+  width: 26px;
+  height: 26px;
+  font-size: 0.6875rem;
+}
+
+.falando .avatar {
+  box-shadow: 0 0 0 2px var(--fundo), 0 0 0 4px var(--destaque);
+}
+
+.sala-de-voz {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 22px 0;
+  color: var(--texto-suave);
+  text-align: center;
+}
+
+.sala-de-voz:last-child {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.sala-de-voz .acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  color: var(--texto);
+}
+
+.presentes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px 26px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.presentes li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  width: 124px;
+}
+
+.presentes strong {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--texto);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.presentes li > span:not(.foto) {
+  display: flex;
+  gap: 6px;
+  min-height: 18px;
+}
+
+.presentes .foto,
+.presentes .foto .avatar {
+  width: 76px;
+  height: 76px;
+  font-size: 1.375rem;
+}
+
+.sala-de-voz .tela {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 1100px;
+  min-height: 160px;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+}
+
+.tela video {
+  width: 100%;
+  max-height: 62vh;
+}
+
+.tela .icone {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+}
+
+.chamada-recebida {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--linha);
+  border-radius: 16px;
+  background: var(--elevada);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.5);
+}
+
+.chamada-recebida p {
+  flex: 1;
+}
+
+.chamada-recebida strong {
+  display: block;
+}
+
+.chamada-recebida .icone {
+  border-radius: 50%;
+}
+
+.chamada-recebida .recusar {
+  background: #c93a46;
+  color: #fff;
+}
+
+.chamada-recebida .atender {
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+}
+
+.com-som {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.com-som input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--destaque);
+}
+
+.com-som small {
+  display: block;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.fontes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  max-height: 46vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+}
+
+.fontes label {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.fontes label:has(:checked) {
+  border-color: var(--destaque);
+  background: var(--elevada);
+}
+
+.fontes label:has(:focus-visible) {
+  outline: 2px solid var(--destaque);
+  outline-offset: -4px;
+}
+
+.fontes input {
+  position: absolute;
+  opacity: 0;
+}
+
+.fontes img,
+.fontes .sem-imagem {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  background: #000;
+  object-fit: contain;
+}
+
+.fontes label > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.fontes svg {
+  flex: none;
+}

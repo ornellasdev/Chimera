@@ -1,0 +1,120 @@
+import { AppWindow, Monitor } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import type { FonteDeTela, Resultado } from '../../../compartilhado/api'
+import { useVoz } from '../voz/contexto'
+import { Dialogo } from './Dialogo'
+
+const SEM_AJUSTES = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 }
+
+/** A imagem da fonte escolhida, com o som do computador. Nula se a pessoa desistir na janela do sistema. */
+async function capturar(fonte: string | null, som: boolean): Promise<{ tela: MediaStream; faltouSom: boolean } | null> {
+  const { tela } = window.kymera
+  const { sistema } = await window.kymera.infoApp()
+  await tela.escolher(fonte, som)
+  let imagem: MediaStream
+  try {
+    imagem = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: { max: 30 }, width: { max: 1920 }, height: { max: 1080 } },
+      // Sem `restrictOwnAudio`, quem está na chamada ouviria a própria voz de volta.
+      audio: som && sistema === 'windows' && ({ ...SEM_AJUSTES, restrictOwnAudio: true } as MediaTrackConstraints)
+    })
+  } catch (erro) {
+    if (erro instanceof DOMException && ['NotAllowedError', 'AbortError'].includes(erro.name)) return null
+    // Um Windows antigo, ou sem aparelho de som, ainda pode transmitir a imagem.
+    if (!som || sistema !== 'windows') throw erro
+    console.warn('Tela com som:', erro)
+    const captura = await capturar(fonte, false)
+    return captura && { ...captura, faltouSom: true }
+  }
+  if (som && sistema === 'linux') {
+    const nome = await tela.ligarSom()
+    const aparelho = nome && (await procurarSom(nome))
+    if (aparelho) {
+      const doSistema = await navigator.mediaDevices.getUserMedia({ audio: { ...SEM_AJUSTES, deviceId: { exact: aparelho } } })
+      for (const trilha of doSistema.getAudioTracks()) imagem.addTrack(trilha)
+    }
+  }
+  return { tela: imagem, faltouSom: som && imagem.getAudioTracks().length === 0 }
+}
+
+/** A fonte de som acabou de ser criada, e o navegador leva um instante para vê-la. */
+async function procurarSom(nome: string): Promise<string | undefined> {
+  for (let i = 0; i < 15; i++) {
+    const achado = (await navigator.mediaDevices.enumerateDevices()).find((a) => a.kind === 'audioinput' && a.label.includes(nome))
+    if (achado) return achado.deviceId
+    await new Promise((pronto) => setTimeout(pronto, 200))
+  }
+  return undefined
+}
+
+/** Escolhe a tela ou a janela e começa a transmitir. */
+export function TransmitirTela({ aoFechar, aoFalhar }: { aoFechar: () => void; aoFalhar: (erro: string) => void }) {
+  const { chamada } = useVoz()
+  /** Indefinida enquanto carrega, e nula quando o sistema pergunta. */
+  const [fontes, setFontes] = useState<FonteDeTela[] | null>()
+  const [som, setSom] = useState(true)
+  const [fonte, setFonte] = useState<string | null>(null)
+  useEffect(() => {
+    window.kymera.tela.fontes().then(
+      (achadas) => {
+        setFontes(achadas)
+        setFonte(achadas?.[0]?.id ?? null)
+      },
+      (erro) => {
+        console.error('Telas:', erro)
+        setFontes([])
+      }
+    )
+  }, [])
+
+  const transmitir = async (): Promise<Resultado> => {
+    try {
+      const captura = await capturar(fonte, som)
+      if (captura) {
+        void chamada.transmitir(captura.tela, () => void window.kymera.tela.desligarSom())
+        if (captura.faltouSom) aoFalhar('A tela está sendo transmitida, mas sem o som do computador.')
+      }
+      return { ok: true }
+    } catch (erro) {
+      console.error('Transmitir:', erro)
+      void window.kymera.tela.desligarSom()
+      return { ok: false, erro: 'Não foi possível capturar a tela. Tente de novo.' }
+    }
+  }
+
+  return (
+    <Dialogo
+      titulo="Transmitir a tela"
+      confirmar={fontes === null ? 'Escolher a tela' : 'Transmitir'}
+      ocupado={fontes === undefined || fontes?.length === 0}
+      aoConfirmar={transmitir}
+      aoFechar={aoFechar}
+    >
+      {fontes === undefined && <p role="status">Procurando as telas…</p>}
+      {fontes === null && <p>O seu sistema vai perguntar qual tela ou janela transmitir.</p>}
+      {fontes?.length === 0 && <p>Nenhuma tela foi encontrada.</p>}
+      {fontes && fontes.length > 0 && (
+        <fieldset className="fontes">
+          <legend className="so-leitor">O que transmitir</legend>
+          {fontes.map((f) => (
+            <label key={f.id}>
+              <input type="radio" name="fonte" checked={f.id === fonte} onChange={() => setFonte(f.id)} />
+              {f.imagem ? <img src={f.imagem} alt="" /> : <span className="sem-imagem" />}
+              <span>
+                {f.tipo === 'tela' ? <Monitor aria-hidden size={16} /> : <AppWindow aria-hidden size={16} />}
+                {f.nome}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <label className="com-som">
+        <input type="checkbox" checked={som} onChange={(e) => setSom(e.target.checked)} />
+        <span>
+          Com o som do computador
+          <small>As vozes da chamada ficam de fora.</small>
+        </span>
+      </label>
+    </Dialogo>
+  )
+}

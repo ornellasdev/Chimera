@@ -56,6 +56,11 @@ jobs:
         env:
           KYMERA_SEM_SANDBOX: 1
         run: xvfb-run -a node testes/abrir-app.mjs ${{ matrix.executavel }}
+      - name: Fazer uma chamada (Linux)
+        if: matrix.nome == 'linux'
+        env:
+          KYMERA_SEM_SANDBOX: 1
+        run: xvfb-run -a node testes/abrir-chamada.mjs ${{ matrix.executavel }}
       - name: Atualizar o aplicativo empacotado
         if: matrix.nome == 'linux'
         env:
@@ -64,6 +69,9 @@ jobs:
       - name: Abrir o aplicativo empacotado (Windows)
         if: matrix.nome == 'windows'
         run: node testes/abrir-app.mjs ${{ matrix.executavel }}
+      - name: Fazer uma chamada (Windows)
+        if: matrix.nome == 'windows'
+        run: node testes/abrir-chamada.mjs ${{ matrix.executavel }}
       - uses: actions/upload-artifact@v7
         with:
           name: kymera-${{ matrix.nome }}

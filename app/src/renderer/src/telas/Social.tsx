@@ -4,6 +4,7 @@ import { Conversa } from '../componentes/Conversa'
 import { descreverAmigo, Foto, Novas } from '../componentes/ListaAmigos'
 import { conversaCom } from '../mensagens'
 import { Vazio } from '../componentes/Vazio'
+import { BotaoLigar, ChamadaComAmigo } from '../componentes/Voz'
 
 interface Props {
   /** `null` para quem não entrou na conta. */
@@ -80,7 +81,9 @@ export function Social({ amigos, conversas, aberta, aoAbrir, abrirPerfil, aoFalh
               <h2>{atual.amigo.nome}</h2>
               <p>{descreverAmigo(atual.amigo)}</p>
             </div>
+            <BotaoLigar amigo={atual.amigo} />
           </header>
+          <ChamadaComAmigo amigo={atual.amigo} />
           <Conversa key={atual.amigo.id} lugar={conversaCom(atual.amigo)} novas={atual.conversa?.novas ?? 0} aoFalhar={aoFalhar} />
         </section>
       ) : (

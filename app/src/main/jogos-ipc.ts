@@ -17,6 +17,7 @@ import {
   type FileFilter
 } from 'electron'
 import {
+  ACOES_DA_VOZ,
   ACOES_DOS_SERVIDORES,
   CANAIS,
   PROTOCOLO_CAPA,
@@ -42,6 +43,7 @@ import { ehDeWindows, montarComandoLinux, procurarFerramentas } from './linux'
 import { LojaSteam } from './loja-steam'
 import { lerJogosDasLojas, type JogoEpic, type JogoLoja } from './lojas'
 import { Servidores } from './servidores'
+import { Voz } from './voz'
 import { Sessoes } from './sessoes'
 import {
   encontrarSteam,
@@ -164,7 +166,10 @@ export function registrarJogos(): Jogos {
   let aviso: Notification | null = null
   const conversas = new Conversas({
     pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
-    aoOuvir: (aviso) => servidores.ouvir(aviso),
+    aoOuvir: (aviso) => {
+      servidores.ouvir(aviso)
+      voz.ouvirAviso(aviso)
+    },
     aoConectar: () => servidores.conectou(),
     aoMudar: (lista) => enviar(CANAIS.conversasMudaram, lista),
     aoReceber: ({ amigo, nome, ultima }) => {
@@ -184,15 +189,23 @@ export function registrarJogos(): Jogos {
 
   /** Fotos das pessoas dos servidores. A interface só conhece o id de cada uma. */
   const fotos = new Map<string, string>()
+  const foto = (pessoa: string, avatar: string) => {
+    fotos.set(pessoa, avatar)
+    return `${PROTOCOLO_CAPA}://membro/${pessoa}`
+  }
+  const voz = new Voz({
+    pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
+    aoMudar: (estado) => enviar(CANAIS.vozMudou, estado),
+    aoAvisar: (aviso) => enviar(CANAIS.vozAvisou, aviso),
+    foto
+  })
   const servidores: Servidores = new Servidores({
     pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
     aoMudar: (lista) => enviar(CANAIS.servidoresMudaram, lista),
     aoMudarCanal: (canal) => enviar(CANAIS.canalMudou, canal),
     seguir: (canais) => conversas.seguir(canais),
-    foto: (pessoa, avatar) => {
-      fotos.set(pessoa, avatar)
-      return `${PROTOCOLO_CAPA}://membro/${pessoa}`
-    }
+    voz,
+    foto
   })
 
   const colecao = new Colecao({
@@ -530,6 +543,11 @@ export function registrarJogos(): Jogos {
     if (!acao) throw new Error('Ação desconhecida.')
     return (servidores[acao] as (...dados: unknown[]) => unknown).apply(servidores, dados)
   })
+  ipcMain.handle(CANAIS.voz, (_, pedida: unknown, ...dados: unknown[]) => {
+    const acao = ACOES_DA_VOZ.find((a) => a === pedida)
+    if (!acao) throw new Error('Ação desconhecida.')
+    return (voz[acao] as (...dados: unknown[]) => unknown).apply(voz, dados)
+  })
   ipcMain.handle(CANAIS.copiarTexto, (_, texto: unknown) => clipboard.writeText(String(texto)))
   ipcMain.handle(CANAIS.apagarDadosDeAmigos, async (): Promise<Resultado> => {
     const apagado = await amigos.apagar()
@@ -605,7 +623,7 @@ export function registrarJogos(): Jogos {
     algumAberto: () => sessoes.algumaAberta,
     despedir: () =>
       Promise.race([
-        amigos.despedir(),
+        Promise.all([amigos.despedir(), voz.despedir()]).then(() => {}),
         new Promise<void>((pronto) => setTimeout(pronto, ESPERA_AO_FECHAR_MS))
       ])
   }

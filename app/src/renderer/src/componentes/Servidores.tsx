@@ -14,6 +14,7 @@ import {
   Skull,
   Swords,
   Users,
+  Volume2,
   Zap,
   type LucideIcon
 } from 'lucide-react'
@@ -33,7 +34,9 @@ import {
 } from '../../../compartilhado/api'
 import { Dialogo } from './Dialogo'
 import { Foto, Novas } from './ListaAmigos'
+import { useVoz } from '../voz/contexto'
 import { Menu } from './Menu'
+import { PessoasNaSala } from './Voz'
 
 const DESENHOS: Record<Simbolo, { nome: string; icone: LucideIcon }> = {
   gato: { nome: 'Gato', icone: Cat },
@@ -74,6 +77,14 @@ export function SimboloDoServidor({ servidor }: { servidor: Pick<CaraDoServidor,
 export const novasDoServidor = ({ canais }: ServidorNaTela) => canais.reduce((soma, c) => soma + c.novas, 0)
 
 export const canaisDeTexto = ({ canais }: ServidorNaTela) => canais.filter((c) => c.tipo === 'texto')
+
+/** A sala de um canal de voz, como a chamada a guarda. */
+export const salaDoCanal = (servidor: ServidorNaTela, canal: CanalNaTela) => ({
+  onde: { canal: canal.id },
+  nome: canal.nome,
+  detalhe: servidor.nome,
+  servidor: servidor.id
+})
 
 interface PropsServidor {
   /** Sem ele, o diálogo cria um servidor. */
@@ -247,10 +258,12 @@ interface PropsCanal {
 }
 
 function DialogoCanal({ servidor, canal, aoCriar, aoFechar }: PropsCanal) {
+  const { disponivel } = useVoz()
   const [nome, setNome] = useState(canal?.nome ?? '')
+  const [tipo, setTipo] = useState<CanalNaTela['tipo']>('texto')
   const confirmar = async (): Promise<Resultado> => {
     if (canal) return acoes().renomearCanal(canal.id, nome)
-    const resultado = await acoes().criarCanal(servidor.id, 'texto', nome)
+    const resultado = await acoes().criarCanal(servidor.id, tipo, nome)
     if (resultado.ok) aoCriar?.(resultado.id)
     return resultado
   }
@@ -264,6 +277,21 @@ function DialogoCanal({ servidor, canal, aoCriar, aoFechar }: PropsCanal) {
       <CampoNome nome={nome} aoMudar={setNome}>
         Nome do canal
       </CampoNome>
+      {!canal && disponivel && (
+        <fieldset className="tipos">
+          <legend>Tipo</legend>
+          <label>
+            <input type="radio" name="tipo" checked={tipo === 'texto'} onChange={() => setTipo('texto')} />
+            <Hash aria-hidden size={18} />
+            Texto
+          </label>
+          <label>
+            <input type="radio" name="tipo" checked={tipo === 'voz'} onChange={() => setTipo('voz')} />
+            <Volume2 aria-hidden size={18} />
+            Voz
+          </label>
+        </fieldset>
+      )}
     </Dialogo>
   )
 }
@@ -354,7 +382,11 @@ export function OpcoesDoCanal({ servidor, canal }: { servidor: ServidorNaTela; c
           aoConfirmar={() => acoes().apagarCanal(canal.id)}
           aoFechar={fechar}
         >
-          <p>Todas as mensagens dele somem para todos, e não dá para desfazer.</p>
+          <p>
+            {canal.tipo === 'voz'
+              ? 'Quem estiver na sala sai da chamada.'
+              : 'Todas as mensagens dele somem para todos, e não dá para desfazer.'}
+          </p>
         </Dialogo>
       )}
     </>
@@ -369,17 +401,22 @@ interface PropsCanais {
 
 /** Os canais do servidor e a lista de pessoas. */
 export function CanaisDoServidor({ servidor, aberto, aoAbrir }: PropsCanais) {
-  const canais = canaisDeTexto(servidor)
+  const { chamada, disponivel } = useVoz()
+  // As salas só aparecem quando dá para conversar nelas.
+  const canais = servidor.canais.filter((c) => c.tipo === 'texto' || disponivel)
   return (
     <>
       <ul className="canais" aria-label="Canais">
         {canais.map((canal) => (
           <li key={canal.id}>
             <button type="button" aria-current={canal.id === aberto ? 'true' : undefined} onClick={() => aoAbrir(canal.id)}>
-              <Hash aria-hidden size={20} />
+              {canal.tipo === 'voz' ? <Volume2 aria-hidden size={20} /> : <Hash aria-hidden size={20} />}
               <span>{canal.nome}</span>
               <Novas quantas={canal.novas} />
             </button>
+            <PessoasNaSala
+              pessoas={(chamada.estaEm({ canal: canal.id }) && chamada.estado.pessoas.length > 0 ? chamada.estado.pessoas : canal.pessoas) ?? []}
+            />
           </li>
         ))}
         <li>
@@ -389,7 +426,7 @@ export function CanaisDoServidor({ servidor, aberto, aoAbrir }: PropsCanais) {
           </button>
         </li>
       </ul>
-      {canais.length === 0 && <p className="sem-canais">Este servidor ainda não tem canais de texto.</p>}
+      {canais.length === 0 && <p className="sem-canais">Este servidor ainda não tem canais.</p>}
     </>
   )
 }

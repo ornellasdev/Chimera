@@ -20,6 +20,10 @@ import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
 import { Servidor, type LugarNoServidor } from './telas/Servidor'
 import { Social } from './telas/Social'
+import { TransmitirTela } from './componentes/TransmitirTela'
+import { ProvedorDaVoz } from './voz/contexto'
+import type { SalaAberta } from './voz/chamada'
+import { ChamadaRecebida, PainelDeVoz } from './componentes/Voz'
 import { Perfil, type AbaDoPerfil } from './telas/Perfil'
 import { useAmigos } from './useAmigos'
 import { useAtualizacao } from './useAtualizacao'
@@ -101,6 +105,12 @@ export function App() {
     setServidor(id)
     irPara('servidores')
   }
+  const abrirSala = ({ onde, servidor }: SalaAberta) => {
+    if ('amigo' in onde) return conversar(onde.amigo)
+    if (!servidor) return
+    setLugares((l) => ({ ...l, [servidor]: onde.canal }))
+    abrirServidor(servidor)
+  }
   /** Sem conta, a tela dos servidores explica que é preciso entrar. */
   const pedirServidor = (como: 'criar' | 'entrar') => {
     if (conta?.nome == null) irPara('servidores')
@@ -152,6 +162,7 @@ export function App() {
   }, [])
 
   return (
+    <ProvedorDaVoz aoFalhar={setErro} Transmitir={TransmitirTela}>
     <div className={amigosFechados ? 'app sem-amigos' : 'app'}>
       <header className="barra">
         <div className="marca">
@@ -347,7 +358,14 @@ export function App() {
         aoFalhar={setErro}
         fechado={amigosFechados !== null}
         aoAlternar={() => setAmigosFechados(amigosFechados ? null : 'sim')}
-      />
+      >
+        <PainelDeVoz aoAbrir={abrirSala} />
+      </PainelAmigos>
+      {/* Sem a coluna de amigos, a chamada continua à vista. */}
+      <div className="voz-solta">
+        <PainelDeVoz aoAbrir={abrirSala} />
+      </div>
+      <ChamadaRecebida aoAtender={conversar} />
       {novoServidor === 'criar' && <DialogoServidor aoCriar={abrirServidor} aoFechar={() => setNovoServidor(null)} />}
       {novoServidor === 'entrar' && (
         <DialogoConviteRecebido aoEntrar={abrirServidor} aoFechar={() => setNovoServidor(null)} />
@@ -378,5 +396,6 @@ export function App() {
         </div>
       )}
     </div>
+    </ProvedorDaVoz>
   )
 }

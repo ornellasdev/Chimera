@@ -148,7 +148,7 @@ export async function criarServidor() {
       mensagens = mensagens.filter((m) => !url.pathname.endsWith(`/${m.id}`))
       return json({ ok: true })
     }
-    const dosServidores = servidores(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo))
+    const dosServidores = await servidores(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo))
     if (dosServidores) return json(dosServidores, dosServidores.erro ? 400 : 200)
     if (url.pathname === `${PREFIXO}/eu/presenca`) {
       presencas.push(JSON.parse(corpo))
@@ -191,6 +191,7 @@ export async function criarServidor() {
     endereco: `http://127.0.0.1:${servidor.address().port}${PREFIXO}`,
     consultas,
     presencas,
+    ligarVoz: servidores.ligarVoz,
     fechar() {
       servidor.close()
       servidor.closeAllConnections()

@@ -5,6 +5,7 @@ import type {
   MembroNaTela,
   MensagemNaTela,
   Papel,
+  PessoaNaVoz,
   Resultado,
   ResultadoCom,
   ResultadoEnvio,
@@ -13,18 +14,29 @@ import type {
 } from '../compartilhado/api'
 import type { Resposta } from './conta'
 import type { Aviso } from './conversas'
+import type { PessoaNoServidor, VozNoServidor } from './voz'
 
 /** Sem os avisos na hora, a lista é buscada de tempos em tempos. */
 const INTERVALO_MS = 5 * 60_000
 const NOVAS_MAXIMO = 100
 
+type Canal = Omit<CanalNaTela, 'pessoas'> & {
+  /** Nos canais de voz, com a hora em que o servidor leu a sala. */
+  pessoas?: PessoaNoServidor[]
+  quando?: number
+}
+
 /** `avisos` é o canal em que o servidor conta o que mudou. A interface não o recebe. */
-type Servidor = Omit<ServidorNaTela, 'vez'> & { avisos: string }
+type Servidor = Omit<ServidorNaTela, 'vez' | 'canais'> & {
+  canais: Canal[]
+  avisos: string }
 
 interface Opcoes {
   pedir<T>(metodo: string, caminho: string, corpo?: unknown): Promise<Resposta<T>>
   aoMudar(servidores: ServidorNaTela[]): void
   aoMudarCanal(canal: number): void
+  /** Recebe o que a lista traz sobre as chamadas, ou `null` ao sair da conta. */
+  voz?: { receber(dados: VozNoServidor | null): void; naSala(pessoas: PessoaNoServidor[]): PessoaNaVoz[] }
   /** Passa a ouvir os avisos destes canais. */
   seguir(canais: string[]): void
   /** Troca o endereço da foto por um que a interface consiga abrir. */
@@ -64,6 +76,7 @@ export class Servidores implements ApiDosServidores {
     if (ligado) return void this.buscar()
     this.lista = []
     this.ultimas.clear()
+    this.opcoes.voz?.receber(null)
     this.publicar()
   }
 
@@ -82,7 +95,7 @@ export class Servidores implements ApiDosServidores {
     for (const { canais } of this.lista) for (const { id } of canais) this.opcoes.aoMudarCanal(id)
   }
 
-  ouvir({ tipo, canal, id, de, ate }: Aviso): void {
+  ouvir({ tipo, canal, id, de, ate, pessoas, quando }: Aviso): void {
     if (tipo === 'servidor' || tipo === 'servidores') {
       this.mudancas++
       return void this.buscar()
@@ -90,6 +103,10 @@ export class Servidores implements ApiDosServidores {
     if (typeof canal !== 'number') return
     // A lista que está chegando pode ser de antes deste aviso.
     if (this.buscando) this.buscarDeNovo = true
+    if (tipo === 'voz') {
+      if (typeof quando !== 'number' || quando < (this.acharCanal(canal)?.quando ?? Infinity)) return
+      return this.mudarCanal(canal, { pessoas: pessoas as PessoaNoServidor[], quando })
+    }
     if (tipo === 'apagada') {
       this.opcoes.aoMudarCanal(canal)
       // A mensagem apagada podia ser uma das não lidas.
@@ -219,22 +236,33 @@ export class Servidores implements ApiDosServidores {
     return foto && pessoa.avatar ? { ...pessoa, avatar: foto(pessoa.id, pessoa.avatar) } : pessoa
   }
 
-  private acharCanal(id: number): CanalNaTela | undefined {
+  private acharCanal(id: number): Canal | undefined {
     return this.lista.flatMap((s) => s.canais).find((c) => c.id === id)
   }
 
   private contar(id: number, mudar: (novas: number) => number): void {
     const novas = this.acharCanal(id)?.novas
     if (novas === undefined || mudar(novas) === novas) return
+    this.mudarCanal(id, { novas: mudar(novas) })
+  }
+
+  private mudarCanal(id: number, mudanca: Partial<Canal>): void {
     this.lista = this.lista.map((s) => ({
       ...s,
-      canais: s.canais.map((c) => (c.id === id ? { ...c, novas: mudar(c.novas) } : c))
+      canais: s.canais.map((c) => (c.id === id ? { ...c, ...mudanca } : c))
     }))
     this.publicar()
   }
 
   private naTela(): ServidorNaTela[] {
-    return this.lista.map(({ avisos: _, ...servidor }) => ({ ...servidor, vez: this.mudancas }))
+    return this.lista.map(({ avisos: _, canais, ...servidor }) => ({
+      ...servidor,
+      canais: canais.map(({ pessoas, quando: __, ...canal }) => ({
+        ...canal,
+        ...(pessoas && { pessoas: this.opcoes.voz?.naSala(pessoas) ?? [] })
+      })),
+      vez: this.mudancas
+    }))
   }
 
   private publicar(): void {
@@ -254,7 +282,7 @@ export class Servidores implements ApiDosServidores {
     do {
       this.buscarDeNovo = false
       const { vez } = this
-      const resposta = await this.opcoes.pedir<{ eu: string; servidores: Servidor[] }>('GET', '/servidores')
+      const resposta = await this.opcoes.pedir<VozNoServidor & { servidores: Servidor[] }>('GET', '/servidores')
       if (vez !== this.vez) {
         // Quem saiu e entrou de novo precisa da própria lista.
         this.buscarDeNovo = this.ligado
@@ -262,6 +290,7 @@ export class Servidores implements ApiDosServidores {
         this.eu = resposta.dados.eu
         this.lista = resposta.dados.servidores
         for (const { canais } of this.lista) for (const { id, ultima } of canais) this.ultimas.set(id, ultima)
+        this.opcoes.voz?.receber(resposta.dados)
         this.publicar()
       }
     } while (this.buscarDeNovo && this.ligado)

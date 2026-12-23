@@ -1,12 +1,13 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, ipcMain, Menu, protocol, screen, session } from 'electron'
-import { CANAIS, PROTOCOLO_CAPA, type InfoApp } from '../compartilhado/api'
+import { app, BrowserWindow, ipcMain, Menu, protocol, screen, session, type MediaAccessPermissionRequest } from 'electron'
+import { ACOES_DA_TELA, CANAIS, PROTOCOLO_CAPA, type InfoApp } from '../compartilhado/api'
 import { registrarAtualizacao } from './atualizacao-ipc'
 import { limparAmbiente } from './comando'
 import { NOMES_ANTIGOS, trazerDadosAntigos } from './dados-antigos'
 import { registrarJogos } from './jogos-ipc'
 import { gravarJanela, lerJanela, TAMANHO_MINIMO } from './janela-salva'
 import { descreverFerramentas, procurarFerramentas } from './linux'
+import { Tela } from './tela'
 
 let janela: BrowserWindow | null = null
 
@@ -84,7 +85,19 @@ if (!app.requestSingleInstanceLock()) {
 
   void app.whenReady().then(() => {
     if (app.isPackaged) Menu.setApplicationMenu(null)
-    session.defaultSession.setPermissionRequestHandler((_, __, responder) => responder(false))
+    const tela = new Tela(() => janela)
+    ipcMain.handle(CANAIS.tela, (_, pedida: unknown, ...dados: unknown[]) => {
+      const acao = ACOES_DA_TELA.find((a) => a === pedida)
+      if (!acao) throw new Error('Ação desconhecida.')
+      return (tela[acao] as (...dados: unknown[]) => unknown).apply(tela, dados)
+    })
+    // Das permissões do navegador, a interface só usa o microfone e a tela, nas chamadas.
+    session.defaultSession.setPermissionRequestHandler((_, permissao, responder, pedido) =>
+      responder(
+        (permissao === 'media' && (pedido as MediaAccessPermissionRequest).mediaTypes?.join() === 'audio') ||
+          (permissao === 'display-capture' && tela.esperando())
+      )
+    )
     if (!app.commandLine.hasSwitch('user-data-dir')) {
       const antigas = NOMES_ANTIGOS.map((nome) => join(app.getPath('appData'), nome))
       trazerDadosAntigos(antigas, app.getPath('userData'))

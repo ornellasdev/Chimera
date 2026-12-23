@@ -175,6 +175,8 @@ export interface CanalNaTela {
   novas: number
   /** Id da última mensagem, ou zero. */
   ultima: number
+  /** Quem está na sala, nos canais de voz. */
+  pessoas?: PessoaNaVoz[]
 }
 
 export interface ServidorNaTela extends CaraDoServidor {
@@ -268,6 +270,105 @@ export interface ApiDosServidores {
   apagarDoCanal(canal: number, mensagem: number): Promise<Resultado>
 }
 
+export interface PessoaNaVoz extends PessoaNaTela {
+  eu: boolean
+  mudo: boolean
+  surdo: boolean
+  /** Está transmitindo a tela. */
+  tela: boolean
+  /** Muda a cada entrada na sala. */
+  entrou: number
+}
+
+/** Um canal de voz ou a chamada com um amigo. */
+export type Sala = { canal: number } | { amigo: string }
+
+export interface EstadoDaVoz {
+  /** Falso enquanto o servidor não tiver como fazer chamadas. */
+  disponivel: boolean
+  /** Chamadas de amigos em que alguém está, inclusive a própria pessoa. */
+  chamadas: { amigo: string; pessoas: PessoaNaVoz[] }[]
+}
+
+export type AvisoDaVoz =
+  | { tipo: 'sala'; sala: Sala; pessoas: PessoaNaVoz[]; quando: number }
+  | { tipo: 'recusada' | 'recusei'; amigo: string }
+
+export type TipoDeFaixa = 'voz' | 'tela' | 'som'
+export interface FaixaDePessoa {
+  pessoa: string
+  faixa: TipoDeFaixa
+}
+interface SalaAgora {
+  pessoas: PessoaNaVoz[]
+  quando: number
+}
+export interface Aparelhagem {
+  mudo: boolean
+  surdo: boolean
+}
+type FalhaDaVoz = { ok: false; erro: string; /** A chamada acabou, e insistir não adianta. */ acabou?: boolean }
+export type ResultadoDaVoz<T = object> = ({ ok: true } & T) | FalhaDaVoz
+
+/**
+ * Combina com o servidor as conexões de uma chamada. O som não passa por aqui: vai da interface
+ * direto para a Cloudflare. O bilhete identifica a chamada aberta neste aparelho.
+ */
+export interface ApiDaVoz {
+  ver(): Promise<EstadoDaVoz>
+  entrar(
+    sala: Sala,
+    conexao: { oferta: string; mid: string } & Aparelhagem
+  ): Promise<ResultadoDaVoz<{ bilhete: string; resposta: string } & SalaAgora>>
+  /** Sinal de vida. Sem ele por dois minutos e meio, a pessoa sai da sala. */
+  manter(bilhete: string, aparelhagem: Aparelhagem): Promise<ResultadoDaVoz<SalaAgora>>
+  sair(bilhete: string): Promise<void>
+  recusar(amigo: string): Promise<Resultado>
+  ouvir(
+    bilhete: string,
+    faixas: FaixaDePessoa[]
+  ): Promise<ResultadoDaVoz<{ oferta: string | null; faixas: (FaixaDePessoa & { mid: string })[] }>>
+  responder(bilhete: string, sdp: string): Promise<ResultadoDaVoz>
+  transmitir(
+    bilhete: string,
+    tela: { oferta: string; mid: string; midDoSom: string | null }
+  ): Promise<ResultadoDaVoz<{ resposta: string }>>
+  /** Com `tela`, o que fecha é a transmissão da própria pessoa. */
+  fechar(bilhete: string, faixas: { oferta: string; mids: string[]; tela: boolean }): Promise<ResultadoDaVoz<{ resposta: string | null }>>
+}
+
+export const ACOES_DA_VOZ = [
+  'ver',
+  'entrar',
+  'manter',
+  'sair',
+  'recusar',
+  'ouvir',
+  'responder',
+  'transmitir',
+  'fechar'
+] as const satisfies (keyof ApiDaVoz)[]
+
+export interface FonteDeTela {
+  id: string
+  nome: string
+  tipo: 'tela' | 'janela'
+  imagem: string | null
+}
+
+/** A escolha do que transmitir. */
+export interface ApiDaTela {
+  /** Nulo quando é o sistema que pergunta o que transmitir. */
+  fontes(): Promise<FonteDeTela[] | null>
+  /** Libera uma captura, da fonte escolhida ou da que o sistema perguntar. */
+  escolher(fonte: string | null, som: boolean): Promise<void>
+  /** Só no Linux: devolve o nome do microfone que carrega o som do computador. */
+  ligarSom(): Promise<string | null>
+  desligarSom(): Promise<void>
+}
+
+export const ACOES_DA_TELA = ['fontes', 'escolher', 'ligarSom', 'desligarSom'] as const satisfies (keyof ApiDaTela)[]
+
 /** O que a interface pode chamar em `ApiDosServidores`. */
 export const ACOES_DOS_SERVIDORES = [
   'ver',
@@ -358,6 +459,10 @@ export interface ApiKymera {
   aoMudarServidores(avisar: (servidores: ServidorNaTela[]) => void): () => void
   /** Avisa qual canal recebeu ou perdeu mensagens. */
   aoMudarCanal(avisar: (canal: number) => void): () => void
+  voz: ApiDaVoz
+  tela: ApiDaTela
+  aoMudarVoz(avisar: (estado: EstadoDaVoz) => void): () => void
+  aoAvisarVoz(avisar: (aviso: AvisoDaVoz) => void): () => void
   copiarTexto(texto: string): Promise<void>
   /** Só no computador: a pessoa clicou no aviso de uma mensagem. */
   aoAbrirConversa(avisar: (amigo: string) => void): () => void
@@ -417,6 +522,10 @@ export const CANAIS = {
   servidores: 'servidores:pedir',
   servidoresMudaram: 'servidores:mudaram',
   canalMudou: 'servidores:canal-mudou',
+  voz: 'voz:pedir',
+  tela: 'tela:pedir',
+  vozMudou: 'voz:mudou',
+  vozAvisou: 'voz:avisou',
   copiarTexto: 'app:copiar',
   verAtualizacao: 'atualizacao:ver',
   procurarAtualizacao: 'atualizacao:procurar',

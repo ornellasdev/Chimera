@@ -2,6 +2,13 @@ const pessoa = (id, nome, papel) => ({ id, nome, avatar: null, papel })
 
 /** Imita os servidores com canais. A Ana é dona do que cria e membro da Taverna, que entra por convite. */
 export function criarServidores(ana) {
+  /** Faz o papel da Cloudflare. Sem ele, as chamadas ficam desligadas. */
+  let estudio = null
+  /** Quem está nas chamadas. O Caio já está na sala da Taverna, transmitindo a tela. */
+  const naVoz = (id, nome, mais) => ({ id, nome, avatar: null, mudo: false, surdo: false, tela: false, entrou: 1, ...mais })
+  const sala = [naVoz('caio', 'Caio', { tela: true })]
+  let quando = 1
+  let minha = null
   const servidores = []
   let proximo = 1
   const novoCanal = (nome, mensagens = []) => ({ id: proximo++, tipo: 'texto', nome, mensagens, lida: 0 })
@@ -24,7 +31,7 @@ export function criarServidores(ana) {
       cor: 'roxo',
       convite: 'TAVE2345',
       membros: [bia, { ...eu, papel: 'membro' }, caio],
-      canais: [novoCanal('geral', mensagens), novoCanal('dicas')]
+      canais: [novoCanal('geral', mensagens), novoCanal('dicas'), { ...novoCanal('Sala da galera'), tipo: 'voz' }]
     })
     return { id: 'taverna' }
   }
@@ -36,17 +43,34 @@ export function criarServidores(ana) {
     papel: membros.find((m) => m.id === ana).papel,
     canais: canais.map(({ mensagens, lida, ...canal }) => ({
       ...canal,
+      ...(canal.tipo === 'voz' && { pessoas: sala, quando }),
       novas: mensagens.filter((m) => !m.minha && m.id > lida).length,
       ultima: mensagens.at(-1)?.id ?? 0
     }))
   })
 
+  const naSala = () => ({ pessoas: minha ? [...(minha.amigo ? [] : sala), minha.pessoa] : sala, quando: ++quando })
+  const voz = async (metodo, acao, corpo) => {
+    if (acao === 'entrar') {
+      const resposta = await estudio.pedir('entrar', corpo)
+      minha = { amigo: corpo.amigo, pessoa: naVoz(ana, 'Ana', { mudo: corpo.mudo, surdo: corpo.surdo, entrou: quando }) }
+      return { bilhete: 'bilhete', ...resposta, ...naSala() }
+    }
+    if (!acao) {
+      if (metodo === 'PUT') Object.assign(minha.pessoa, { mudo: corpo.mudo, surdo: corpo.surdo })
+      else minha = null
+      return naSala()
+    }
+    return estudio.pedir(acao, corpo)
+  }
+
   /** Devolve a resposta, ou nada se o caminho não for dos servidores. */
-  return (metodo, caminho, corpo) => {
+  const responder = (metodo, caminho, corpo) => {
     const [area, id, parte, item] = caminho.split('/').slice(1)
+    if (area === 'voz') return voz(metodo, id, corpo)
     if (area === 'convites') return corpo.convite === 'TAVE-2345' ? entrar() : { erro: 'Esse convite não existe.' }
     if (area === 'servidores' && !id) {
-      if (metodo === 'GET') return { eu: ana, servidores: servidores.map((s) => ({ ...naLista(s), avisos: `avisos-${s.id}` })) }
+      if (metodo === 'GET') return { eu: ana, voz: estudio !== null, chamadas: [], servidores: servidores.map((s) => ({ ...naLista(s), avisos: `avisos-${s.id}` })) }
       const novo = { id: `s${proximo++}`, ...corpo, convite: null, membros: [eu, caio], canais: [novoCanal('geral')] }
       servidores.push(novo)
       return { id: novo.id }
@@ -60,7 +84,7 @@ export function criarServidores(ana) {
         return { convite: servidor.convite }
       }
       if (parte === 'canais') {
-        servidor.canais.push(novoCanal(corpo.nome))
+        servidor.canais.push({ ...novoCanal(corpo.nome), tipo: corpo.tipo })
         return { id: servidor.canais.at(-1).id }
       }
       if (parte === 'membros' && metodo === 'GET') return { membros: servidor.membros }
@@ -86,4 +110,5 @@ export function criarServidores(ana) {
     else servidor.canais = servidor.canais.filter((c) => c !== canal)
     return { ok: true }
   }
+  return Object.assign(responder, { ligarVoz: (novo) => void (estudio = novo) })
 }

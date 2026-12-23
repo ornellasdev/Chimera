@@ -167,7 +167,8 @@ class ErroServidor extends Error {
   constructor(
     mensagem: string,
     readonly sessaoVencida = false,
-    readonly juntar = false
+    readonly juntar = false,
+    readonly status?: number
   ) {
     super(mensagem)
   }
@@ -1019,7 +1020,8 @@ export class Motor implements ApiDoCelular {
     throw new ErroServidor(
       typeof erro === 'string' ? erro : 'O servidor do Kymera falhou.',
       resposta.status === 401,
-      juntar === true
+      juntar === true,
+      resposta.status
     )
   }
 

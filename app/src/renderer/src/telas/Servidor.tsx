@@ -1,4 +1,4 @@
-import { Hash, LogIn, Plus, Server, Ticket, Users } from 'lucide-react'
+import { Hash, LogIn, Plus, Server, Ticket, Users, Volume2 } from 'lucide-react'
 import type { ServidorNaTela } from '../../../compartilhado/api'
 import { Conversa } from '../componentes/Conversa'
 import {
@@ -7,9 +7,11 @@ import {
   OpcoesDoCanal,
   OpcoesDoServidor,
   PessoasDoServidor,
+  salaDoCanal,
   SimboloDoServidor
 } from '../componentes/Servidores'
 import { Vazio } from '../componentes/Vazio'
+import { SalaDeVoz } from '../componentes/Voz'
 import { mensagensDoCanal } from '../mensagens'
 
 /** Id do canal aberto, ou a lista de pessoas. */
@@ -58,8 +60,7 @@ export function Servidor({ entrou, servidor, lugar, aoAbrir, aoCriar, aoEntrar, 
   }
 
   // Um canal apagado dá lugar ao primeiro.
-  const canais = canaisDeTexto(servidor)
-  const canal = lugar === 'pessoas' ? undefined : (canais.find((c) => c.id === lugar) ?? canais[0])
+  const canal = lugar === 'pessoas' ? undefined : (servidor.canais.find((c) => c.id === lugar) ?? canaisDeTexto(servidor)[0])
   return (
     <div className="social">
       <nav aria-label={servidor.nome}>
@@ -73,16 +74,20 @@ export function Servidor({ entrou, servidor, lugar, aoAbrir, aoCriar, aoEntrar, 
       {canal ? (
         <section aria-label={canal.nome}>
           <header>
-            <Hash aria-hidden size={24} />
+            {canal.tipo === 'voz' ? <Volume2 aria-hidden size={24} /> : <Hash aria-hidden size={24} />}
             <h2>{canal.nome}</h2>
             <OpcoesDoCanal key={canal.id} servidor={servidor} canal={canal} />
           </header>
-          <Conversa
-            key={canal.id}
-            lugar={mensagensDoCanal(canal, servidor.papel !== 'membro')}
-            novas={canal.novas}
-            aoFalhar={aoFalhar}
-          />
+          {canal.tipo === 'voz' ? (
+            <SalaDeVoz key={canal.id} sala={salaDoCanal(servidor, canal)} pessoas={canal.pessoas ?? []} />
+          ) : (
+            <Conversa
+              key={canal.id}
+              lugar={mensagensDoCanal(canal, servidor.papel !== 'membro')}
+              novas={canal.novas}
+              aoFalhar={aoFalhar}
+            />
+          )}
         </section>
       ) : (
         <section aria-label="Pessoas">
