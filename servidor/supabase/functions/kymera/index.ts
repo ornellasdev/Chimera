@@ -10,7 +10,7 @@ const variavel = (nome: string): string => {
 const { default: segredo } = JSON.parse(variavel('SUPABASE_SECRET_KEYS')) as Record<string, string>
 
 const app = criarServidor({
-  chaveSteam: Deno.env.get('STEAM_CHAVE') ?? '',
+  chaveSteam: Deno.env.get('STEAM_KEY') ?? '',
   segredo: segredo ?? '',
   enderecoPublico: Deno.env.get('ENDERECO_PUBLICO') || 'https://kymera.ornsoft.com.br/api'
 })
