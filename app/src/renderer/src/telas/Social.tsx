@@ -2,6 +2,7 @@ import { LogIn, MessagesSquare, Users } from 'lucide-react'
 import type { AmigosNaTela, ConversaNaTela } from '../../../compartilhado/api'
 import { Conversa } from '../componentes/Conversa'
 import { descreverAmigo, Foto, Novas } from '../componentes/ListaAmigos'
+import { conversaCom } from '../mensagens'
 import { Vazio } from '../componentes/Vazio'
 
 interface Props {
@@ -80,7 +81,7 @@ export function Social({ amigos, conversas, aberta, aoAbrir, abrirPerfil, aoFalh
               <p>{descreverAmigo(atual.amigo)}</p>
             </div>
           </header>
-          <Conversa key={atual.amigo.id} amigo={atual.amigo} novas={atual.conversa?.novas ?? 0} aoFalhar={aoFalhar} />
+          <Conversa key={atual.amigo.id} lugar={conversaCom(atual.amigo)} novas={atual.conversa?.novas ?? 0} aoFalhar={aoFalhar} />
         </section>
       ) : (
         <Vazio icone={MessagesSquare} titulo="Escolha um amigo" texto="As mensagens aparecem aqui." />

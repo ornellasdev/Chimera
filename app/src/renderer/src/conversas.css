@@ -72,6 +72,29 @@
   margin-top: 12px;
 }
 
+/* A foto vazia segura o lugar nas outras mensagens do bloco. */
+.mensagens .dele > .foto,
+.mensagens .dele > .foto .avatar {
+  align-self: flex-start;
+  width: 38px;
+  height: 38px;
+  font-size: 0.8125rem;
+}
+
+.mensagens .dele > .foto:empty {
+  height: 0;
+}
+
+.mensagens li > p > strong {
+  display: block;
+  font-size: 0.875rem;
+}
+
+/* Na mensagem dos outros, o botão de apagar fica depois do texto. */
+.mensagens .dele > .icone {
+  order: 1;
+}
+
 .mensagens .minha {
   justify-content: flex-end;
 }
@@ -175,4 +198,110 @@
   border-radius: 50%;
   background: var(--destaque);
   color: var(--sobre-destaque);
+}
+
+/* Servidores */
+
+.simbolo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: #fff;
+}
+
+.simbolo.roxo {
+  background: #6d3fd6;
+}
+
+.simbolo.laranja {
+  background: #b8500f;
+}
+
+.simbolo.azul {
+  background: #2264c9;
+}
+
+.simbolo.cinza {
+  background: #565e6c;
+}
+
+.simbolo.vermelho {
+  background: #bf2f3d;
+}
+
+.simbolo.verde {
+  background: #1b7a53;
+}
+
+.escolhas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.escolhas legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 500;
+}
+
+.escolhas label {
+  position: relative;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.escolhas input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.escolhas :checked + .simbolo {
+  box-shadow: 0 0 0 2px var(--superficie), 0 0 0 4px var(--texto);
+}
+
+.escolhas :focus-visible + .simbolo {
+  outline: 2px solid var(--destaque);
+  outline-offset: 5px;
+}
+
+.canais {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.canais button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+}
+
+.canais button > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canais svg {
+  flex: none;
+  color: var(--texto-suave);
+}
+
+.sem-canais {
+  padding: 10px;
+  color: var(--texto-suave);
 }

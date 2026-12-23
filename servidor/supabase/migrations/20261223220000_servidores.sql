@@ -88,7 +88,8 @@ returns jsonb language sql stable set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object(
     'id', s.id, 'nome', s.nome, 'simbolo', s.simbolo, 'cor', s.cor, 'papel', m.papel, 'giro', s.giro,
     'canais', (
-      select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'tipo', c.tipo, 'nome', c.nome, 'novas', n.novas) order by c.id), '[]')
+      select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'tipo', c.tipo, 'nome', c.nome, 'novas', n.novas,
+        'ultima', coalesce((select max(id) from public.mensagens_de_canal where canal = c.id), 0)) order by c.id), '[]')
       from public.canais c
       left join public.leituras l on l.canal = c.id and l.pessoa = p_eu
       cross join lateral (

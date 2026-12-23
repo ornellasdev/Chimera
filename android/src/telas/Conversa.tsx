@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import type { ConversaNaTela } from '@app/compartilhado/api'
 import { Conversa as Mensagens } from '@app/renderer/src/componentes/Conversa'
 import { descreverAmigo, Foto } from '@app/renderer/src/componentes/ListaAmigos'
+import { conversaCom } from '@app/renderer/src/mensagens'
 import { useAmigos } from '@app/renderer/src/useAmigos'
 import type { Motor } from '../motor/motor'
 
@@ -37,7 +38,7 @@ export function Conversa({ motor, id, conversas, aoVoltar, aoFalhar }: Props) {
       </header>
       <Mensagens
         key={amigo.id}
-        amigo={amigo}
+        lugar={conversaCom(amigo)}
         novas={conversas.find((c) => c.amigo === amigo.id)?.novas ?? 0}
         aoFalhar={aoFalhar}
       />

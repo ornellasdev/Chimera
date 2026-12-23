@@ -139,6 +139,8 @@ export interface MensagemNaTela {
   texto: string
   /** Data em ISO 8601. */
   em: string
+  /** Só nos canais dos servidores. Com um amigo, quem não é a pessoa é ele. */
+  autor?: PessoaNaTela
 }
 
 /** Conversa com um amigo, para a lista. */
@@ -151,6 +153,46 @@ export interface ConversaNaTela {
   ultima: MensagemNaTela
 }
 
+export const SIMBOLOS = ['gato', 'cachorro', 'passaro', 'peixe', 'coelho', 'fantasma', 'caveira', 'montanha', 'chama', 'raio', 'espada', 'controle'] as const
+export type Simbolo = (typeof SIMBOLOS)[number]
+export const CORES = ['roxo', 'laranja', 'azul', 'cinza', 'vermelho', 'verde'] as const
+export type Cor = (typeof CORES)[number]
+
+/** Como o servidor aparece. */
+export interface CaraDoServidor {
+  nome: string
+  simbolo: Simbolo
+  cor: Cor
+}
+
+export type Papel = 'dono' | 'moderador' | 'membro'
+
+export interface CanalNaTela {
+  id: number
+  tipo: 'texto' | 'voz'
+  nome: string
+  /** Mensagens que a pessoa ainda não leu, até 100. */
+  novas: number
+  /** Id da última mensagem, ou zero. */
+  ultima: number
+}
+
+export interface ServidorNaTela extends CaraDoServidor {
+  id: string
+  /** O que a própria pessoa é no servidor. */
+  papel: Papel
+  canais: CanalNaTela[]
+  /** Muda quando as pessoas do servidor podem ter mudado, para a tela buscar de novo. */
+  vez: number
+}
+
+export interface MembroNaTela extends PessoaNaTela {
+  papel: Papel
+  /** Verdadeiro na linha da própria pessoa. */
+  eu: boolean
+}
+
+export const LETRAS_POR_NOME = 40
 export const LETRAS_POR_MENSAGEM = 2000
 /** Quantas mensagens o servidor entrega de uma vez. */
 export const MENSAGENS_POR_VEZ = 50
@@ -195,6 +237,59 @@ export type ResultadoConquistas =
 
 export type ResultadoEnvio = { ok: true; id: number } | { ok: false; erro: string }
 export type ResultadoMensagens = { ok: true; mensagens: MensagemNaTela[] } | { ok: false; erro: string }
+
+export type ResultadoCom<T> = ({ ok: true } & T) | { ok: false; erro: string }
+
+/** Servidores com canais. O computador e o celular usam a mesma implementação. */
+export interface ApiDosServidores {
+  /** Na ordem em que a pessoa entrou. */
+  ver(): Promise<ServidorNaTela[]>
+  criar(cara: CaraDoServidor): Promise<ResultadoCom<{ id: string }>>
+  mudar(servidor: string, cara: CaraDoServidor): Promise<Resultado>
+  apagar(servidor: string): Promise<Resultado>
+  sair(servidor: string): Promise<Resultado>
+  /** Entra no servidor do convite. */
+  aceitarConvite(convite: string): Promise<ResultadoCom<{ id: string }>>
+  /** `null` se não houver um convite valendo. */
+  verConvite(servidor: string): Promise<ResultadoCom<{ convite: string | null }>>
+  /** O convite antigo deixa de valer. */
+  criarConvite(servidor: string): Promise<ResultadoCom<{ convite: string | null }>>
+  cancelarConvite(servidor: string): Promise<Resultado>
+  verMembros(servidor: string): Promise<ResultadoCom<{ membros: MembroNaTela[] }>>
+  mudarPapel(servidor: string, pessoa: string, papel: Papel): Promise<Resultado>
+  /** Quem é removido não volta com o convite antigo. */
+  removerMembro(servidor: string, pessoa: string): Promise<Resultado>
+  criarCanal(servidor: string, tipo: CanalNaTela['tipo'], nome: string): Promise<ResultadoCom<{ id: number }>>
+  renomearCanal(canal: number, nome: string): Promise<Resultado>
+  apagarCanal(canal: number): Promise<Resultado>
+  lerCanal(canal: number, antes?: number): Promise<ResultadoMensagens>
+  enviarNoCanal(canal: number, texto: string, chave: string): Promise<ResultadoEnvio>
+  marcarCanalLido(canal: number, ate: number): Promise<Resultado>
+  apagarDoCanal(canal: number, mensagem: number): Promise<Resultado>
+}
+
+/** O que a interface pode chamar em `ApiDosServidores`. */
+export const ACOES_DOS_SERVIDORES = [
+  'ver',
+  'criar',
+  'mudar',
+  'apagar',
+  'sair',
+  'aceitarConvite',
+  'verConvite',
+  'criarConvite',
+  'cancelarConvite',
+  'verMembros',
+  'mudarPapel',
+  'removerMembro',
+  'criarCanal',
+  'renomearCanal',
+  'apagarCanal',
+  'lerCanal',
+  'enviarNoCanal',
+  'marcarCanalLido',
+  'apagarDoCanal'
+] as const satisfies (keyof ApiDosServidores)[]
 
 /** Tudo o que a interface pode pedir ao processo principal. */
 export interface ApiKymera {
@@ -259,6 +354,11 @@ export interface ApiKymera {
   marcarLida(amigo: string, ate: number): Promise<Resultado>
   /** Apaga para os dois. */
   apagarMensagem(id: number): Promise<Resultado>
+  servidores: ApiDosServidores
+  aoMudarServidores(avisar: (servidores: ServidorNaTela[]) => void): () => void
+  /** Avisa qual canal recebeu ou perdeu mensagens. */
+  aoMudarCanal(avisar: (canal: number) => void): () => void
+  copiarTexto(texto: string): Promise<void>
   /** Só no computador: a pessoa clicou no aviso de uma mensagem. */
   aoAbrirConversa(avisar: (amigo: string) => void): () => void
   verAtualizacao(): Promise<AtualizacaoNaTela>
@@ -314,6 +414,10 @@ export const CANAIS = {
   marcarLida: 'conversas:lida',
   apagarMensagem: 'conversas:apagar',
   abrirConversa: 'conversas:abrir',
+  servidores: 'servidores:pedir',
+  servidoresMudaram: 'servidores:mudaram',
+  canalMudou: 'servidores:canal-mudou',
+  copiarTexto: 'app:copiar',
   verAtualizacao: 'atualizacao:ver',
   procurarAtualizacao: 'atualizacao:procurar',
   baixarAtualizacao: 'atualizacao:baixar',

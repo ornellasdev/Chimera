@@ -1,11 +1,18 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { CANAIS, type ApiKymera } from '../compartilhado/api'
+import { ACOES_DOS_SERVIDORES, CANAIS, type ApiDosServidores, type ApiKymera } from '../compartilhado/api'
 
 function ouvir<T>(canal: string, avisar: (dados: T) => void): () => void {
   const receber = (_: IpcRendererEvent, dados: T) => avisar(dados)
   ipcRenderer.on(canal, receber)
   return () => ipcRenderer.off(canal, receber)
 }
+
+const servidores = Object.fromEntries(
+  ACOES_DOS_SERVIDORES.map((acao) => [
+    acao,
+    (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.servidores, acao, ...dados)
+  ])
+) as unknown as ApiDosServidores
 
 const api: ApiKymera = {
   infoApp: () => ipcRenderer.invoke(CANAIS.infoApp),
@@ -48,6 +55,10 @@ const api: ApiKymera = {
   enviarMensagem: (amigo, texto, chave) => ipcRenderer.invoke(CANAIS.enviarMensagem, amigo, texto, chave),
   marcarLida: (amigo, ate) => ipcRenderer.invoke(CANAIS.marcarLida, amigo, ate),
   apagarMensagem: (id) => ipcRenderer.invoke(CANAIS.apagarMensagem, id),
+  servidores,
+  aoMudarServidores: (avisar) => ouvir(CANAIS.servidoresMudaram, avisar),
+  aoMudarCanal: (avisar) => ouvir(CANAIS.canalMudou, avisar),
+  copiarTexto: (texto) => ipcRenderer.invoke(CANAIS.copiarTexto, texto),
   aoAbrirConversa: (avisar) => ouvir(CANAIS.abrirConversa, avisar),
   verAtualizacao: () => ipcRenderer.invoke(CANAIS.verAtualizacao),
   procurarAtualizacao: () => ipcRenderer.invoke(CANAIS.procurarAtualizacao),

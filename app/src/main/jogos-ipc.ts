@@ -17,6 +17,7 @@ import {
   type FileFilter
 } from 'electron'
 import {
+  ACOES_DOS_SERVIDORES,
   CANAIS,
   PROTOCOLO_CAPA,
   PROVEDORES,
@@ -40,6 +41,7 @@ import { Conta, type Cofre } from './conta'
 import { ehDeWindows, montarComandoLinux, procurarFerramentas } from './linux'
 import { LojaSteam } from './loja-steam'
 import { lerJogosDasLojas, type JogoEpic, type JogoLoja } from './lojas'
+import { Servidores } from './servidores'
 import { Sessoes } from './sessoes'
 import {
   encontrarSteam,
@@ -137,6 +139,7 @@ export function registrarJogos(): Jogos {
       enviar(CANAIS.contaMudou, conta.naTela())
       amigos.ligar(conta.conectada)
       conversas.ligar(conta.conectada)
+      servidores.ligar(conta.conectada)
       avisar()
     }
   })
@@ -161,6 +164,8 @@ export function registrarJogos(): Jogos {
   let aviso: Notification | null = null
   const conversas = new Conversas({
     pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
+    aoOuvir: (aviso) => servidores.ouvir(aviso),
+    aoConectar: () => servidores.conectou(),
     aoMudar: (lista) => enviar(CANAIS.conversasMudaram, lista),
     aoReceber: ({ amigo, nome, ultima }) => {
       // Quem está com o Kymera na frente vê a contagem na própria tela.
@@ -174,6 +179,19 @@ export function registrarJogos(): Jogos {
         enviar(CANAIS.abrirConversa, amigo)
       })
       aviso.show()
+    }
+  })
+
+  /** Fotos das pessoas dos servidores. A interface só conhece o id de cada uma. */
+  const fotos = new Map<string, string>()
+  const servidores: Servidores = new Servidores({
+    pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
+    aoMudar: (lista) => enviar(CANAIS.servidoresMudaram, lista),
+    aoMudarCanal: (canal) => enviar(CANAIS.canalMudou, canal),
+    seguir: (canais) => conversas.seguir(canais),
+    foto: (pessoa, avatar) => {
+      fotos.set(pessoa, avatar)
+      return `${PROTOCOLO_CAPA}://membro/${pessoa}`
     }
   })
 
@@ -507,6 +525,12 @@ export function registrarJogos(): Jogos {
   )
   ipcMain.handle(CANAIS.marcarLida, (_, amigo: unknown, ate: unknown) => conversas.marcarLida(String(amigo), Number(ate)))
   ipcMain.handle(CANAIS.apagarMensagem, (_, id: unknown) => conversas.apagar(Number(id)))
+  ipcMain.handle(CANAIS.servidores, (_, pedida: unknown, ...dados: unknown[]) => {
+    const acao = ACOES_DOS_SERVIDORES.find((a) => a === pedida)
+    if (!acao) throw new Error('Ação desconhecida.')
+    return (servidores[acao] as (...dados: unknown[]) => unknown).apply(servidores, dados)
+  })
+  ipcMain.handle(CANAIS.copiarTexto, (_, texto: unknown) => clipboard.writeText(String(texto)))
   ipcMain.handle(CANAIS.apagarDadosDeAmigos, async (): Promise<Resultado> => {
     const apagado = await amigos.apagar()
     if (apagado.ok) sair()
@@ -536,6 +560,10 @@ export function registrarJogos(): Jogos {
     }
     if (hostname === 'amigo') {
       const foto = amigos.avatar(pathname.split('/')[1] ?? '')
+      return foto?.startsWith('https://') ? net.fetch(foto).catch(() => ausente) : ausente
+    }
+    if (hostname === 'membro') {
+      const foto = fotos.get(pathname.slice(1))
       return foto?.startsWith('https://') ? net.fetch(foto).catch(() => ausente) : ausente
     }
     if (hostname === 'jogo-de-amigo') {

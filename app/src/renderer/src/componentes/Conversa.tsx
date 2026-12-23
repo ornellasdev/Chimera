@@ -1,8 +1,9 @@
 import { SendHorizontal, Trash2 } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { LETRAS_POR_MENSAGEM, type MensagemNaTela } from '../../../compartilhado/api'
-import { formatarDia, formatarHora, receberAntigas, receberNovas, separar, type Historico } from '../mensagens'
+import { formatarDia, formatarHora, receberAntigas, receberNovas, separar, type Historico, type Lugar } from '../mensagens'
 import { Dialogo } from './Dialogo'
+import { Foto } from './ListaAmigos'
 
 /** Mensagem que ainda não chegou ao servidor. */
 interface Pendente {
@@ -11,58 +12,61 @@ interface Pendente {
   erro: string | null
 }
 
-/** O que a pessoa escreveu e não enviou, por amigo. */
+/** O que a pessoa escreveu e não enviou, em cada lugar. */
 const rascunhos = new Map<string, string>()
 
 interface Props {
-  amigo: { id: string; nome: string }
+  lugar: Lugar
   novas: number
   aoFalhar: (erro: string) => void
 }
 
-/** Mensagens com um amigo e o campo de escrever. Quem usa troca a `key` ao trocar de amigo. */
-export function Conversa({ amigo, novas, aoFalhar }: Props) {
+/** Mensagens e o campo de escrever. Quem usa troca a `key` ao trocar de lugar. */
+export function Conversa({ lugar, novas, aoFalhar }: Props) {
   const [historico, setHistorico] = useState<Historico | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [pendentes, setPendentes] = useState<Pendente[]>([])
-  const [texto, setTexto] = useState(rascunhos.get(amigo.id) ?? '')
+  const [texto, setTexto] = useState(rascunhos.get(lugar.id) ?? '')
   const [subindo, setSubindo] = useState(false)
   const [apagando, setApagando] = useState<MensagemNaTela | null>(null)
   const lista = useRef<HTMLDivElement>(null)
   const pedido = useRef(0)
+  /** O lugar é montado de novo a cada desenho, mas leva sempre às mesmas mensagens. */
+  const aqui = useRef(lugar)
+  aqui.current = lugar
 
   const carregar = useCallback(async () => {
     const vez = ++pedido.current
-    const resultado = await window.kymera.lerConversa(amigo.id)
+    const resultado = await aqui.current.ler()
     // Uma resposta atrasada traria de volta o que já mudou.
     if (vez !== pedido.current) return
     if (!resultado.ok) return setErro(resultado.erro)
     setErro(null)
     setHistorico((antes) => receberNovas(antes, resultado.mensagens))
-  }, [amigo.id])
+  }, [])
 
   useEffect(() => {
     void carregar()
-    return window.kymera.aoMudarConversas(() => void carregar())
+    return aqui.current.ouvir(() => void carregar())
   }, [carregar])
 
   const ultima = historico?.mensagens.at(-1)?.id
   useEffect(() => {
     if (novas === 0 || ultima === undefined) return
     const marcar = () => {
-      if (document.visibilityState === 'visible' && document.hasFocus()) void window.kymera.marcarLida(amigo.id, ultima)
+      if (document.visibilityState === 'visible' && document.hasFocus()) void aqui.current.marcarLida(ultima)
     }
     marcar()
     window.addEventListener('focus', marcar)
     return () => window.removeEventListener('focus', marcar)
-  }, [amigo.id, novas, ultima])
+  }, [novas, ultima])
 
   const irAoFim = () => lista.current?.scrollTo({ top: 0 })
 
   const mandar = async ({ chave, texto }: Pendente) => {
     setPendentes((p) => [...p.filter((x) => x.chave !== chave), { chave, texto, erro: null }])
     irAoFim()
-    const resultado = await window.kymera.enviarMensagem(amigo.id, texto, chave)
+    const resultado = await lugar.enviar(texto, chave)
     if (!resultado.ok) {
       return setPendentes((p) => p.map((x) => (x.chave === chave ? { ...x, erro: resultado.erro } : x)))
     }
@@ -76,7 +80,7 @@ export function Conversa({ amigo, novas, aoFalhar }: Props) {
 
   const escrever = (valor: string) => {
     setTexto(valor)
-    rascunhos.set(amigo.id, valor)
+    rascunhos.set(lugar.id, valor)
   }
   const enviar = (evento?: FormEvent) => {
     evento?.preventDefault()
@@ -97,7 +101,7 @@ export function Conversa({ amigo, novas, aoFalhar }: Props) {
     const primeira = historico?.mensagens[0]
     if (!primeira) return
     setSubindo(true)
-    const resultado = await window.kymera.lerConversa(amigo.id, primeira.id)
+    const resultado = await lugar.ler(primeira.id)
     setSubindo(false)
     if (!resultado.ok) return aoFalhar(resultado.erro)
     setHistorico((h) => h && receberAntigas(h, resultado.mensagens))
@@ -107,7 +111,7 @@ export function Conversa({ amigo, novas, aoFalhar }: Props) {
   return (
     <div className="conversa">
       {/* Virada, a lista já nasce no fim e não pula quando chegam mensagens antigas. */}
-      <div className="mensagens" ref={lista} tabIndex={0} role="log" aria-label={`Conversa com ${amigo.nome}`}>
+      <div className="mensagens" ref={lista} tabIndex={0} role="log" aria-label={lugar.titulo}>
         <ol>
           {historico?.temAntigas && (
             <li className="meio">
@@ -126,17 +130,22 @@ export function Conversa({ amigo, novas, aoFalhar }: Props) {
           )}
           {mensagens.map((m, i) => {
             const { novoDia, novoBloco } = separar(mensagens[i - 1], m)
+            const apagavel = m.minha || lugar.apagaTodas
+            // Nos canais, cada bloco começa com a foto e o nome de quem escreveu.
+            const autor = m.minha ? undefined : m.autor
             return (
               <Fragment key={m.id}>
                 {novoDia && <li className="meio">{formatarDia(m.em)}</li>}
-                <li className={`${m.minha ? 'minha' : 'dele'}${novoBloco ? ' bloco' : ''}`} tabIndex={m.minha ? 0 : undefined}>
-                  {m.minha && (
+                <li className={`${m.minha ? 'minha' : 'dele'}${novoBloco ? ' bloco' : ''}`} tabIndex={apagavel ? 0 : undefined}>
+                  {autor && (novoBloco ? <Foto key={autor.avatar} pessoa={autor} /> : <span className="foto" />)}
+                  {apagavel && (
                     <button type="button" className="icone" aria-label="Apagar mensagem" title="Apagar" onClick={() => setApagando(m)}>
                       <Trash2 aria-hidden size={18} />
                     </button>
                   )}
                   <p>
-                    <span className="so-leitor">{m.minha ? 'Você' : amigo.nome}: </span>
+                    <span className="so-leitor">{m.minha ? 'Você' : (autor?.nome ?? lugar.nome)}: </span>
+                    {autor && novoBloco && <strong aria-hidden>{autor.nome}</strong>}
                     {m.texto}
                     <time dateTime={m.em}>{formatarHora(m.em)}</time>
                   </p>
@@ -176,7 +185,7 @@ export function Conversa({ amigo, novas, aoFalhar }: Props) {
           value={texto}
           maxLength={LETRAS_POR_MENSAGEM}
           placeholder="Escreva uma mensagem"
-          aria-label={`Mensagem para ${amigo.nome}`}
+          aria-label={lugar.campo}
           onChange={(e) => escrever(e.target.value)}
           onKeyDown={aoTeclar}
         />
@@ -196,10 +205,10 @@ export function Conversa({ amigo, novas, aoFalhar }: Props) {
           titulo="Apagar esta mensagem?"
           confirmar="Apagar"
           perigo
-          aoConfirmar={() => window.kymera.apagarMensagem(apagando.id)}
+          aoConfirmar={() => lugar.apagar(apagando.id)}
           aoFechar={() => setApagando(null)}
         >
-          <p>Ela some para você e para {amigo.nome}.</p>
+          <p>{lugar.aoApagar}</p>
         </Dialogo>
       )}
     </div>

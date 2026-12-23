@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
+import { criarServidores } from './servidores-de-mentira.mjs'
 
 const STEAM_ID = '76561197972611406'
 const JOGOS = [
@@ -75,6 +76,7 @@ export async function criarServidor() {
     { id: 2, minha: false, texto: 'Vi! Valeu cada hora.', em: '2026-02-01T12:01:00.000Z' }
   ]
   let lida = 1
+  const servidores = criarServidores('ana')
   /** O que o aplicativo contou sobre a pessoa, em ordem. */
   const presencas = []
   const servidor = createServer(async (pedido, resposta) => {
@@ -146,6 +148,8 @@ export async function criarServidor() {
       mensagens = mensagens.filter((m) => !url.pathname.endsWith(`/${m.id}`))
       return json({ ok: true })
     }
+    const dosServidores = servidores(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo))
+    if (dosServidores) return json(dosServidores, dosServidores.erro ? 400 : 200)
     if (url.pathname === `${PREFIXO}/eu/presenca`) {
       presencas.push(JSON.parse(corpo))
       return json(lista)

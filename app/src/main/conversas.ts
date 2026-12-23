@@ -36,8 +36,19 @@ interface Opcoes {
   /** Só no celular: o servidor sabe avisar com o aplicativo fechado. */
   aoTerFirebase?(firebase: Firebase): void
   abrirSoquete?(endereco: string): WebSocket
+  /** Avisos que não são de conversas com amigos. */
+  aoOuvir?(aviso: Aviso): void
+  /** O canal abriu. O que mudou antes disso não teve aviso. */
+  aoConectar?(): void
 }
 
+/** O que o servidor conta pelo canal, sem o texto de nenhuma mensagem. */
+export interface Aviso {
+  tipo?: string
+  [campo: string]: unknown
+}
+
+const PREFIXO = 'realtime:'
 const lugar = (amigo: string) => `/conversas/${encodeURIComponent(amigo)}`
 
 /**
@@ -57,6 +68,10 @@ export class Conversas {
   private falhas = 0
   private buscando = false
   private buscarDeNovo = false
+
+  /** Outros canais ouvidos na mesma ligação: os dos servidores da pessoa. */
+  private seguidos = new Set<string>()
+  private dizer: ((topico: string, evento: string, dados: unknown) => void) | null = null
 
   constructor(private readonly opcoes: Opcoes) {}
 
@@ -82,6 +97,20 @@ export class Conversas {
   pausar(): void {
     this.ligado = false
     this.desconectar()
+  }
+
+  /** Passa a ouvir estes canais, além do da pessoa, e larga os que não estão na lista. */
+  seguir(canais: string[]): void {
+    const novos = new Set(canais)
+    if (this.sinal !== undefined) {
+      for (const canal of this.seguidos) if (!novos.has(canal)) this.dizer?.(PREFIXO + canal, 'phx_leave', {})
+      for (const canal of novos) if (!this.seguidos.has(canal)) this.entrarEm(canal)
+    }
+    this.seguidos = novos
+  }
+
+  private entrarEm(canal: string): void {
+    this.dizer?.(PREFIXO + canal, 'phx_join', { config: { broadcast: { self: false }, private: false } })
   }
 
   /** Mensagens em ordem. Sem `antes`, as mais novas. */
@@ -130,6 +159,7 @@ export class Conversas {
   private fechar(): void {
     clearInterval(this.sinal)
     this.sinal = undefined
+    this.dizer = null
     const { soquete } = this
     this.soquete = null
     soquete?.close()
@@ -154,23 +184,37 @@ export class Conversas {
     const url = `${endereco}?apikey=${encodeURIComponent(chave)}&vsn=1.0.0`
     const soquete = this.opcoes.abrirSoquete?.(url) ?? new WebSocket(url)
     this.soquete = soquete
-    const topico = `realtime:${nome}`
+    const topico = PREFIXO + nome
     let ref = 0
-    const dizer = (topic: string, event: string, payload: unknown) =>
-      soquete.send(JSON.stringify({ topic, event, payload, ref: String(++ref), join_ref: '1' }))
+    /** Cada entrada em um canal tem um número, que as mensagens seguintes repetem. */
+    const entradas = new Map<string, string>()
+    const dizer = (topic: string, event: string, payload: unknown) => {
+      ref++
+      if (event === 'phx_join') entradas.set(topic, String(ref))
+      soquete.send(JSON.stringify({ topic, event, payload, ref: String(ref), join_ref: entradas.get(topic) ?? null }))
+    }
 
-    soquete.onopen = () => dizer(topico, 'phx_join', { config: { broadcast: { self: false }, private: false } })
+    soquete.onopen = () => {
+      this.dizer = dizer
+      this.entrarEm(nome)
+    }
     soquete.onmessage = ({ data }) => {
       if (soquete !== this.soquete) return
       const { topic, event, payload } = JSON.parse(String(data))
+      if (event === 'broadcast' && (topic === topico || this.seguidos.has(topic.slice(PREFIXO.length)))) {
+        const aviso: Aviso = payload?.payload ?? {}
+        if (topic === topico && (aviso.tipo ?? 'conversas') === 'conversas') return void this.buscar()
+        return this.opcoes.aoOuvir?.(aviso)
+      }
       if (topic !== topico) return
-      if (event === 'broadcast') return void this.buscar()
       if (event === 'phx_error' || event === 'phx_close' || payload?.status === 'error') return soquete.close()
       if (event !== 'phx_reply' || this.sinal !== undefined) return
       this.falhas = 0
+      for (const canal of this.seguidos) this.entrarEm(canal)
       this.sinal = setInterval(() => dizer('phoenix', 'heartbeat', {}), SINAL_MS)
       // O que chegou antes de o canal abrir não teve aviso.
       void this.buscar()
+      this.opcoes.aoConectar?.()
     }
     soquete.onclose = () => {
       if (soquete !== this.soquete) return

@@ -57,8 +57,9 @@ export function rotasDeServidores(banco: Banco, segredo: string, campainha: Camp
   }
 
   app.get('/servidores', async (c) => {
-    const lista = await listar((await c.get('conta')()).id)
-    return c.json({ servidores: lista.map(({ giro, ...s }) => ({ ...s, avisos: canal(s.id, giro) })) })
+    const eu = (await c.get('conta')()).id
+    const lista = await listar(eu)
+    return c.json({ eu, servidores: lista.map(({ giro, ...s }) => ({ ...s, avisos: canal(s.id, giro) })) })
   })
 
   app.post('/servidores', async (c) => {
@@ -234,8 +235,9 @@ export function rotasDeServidores(banco: Banco, segredo: string, campainha: Camp
     if (!Number.isSafeInteger(corpo?.ate)) return c.json({ erro: 'Mensagem inválida.' }, 400)
     const eu = (await c.get('conta')()).id
     await banco('marcar_canal_lido', { p_eu: eu, p_canal: c.req.param('canal'), p_ate: corpo.ate })
-    // Os outros aparelhos da pessoa buscam de novo a contagem.
-    await avisarPessoa(eu)
+    // Os outros aparelhos da pessoa também zeram a contagem.
+    const dados = { tipo: 'lida', canal: Number(c.req.param('canal')), ate: corpo.ate }
+    await tocar({ canal: canalDaPessoa(segredo, eu), dados })
     return c.json({ ok: true })
   })
 

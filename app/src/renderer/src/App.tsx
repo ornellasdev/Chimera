@@ -7,6 +7,7 @@ import { BarraLateral } from './componentes/BarraLateral'
 import { DialogoNome } from './componentes/Entrar'
 import { DialogoAtualizacao, DialogoNovidades } from './componentes/DialogosVersao'
 import { Menu } from './componentes/Menu'
+import { DialogoConviteRecebido, DialogoServidor } from './componentes/Servidores'
 import { PainelAmigos } from './componentes/PainelAmigos'
 import type { Filtro, Ordem } from './jogos'
 import { NOMES_DOS_MODOS } from './formato'
@@ -17,6 +18,7 @@ import { Conquistas } from './telas/Conquistas'
 import { EmBreve } from './telas/EmBreve'
 import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
+import { Servidor, type LugarNoServidor } from './telas/Servidor'
 import { Social } from './telas/Social'
 import { Perfil, type AbaDoPerfil } from './telas/Perfil'
 import { useAmigos } from './useAmigos'
@@ -25,6 +27,7 @@ import { useConta } from './useConta'
 import { useConversas } from './useConversas'
 import { useGuardado } from './useGuardado'
 import { useJogos } from './useJogos'
+import { useServidores } from './useServidores'
 
 const ABAS = [
   { id: 'inicio', nome: 'Início' },
@@ -54,6 +57,12 @@ export function App() {
   const conversas = useConversas()
   /** Amigo da conversa aberta em Social. */
   const [conversa, setConversa] = useState<string | null>(null)
+  const servidores = useServidores()
+  /** Id do servidor aberto. */
+  const [servidor, setServidor] = useState<string | null>(null)
+  /** O que está aberto em cada servidor, para a pessoa voltar ao mesmo canal. */
+  const [lugares, setLugares] = useState<Record<string, LugarNoServidor>>({})
+  const [novoServidor, setNovoServidor] = useState<'criar' | 'entrar' | null>(null)
   const atualizacao = useAtualizacao()
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
   const [nomeAdiado, setNomeAdiado] = useState(false)
@@ -87,6 +96,15 @@ export function App() {
   const conversar = (amigo: string) => {
     setConversa(amigo)
     irPara('social')
+  }
+  const abrirServidor = (id: string) => {
+    setServidor(id)
+    irPara('servidores')
+  }
+  /** Sem conta, a tela dos servidores explica que é preciso entrar. */
+  const pedirServidor = (como: 'criar' | 'entrar') => {
+    if (conta?.nome == null) irPara('servidores')
+    else setNovoServidor(como)
   }
   const aoAbrirConversa = useRef(conversar)
   aoAbrirConversa.current = conversar
@@ -240,7 +258,11 @@ export function App() {
         tela={tela}
         novas={conversas.reduce((soma, c) => soma + c.novas, 0)}
         abrirSocial={() => irPara('social')}
-        abrirServidores={() => irPara('servidores')}
+        servidores={servidores}
+        servidor={servidor}
+        abrirServidor={abrirServidor}
+        criarServidor={() => pedirServidor('criar')}
+        entrarEmServidor={() => pedirServidor('entrar')}
         abrirConfiguracoes={() => irPara('configuracoes')}
       />
       <main key={tela} hidden={jogo !== undefined}>
@@ -288,7 +310,20 @@ export function App() {
             aoFalhar={setErro}
           />
         )}
-        {(tela === 'servidores' || tela === 'saves') && <EmBreve area={tela} />}
+        {tela === 'servidores' && (
+          <Servidor
+            key={servidor}
+            entrou={conta?.nome != null}
+            servidor={servidores.find((s) => s.id === servidor) ?? null}
+            lugar={servidor ? lugares[servidor] : undefined}
+            aoAbrir={(lugar) => servidor && setLugares((l) => ({ ...l, [servidor]: lugar }))}
+            aoCriar={() => pedirServidor('criar')}
+            aoEntrar={() => pedirServidor('entrar')}
+            abrirPerfil={() => abrirPerfil()}
+            aoFalhar={setErro}
+          />
+        )}
+        {tela === 'saves' && <EmBreve area="saves" />}
         {tela === 'configuracoes' && atualizacao && (
           <Configuracoes
             atualizacao={atualizacao}
@@ -313,6 +348,10 @@ export function App() {
         fechado={amigosFechados !== null}
         aoAlternar={() => setAmigosFechados(amigosFechados ? null : 'sim')}
       />
+      {novoServidor === 'criar' && <DialogoServidor aoCriar={abrirServidor} aoFechar={() => setNovoServidor(null)} />}
+      {novoServidor === 'entrar' && (
+        <DialogoConviteRecebido aoEntrar={abrirServidor} aoFechar={() => setNovoServidor(null)} />
+      )}
       {novidades ? (
         <DialogoNovidades
           novidades={novidades}
