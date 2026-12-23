@@ -1,0 +1,45 @@
+import '@fontsource-variable/figtree'
+import './estilo.css'
+import { App as Aplicativo } from '@capacitor/app'
+import { Browser } from '@capacitor/browser'
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import type { ApiKymera } from '@app/compartilhado/api'
+import { App } from './App'
+import { celular } from './motor/celular'
+import { criarGuarda } from './motor/guarda'
+import { Motor } from './motor/motor'
+import { buscar } from './motor/rede'
+import { aplicarFundo } from './fundo'
+
+aplicarFundo()
+
+let falhar: (erro: string) => void = () => {}
+const motor = new Motor({
+  servidor: 'https://kymera.ornsoft.com.br/api',
+  guarda: criarGuarda(),
+  celular,
+  buscar,
+  abrirPagina: (url) => Browser.open({ url, toolbarColor: '#0c0e13' }),
+  aoFalhar: (erro) => falhar(erro),
+  visivel: () => document.visibilityState === 'visible'
+})
+
+// As telas e os componentes que vêm de `app/` usam só a parte da API que o celular tem.
+window.kymera = motor as unknown as ApiKymera
+
+void Aplicativo.addListener('appUrlOpen', ({ url }) => void motor.receberRetorno(url))
+void Aplicativo.getLaunchUrl().then((aberto) => {
+  if (aberto) void motor.receberRetorno(aberto.url)
+})
+void Browser.addListener('browserFinished', () => motor.paginaFechada())
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void motor.aoVoltar()
+})
+void motor.aoVoltar()
+
+createRoot(document.getElementById('raiz')!).render(
+  <StrictMode>
+    <App motor={motor} aoOuvirFalhas={(ouvir) => (falhar = ouvir)} />
+  </StrictMode>
+)

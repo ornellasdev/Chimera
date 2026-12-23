@@ -137,6 +137,7 @@ Valores anuais discutidos: Brasil — R$ 69 para Lite, R$ 249 para Kymera+ e R$ 
 ## Arquivos do repositório
 
 - [`app/`](app/README.md) — aplicativo em Electron e TypeScript, em construção.
+- [`android/`](android/README.md) — aplicativo para celular Android, ajustado para os Samsung Galaxy, em construção.
 - [`servidor/`](servidor/README.md) — servidor em TypeScript, no Supabase, com o login, as contas e os amigos.
 - [`site/`](site/README.md) — página do Kymera em <https://kymera.ornsoft.com.br> e endereço público do servidor.
 - [`conceitos/`](conceitos/README.md) — galeria e arquivos da identidade visual.

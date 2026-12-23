@@ -87,6 +87,17 @@ describe('amigos', () => {
     assert.equal(JSON.stringify(await ana.ver()).replaceAll('.jpg', '').includes(ANA), false)
   })
 
+  it('o celular lê os amigos sem mudar a situação nem o jogo do computador', async () => {
+    const { ana, bia } = await ficarAmigas()
+    await bia.ver('online', { nome: 'Farol', appId: '100' })
+    const noCelular = await bia.pedir('GET', '/amigos')
+    assert.equal(noCelular.status, 200)
+    assert.equal(noCelular.corpo.amigos[0].nome, 'Ana')
+    const [amiga] = (await ana.ver()).amigos
+    assert.equal(amiga.estado, 'online')
+    assert.deepEqual(amiga.jogo, { nome: 'Farol', appId: '100' })
+  })
+
   it('só quem recebeu o pedido aceita, e ninguém mexe na amizade dos outros', async () => {
     const [ana, bia, caio] = [entrar(ANA), entrar(BIA), entrar(CAIO)]
     await ana.ver()

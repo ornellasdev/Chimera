@@ -1,0 +1,52 @@
+import { App as Aplicativo } from '@capacitor/app'
+import { useCallback, useEffect, useState } from 'react'
+
+export type Tela = 'inicio' | 'biblioteca' | 'conquistas' | 'amigos' | 'perfil'
+
+export interface Lugar {
+  tela: Tela
+  /** Página aberta por cima da tela: um jogo ou as configurações. */
+  aberto: { tipo: 'jogo'; id: string } | { tipo: 'configuracoes' } | null
+}
+
+const INICIO: Lugar = { tela: 'inicio', aberto: null }
+
+/**
+ * O gesto de voltar fecha o diálogo, depois a página aberta, depois leva ao início e, no início,
+ * sai do aplicativo sem fechá-lo.
+ */
+export function useNavegacao() {
+  const [lugar, setLugar] = useState<Lugar>(INICIO)
+
+  const voltar = useCallback(() => {
+    const dialogo = [...document.querySelectorAll('dialog[open]')].at(-1)
+    if (dialogo) return void dialogo.dispatchEvent(new Event('cancel', { cancelable: true }))
+    setLugar((atual) => {
+      if (atual.aberto) return { ...atual, aberto: null }
+      if (atual.tela !== 'inicio') return INICIO
+      void Aplicativo.minimizeApp().catch(() => {})
+      return atual
+    })
+  }, [])
+
+  useEffect(() => {
+    const ouvinte = Aplicativo.addListener('backButton', voltar)
+    // No DeX e no Fold com teclado, Esc também volta.
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) voltar()
+    }
+    window.addEventListener('keydown', tecla)
+    return () => {
+      void ouvinte.then((o) => o.remove())
+      window.removeEventListener('keydown', tecla)
+    }
+  }, [voltar])
+
+  return {
+    lugar,
+    voltar,
+    irPara: (tela: Tela) => setLugar({ tela, aberto: null }),
+    abrirJogo: useCallback((id: string) => setLugar((l) => ({ ...l, aberto: { tipo: 'jogo', id } })), []),
+    abrirConfiguracoes: () => setLugar((l) => ({ ...l, aberto: { tipo: 'configuracoes' } }))
+  }
+}

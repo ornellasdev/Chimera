@@ -1,0 +1,125 @@
+import { House, LibraryBig, Trophy, UserRound, Users, X, type LucideIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { useColecao } from '@app/renderer/src/colecao'
+import { useConta } from '@app/renderer/src/useConta'
+import { useJogos } from '@app/renderer/src/useJogos'
+import type { Motor } from './motor/motor'
+import { useNavegacao, type Tela } from './navegacao'
+import { DialogoNome } from '@app/renderer/src/componentes/Entrar'
+import { Amigos } from './telas/Amigos'
+import { Biblioteca } from './telas/Biblioteca'
+import { Configuracoes } from './telas/Configuracoes'
+import { Conquistas } from './telas/Conquistas'
+import { Entrada } from './telas/Entrada'
+import { Inicio } from './telas/Inicio'
+import { Jogo } from './telas/Jogo'
+import { Perfil } from './telas/Perfil'
+
+const ABAS: { id: Tela; nome: string; icone: LucideIcon }[] = [
+  { id: 'inicio', nome: 'Início', icone: House },
+  { id: 'biblioteca', nome: 'Biblioteca', icone: LibraryBig },
+  { id: 'conquistas', nome: 'Conquistas', icone: Trophy },
+  { id: 'amigos', nome: 'Amigos', icone: Users },
+  { id: 'perfil', nome: 'Perfil', icone: UserRound }
+]
+
+const AVISO_MS = 6000
+
+interface Props {
+  motor: Motor
+  aoOuvirFalhas: (ouvir: (erro: string) => void) => void
+}
+
+export function App({ motor, aoOuvirFalhas }: Props) {
+  const conta = useConta()
+  const jogos = useJogos()
+  const colecao = useColecao(jogos)
+  const { lugar, voltar, irPara, abrirJogo, abrirConfiguracoes } = useNavegacao()
+  const [nomeAdiado, setNomeAdiado] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+
+  useEffect(() => aoOuvirFalhas(setErro), [aoOuvirFalhas])
+  useEffect(() => {
+    if (!erro) return
+    const prazo = setTimeout(() => setErro(null), AVISO_MS)
+    return () => clearTimeout(prazo)
+  }, [erro])
+
+  const aviso = erro && (
+    <div className="aviso" role="alert">
+      <p>{erro}</p>
+      <button type="button" className="icone" aria-label="Fechar aviso" onClick={() => setErro(null)}>
+        <X aria-hidden size={20} />
+      </button>
+    </div>
+  )
+
+  // A leitura do que está guardado leva poucos milissegundos.
+  if (!conta || !jogos) return null
+  if (conta.nome === null) {
+    return (
+      <>
+        <Entrada conta={conta} aoFalhar={setErro} />
+        {aviso}
+      </>
+    )
+  }
+
+  const { tela, aberto } = lugar
+  const jogo = aberto?.tipo === 'jogo' ? jogos.find((j) => j.id === aberto.id) : undefined
+  const comum = { jogos, aoAbrir: abrirJogo, aoFalhar: setErro }
+  const atualizar = async () => {
+    const resultado = await motor.atualizar()
+    if (!resultado.ok) setErro(resultado.erro)
+  }
+
+  return (
+    <div className="app">
+      {/* A tela continua montada embaixo do jogo aberto, para voltar ao mesmo ponto da lista. */}
+      <main key={tela} hidden={aberto !== null}>
+        {tela === 'inicio' && <Inicio {...comum} aoAtualizar={atualizar} abrirBiblioteca={() => irPara('biblioteca')} />}
+        {tela === 'biblioteca' && <Biblioteca {...comum} aoAtualizar={atualizar} />}
+        {tela === 'conquistas' && <Conquistas {...comum} colecao={colecao} />}
+        {tela === 'amigos' && <Amigos aoFalhar={setErro} />}
+        {tela === 'perfil' && (
+          <Perfil
+            {...comum}
+            conta={conta}
+            nome={conta.nome}
+            avatar={motor.avatar}
+            colecao={colecao}
+            abrirConfiguracoes={abrirConfiguracoes}
+            abrirConquistas={() => irPara('conquistas')}
+          />
+        )}
+      </main>
+      {jogo && (
+        <main key={jogo.id}>
+          <Jogo jogo={jogo} aoVoltar={voltar} aoFalhar={setErro} />
+        </main>
+      )}
+      {aberto?.tipo === 'configuracoes' && (
+        <main>
+          <Configuracoes nome={conta.nome} aoVoltar={voltar} aoSair={() => irPara('inicio')} />
+        </main>
+      )}
+      <nav className="abas-do-app" aria-label="Principal">
+        {ABAS.map(({ id, nome, icone: Icone }) => (
+          <button
+            key={id}
+            type="button"
+            aria-current={tela === id ? 'page' : undefined}
+            onClick={() => irPara(id)}
+          >
+            <span>
+              <Icone aria-hidden size={24} strokeWidth={tela === id ? 2.4 : 1.9} />
+            </span>
+            {nome}
+          </button>
+        ))}
+      </nav>
+      {conta.semNome && !nomeAdiado && <DialogoNome atual={conta.nome} aoFechar={() => setNomeAdiado(true)} />}
+      {aviso}
+    </div>
+  )
+}

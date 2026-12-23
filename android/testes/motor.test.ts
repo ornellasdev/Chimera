@@ -1,0 +1,273 @@
+import { createHash } from 'node:crypto'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Celular } from '../src/motor/celular'
+import type { Guarda } from '../src/motor/guarda'
+import { Motor } from '../src/motor/motor'
+
+const SERVIDOR = 'https://servidor.exemplo/api'
+const RETORNO = 'br.com.ornsoft.kymera:/entrar'
+
+/** Um celular, com o que fica guardado nele e o servidor que ele alcança. */
+function criarCelular() {
+  const disco = new Map<string, unknown>()
+  const guarda: Guarda = {
+    ler: async (chave) => (structuredClone(disco.get(chave)) ?? null) as never,
+    gravar: async (chave, valor) => void disco.set(chave, structuredClone(valor)),
+    apagar: async (chave) => void disco.delete(chave)
+  }
+  const cofre = { sessao: null as string | null }
+  const celular = {
+    lerSessao: async () => ({ sessao: cofre.sessao }),
+    gravarSessao: async ({ sessao }) => void (cofre.sessao = sessao),
+    apagarSessao: async () => void (cofre.sessao = null),
+    abrirFora: vi.fn(async () => {})
+  } satisfies Celular
+  const paginas: URL[] = []
+  const falhas: string[] = []
+  const pedidos: string[] = []
+  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1' }
+
+  const responder = (url: URL, opcoes?: RequestInit): unknown => {
+    if (url.hostname === 'api.steampowered.com') {
+      if (url.pathname.includes('GetGameAchievements')) {
+        return { response: { achievements: [{ localized_name: 'Luz', player_percent_unlocked: '4.2' }] } }
+      }
+      const { ids } = JSON.parse(url.searchParams.get('input_json')!)
+      return {
+        response: {
+          store_items: ids.map(({ appid }: { appid: number }) => ({
+            appid,
+            success: appid === 10 ? 1 : 2,
+            assets: { asset_url_format: `apps/${appid}/\${FILENAME}`, library_capsule: 'c.jpg', library_hero: 'h.jpg' }
+          }))
+        }
+      }
+    }
+    const caminho = url.href.slice(SERVIDOR.length)
+    if (caminho === '/sessao') {
+      const { codigo, verificador } = JSON.parse(String(opcoes?.body))
+      const desafio = createHash('sha256').update(verificador).digest('base64url')
+      const certo = codigo === 'certo' && desafio === paginas.at(-1)?.searchParams.get('desafio')
+      return certo ? { token: 'sessao-certa' } : null
+    }
+    if (caminho === '/entrar/opcoes') return { provedores: ['steam', 'email', 'outro'] }
+    if (caminho === '/email') return { ok: true }
+    if (caminho === '/email/conferir') {
+      const { email, numero, desafio } = JSON.parse(String(opcoes?.body))
+      if (email !== 'ana@exemplo.com' || numero !== '123456') return null
+      paginas.push(new URL(`https://x.exemplo?desafio=${desafio}`))
+      return { codigo: 'certo' }
+    }
+    if (caminho.startsWith('/eu/amigos')) {
+      if (opcoes?.method === 'POST') return null
+      const bia = { id: 'b', nome: 'Bia', avatar: null }
+      return { codigo: 'ABCD2345', amigos: [{ ...bia, estado: 'online', jogo: { nome: 'Farol', appId: '10' } }], recebidos: [], enviados: [] }
+    }
+    if (caminho === '/eu/perfil') return { steamId: estado.steamId, nome: 'Ana', avatar: null }
+    if (caminho === '/eu/jogos') {
+      return {
+        jogos: [
+          { appId: '10', nome: 'Farol', minutosJogados: 120, ultimaVez: '2026-12-01T00:00:00.000Z' },
+          { appId: '20', nome: 'Maré', minutosJogados: 0, ultimaVez: null }
+        ]
+      }
+    }
+    if (caminho === '/eu/conquistas?jogos=10') return { conquistas: { 10: { feitas: 1, total: 2 } } }
+    if (caminho === '/eu/conquistas/10') {
+      const base = { descricao: null, icone: null }
+      return {
+        conquistas: [
+          { ...base, nome: 'Luz', feita: true, feitaEm: '2026-12-01T00:00:00.000Z' },
+          { ...base, nome: null, feita: false, feitaEm: null }
+        ]
+      }
+    }
+    throw new Error(`Pedido inesperado: ${url}`)
+  }
+
+  const abrir = () =>
+    new Motor({
+      servidor: SERVIDOR,
+      guarda,
+      celular,
+      abrirPagina: async (endereco) => void paginas.push(new URL(endereco)),
+      aoFalhar: (erro) => falhas.push(erro),
+      visivel: () => estado.visivel,
+      buscar: async (endereco, opcoes) => {
+        if (estado.semInternet) throw new TypeError('sem rede')
+        const url = new URL(endereco)
+        pedidos.push(url.pathname + (url.hostname === 'api.steampowered.com' ? '' : url.search))
+        const protegido = url.pathname.startsWith('/api/eu/')
+        const headers = opcoes?.headers as Record<string, string> | undefined
+        if (protegido && (estado.vencida || headers?.Authorization !== 'Bearer sessao-certa')) {
+          return Response.json({ erro: 'Entre de novo com a Steam.' }, { status: 401 })
+        }
+        const corpo = responder(url, opcoes)
+        return corpo ? Response.json(corpo) : Response.json({ erro: 'O login venceu.' }, { status: 400 })
+      }
+    })
+  return { abrir, disco, cofre, celular, paginas, falhas, pedidos, estado }
+}
+
+let aparelho: ReturnType<typeof criarCelular>
+beforeEach(() => {
+  aparelho = criarCelular()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+
+async function entrar(motor: Motor) {
+  await motor.entrar('steam')
+  await motor.receberRetorno(`${RETORNO}?codigo=certo`)
+  await vi.waitFor(() => expect(aparelho.disco.has('colecao')).toBe(true))
+}
+
+describe('login', () => {
+  it('pede o retorno do Android e guarda a sessão no cofre, fora dos outros dados', async () => {
+    const motor = aparelho.abrir()
+    expect((await motor.verConta()).nome).toBeNull()
+    await motor.entrar('steam')
+    expect(aparelho.paginas[0]!.searchParams.get('app')).toBe('android')
+    expect(aparelho.paginas[0]!.searchParams.get('desafio')).toMatch(/^[\w-]{43}$/)
+    expect((await motor.verConta()).entrando).toBe(true)
+    await motor.receberRetorno(`${RETORNO}?codigo=certo`)
+    expect(await motor.verConta()).toMatchObject({ nome: 'Ana', entrando: false })
+    expect(aparelho.cofre.sessao).toBe('sessao-certa')
+    expect(JSON.stringify([...aparelho.disco])).not.toContain('sessao-certa')
+  })
+
+  it('termina mesmo que o Android feche o aplicativo durante o login', async () => {
+    await aparelho.abrir().entrar('steam')
+    const outro = aparelho.abrir()
+    await outro.receberRetorno(`${RETORNO}?codigo=certo`)
+    expect((await outro.verConta()).nome).toBe('Ana')
+  })
+
+  it('ignora um retorno repetido ou que ninguém pediu', async () => {
+    const motor = aparelho.abrir()
+    await motor.receberRetorno(`${RETORNO}?codigo=certo`)
+    expect(aparelho.pedidos).toEqual([])
+    await motor.entrar('steam')
+    await Promise.all([1, 2].map(() => motor.receberRetorno(`${RETORNO}?codigo=certo`)))
+    expect(aparelho.falhas).toEqual([])
+    expect(aparelho.pedidos.filter((p) => p === '/api/sessao')).toHaveLength(1)
+  })
+
+  it('avisa quando o código não vale e não avisa quando a pessoa cancela', async () => {
+    const motor = aparelho.abrir()
+    await motor.entrar('steam')
+    await motor.receberRetorno(`${RETORNO}?erro=cancelado`)
+    expect(aparelho.falhas).toEqual([])
+    await motor.entrar('steam')
+    await motor.receberRetorno(`${RETORNO}?codigo=errado`)
+    expect(aparelho.falhas).toEqual(['O login venceu.'])
+    expect(await motor.verConta()).toMatchObject({ nome: null, entrando: false })
+  })
+})
+
+describe('login por e-mail', () => {
+  it('entra com o código recebido', async () => {
+    const motor = aparelho.abrir()
+    await motor.buscarProvedores()
+    expect((await motor.verConta()).provedores).toEqual(['steam', 'email'])
+    await motor.pedirCodigoEmail('ana@exemplo.com')
+    expect((await motor.entrarComEmail('000000')).ok).toBe(false)
+    expect(await motor.entrarComEmail('123456')).toEqual({ ok: true })
+    expect((await motor.verConta()).nome).toBe('Ana')
+  })
+})
+
+describe('amigos', () => {
+  it('lê a lista sem dizer aos amigos que a pessoa está online', async () => {
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    const parar = motor.aoMudarAmigos(() => {})
+    await motor.verAmigos()
+    await vi.waitFor(async () => expect((await motor.verAmigos()).situacao).toBe('pronta'))
+    expect((await motor.verAmigos()).amigos).toMatchObject([{ nome: 'Bia', estado: 'online', jogo: { nome: 'Farol' } }])
+    expect((await motor.adicionarAmigo('ZZZZ2222')).ok).toBe(false)
+    expect(aparelho.pedidos.some((p) => p.includes('presenca'))).toBe(false)
+    aparelho.estado.semInternet = true
+    await motor.desfazerAmigo('b')
+    expect(await motor.verAmigos()).toMatchObject({ situacao: 'sem-conexao', amigos: [{ estado: 'offline', jogo: null }] })
+    parar()
+  })
+})
+
+describe('biblioteca', () => {
+  it('completa capas, contagens e conquistas', async () => {
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    const [farol, mare] = await motor.listarJogos()
+    expect(farol).toMatchObject({ id: 'steam:10', segundosJogados: 7200, conquistas: { feitas: 1, total: 2 } })
+    expect(farol!.capa).toBe('https://shared.akamai.steamstatic.com/store_item_assets/apps/10/c.jpg')
+    // Fora da loja, vale o endereço fixo.
+    expect(mare!.capa).toBe('https://cdn.cloudflare.steamstatic.com/steam/apps/20/library_600x900.jpg')
+    expect(await motor.verColecao()).toMatchObject([{ jogo: 'steam:10', nome: 'Luz', raridade: 4.2 }])
+  })
+
+  it('abre sem internet com o que já tinha e não busca de novo o que não mudou', async () => {
+    const primeiro = aparelho.abrir()
+    await entrar(primeiro)
+    await primeiro.favoritarJogo('steam:10', true)
+    aparelho.estado.semInternet = true
+    const outro = aparelho.abrir()
+    expect((await outro.listarJogos())[0]).toMatchObject({ nome: 'Farol', favorito: true })
+    expect(await outro.verColecao()).toHaveLength(1)
+    expect((await outro.atualizar()).ok).toBe(false)
+    expect((await outro.verConta()).nome).toBe('Ana')
+
+    aparelho.estado.semInternet = false
+    aparelho.pedidos.length = 0
+    await outro.aoVoltar()
+    await new Promise((pronto) => setTimeout(pronto, 50))
+    expect(aparelho.pedidos.sort()).toEqual(['/api/eu/jogos', '/api/eu/perfil'])
+    // Logo depois, voltar ao aplicativo não gasta nenhum pedido.
+    await outro.aoVoltar()
+    expect(aparelho.pedidos).toHaveLength(2)
+  })
+
+  it('para de buscar em segundo plano e continua quando a pessoa volta', async () => {
+    aparelho.estado.visivel = false
+    const motor = aparelho.abrir()
+    await motor.entrar('steam')
+    await motor.receberRetorno(`${RETORNO}?codigo=certo`)
+    await new Promise((pronto) => setTimeout(pronto, 50))
+    expect(aparelho.pedidos).toEqual(['/api/sessao', '/api/eu/perfil', '/api/eu/jogos'])
+    aparelho.estado.visivel = true
+    await motor.aoVoltar()
+    expect(await motor.verColecao()).toHaveLength(1)
+  })
+
+  it('abre a página do jogo na Steam', async () => {
+    await aparelho.abrir().abrirJogo('steam:10')
+    expect(aparelho.celular.abrirFora).toHaveBeenCalledWith({ endereco: 'https://store.steampowered.com/app/10' })
+  })
+})
+
+describe('saída', () => {
+  it('apaga tudo do celular', async () => {
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    await motor.sair()
+    expect(aparelho.cofre.sessao).toBeNull()
+    expect([...aparelho.disco.keys()]).toEqual([])
+    expect(await motor.listarJogos()).toEqual([])
+  })
+
+  it('acontece sozinha quando a sessão vence', async () => {
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    aparelho.estado.vencida = true
+    expect(await motor.atualizar()).toEqual({ ok: false, erro: 'Entre de novo com a Steam.' })
+    expect((await motor.verConta()).nome).toBeNull()
+  })
+
+  it('não mistura os dados de duas contas', async () => {
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    await motor.favoritarJogo('steam:10', true)
+    aparelho.estado.steamId = '2'
+    await entrar(motor)
+    expect((await motor.listarJogos())[0]!.favorito).toBe(false)
+  })
+})

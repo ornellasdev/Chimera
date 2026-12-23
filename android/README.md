@@ -1,0 +1,38 @@
+# Kymera para Android
+
+Versão do Kymera para celular, ajustada para os Samsung Galaxy. Mostra o início, a biblioteca da Steam, as conquistas, os amigos e o perfil. Os jogos continuam no computador: aqui, "Abrir na Steam" abre a página do jogo.
+
+As telas são em React e reaproveitam componentes e regras de [`app/`](../app/README.md) pelo atalho `@app`. O [Capacitor](https://capacitorjs.com) coloca essas telas em um aplicativo Android.
+
+## Ajustes para os Galaxy
+
+- **Tela AMOLED:** fundo preto puro, que apaga os pontos da tela. Dá para desligar em Configurações.
+- **Uma mão:** título grande no alto e navegação embaixo, como na One UI.
+- **Fold, tablets, DeX e celular deitado:** a navegação vai para o lado, e a lista usa mais colunas. Abrir ou fechar o aparelho não reinicia o aplicativo.
+- **Tela de fora do Flip:** as telas cabem em 480 px de altura ou menos.
+- **120 Hz:** só o que aparece na lista é desenhado, e não há desfoque.
+- **Bateria:** nada roda com o aplicativo fechado.
+- **Acessibilidade:** botões de 48 px ou mais, e as telas aceitam a letra grande do sistema.
+- **Ícone:** acompanha as cores do tema.
+
+## Organização
+
+- `src/telas` e `src/*.tsx`: o que aparece na tela.
+- `src/motor`: login, sessão, pedidos ao servidor e dados guardados. Faz o papel do processo principal do computador e tem o mesmo contrato (`window.kymera`).
+- `nativo/`: projeto Android. `CelularPlugin.java` cifra a sessão com uma chave do Android Keystore.
+
+O login volta por `br.com.ornsoft.kymera:/entrar`, porque o Android congela o aplicativo enquanto a pessoa está no navegador. O código que volta só vale com o verificador, que não sai do celular. O celular lê os amigos por `GET /eu/amigos`, que não muda a situação nem o jogo mostrado pelo computador.
+
+## Desenvolver
+
+Precisa de Node 24, Java 21 e o Android SDK 37.
+
+```sh
+npm ci
+npm run tipos
+npm run teste
+npm run teste:telas   # precisa de KYMERA_NAVEGADOR com o caminho do Chrome
+npm run apk           # nativo/app/build/outputs/apk/debug
+```
+
+A versão sai de `package.json`. O APK final (`./gradlew assembleRelease` em `nativo/`) é assinado quando `KYMERA_CHAVE` tem o caminho da chave e `KYMERA_CHAVE_SENHA` tem a senha. A chave nunca entra no repositório, e toda versão nova precisa da mesma para atualizar a anterior.
