@@ -149,7 +149,8 @@ try {
   await ate('a atualização', () => instaladoEm() !== antes)
   console.log('atualizar: certo')
 
-  assert.ok(!adb('logcat', '-d').includes('FATAL EXCEPTION'), 'algum aplicativo fechou sozinho')
+  const quedas = adb('logcat', '-d', '-b', 'crash')
+  assert.ok(!quedas.includes(PACOTE), `o Kymera fechou sozinho:\n${quedas}`)
 } finally {
   servidor.close()
 }
