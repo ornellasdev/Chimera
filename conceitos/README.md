@@ -4,10 +4,10 @@ As imagens apresentam a identidade visual e as telas planejadas para o Kimera. T
 
 ## Identidade da marca
 
-- [Logo vetorial do Kimera (SVG)](Kimera-01.svg)
-- [Versão simplificada para tamanhos pequenos (SVG)](Kimera-01-pequena.svg)
-- [Logo transparente (PNG 2048 × 2048)](Kimera-01.png)
-- [Prévia da logo em fundo grafite](Kimera-01-previa.png)
+- [Logo vetorial do Kymera (SVG)](Kymera-01.svg)
+- [Versão simplificada para tamanhos pequenos (SVG)](Kymera-01-pequena.svg)
+- [Logo transparente (PNG 2048 × 2048)](Kymera-01.png)
+- [Prévia da logo em fundo grafite](Kymera-01-previa.png)
 
 Logo antiga, de quando o projeto se chamava Chimera: [SVG](Chimera-02.svg), [PNG](Chimera-02.png) e [prévia](Chimera-02-previa.png).
 

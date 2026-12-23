@@ -25,12 +25,12 @@ As telas abaixo mostram o que já foi desenhado. Elas são referências de produ
 
 ### Identidade e tela inicial
 
-A marca usa a Quimera como referência mitológica: cada parte do K é uma das cabeças. A cabra é a haste, o leão é o braço de cima e a serpente é a perna. A direção aprovada é elegante, tecnológica e minimalista.
+A marca usa a Quimera como referência mitológica: as três cabeças saem de um só corpo, que forma um K. A cabra é a haste, o leão é o braço de cima e a serpente é a perna. A direção aprovada é elegante, tecnológica e minimalista.
 
-[Abrir o símbolo vetorial em SVG](conceitos/Kimera-01.svg).
+[Abrir o símbolo vetorial em SVG](conceitos/Kymera-01.svg).
 
-<p align="center"><img src="conceitos/Kimera-01.png" alt="Símbolo da marca Kimera" width="220"></p>
-<p align="center"><img src="conceitos/Kimera-01-previa.png" alt="Prévia da logo Kimera sobre fundo grafite" width="720"></p>
+<p align="center"><img src="conceitos/Kymera-01.png" alt="Símbolo da marca Kymera" width="220"></p>
+<p align="center"><img src="conceitos/Kymera-01-previa.png" alt="Prévia da logo Kymera sobre fundo grafite" width="720"></p>
 
 A tela inicial combina a biblioteca e as áreas sociais do launcher.
 
