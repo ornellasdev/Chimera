@@ -60,6 +60,8 @@ try {
   await titulo(pagina, 'Perfil')
   await botao(pagina, 'Configurações').click()
   await pagina.getByTestId('versao').filter({ hasText: /^\d+\.\d+\.\d+$/ }).waitFor()
+  if (process.platform === 'linux') await pagina.getByText('Modo de desempenho').waitFor()
+  await foto('configuracoes')
   assert.equal(await pagina.evaluate(() => typeof window.require), 'undefined')
 
   // Um arquivo que não passou pela janela do sistema não pode entrar na biblioteca.

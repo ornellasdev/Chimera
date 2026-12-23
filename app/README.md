@@ -8,7 +8,7 @@ npm run dev            # abre em modo de desenvolvimento
 npm run tipos          # confere os tipos
 npm run teste          # testes de unidade
 npm run teste:app      # abre o aplicativo e confere as telas
-npm run pacote:linux   # gera o AppImage em dist/
+npm run pacote:linux   # gera o AppImage e o pacote do Arch em dist/
 npm run pacote:windows # gera o instalador e o pacote da loja; rode no Windows
 ```
 
@@ -23,7 +23,26 @@ Os jogos ficam em `biblioteca.json`, na pasta de dados do aplicativo. As horas c
 
 Na primeira abertura, a biblioteca salva pelo aplicativo quando ele se chamava Kimera (versões 0.4.0 e 0.5.0) ou Chimera (até a 0.3.0) é copiada para a pasta nova. A antiga não é apagada.
 
-No Linux, arquivos `.exe` são abertos com o Wine, que precisa estar instalado.
+## Linux
+
+Há dois arquivos: o AppImage, para qualquer distribuição, e o `.pkg.tar.zst`, para Arch, CachyOS e derivados. O segundo instala o Kymera em `/opt`, com ícone no menu:
+
+```sh
+sudo pacman -U Kymera-Launcher-*-x86_64.pkg.tar.zst   # instala ou atualiza
+sudo pacman -R kymera-launcher                        # remove
+```
+
+Gerar o pacote do Arch pede `bsdtar` e `zstd` (no Ubuntu, `libarchive-tools` e `zstd`).
+
+Jogos de Windows (`.exe`) abrem assim:
+
+- **Com o Proton-CachyOS**, se ele e o `umu-launcher` estiverem instalados. Os jogos dividem a pasta padrão do umu, `~/Games/umu/umu-default`, e por isso um espera o outro fechar. `PROTONPATH` escolhe outro Proton e `WINEPREFIX`, outra pasta.
+- **Com o Wine**, nos outros casos. Se só o umu existir, ele baixa um Proton na primeira vez.
+- Um jogo que está dentro da pasta de um Wine ou de um Proton (`…/drive_c/…`) abre com aquela mesma pasta, para manter os saves.
+
+No CachyOS, os jogos abertos pelo Kymera passam pelo `game-performance`, que liga o perfil de desempenho e impede a suspensão até o jogo fechar. Quem abre os jogos da Steam é a própria Steam: para eles, ponha `game-performance %command%` nas opções de inicialização.
+
+O que foi encontrado neste computador aparece em Configurações.
 
 ## Importar jogos
 

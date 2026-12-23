@@ -254,9 +254,13 @@ button:disabled {
 
 .sobre {
   display: grid;
-  grid-template-columns: 120px 1fr;
+  grid-template-columns: 180px 1fr;
   gap: 8px;
   margin-top: 12px;
+}
+
+.sobre + h2 {
+  margin-top: 28px;
 }
 
 .sobre dt {
