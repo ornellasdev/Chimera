@@ -1,13 +1,12 @@
 import type { JogoNaTela } from '../../compartilhado/api'
 import { estaCompleto } from './jogos'
 
-const XP_POR_CONQUISTA = 10
-const XP_POR_PLATINA = 250
-const XP_POR_HORA = 1
+const XP_POR_CONQUISTA = 100
+const XP_POR_HORA = 150
 
 export const REGRA_DO_NIVEL =
-  `Cada conquista vale ${XP_POR_CONQUISTA} XP, cada jogo 100% completo, ${XP_POR_PLATINA} XP, ` +
-  `e cada hora jogada, ${XP_POR_HORA} XP.`
+  `Cada conquista vale ${XP_POR_CONQUISTA} XP, e cada hora jogada, ${XP_POR_HORA} XP. ` +
+  `A platina dá mais ${XP_POR_CONQUISTA} XP por conquista do jogo.`
 
 export interface Nivel {
   numero: number
@@ -21,8 +20,9 @@ export function calcularNivel(jogos: JogoNaTela[]): Nivel {
   const segundos = jogos.reduce((soma, j) => soma + j.segundosJogados, 0)
   let resto = Math.floor(segundos / 3600) * XP_POR_HORA
   for (const jogo of jogos) {
-    resto += (jogo.conquistas?.feitas ?? 0) * XP_POR_CONQUISTA
-    if (estaCompleto(jogo)) resto += XP_POR_PLATINA
+    const xp = (jogo.conquistas?.feitas ?? 0) * XP_POR_CONQUISTA
+    // A platina repete o XP das conquistas: um jogo com 32 dá 3.200 de bônus.
+    resto += estaCompleto(jogo) ? xp * 2 : xp
   }
   let numero = 1
   while (resto >= numero * 100) {

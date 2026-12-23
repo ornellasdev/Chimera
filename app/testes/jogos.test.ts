@@ -50,9 +50,12 @@ it('separa os jogos do início e do perfil', () => {
 
 it('calcula o nível pelas conquistas, pelos jogos completos e pelas horas', () => {
   expect(calcularNivel([])).toEqual({ numero: 1, feito: 0, meta: 100 })
-  // 3 conquistas, um jogo completo e 20 horas dão 300 XP: 100 do nível 1 e 200 do nível 2.
-  const jogos = [jogo('A', { segundosJogados: 20 * 3600, conquistas: { feitas: 3, total: 3 } })]
-  expect(calcularNivel(jogos)).toEqual({ numero: 3, feito: 0, meta: 300 })
+  // 32 conquistas, a platina delas e 2 horas dão 3.200 + 3.200 + 300 XP.
+  const completo = [jogo('A', { segundosJogados: 2 * 3600, conquistas: { feitas: 32, total: 32 } })]
+  expect(calcularNivel(completo)).toEqual({ numero: 12, feito: 100, meta: 1200 })
+  // Sem a última conquista não há bônus: 3.100 XP.
+  const quase = [jogo('B', { conquistas: { feitas: 31, total: 32 } })]
+  expect(calcularNivel(quase)).toEqual({ numero: 8, feito: 300, meta: 800 })
 })
 
 const conquista = (nome: string, de: JogoNaTela, raridade: number | null, dia = '2026-01-02'): ConquistaComJogo => ({
