@@ -36,7 +36,20 @@ jobs:
       - run: npm ci
       - run: npm run tipos
       - run: npm run teste
+      - name: Instalar o que o pacote do Arch pede
+        if: matrix.nome == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y libarchive-tools zstd
       - run: npm run pacote:${{ matrix.nome }}
+      - name: Instalar e remover o pacote com o pacman
+        if: matrix.nome == 'linux'
+        run: |
+          docker run --rm -v "$PWD/dist:/pacote:ro" archlinux:latest bash -ec '
+            pacman -Syu --noconfirm >/dev/null
+            pacman -U --noconfirm /pacote/*.pkg.tar.zst
+            pacman -Qk kymera-launcher
+            if ldd "$(readlink -f /usr/bin/kymera)" | grep "not found"; then exit 1; fi
+            pacman -R --noconfirm kymera-launcher
+            test ! -e /usr/bin/kymera'
       - name: Abrir o aplicativo empacotado (Linux)
         if: matrix.nome == 'linux'
         env:
@@ -52,5 +65,6 @@ jobs:
           if-no-files-found: error
           path: |
             app/dist/*.AppImage
+            app/dist/*.pkg.tar.zst
             app/dist/*.exe
             app/dist/*.appx

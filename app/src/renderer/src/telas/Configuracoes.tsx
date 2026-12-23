@@ -22,6 +22,17 @@ export function Configuracoes() {
         <dt>Sistema</dt>
         <dd>{info ? NOMES[info.sistema] : '…'}</dd>
       </dl>
+      {info?.linux && (
+        <>
+          <h2>Jogos no Linux</h2>
+          <dl className="sobre">
+            <dt>Jogos de Windows</dt>
+            <dd>{info.linux.jogosDeWindows ?? 'Instale o umu-launcher ou o Wine'}</dd>
+            <dt>Modo de desempenho</dt>
+            <dd>{info.linux.modoDesempenho ? 'Ligado durante o jogo' : 'Não disponível'}</dd>
+          </dl>
+        </>
+      )}
     </>
   )
 }

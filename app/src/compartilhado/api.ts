@@ -1,6 +1,12 @@
 export interface InfoApp {
   versao: string
   sistema: 'windows' | 'linux' | 'outro'
+  /** Só no Linux: como os jogos são abertos. */
+  linux?: {
+    /** O que abre os jogos de Windows, ou `null` se nada estiver instalado. */
+    jogosDeWindows: string | null
+    modoDesempenho: boolean
+  }
 }
 
 /** Jogo adicionado pelo arquivo que o abre. */
