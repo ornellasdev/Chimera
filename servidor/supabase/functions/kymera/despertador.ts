@@ -1,11 +1,14 @@
 import { Buffer } from 'node:buffer'
 import { createSign } from 'node:crypto'
+import type { Banco } from './banco.ts'
 
 const ESPERA_MS = 5_000
 const PACOTE = 'br.com.ornsoft.kymera'
 const ESCOPO = 'https://www.googleapis.com/auth/firebase.messaging'
-/** Uma mensagem de ontem ainda interessa. Depois disso, a pessoa vê ao abrir o aplicativo. */
-const VALIDADE = '86400s'
+/** Uma mensagem de ontem ainda interessa, mas uma chamada só enquanto toca. */
+const VALIDADES = { mensagem: '86400s', chamada: '45s' }
+
+export type MotivoDeAcordar = keyof typeof VALIDADES
 
 /** Dados públicos do projeto no Firebase, que o celular usa para se registrar. */
 export interface AplicativoFirebase {
@@ -15,11 +18,26 @@ export interface AplicativoFirebase {
   chave: string
 }
 
-/** Acorda o aplicativo no celular, sem dizer o motivo. O conteúdo ele busca aqui, com a sessão. */
+/** Acorda o aplicativo no celular, sem dizer de quem é a mensagem ou a chamada. O conteúdo ele busca aqui, com a sessão. */
 export interface Despertador {
   aplicativo: AplicativoFirebase
   /** Falso se o aplicativo não existe mais nesse celular. */
-  acordar(fid: string): Promise<boolean>
+  acordar(fid: string, tipo: MotivoDeAcordar): Promise<boolean>
+}
+
+/** Acorda os celulares da pessoa, para ela saber com o aplicativo fechado. */
+export async function acordarPessoa(banco: Banco, despertador: Despertador | null, pessoa: string, tipo: MotivoDeAcordar) {
+  if (!despertador) return
+  try {
+    const fids: string[] = await banco('listar_aparelhos', { p_pessoa: pessoa })
+    await Promise.all(
+      fids.map(async (fid) => {
+        if (!(await despertador.acordar(fid, tipo))) await banco('esquecer_aparelho', { p_fid: fid })
+      })
+    )
+  } catch (erro) {
+    console.error('Despertador:', erro)
+  }
 }
 
 /** `null` enquanto faltar alguma das duas configurações, ou se elas forem de projetos diferentes. */
@@ -78,16 +96,16 @@ export function criarDespertador(
 
   return {
     aplicativo,
-    async acordar(fid) {
+    async acordar(fid, tipo) {
       const resposta = await buscar(`https://fcm.googleapis.com/v1/projects/${conta.project_id}/messages:send`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${await pedirAcesso()}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           message: {
             fid,
-            data: { tipo: 'mensagem' },
+            data: { tipo },
             // Com o celular desligado, vários avisos viram um só.
-            android: { priority: 'HIGH', ttl: VALIDADE, collapseKey: 'mensagem' }
+            android: { priority: 'HIGH', ttl: VALIDADES[tipo], collapseKey: tipo }
           }
         }),
         signal: AbortSignal.timeout(ESPERA_MS)

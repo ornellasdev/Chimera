@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import type { Banco } from './banco.ts'
 import { limpar, sortearCodigo, type Variaveis } from './contas.ts'
 import { canalDaPessoa, lerTexto, NUMERO, TEXTO_MAXIMO, UUID, type Aviso, type Campainha } from './conversas.ts'
+import type { Faxina } from './voz.ts'
 
 const NOME_MAXIMO = 40
 const PALAVRA = /^[a-z]{1,20}$/
@@ -27,13 +28,15 @@ type Novidade =
   | { tipo: 'apagada'; canal: number }
   | { tipo: 'servidor' }
 
+/** Um canal por servidor, para um aviso chegar a todos os membros de uma vez. */
+export const canalDoServidor = (segredo: string, servidor: string, giro: number) =>
+  createHmac('sha256', segredo).update(`servidor:${servidor}:${giro}`).digest('base64url')
+
 /** Servidores com canais. Todas as rotas valem para quem está na sessão. */
-export function rotasDeServidores(banco: Banco, segredo: string, campainha: Campainha | null) {
+export function rotasDeServidores(banco: Banco, segredo: string, campainha: Campainha | null, voz: { faxina: Faxina; disponivel: boolean }) {
   const app = new Hono<{ Variables: Variaveis }>()
 
-  /** Um canal por servidor, para um aviso chegar a todos os membros de uma vez. */
-  const canal = (servidor: string, giro: number) =>
-    createHmac('sha256', segredo).update(`servidor:${servidor}:${giro}`).digest('base64url')
+  const canal = (servidor: string, giro: number) => canalDoServidor(segredo, servidor, giro)
   const tocar = (...avisos: Aviso[]) =>
     // Sem o aviso, a novidade aparece na próxima busca do aplicativo.
     campainha?.tocar(avisos).catch((erro) => console.error('Campainha:', erro))
@@ -58,8 +61,10 @@ export function rotasDeServidores(banco: Banco, segredo: string, campainha: Camp
 
   app.get('/servidores', async (c) => {
     const eu = (await c.get('conta')()).id
-    const lista = await listar(eu)
-    return c.json({ eu, servidores: lista.map(({ giro, ...s }) => ({ ...s, avisos: canal(s.id, giro) })) })
+    // Todo aplicativo aberto passa por aqui, então ninguém fica preso em uma sala.
+    await voz.faxina()
+    const [lista, chamadas] = await Promise.all([listar(eu), banco('chamadas_de_amigos', { p_eu: eu })])
+    return c.json({ eu, voz: voz.disponivel, chamadas, servidores: lista.map(({ giro, ...s }) => ({ ...s, avisos: canal(s.id, giro) })) })
   })
 
   app.post('/servidores', async (c) => {

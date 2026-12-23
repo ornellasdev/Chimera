@@ -260,7 +260,7 @@ it('acorda pelo Firebase sem conteúdo e reaproveita o acesso', async () => {
 
   const despertador = criarDespertador(conta, google('kymera-1'), buscar)!
   assert.deepEqual(despertador.aplicativo, { projeto: 'kymera-1', remetente: '99', app: '1:99:android:1', chave: 'publica' })
-  assert.equal(await despertador.acordar('fid-1'), true)
+  assert.equal(await despertador.acordar('fid-1', 'mensagem'), true)
   const [cabeca, corpo, assinatura] = (pedidos[0]![1].body as URLSearchParams).get('assertion')!.split('.')
   assert.ok(createVerify('RSA-SHA256').update(`${cabeca}.${corpo}`).verify(publicKey, assinatura!, 'base64url'))
   assert.equal(pedidos[1]![0], 'https://fcm.googleapis.com/v1/projects/kymera-1/messages:send')
@@ -271,9 +271,9 @@ it('acorda pelo Firebase sem conteúdo e reaproveita o acesso', async () => {
   })
 
   resposta = () => Response.json({ error: { details: [{ errorCode: 'UNREGISTERED' }] } }, { status: 404 })
-  assert.equal(await despertador.acordar('fid-1'), false)
+  assert.equal(await despertador.acordar('fid-1', 'mensagem'), false)
   resposta = () => new Response('', { status: 503 })
-  await assert.rejects(despertador.acordar('fid-1'), /resposta 503/)
+  await assert.rejects(despertador.acordar('fid-1', 'mensagem'), /resposta 503/)
   assert.equal(pedidos.filter(([url]) => url.includes('oauth2')).length, 1)
 
   assert.equal(criarDespertador(conta, undefined), null)

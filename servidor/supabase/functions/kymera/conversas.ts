@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto'
 import { Hono } from 'hono'
 import type { Banco } from './banco.ts'
 import type { Variaveis } from './contas.ts'
-import type { Despertador } from './despertador.ts'
+import { acordarPessoa, type Despertador } from './despertador.ts'
 
 export const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i
 /** Número que o Firebase dá a cada instalação do aplicativo. */
@@ -69,21 +69,6 @@ export function rotasDeConversas(banco: Banco, segredo: string, campainha: Campa
     // Sem o aviso, a mensagem aparece na próxima busca do aplicativo.
     campainha?.tocar(pessoas.map((p) => ({ canal: canal(p), dados: { tipo: 'conversas' } }))).catch((erro) => console.error('Campainha:', erro))
 
-  /** Acorda os celulares da pessoa, para ela saber da mensagem com o aplicativo fechado. */
-  const acordar = async (pessoa: string) => {
-    if (!despertador) return
-    try {
-      const fids: string[] = await banco('listar_aparelhos', { p_pessoa: pessoa })
-      await Promise.all(
-        fids.map(async (fid) => {
-          if (!(await despertador.acordar(fid))) await banco('esquecer_aparelho', { p_fid: fid })
-        })
-      )
-    } catch (erro) {
-      console.error('Despertador:', erro)
-    }
-  }
-
   /**
    * Onde o aplicativo escuta que há novidade, ou `null` se o servidor não tiver como avisar. O celular
    * também recebe os dados públicos do Firebase.
@@ -132,7 +117,7 @@ export function rotasDeConversas(banco: Banco, segredo: string, campainha: Campa
     const { id, recusa } = await banco('enviar_mensagem', { p_eu: eu, p_para: amigo, p_texto: texto, p_chave: corpo.chave })
     if (recusa) return c.json({ erro: RECUSAS[recusa] }, 400)
     // A própria pessoa também, por causa dos outros aparelhos dela.
-    await Promise.all([avisar(eu, amigo), acordar(amigo)])
+    await Promise.all([avisar(eu, amigo), acordarPessoa(banco, despertador, amigo, 'mensagem')])
     return c.json({ id })
   })
 

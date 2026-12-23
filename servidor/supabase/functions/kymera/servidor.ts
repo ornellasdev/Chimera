@@ -7,11 +7,13 @@ import type { Banco } from './banco.ts'
 import { Contas, type NomeDoProvedor, type Variaveis } from './contas.ts'
 import { rotasDeConversas, type Campainha } from './conversas.ts'
 import type { Despertador } from './despertador.ts'
+import type { Estudio } from './estudio.ts'
 import type { Carteiro } from './email.ts'
 import { Memoria } from './memoria.ts'
 import type { Provedor } from './provedores.ts'
 import { Selo } from './selo.ts'
 import { rotasDeServidores } from './servidores.ts'
+import { criarVoz } from './voz.ts'
 import {
   ApiSteam,
   conferirLogin,
@@ -48,6 +50,8 @@ export interface Configuracao {
   campainha?: Campainha | null
   /** Sem ele, o celular só sabe das mensagens com o aplicativo aberto. */
   despertador?: Despertador | null
+  /** Sem ele, não há chamadas de voz. */
+  estudio?: Estudio | null
   buscar?: typeof fetch
 }
 
@@ -72,6 +76,7 @@ export function criarServidor({
   carteiro = null,
   campainha = null,
   despertador = null,
+  estudio = null,
   buscar = fetch
 }: Configuracao) {
   const selo = new Selo(segredo)
@@ -201,7 +206,9 @@ export function criarServidor({
   app.route('/eu', contas.rotas())
   app.route('/eu', rotasDeAmigos(banco, perfil))
   app.route('/eu', rotasDeConversas(banco, segredo, campainha, despertador))
-  app.route('/eu', rotasDeServidores(banco, segredo, campainha))
+  const voz = criarVoz(banco, segredo, campainha, despertador, estudio)
+  app.route('/eu', rotasDeServidores(banco, segredo, campainha, voz))
+  app.route('/eu', voz.rotas)
 
   /** `jogos` é `null` quando os detalhes de jogos da conta são privados, e vazio para quem não ligou a Steam. */
   app.get('/eu/jogos', async (c) => {
