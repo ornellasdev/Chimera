@@ -11,7 +11,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { useState } from 'react'
-import type { AmigosNaTela, ContaNaTela, JogoNaTela } from '../../../compartilhado/api'
+import type { AmigosNaTela, ContaNaTela, ConversaNaTela, JogoNaTela } from '../../../compartilhado/api'
 import { vitrine, type ConquistaComJogo } from '../colecao'
 import { AdicionarAmigo } from '../componentes/AdicionarAmigo'
 import { Avatar } from '../componentes/Avatar'
@@ -36,6 +36,8 @@ interface Props {
   jogos: JogoNaTela[]
   colecao: ConquistaComJogo[]
   amigos: AmigosNaTela | null
+  conversas: ConversaNaTela[]
+  aoConversar: (amigo: string) => void
   aba: AbaDoPerfil
   aoMudarAba: (aba: AbaDoPerfil) => void
   aoAbrir: (id: string) => void
@@ -88,7 +90,7 @@ const ABAS = [
 export type AbaDoPerfil = (typeof ABAS)[number]['id']
 
 function PerfilConectado(props: Props & { nome: string }) {
-  const { conta, nome, jogos, colecao, amigos, aba, aoMudarAba: setAba, aoAbrir, aoFalhar } = props
+  const { conta, nome, jogos, colecao, amigos, conversas, aoConversar, aba, aoMudarAba: setAba, aoAbrir, aoFalhar } = props
   const [adicionando, setAdicionando] = useState(false)
   const [editando, setEditando] = useState(false)
   const [fundo, setFundo] = useGuardado('perfil-fundo')
@@ -178,7 +180,7 @@ function PerfilConectado(props: Props & { nome: string }) {
             <UserPlus aria-hidden size={18} />
             Adicionar amigo
           </button>
-          <ListaAmigos amigos={amigos} aoFalhar={aoFalhar} />
+          <ListaAmigos amigos={amigos} conversas={conversas} aoConversar={aoConversar} aoFalhar={aoFalhar} />
         </div>
       )}
       {adicionando && amigos && (

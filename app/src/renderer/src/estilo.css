@@ -1836,3 +1836,115 @@ dialog .acoes {
   font-size: 1.5rem;
   letter-spacing: 0.3em;
 }
+
+/* Social */
+
+.lateral .icone {
+  position: relative;
+}
+
+.lateral .novas {
+  position: absolute;
+  top: -4px;
+  right: -8px;
+}
+
+.social {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
+  min-height: 0;
+  margin: -18px -18px -40px;
+}
+
+.social > nav {
+  padding: 18px 10px;
+  overflow-y: auto;
+  border-right: 1px solid var(--linha);
+}
+
+.social h1 {
+  padding: 0 10px 12px;
+  font-size: 1.3125rem;
+}
+
+.social nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.social nav li button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  text-align: left;
+}
+
+.social nav li button:is(:hover, [aria-current]) {
+  background: var(--elevada);
+}
+
+.social nav li button[aria-current]::after {
+  content: none;
+}
+
+.social nav button > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.social nav button > span:nth-child(2) > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.social nav button > span:nth-child(2) > span {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.social > section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 20px 18px;
+}
+
+.social section > header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--linha);
+}
+
+.social section > header p {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.social > .vazio {
+  place-self: center;
+}
+
+.conversa textarea {
+  min-height: 46px;
+  padding: 10px 16px;
+  border-color: var(--linha);
+  border-radius: 12px;
+  background: var(--superficie);
+}
+
+.enviar {
+  width: 46px;
+  height: 46px;
+}

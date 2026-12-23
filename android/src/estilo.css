@@ -1338,3 +1338,90 @@ dialog :is(input, .secundario) {
     transition: none !important;
   }
 }
+
+/* Conversa: o teclado encolhe a tela, e o campo fica logo acima dele. */
+
+.abas-do-app > button > span {
+  position: relative;
+}
+
+.abas-do-app[hidden] {
+  display: none;
+}
+
+.abas-do-app .novas {
+  position: absolute;
+  top: -4px;
+  left: 34px;
+}
+
+.app > .com-conversa {
+  display: flex;
+  flex-direction: column;
+  padding-right: calc(12px + var(--direita));
+  padding-bottom: calc(10px + var(--base));
+  padding-left: calc(12px + var(--esquerda));
+  overflow: hidden;
+}
+
+.com-conversa > header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.com-conversa > header > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.com-conversa :is(h1, header p) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.com-conversa h1 {
+  font-size: 1.1875rem;
+}
+
+.com-conversa header p {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.com-conversa .foto {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  overflow: visible;
+  border: 0;
+  font-size: 1rem;
+}
+
+.conversa > * {
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+}
+
+.mensagens li > .icone {
+  margin-block: -6px;
+}
+
+.conversa textarea {
+  min-height: 48px;
+  padding: 11px 18px;
+  border-radius: 24px;
+}
+
+.enviar {
+  width: 48px;
+  height: 48px;
+}
+
+.falha button {
+  min-height: 48px;
+}

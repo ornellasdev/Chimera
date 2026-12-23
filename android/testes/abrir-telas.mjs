@@ -34,8 +34,30 @@ const capa = (id, w, h) =>
 /** Última versão no GitHub de mentira. */
 let publicada = 'v0.0.1'
 
-function responder(url) {
+/** Conversa com a Bia no servidor de mentira. Ela enviou as duas últimas. */
+let mensagens = []
+const MENSAGENS = ['Você viu o final do farol?', 'Vi! Chorei um pouco, mas valeu cada hora.', 'Hoje tem mais?', 'Entro às 21h. Leva o mapa que a gente achou na ilha, senão vamos dar volta de novo.']
+
+function responder(url, metodo, corpo) {
   const { pathname, searchParams } = url
+  if (pathname.endsWith('/eu/canal')) return { canal: null }
+  if (pathname.endsWith('/eu/conversas')) {
+    const ultima = mensagens.at(-1)
+    return { conversas: ultima ? [{ amigo: '0', novas: mensagens.filter((m) => m.nova).length, ultima }] : [] }
+  }
+  if (pathname.endsWith('/lida')) {
+    for (const m of mensagens) m.nova = false
+    return { ok: true }
+  }
+  if (pathname.endsWith('/eu/conversas/0')) {
+    if (metodo === 'GET') return { mensagens }
+    mensagens.push({ id: mensagens.length + 1, minha: true, texto: corpo.texto, em: new Date().toISOString() })
+    return { id: mensagens.length }
+  }
+  if (pathname.includes('/eu/mensagens/')) {
+    mensagens = mensagens.filter((m) => !pathname.endsWith(`/${m.id}`))
+    return { ok: true }
+  }
   if (pathname.endsWith('/releases/latest')) {
     return { tag_name: publicada, body: '- Uma novidade.', assets: [{ name: 'k.apk', browser_download_url: 'x' }] }
   }
@@ -96,7 +118,11 @@ try {
     await pagina.route(/steamstatic|steampowered|ornsoft|github/, (rota) => {
       const url = new URL(rota.request().url())
       const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }
-      if (!url.hostname.includes('steamstatic')) return rota.fulfill({ json: responder(url), headers })
+      if (!url.hostname.includes('steamstatic')) {
+        const pedido = rota.request()
+        if (pedido.method() === 'OPTIONS') return rota.fulfill({ headers: { ...headers, 'Access-Control-Allow-Methods': '*' } })
+        return rota.fulfill({ json: responder(url, pedido.method(), pedido.postDataJSON()), headers })
+      }
       const id = Number(/(\d+)\/\w+\.svg/.exec(url.pathname)[1])
       const corpo = url.pathname.endsWith('capa.svg') ? capa(id, 300, 450) : capa(id, 960, 310)
       return rota.fulfill({ body: corpo, contentType: 'image/svg+xml', headers })
@@ -110,12 +136,22 @@ try {
       })
       assert.ok(sobra <= 0, `${nome}, ${tela}: a tela passa ${sobra}px da largura`)
       const pequenos = await pagina.evaluate(() =>
-        [...document.querySelectorAll('button')]
+        // O toque no nome do amigo vale na linha inteira.
+        [...document.querySelectorAll('button:not(.abrir-conversa)')]
           .filter((b) => b.checkVisibility() && Math.min(b.offsetWidth, b.offsetHeight) < 48)
           .map((b) => `${b.ariaLabel ?? b.textContent} ${b.offsetWidth}x${b.offsetHeight}`)
       )
       assert.deepEqual(pequenos, [], `${nome}, ${tela}: botões menores que 48px`)
     }
+
+    mensagens = MENSAGENS.map((texto, i) => ({
+      id: i + 1,
+      minha: i % 3 === 0,
+      texto,
+      em: new Date(Date.now() - (i < 2 ? 86_400_000 : 0) - (4 - i) * 60_000).toISOString(),
+      nova: i > 1
+    }))
+    mensagens[3].minha = false
 
     await pagina.goto(endereco)
     await pagina.getByRole('button', { name: 'Entrar com a Steam' }).waitFor()
@@ -171,6 +207,20 @@ try {
     await pagina.getByText('ABCD-2345').waitFor()
     await conferir('adicionar')
     await pagina.getByRole('button', { name: 'Cancelar', exact: true }).click()
+
+    await abas.getByText('2 mensagens novas').waitFor({ state: 'attached' })
+    await pagina.getByRole('button', { name: 'Bia', exact: true }).click()
+    await pagina.getByText('Entro às 21h').waitFor()
+    await pagina.getByRole('textbox', { name: 'Mensagem para Bia' }).fill('Levo sim!\nAté já.')
+    await pagina.getByRole('button', { name: 'Enviar' }).click()
+    await pagina.getByText('Levo sim!').waitFor()
+    await conferir('conversa')
+    await pagina.getByText('Levo sim!').click()
+    await pagina.getByRole('button', { name: 'Apagar mensagem' }).last().click()
+    await pagina.getByRole('dialog').getByRole('button', { name: 'Apagar' }).click()
+    await pagina.getByText('Levo sim!').waitFor({ state: 'detached' })
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await abas.getByText('mensagens novas').waitFor({ state: 'detached' })
 
     await abas.getByRole('button', { name: 'Perfil' }).click()
     await pagina.getByText(/^Nível/).waitFor()

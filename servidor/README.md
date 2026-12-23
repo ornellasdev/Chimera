@@ -70,6 +70,12 @@ O banco guarda, de cada conta: nome, foto da Steam, formas de entrar (SteamID, n
 - **Celular:** lê a lista por `GET /eu/amigos`, que não muda a situação, e diz o jogo aberto nele por `POST /eu/celular`. O jogo do computador vem primeiro, e quem está invisível no computador também fica no celular.
 - **SteamID, e-mail e outros logins:** nunca vão para os amigos. Cada pessoa tem um número próprio no Kymera.
 
+## Conversas
+
+Só amigos aceitos trocam mensagens, com até 2.000 letras cada e 60 por minuto por pessoa. O banco guarda o texto, quem enviou, a hora e a última mensagem que cada um leu. O texto não é cifrado de ponta a ponta. Quem escreveu pode apagar, e a mensagem some para os dois. Desfazer a amizade esconde a conversa, e apagar uma das contas apaga a conversa inteira. Ao juntar contas, as conversas vêm junto.
+
+O aviso de mensagem nova sai pelo [Supabase Realtime](https://supabase.com/docs/guides/realtime/broadcast), sem nenhum conteúdo: os aplicativos ouvem um canal próprio, com nome secreto, e buscam o resto aqui. `GET /eu/canal` diz o nome e a chave pública. Se o aviso falhar, a mensagem aparece na próxima busca. O plano grátis aceita 200 aplicativos ligados ao mesmo tempo e 100 avisos por segundo. Quem passar disso recebe as mensagens com até um minuto de atraso.
+
 As tabelas e funções ficam em `supabase/migrations`. A sessão do Kymera não é do Supabase Auth, então os papéis públicos do banco (`anon` e `authenticated`) não têm acesso a nada, e um teste confere isso. Só a função `kymera` chega ao banco, com a chave secreta. Toda função nova em `public` precisa do mesmo `revoke`.
 
 O plano grátis inclui 500 mil chamadas por mês. Uma pessoa com o aplicativo aberto faz de 20 a 60 por hora.

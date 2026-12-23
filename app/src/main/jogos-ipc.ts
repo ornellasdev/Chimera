@@ -9,6 +9,7 @@ import {
   dialog,
   ipcMain,
   net,
+  Notification,
   powerMonitor,
   protocol,
   safeStorage,
@@ -31,6 +32,7 @@ import {
   type SobreOJogo
 } from '../compartilhado/api'
 import { Amigos, type JogoAberto } from './amigos'
+import { Conversas } from './conversas'
 import { Biblioteca } from './biblioteca'
 import { Colecao } from './colecao'
 import { limparAmbiente, montarComando, sugerirNome, type Comando } from './comando'
@@ -56,6 +58,8 @@ const INTERVALO_STEAM_MS = 20_000
 const AUSENTE_SEGUNDOS = 10 * 60
 /** O máximo que o Kymera espera pelo servidor ao fechar. */
 const ESPERA_AO_FECHAR_MS = 1500
+/** O resto da mensagem a pessoa lê no Kymera. */
+const LETRAS_NO_AVISO = 200
 const PREFIXO_STEAM = 'steam:'
 const IMAGENS_STEAM = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 
@@ -132,6 +136,7 @@ export function registrarJogos(): Jogos {
     aoMudar: () => {
       enviar(CANAIS.contaMudou, conta.naTela())
       amigos.ligar(conta.conectada)
+      conversas.ligar(conta.conectada)
       avisar()
     }
   })
@@ -150,6 +155,27 @@ export function registrarJogos(): Jogos {
     longe: () => powerMonitor.getSystemIdleTime() >= AUSENTE_SEGUNDOS,
     emUso: () => BrowserWindow.getFocusedWindow() !== null,
     aoMudar: () => enviar(CANAIS.amigosMudaram, amigos.naTela())
+  })
+
+  /** Sem guardar o aviso, o Electron pode descartá-lo antes do clique. */
+  let aviso: Notification | null = null
+  const conversas = new Conversas({
+    pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
+    aoMudar: (lista) => enviar(CANAIS.conversasMudaram, lista),
+    aoReceber: ({ amigo, ultima }) => {
+      // Quem está com o Kymera na frente vê a contagem na própria tela.
+      if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
+      const nome = amigos.naTela().amigos.find((a) => a.id === amigo)?.nome ?? 'Nova mensagem'
+      aviso?.close()
+      aviso = new Notification({ title: nome, body: ultima.texto.slice(0, LETRAS_NO_AVISO) })
+      aviso.on('click', () => {
+        const [janela] = BrowserWindow.getAllWindows()
+        if (janela?.isMinimized()) janela.restore()
+        janela?.focus()
+        enviar(CANAIS.abrirConversa, amigo)
+      })
+      aviso.show()
+    }
   })
 
   const colecao = new Colecao({
@@ -473,6 +499,15 @@ export function registrarJogos(): Jogos {
   ipcMain.handle(CANAIS.copiarCodigo, () => clipboard.writeText(amigos.naTela().codigo))
   ipcMain.handle(CANAIS.trocarCodigo, () => amigos.trocarCodigo())
   ipcMain.handle(CANAIS.mudarModo, (_, modo: unknown) => amigos.mudarModo(modo))
+  ipcMain.handle(CANAIS.verConversas, () => conversas.naTela())
+  ipcMain.handle(CANAIS.lerConversa, (_, amigo: unknown, antes: unknown) =>
+    conversas.ler(String(amigo), Number(antes) || undefined)
+  )
+  ipcMain.handle(CANAIS.enviarMensagem, (_, amigo: unknown, texto: unknown, chave: unknown) =>
+    conversas.enviar(String(amigo), String(texto), String(chave))
+  )
+  ipcMain.handle(CANAIS.marcarLida, (_, amigo: unknown, ate: unknown) => conversas.marcarLida(String(amigo), Number(ate)))
+  ipcMain.handle(CANAIS.apagarMensagem, (_, id: unknown) => conversas.apagar(Number(id)))
   ipcMain.handle(CANAIS.apagarDadosDeAmigos, async (): Promise<Resultado> => {
     const apagado = await amigos.apagar()
     if (apagado.ok) sair()

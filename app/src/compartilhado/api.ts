@@ -132,6 +132,28 @@ export interface AmigosNaTela {
   enviados: PessoaNaTela[]
 }
 
+export interface MensagemNaTela {
+  id: number
+  /** Verdadeiro nas que a própria pessoa enviou. */
+  minha: boolean
+  texto: string
+  /** Data em ISO 8601. */
+  em: string
+}
+
+/** Conversa com um amigo, para a lista. */
+export interface ConversaNaTela {
+  /** Id do amigo. */
+  amigo: string
+  /** Mensagens que a pessoa ainda não leu, até 100. */
+  novas: number
+  ultima: MensagemNaTela
+}
+
+export const LETRAS_POR_MENSAGEM = 2000
+/** Quantas mensagens o servidor entrega de uma vez. */
+export const MENSAGENS_POR_VEZ = 50
+
 export interface ExecutavelEscolhido {
   caminho: string
   nomeSugerido: string
@@ -169,6 +191,9 @@ export type ResultadoLogin = { ok: true } | { ok: false; erro: string; juntar?: 
 export type ResultadoConquistas =
   | { ok: true; conquistas: ConquistaNaTela[] }
   | { ok: false; erro: string }
+
+export type ResultadoEnvio = { ok: true; id: number } | { ok: false; erro: string }
+export type ResultadoMensagens = { ok: true; mensagens: MensagemNaTela[] } | { ok: false; erro: string }
 
 /** Tudo o que a interface pode pedir ao processo principal. */
 export interface ApiKymera {
@@ -222,6 +247,19 @@ export interface ApiKymera {
   mudarModo(modo: Modo): Promise<Resultado>
   /** Apaga do servidor a conta, com os logins e os amigos, e sai dela. */
   apagarDadosDeAmigos(): Promise<Resultado>
+  /** Da mais recente para a mais antiga. Só entram os amigos com quem já há mensagens. */
+  verConversas(): Promise<ConversaNaTela[]>
+  /** Avisa também quando muda só o conteúdo de uma conversa. */
+  aoMudarConversas(avisar: (conversas: ConversaNaTela[]) => void): () => void
+  /** Mensagens em ordem, até 50. Com `antes`, as anteriores a essa mensagem. */
+  lerConversa(amigo: string, antes?: number): Promise<ResultadoMensagens>
+  /** A chave é um UUID. Repetir o envio com a mesma chave não duplica a mensagem. */
+  enviarMensagem(amigo: string, texto: string, chave: string): Promise<ResultadoEnvio>
+  marcarLida(amigo: string, ate: number): Promise<Resultado>
+  /** Apaga para os dois. */
+  apagarMensagem(id: number): Promise<Resultado>
+  /** Só no computador: a pessoa clicou no aviso de uma mensagem. */
+  aoAbrirConversa(avisar: (amigo: string) => void): () => void
   verAtualizacao(): Promise<AtualizacaoNaTela>
   procurarAtualizacao(): Promise<Resultado>
   baixarAtualizacao(): Promise<Resultado>
@@ -268,6 +306,13 @@ export const CANAIS = {
   trocarCodigo: 'amigos:trocar-codigo',
   mudarModo: 'amigos:mudar-modo',
   apagarDadosDeAmigos: 'amigos:apagar',
+  verConversas: 'conversas:ver',
+  conversasMudaram: 'conversas:mudaram',
+  lerConversa: 'conversas:ler',
+  enviarMensagem: 'conversas:enviar',
+  marcarLida: 'conversas:lida',
+  apagarMensagem: 'conversas:apagar',
+  abrirConversa: 'conversas:abrir',
   verAtualizacao: 'atualizacao:ver',
   procurarAtualizacao: 'atualizacao:procurar',
   baixarAtualizacao: 'atualizacao:baixar',

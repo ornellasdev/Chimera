@@ -23,6 +23,10 @@ As telas são em React e reaproveitam componentes e regras de [`app/`](../app/RE
 
 O login volta por `br.com.ornsoft.kymera:/entrar`, porque o Android congela o aplicativo enquanto a pessoa está no navegador. O código que volta só vale com o verificador, que não sai do celular. O celular lê os amigos por `GET /eu/amigos`, que não muda a situação nem o jogo mostrado pelo computador.
 
+## Conversas
+
+As mensagens chegam na hora com o aplicativo aberto. Em segundo plano, ele se desliga do canal de avisos para poupar bateria, e busca o que chegou quando a pessoa volta. Avisar com o aplicativo fechado depende do Firebase, que ainda não está no projeto.
+
 ## Jogo aberto no celular
 
 A opção começa desligada e pede o "Acesso ao uso" do Android. `JogoService.java` olha a cada 20 segundos qual aplicativo está na frente e só informa o nome dos jogos instalados pela Play Store. O nome vai para `POST /eu/celular` quando muda e a cada 3 minutos.

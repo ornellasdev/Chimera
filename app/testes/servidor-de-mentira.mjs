@@ -69,6 +69,12 @@ export async function criarServidor() {
   /** Jogos pedidos em cada consulta de conquistas. */
   const consultas = []
   const lista = criarAmigos()
+  /** Conversa com a Bia, que mandou a última mensagem. */
+  let mensagens = [
+    { id: 1, minha: true, texto: 'Você viu o final do farol?', em: '2026-02-01T12:00:00.000Z' },
+    { id: 2, minha: false, texto: 'Vi! Valeu cada hora.', em: '2026-02-01T12:01:00.000Z' }
+  ]
+  let lida = 1
   /** O que o aplicativo contou sobre a pessoa, em ordem. */
   const presencas = []
   const servidor = createServer(async (pedido, resposta) => {
@@ -116,6 +122,28 @@ export async function criarServidor() {
     }
     if (url.pathname === `${PREFIXO}/eu/nome`) {
       Object.assign(conta, { nome: JSON.parse(corpo).nome, semNome: false })
+      return json({ ok: true })
+    }
+    // Sem canal, o aplicativo busca as conversas depois de cada mudança.
+    if (url.pathname === `${PREFIXO}/eu/canal`) return json({ canal: null })
+    if (url.pathname === `${PREFIXO}/eu/conversas`) {
+      const novas = mensagens.filter((m) => !m.minha && m.id > lida).length
+      return json({ conversas: [{ amigo: 'bia', novas, ultima: mensagens.at(-1) }] })
+    }
+    if (url.pathname === `${PREFIXO}/eu/conversas/bia/lida`) {
+      lida = JSON.parse(corpo).ate
+      return json({ ok: true })
+    }
+    if (url.pathname === `${PREFIXO}/eu/conversas/bia`) {
+      if (pedido.method === 'GET') return json({ mensagens })
+      const { texto } = JSON.parse(corpo)
+      if (texto === 'falhe') return json({ erro: 'Não deu.' }, 400)
+      mensagens.push({ id: mensagens.at(-1).id + 1, minha: true, texto, em: new Date().toISOString() })
+      return json({ id: mensagens.at(-1).id })
+    }
+    if (url.pathname.startsWith(`${PREFIXO}/eu/conversas/`)) return json({ mensagens: [] })
+    if (url.pathname.startsWith(`${PREFIXO}/eu/mensagens/`)) {
+      mensagens = mensagens.filter((m) => !url.pathname.endsWith(`/${m.id}`))
       return json({ ok: true })
     }
     if (url.pathname === `${PREFIXO}/eu/presenca`) {

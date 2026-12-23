@@ -5,8 +5,8 @@ export type Tela = 'inicio' | 'biblioteca' | 'conquistas' | 'amigos' | 'perfil'
 
 export interface Lugar {
   tela: Tela
-  /** Página aberta por cima da tela: um jogo ou as configurações. */
-  aberto: { tipo: 'jogo'; id: string } | { tipo: 'configuracoes' } | null
+  /** Página aberta por cima da tela: um jogo, uma conversa ou as configurações. */
+  aberto: { tipo: 'jogo'; id: string } | { tipo: 'configuracoes' } | { tipo: 'conversa'; amigo: string } | null
 }
 
 const INICIO: Lugar = { tela: 'inicio', aberto: null }
@@ -47,6 +47,7 @@ export function useNavegacao() {
     voltar,
     irPara: (tela: Tela) => setLugar({ tela, aberto: null }),
     abrirJogo: useCallback((id: string) => setLugar((l) => ({ ...l, aberto: { tipo: 'jogo', id } })), []),
+    abrirConversa: (amigo: string) => setLugar({ tela: 'amigos', aberto: { tipo: 'conversa', amigo } }),
     abrirConfiguracoes: () => setLugar((l) => ({ ...l, aberto: { tipo: 'configuracoes' } }))
   }
 }

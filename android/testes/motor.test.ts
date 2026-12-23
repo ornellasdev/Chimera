@@ -34,6 +34,7 @@ function criarCelular() {
     pedirParaInstalar: vi.fn(async () => {}),
     instalarVersao: vi.fn(async () => {})
   } satisfies Celular
+  const soquetes: { close: () => void }[] = []
   const paginas: URL[] = []
   const falhas: string[] = []
   const pedidos: string[] = []
@@ -83,6 +84,10 @@ function criarCelular() {
       return { codigo: 'ABCD2345', amigos: [{ ...bia, estado: 'online', jogo: { nome: 'Farol', appId: '10' } }], recebidos: [], enviados: [] }
     }
     if (caminho === '/eu/celular') return { invisivel: false }
+    if (caminho === '/eu/canal') return { canal: { endereco: 'wss://avisos', chave: 'x', nome: 'ana' } }
+    if (caminho === '/eu/conversas') {
+      return { conversas: [{ amigo: 'b', novas: 1, ultima: { id: 1, minha: false, texto: 'Oi', em: '2026-12-01T00:00:00.000Z' } }] }
+    }
     if (caminho === '/eu/perfil') return { steamId: estado.steamId, nome: 'Ana', avatar: null }
     if (caminho === '/eu/jogos') {
       return {
@@ -129,6 +134,11 @@ function criarCelular() {
       }),
       aoPrecisarJuntar: () => void estado.juntar++,
       visivel: () => estado.visivel,
+      abrirSoquete: () => {
+        const soquete = { close: vi.fn(), send: () => {} }
+        soquetes.push(soquete)
+        return soquete as unknown as WebSocket
+      },
       buscar: async (endereco, opcoes) => {
         if (estado.semInternet) throw new TypeError('sem rede')
         const url = new URL(endereco)
@@ -143,7 +153,7 @@ function criarCelular() {
         return corpo ? Response.json(corpo) : Response.json({ erro: 'O login venceu.' }, { status: 400 })
       }
     })
-  return { abrir, disco, cofre, celular, paginas, falhas, pedidos, estado }
+  return { abrir, disco, cofre, celular, paginas, soquetes, falhas, pedidos, estado }
 }
 
 let aparelho: ReturnType<typeof criarCelular>
@@ -257,10 +267,27 @@ describe('biblioteca', () => {
     aparelho.pedidos.length = 0
     await outro.aoVoltar()
     await new Promise((pronto) => setTimeout(pronto, 50))
-    expect(aparelho.pedidos.sort()).toEqual(['/api/eu/jogos', '/api/eu/perfil'])
+    expect(aparelho.pedidos.sort()).toEqual(['/api/eu/canal', '/api/eu/conversas', '/api/eu/jogos', '/api/eu/perfil'])
     // Logo depois, voltar ao aplicativo não gasta nenhum pedido.
     await outro.aoVoltar()
-    expect(aparelho.pedidos).toHaveLength(2)
+    expect(aparelho.pedidos).toHaveLength(4)
+  })
+
+  it('ouve as conversas só com o aplicativo na frente', async () => {
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    await vi.waitFor(() => expect(aparelho.soquetes).toHaveLength(1))
+    expect(await motor.verConversas()).toMatchObject([{ amigo: 'b', novas: 1 }])
+    aparelho.estado.visivel = false
+    motor.aoEsconder()
+    expect(aparelho.soquetes[0]!.close).toHaveBeenCalled()
+    expect(await motor.verConversas()).toHaveLength(1)
+    aparelho.estado.visivel = true
+    await motor.aoVoltar()
+    await vi.waitFor(() => expect(aparelho.soquetes).toHaveLength(2))
+    await motor.sair()
+    expect(aparelho.soquetes[1]!.close).toHaveBeenCalled()
+    expect(await motor.verConversas()).toEqual([])
   })
 
   it('para de buscar em segundo plano e continua quando a pessoa volta', async () => {

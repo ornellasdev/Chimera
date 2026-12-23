@@ -90,3 +90,7 @@ Se os detalhes de jogos da conta forem privados na Steam, só os jogos instalado
 Com a conta ligada, o aplicativo avisa o servidor a cada minuto, ou a cada 3 minutos em segundo plano, e recebe a situação dos amigos na mesma resposta. Ele avisa na hora quando um jogo abre ou fecha. A pessoa fica ausente depois de 10 minutos sem usar o computador, se nenhum jogo estiver aberto. Quem fecha o Kymera aparece como offline, mesmo que o jogo continue.
 
 Os jogos da Steam são percebidos no Linux pelo processo `reaper SteamLaunch` e no Windows pelo valor `RunningAppID` do registro. Um jogo oculto da biblioteca não aparece para os amigos. A escolha de esconder o jogo ou ficar invisível fica em `amigos.json`, só neste computador.
+
+## Conversas
+
+`src/main/conversas.ts` serve ao computador e ao celular. Ele ouve o canal de avisos do servidor e busca a lista de conversas quando algo muda. As mensagens não ficam guardadas no computador. Com o Kymera em segundo plano, uma mensagem nova aparece como notificação do sistema.

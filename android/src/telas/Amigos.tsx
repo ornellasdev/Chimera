@@ -1,11 +1,18 @@
 import { UserPlus } from 'lucide-react'
 import { useState } from 'react'
+import type { ConversaNaTela } from '@app/compartilhado/api'
 import { AdicionarAmigo } from '@app/renderer/src/componentes/AdicionarAmigo'
 import { ListaAmigos } from '@app/renderer/src/componentes/ListaAmigos'
 import { useAmigos } from '@app/renderer/src/useAmigos'
 import { Cabecalho } from '../Cabecalho'
 
-export function Amigos({ aoFalhar }: { aoFalhar: (erro: string) => void }) {
+interface Props {
+  conversas: ConversaNaTela[]
+  aoConversar: (amigo: string) => void
+  aoFalhar: (erro: string) => void
+}
+
+export function Amigos({ conversas, aoConversar, aoFalhar }: Props) {
   const amigos = useAmigos()
   const [adicionando, setAdicionando] = useState(false)
   const online = amigos?.amigos.filter((a) => a.estado !== 'offline').length ?? 0
@@ -21,7 +28,7 @@ export function Amigos({ aoFalhar }: { aoFalhar: (erro: string) => void }) {
           Buscando os amigos…
         </p>
       ) : (
-        <ListaAmigos amigos={amigos} aoFalhar={aoFalhar} />
+        <ListaAmigos amigos={amigos} conversas={conversas} aoConversar={aoConversar} aoFalhar={aoFalhar} />
       )}
       {adicionando && <AdicionarAmigo codigo={amigos?.codigo ?? ''} aoFechar={() => setAdicionando(false)} />}
     </>

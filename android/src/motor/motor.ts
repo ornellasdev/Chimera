@@ -8,6 +8,7 @@ import {
   type Provedor,
   type ResultadoLogin,
   type ConquistaFeita,
+  type ConversaNaTela,
   type ConquistaNaTela,
   type Conquistas,
   type ContaNaTela,
@@ -17,6 +18,8 @@ import {
   type ResultadoConquistas
 } from '@app/compartilhado/api'
 import { Atualizacao, type Motor as MotorDeAtualizacao } from '@app/main/atualizacao'
+import type { Resposta } from '@app/main/conta'
+import { Conversas } from '@app/main/conversas'
 import { LojaSteam } from '@app/main/loja-steam'
 import type { Celular, JogoAbertoNoCelular, JogoDaPlayStore } from './celular'
 import type { Guarda } from './guarda'
@@ -68,6 +71,12 @@ export type ApiDoCelular = Pick<
   | 'desfazerAmigo'
   | 'copiarCodigo'
   | 'trocarCodigo'
+  | 'verConversas'
+  | 'aoMudarConversas'
+  | 'lerConversa'
+  | 'enviarMensagem'
+  | 'marcarLida'
+  | 'apagarMensagem'
   | 'sair'
   | 'verAtualizacao'
   | 'procurarAtualizacao'
@@ -143,6 +152,7 @@ interface Opcoes {
   /** Novidades da versão aberta. */
   novidades: string[]
   atualizador: MotorDeAtualizacao
+  abrirSoquete?(endereco: string): WebSocket
   /** Falso com o aplicativo em segundo plano, quando nada deve gastar bateria. */
   visivel?(): boolean
 }
@@ -191,6 +201,7 @@ class Avisos<T> {
 /** Conta, biblioteca e conquistas no celular. Faz o papel do processo principal do computador. */
 export class Motor implements ApiDoCelular {
   private readonly loja: LojaSteam
+  private readonly conversas: Conversas
   private sessao: string | null = null
   private dados: DadosDaConta | null = null
   private colecao: Colecao = {}
@@ -219,6 +230,8 @@ export class Motor implements ApiDoCelular {
   private readonly colecaoMudou = new Avisos<ConquistaFeita[]>()
   private readonly atualizacaoMudou = new Avisos<AtualizacaoNaTela>()
   private readonly amigosMudaram = new Avisos<AmigosNaTela>()
+  private readonly conversasMudaram = new Avisos<ConversaNaTela[]>()
+  readonly aoMudarConversas = this.conversasMudaram.ouvir
   readonly aoMudarJogos = this.jogosMudaram.ouvir
   readonly aoMudarConta = this.contaMudou.ouvir
   readonly aoMudarColecao = this.colecaoMudou.ouvir
@@ -231,6 +244,11 @@ export class Motor implements ApiDoCelular {
       // No celular, o jogo aberto é outro aplicativo e não depende do Kymera.
       jogoAberto: () => false,
       aoMudar: () => this.atualizacaoMudou.enviar(this.atualizacao.naTela())
+    })
+    this.conversas = new Conversas({
+      pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
+      aoMudar: (conversas) => this.conversasMudaram.enviar(conversas),
+      abrirSoquete: opcoes.abrirSoquete
     })
     this.pronto = this.carregar().catch((erro) => console.error('Dados guardados:', erro))
   }
@@ -418,9 +436,15 @@ export class Motor implements ApiDoCelular {
     await this.pronto
     if (Date.now() - this.procurouEm > INTERVALO_PROCURA_MS) void this.procurarAtualizacao()
     if (!this.sessao) return this.buscarProvedores()
+    this.conversas.ligar(this.visivel())
     if (this.amigosMudaram.alguemOuve) void this.atualizarAmigos()
     if (Date.now() - this.atualizadoEm > VALIDADE_MS) await this.atualizar()
     else await this.completar()
+  }
+
+  /** Em segundo plano, nada fica ligado à internet. */
+  aoEsconder(): void {
+    this.conversas.pausar()
   }
 
   private async atualizarAgora(): Promise<Resultado> {
@@ -685,6 +709,28 @@ export class Motor implements ApiDoCelular {
     }
   }
 
+  // Conversas
+
+  async verConversas(): Promise<ConversaNaTela[]> {
+    return this.conversas.naTela()
+  }
+
+  lerConversa(amigo: string, antes?: number) {
+    return this.conversas.ler(amigo, antes)
+  }
+
+  enviarMensagem(amigo: string, texto: string, chave: string) {
+    return this.conversas.enviar(amigo, texto, chave)
+  }
+
+  marcarLida(amigo: string, ate: number): Promise<Resultado> {
+    return this.conversas.marcarLida(amigo, ate)
+  }
+
+  apagarMensagem(id: number): Promise<Resultado> {
+    return this.conversas.apagar(id)
+  }
+
   // Versões
 
   async verAtualizacao(): Promise<AtualizacaoNaTela> {
@@ -762,10 +808,19 @@ export class Motor implements ApiDoCelular {
     return this.opcoes.visivel?.() ?? true
   }
 
-  private pedirPelaPessoa(metodo: string, caminho: string, corpo?: unknown): Promise<Resultado> {
+  private async pedirPelaPessoa(metodo: string, caminho: string, corpo?: unknown): Promise<Resultado> {
+    const resposta = await this.pedirComSessao(metodo, caminho, corpo)
+    return resposta.ok ? { ok: true } : resposta
+  }
+
+  private async pedirComSessao<T>(metodo: string, caminho: string, corpo?: unknown): Promise<Resposta<T>> {
     const { sessao } = this
-    if (!sessao) return Promise.resolve({ ok: false, erro: 'Entre na sua conta primeiro.' })
-    return this.tentar(() => this.pedir(`/eu${caminho}`, sessao, comCorpo(metodo, corpo)))
+    if (!sessao) return { ok: false, erro: 'Entre na sua conta primeiro.' }
+    try {
+      return { ok: true, dados: await this.pedir<T>(`/eu${caminho}`, sessao, comCorpo(metodo, corpo)) }
+    } catch (erro) {
+      return { ok: false, erro: this.mensagem(erro) }
+    }
   }
 
   private async tentar(acao: () => Promise<unknown>): Promise<Resultado> {
@@ -822,6 +877,7 @@ export class Motor implements ApiDoCelular {
   }
 
   private avisarTudo(): void {
+    if (this.sessao === null || this.visivel()) this.conversas.ligar(this.sessao !== null)
     this.contaMudou.enviar(this.contaNaTela())
     this.jogosMudaram.enviar(this.jogosNaTela())
     this.colecaoMudou.enviar(this.colecaoNaTela())

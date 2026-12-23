@@ -4,7 +4,9 @@ import type { NovidadesNaTela } from '@app/compartilhado/api'
 import { useColecao } from '@app/renderer/src/colecao'
 import { useAtualizacao } from '@app/renderer/src/useAtualizacao'
 import { useConta } from '@app/renderer/src/useConta'
+import { useConversas } from '@app/renderer/src/useConversas'
 import { useJogos } from '@app/renderer/src/useJogos'
+import { Novas } from '@app/renderer/src/componentes/ListaAmigos'
 import type { Motor } from './motor/motor'
 import { useNavegacao, type Tela } from './navegacao'
 import { DialogoNome } from '@app/renderer/src/componentes/Entrar'
@@ -14,6 +16,7 @@ import { Amigos } from './telas/Amigos'
 import { Biblioteca } from './telas/Biblioteca'
 import { Configuracoes } from './telas/Configuracoes'
 import { Conquistas } from './telas/Conquistas'
+import { Conversa } from './telas/Conversa'
 import { Entrada } from './telas/Entrada'
 import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
@@ -39,7 +42,8 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
   const conta = useConta()
   const jogos = useJogos()
   const colecao = useColecao(jogos)
-  const { lugar, voltar, irPara, abrirJogo, abrirConfiguracoes } = useNavegacao()
+  const conversas = useConversas()
+  const { lugar, voltar, irPara, abrirJogo, abrirConversa, abrirConfiguracoes } = useNavegacao()
   const [nomeAdiado, setNomeAdiado] = useState(false)
   const atualizacao = useAtualizacao()
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
@@ -101,6 +105,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
   }
 
   const { tela, aberto } = lugar
+  const novas = conversas.reduce((soma, c) => soma + c.novas, 0)
   const jogo = aberto?.tipo === 'jogo' ? jogos.find((j) => j.id === aberto.id) : undefined
   const comum = { jogos, aoAbrir: abrirJogo, aoFalhar: setErro }
   const atualizar = async () => {
@@ -115,7 +120,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
         {tela === 'inicio' && <Inicio {...comum} motor={motor} aoAtualizar={atualizar} abrirBiblioteca={() => irPara('biblioteca')} />}
         {tela === 'biblioteca' && <Biblioteca {...comum} motor={motor} aoAtualizar={atualizar} />}
         {tela === 'conquistas' && <Conquistas {...comum} colecao={colecao} />}
-        {tela === 'amigos' && <Amigos aoFalhar={setErro} />}
+        {tela === 'amigos' && <Amigos conversas={conversas} aoConversar={abrirConversa} aoFalhar={setErro} />}
         {tela === 'perfil' && (
           <Perfil
             {...comum}
@@ -133,6 +138,11 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
           <Jogo jogo={jogo} aoVoltar={voltar} aoFalhar={setErro} />
         </main>
       )}
+      {aberto?.tipo === 'conversa' && (
+        <main className="com-conversa">
+          <Conversa id={aberto.amigo} conversas={conversas} aoVoltar={voltar} aoFalhar={setErro} />
+        </main>
+      )}
       {aberto?.tipo === 'configuracoes' && (
         <main>
           <Configuracoes
@@ -147,7 +157,8 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
           />
         </main>
       )}
-      <nav className="abas-do-app" aria-label="Principal">
+      {/* A conversa usa a tela toda, para sobrar espaço acima do teclado. */}
+      <nav className="abas-do-app" aria-label="Principal" hidden={aberto?.tipo === 'conversa'}>
         {ABAS.map(({ id, nome, icone: Icone }) => (
           <button
             key={id}
@@ -157,6 +168,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
           >
             <span>
               <Icone aria-hidden size={24} strokeWidth={tela === id ? 2.4 : 1.9} />
+              {id === 'amigos' && <Novas quantas={novas} />}
             </span>
             {nome}
           </button>

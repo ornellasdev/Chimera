@@ -1,4 +1,5 @@
 import '@fontsource-variable/figtree'
+import '@app/renderer/src/conversas.css'
 import './estilo.css'
 import { App as Aplicativo } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
@@ -44,6 +45,7 @@ void Aplicativo.getLaunchUrl().then((aberto) => {
 void Browser.addListener('browserFinished', () => motor.paginaFechada())
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') void motor.aoVoltar()
+  else motor.aoEsconder()
 })
 void motor.aoVoltar()
 

@@ -1,0 +1,90 @@
+import { LogIn, MessagesSquare, Users } from 'lucide-react'
+import type { AmigosNaTela, ConversaNaTela } from '../../../compartilhado/api'
+import { Conversa } from '../componentes/Conversa'
+import { descreverAmigo, Foto, Novas } from '../componentes/ListaAmigos'
+import { Vazio } from '../componentes/Vazio'
+
+interface Props {
+  /** `null` para quem não entrou na conta. */
+  amigos: AmigosNaTela | null
+  conversas: ConversaNaTela[]
+  /** Id do amigo da conversa aberta. */
+  aberta: string | null
+  aoAbrir: (amigo: string) => void
+  abrirPerfil: () => void
+  aoFalhar: (erro: string) => void
+}
+
+export function Social({ amigos, conversas, aberta, aoAbrir, abrirPerfil, aoFalhar }: Props) {
+  if (!amigos) {
+    return (
+      <Vazio icone={MessagesSquare} titulo="Converse com seus amigos" texto="Entre na sua conta para mandar mensagens.">
+        <div className="acoes">
+          <button type="button" className="secundario" onClick={abrirPerfil}>
+            <LogIn aria-hidden size={18} />
+            Ir para o perfil
+          </button>
+        </div>
+      </Vazio>
+    )
+  }
+  if (amigos.amigos.length === 0) {
+    return amigos.situacao === 'pronta' ? (
+      <Vazio icone={Users} titulo="Nenhum amigo ainda" texto="As conversas aparecem aqui quando alguém aceitar o seu pedido.">
+        <div className="acoes">
+          <button type="button" className="secundario" onClick={abrirPerfil}>
+            Ir para o perfil
+          </button>
+        </div>
+      </Vazio>
+    ) : (
+      <p role="status">Buscando os amigos…</p>
+    )
+  }
+
+  // Quem já conversou vem primeiro, na ordem das conversas.
+  const linhas = amigos.amigos
+    .map((amigo) => {
+      const lugar = conversas.findIndex((c) => c.amigo === amigo.id)
+      return { amigo, conversa: conversas[lugar], lugar: lugar < 0 ? conversas.length : lugar }
+    })
+    .sort((a, b) => a.lugar - b.lugar)
+  const atual = linhas.find(({ amigo }) => amigo.id === aberta)
+  return (
+    <div className="social">
+      <nav aria-label="Conversas">
+        <h1>Conversas</h1>
+        <ul>
+          {linhas.map(({ amigo, conversa }) => (
+            <li key={amigo.id}>
+              <button type="button" aria-current={amigo.id === aberta ? 'true' : undefined} onClick={() => aoAbrir(amigo.id)}>
+                <Foto key={amigo.avatar} pessoa={amigo} estado={amigo.estado} />
+                <span>
+                  <strong>{amigo.nome}</strong>
+                  <span>
+                    {conversa ? `${conversa.ultima.minha ? 'Você: ' : ''}${conversa.ultima.texto}` : descreverAmigo(amigo)}
+                  </span>
+                </span>
+                <Novas quantas={conversa?.novas ?? 0} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      {atual ? (
+        <section aria-label={atual.amigo.nome}>
+          <header>
+            <Foto key={atual.amigo.avatar} pessoa={atual.amigo} estado={atual.amigo.estado} />
+            <div>
+              <h2>{atual.amigo.nome}</h2>
+              <p>{descreverAmigo(atual.amigo)}</p>
+            </div>
+          </header>
+          <Conversa key={atual.amigo.id} amigo={atual.amigo} novas={atual.conversa?.novas ?? 0} aoFalhar={aoFalhar} />
+        </section>
+      ) : (
+        <Vazio icone={MessagesSquare} titulo="Escolha um amigo" texto="As mensagens aparecem aqui." />
+      )}
+    </div>
+  )
+}

@@ -1,12 +1,12 @@
-import { MessagesSquare, Save, type LucideIcon } from 'lucide-react'
+import { Save, Server, type LucideIcon } from 'lucide-react'
 import { Vazio } from '../componentes/Vazio'
 
-const TEXTOS: Record<'social' | 'saves', { icone: LucideIcon; nome: string; titulo: string; texto: string }> = {
-  social: {
-    icone: MessagesSquare,
-    nome: 'Social',
+const TEXTOS: Record<'servidores' | 'saves', { icone: LucideIcon; nome: string; titulo: string; texto: string }> = {
+  servidores: {
+    icone: Server,
+    nome: 'Servidores',
     titulo: 'Os servidores ainda não abriram',
-    texto: 'Conversas, servidores e salas de voz vão ficar aqui. Seus amigos já estão na coluna ao lado.'
+    texto: 'Os servidores, com canais e salas de voz, vão ficar aqui. As conversas com amigos já funcionam em Social.'
   },
   saves: {
     icone: Save,

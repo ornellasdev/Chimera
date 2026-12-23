@@ -17,10 +17,12 @@ import { Conquistas } from './telas/Conquistas'
 import { EmBreve } from './telas/EmBreve'
 import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
+import { Social } from './telas/Social'
 import { Perfil, type AbaDoPerfil } from './telas/Perfil'
 import { useAmigos } from './useAmigos'
 import { useAtualizacao } from './useAtualizacao'
 import { useConta } from './useConta'
+import { useConversas } from './useConversas'
 import { useGuardado } from './useGuardado'
 import { useJogos } from './useJogos'
 
@@ -32,7 +34,7 @@ const ABAS = [
   { id: 'saves', nome: 'Saves' }
 ] as const
 
-type Tela = (typeof ABAS)[number]['id'] | 'perfil' | 'configuracoes'
+type Tela = (typeof ABAS)[number]['id'] | 'servidores' | 'perfil' | 'configuracoes'
 
 export function App() {
   const [tela, setTela] = useState<Tela>('inicio')
@@ -49,6 +51,9 @@ export function App() {
   const [amigosFechados, setAmigosFechados] = useGuardado('amigos-fechados')
   const conta = useConta()
   const amigos = useAmigos()
+  const conversas = useConversas()
+  /** Amigo da conversa aberta em Social. */
+  const [conversa, setConversa] = useState<string | null>(null)
   const atualizacao = useAtualizacao()
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
   const [nomeAdiado, setNomeAdiado] = useState(false)
@@ -79,6 +84,14 @@ export function App() {
     setAbaDoPerfil(aba)
     irPara('perfil')
   }
+  const conversar = (amigo: string) => {
+    setConversa(amigo)
+    irPara('social')
+  }
+  const aoAbrirConversa = useRef(conversar)
+  aoAbrirConversa.current = conversar
+  useEffect(() => window.kymera.aoAbrirConversa((amigo) => aoAbrirConversa.current(amigo)), [])
+
   const mudarModo = async (modo: Modo) => {
     const resultado = await window.kymera.mudarModo(modo)
     if (!resultado.ok) setErro(resultado.erro)
@@ -225,7 +238,9 @@ export function App() {
       </header>
       <BarraLateral
         tela={tela}
+        novas={conversas.reduce((soma, c) => soma + c.novas, 0)}
         abrirSocial={() => irPara('social')}
+        abrirServidores={() => irPara('servidores')}
         abrirConfiguracoes={() => irPara('configuracoes')}
       />
       <main key={tela} hidden={jogo !== undefined}>
@@ -252,6 +267,8 @@ export function App() {
             jogos={jogos}
             colecao={colecao}
             amigos={amigos}
+            conversas={conversas}
+            aoConversar={conversar}
             aba={abaDoPerfil}
             aoMudarAba={setAbaDoPerfil}
             aoAbrir={abrirJogo}
@@ -261,7 +278,17 @@ export function App() {
         {tela === 'conquistas' && jogos && (
           <Conquistas jogos={jogos} colecao={colecao} aoAbrir={abrirJogo} aoFalhar={setErro} />
         )}
-        {(tela === 'social' || tela === 'saves') && <EmBreve area={tela} />}
+        {tela === 'social' && (
+          <Social
+            amigos={conta?.nome != null ? amigos : null}
+            conversas={conversas}
+            aberta={conversa}
+            aoAbrir={setConversa}
+            abrirPerfil={() => abrirPerfil()}
+            aoFalhar={setErro}
+          />
+        )}
+        {(tela === 'servidores' || tela === 'saves') && <EmBreve area={tela} />}
         {tela === 'configuracoes' && atualizacao && (
           <Configuracoes
             atualizacao={atualizacao}
@@ -279,6 +306,8 @@ export function App() {
       )}
       <PainelAmigos
         amigos={conta?.nome != null ? amigos : null}
+        conversas={conversas}
+        aoConversar={conversar}
         abrirPerfil={() => abrirPerfil()}
         aoFalhar={setErro}
         fechado={amigosFechados !== null}

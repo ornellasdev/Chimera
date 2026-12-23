@@ -1,0 +1,178 @@
+/* Conversas */
+
+.novas {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.lista-amigos li {
+  position: relative;
+}
+
+.abrir-conversa {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  text-align: left;
+}
+
+.abrir-conversa::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+}
+
+.lista-amigos .menu {
+  z-index: 1;
+}
+
+.conversa {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.mensagens {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.mensagens ol {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 12px 0;
+  list-style: none;
+}
+
+.mensagens li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mensagens .bloco:not(:first-child) {
+  margin-top: 12px;
+}
+
+.mensagens .minha {
+  justify-content: flex-end;
+}
+
+.mensagens li > p {
+  max-width: min(78%, 560px);
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: var(--elevada);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.mensagens .minha > p {
+  background: #1d4a3a;
+}
+
+.mensagens time {
+  float: right;
+  margin: 5px 0 0 12px;
+  color: #b9c0ca;
+  font-size: 0.75rem;
+}
+
+.mensagens .meio {
+  justify-content: center;
+  margin: 16px 0 6px;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.mensagens .pendente {
+  flex-wrap: wrap;
+}
+
+.mensagens .pendente > p {
+  opacity: 0.65;
+}
+
+.mensagens .falha {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 14px;
+  color: #ff9a9a;
+  font-size: 0.875rem;
+}
+
+.mensagens .meio.falha {
+  justify-content: center;
+}
+
+.falha button {
+  color: var(--texto);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* O botão de apagar só aparece na mensagem em uso: com o mouse, com Tab ou com um toque. */
+.mensagens li > .icone {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mensagens li:is(:hover, :focus-within) > .icone {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.conversa form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.conversa textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 160px;
+  border: 1px solid transparent;
+  background: var(--elevada);
+  color: inherit;
+  font: inherit;
+  resize: none;
+  field-sizing: content;
+}
+
+.conversa textarea::placeholder {
+  color: var(--texto-suave);
+}
+
+.enviar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+}
