@@ -3,7 +3,6 @@ import {
   Clock,
   Gamepad2,
   Gem,
-  Hexagon,
   LogIn,
   Pencil,
   Trophy,
@@ -11,10 +10,11 @@ import {
   Users,
   type LucideIcon
 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import type { ContaNaTela, JogoNaTela } from '../../../compartilhado/api'
 import { vitrine, type ConquistaComJogo } from '../colecao'
 import { Avatar } from '../componentes/Avatar'
+import { BordaNivel } from '../componentes/BordaNivel'
 import { CartaoJogo } from '../componentes/CartaoJogo'
 import { ListaVitrine, TodasAsConquistas } from '../componentes/Conquistas'
 import { EditarPerfil } from '../componentes/EditarPerfil'
@@ -26,7 +26,7 @@ import { Progresso } from '../componentes/Progresso'
 import { Vazio } from '../componentes/Vazio'
 import { NOMES_DAS_LOJAS } from '../formato'
 import { estaCompleto, jogadosRecentemente, maisJogados } from '../jogos'
-import { calcularNivel, REGRA_DO_NIVEL } from '../nivel'
+import { calcularNivel, faixaDoNivel, raioInterno, REGRA_DO_NIVEL, type Nivel } from '../nivel'
 import { useGuardado } from '../useGuardado'
 
 interface Props {
@@ -104,13 +104,18 @@ function PerfilConectado({ conta, nome, jogos, colecao, aoAbrir, aoFalhar }: Pro
   const [fundo, setFundo] = useGuardado('perfil-fundo')
   const jogados = maisJogados(jogos)
   const capa = jogos.find((j) => j.id === fundo) ?? jogados[0]
+  const nivel = calcularNivel(jogos)
+  const faixa = faixaDoNivel(nivel.numero)
   const comum = { aoAbrir, aoFalhar }
 
   return (
     <>
-      <header className="destaque perfil">
+      <header className="destaque perfil" style={{ '--nivel': faixa.cores[0] } as CSSProperties}>
         {capa && <Arte key={capa.id} jogo={capa} />}
-        <Avatar conta={conta} />
+        <span className="foto-perfil" style={{ '--folga': 1 / raioInterno(faixa) } as CSSProperties}>
+          <BordaNivel faixa={faixa} traco={1.6} />
+          <Avatar conta={conta} />
+        </span>
         <div>
           <h1>{nome}</h1>
           <Situacao jogos={jogos} />
@@ -123,7 +128,7 @@ function PerfilConectado({ conta, nome, jogos, colecao, aoAbrir, aoFalhar }: Pro
           </button>
         )}
       </header>
-      <Numeros jogos={jogos} />
+      <Numeros jogos={jogos} nivel={nivel} />
       {conta.jogosPrivados && (
         <p className="nota">
           A Steam não mostrou os jogos da sua conta. Na Steam, abra Editar perfil, Privacidade, e
@@ -225,8 +230,9 @@ function Lojas({ jogos }: { jogos: JogoNaTela[] }) {
   )
 }
 
-function Numeros({ jogos }: { jogos: JogoNaTela[] }) {
-  const { numero, feito, meta } = calcularNivel(jogos)
+function Numeros({ jogos, nivel }: { jogos: JogoNaTela[]; nivel: Nivel }) {
+  const { numero, feito, meta } = nivel
+  const faixa = faixaDoNivel(numero)
   const horas = Math.floor(jogos.reduce((soma, j) => soma + j.segundosJogados, 0) / 3600)
   const conquistas = jogos.reduce((soma, j) => soma + (j.conquistas?.feitas ?? 0), 0)
   const platinas = jogos.filter(estaCompleto).length
@@ -238,10 +244,10 @@ function Numeros({ jogos }: { jogos: JogoNaTela[] }) {
   ]
   return (
     <ul className="numeros">
-      <li className="nivel" title={REGRA_DO_NIVEL}>
-        <span className="hexagono" aria-hidden>
-          <Hexagon strokeWidth={1.5} />
-          <b>{numero}</b>
+      <li className="nivel" title={REGRA_DO_NIVEL} style={{ '--nivel': faixa.cores[0] } as CSSProperties}>
+        <span className="selo-nivel" aria-hidden>
+          <BordaNivel faixa={faixa} traco={4} />
+          <b className={numero > 99 ? 'longo' : undefined}>{numero}</b>
         </span>
         <div>
           <p>

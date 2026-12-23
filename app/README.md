@@ -26,7 +26,7 @@ Na primeira abertura, a biblioteca salva pelo aplicativo quando ele se chamava K
 
 Clicar na capa abre a página do jogo, onde ficam renomear, remover e ocultar. Os favoritos valem para jogos de qualquer origem e ficam no mesmo arquivo.
 
-O nível do perfil é calculado no aplicativo: 100 XP por conquista e 50 por hora jogada. A platina dá um bônus de 100 XP por conquista do jogo: com 32 conquistas, são 3.200. O nível 1 pede 100 XP, o 2 pede 200 e assim por diante (`src/renderer/src/nivel.ts`).
+O nível do perfil é calculado no aplicativo: 100 XP por conquista e 50 por hora jogada. A platina dá um bônus de 100 XP por conquista do jogo: com 32 conquistas, são 3.200. O nível 1 pede 100 XP, o 2 pede 200 e assim por diante (`src/renderer/src/nivel.ts`). A cor e a borda mudam a cada 10 níveis, até o 100 (`FAIXAS`, no mesmo arquivo).
 
 ## Atualizações
 

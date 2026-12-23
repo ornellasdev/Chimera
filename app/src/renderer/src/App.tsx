@@ -1,5 +1,5 @@
 import { Bell, ChevronDown, Monitor, Search, X } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { NovidadesNaTela } from '../../compartilhado/api'
 import { useColecao } from './colecao'
 import { Avatar } from './componentes/Avatar'
@@ -8,6 +8,7 @@ import { DialogoAtualizacao, DialogoNovidades } from './componentes/DialogosVers
 import { Menu } from './componentes/Menu'
 import { PainelAmigos } from './componentes/PainelAmigos'
 import type { Filtro, Ordem } from './jogos'
+import { calcularNivel, faixaDoNivel } from './nivel'
 import logo from './logo-pequena.svg'
 import { Biblioteca, type Vista } from './telas/Biblioteca'
 import { Configuracoes } from './telas/Configuracoes'
@@ -44,6 +45,7 @@ export function App() {
   const colecao = useColecao(jogos)
   const [amigosFechados, setAmigosFechados] = useGuardado('amigos-fechados')
   const conta = useConta()
+  const faixa = conta?.nome && jogos ? faixaDoNivel(calcularNivel(jogos).numero) : null
   const atualizacao = useAtualizacao()
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
   /** Aviso que a pessoa deixou para depois. Quando o download termina, há um aviso novo. */
@@ -168,6 +170,7 @@ export function App() {
             <button
               type="button"
               aria-label="Perfil"
+              style={faixa ? ({ '--nivel': faixa.cores[0] } as CSSProperties) : undefined}
               aria-current={tela === 'perfil' ? 'page' : undefined}
               onClick={() => irPara('perfil')}
             >

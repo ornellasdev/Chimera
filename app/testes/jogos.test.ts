@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import type { JogoNaTela } from '../src/compartilhado/api'
 import { escolherJogos, jogadosRecentemente, maisJogados, pertoDeCompletar } from '../src/renderer/src/jogos'
 import { atividades, maisRaras, vitrine, type ConquistaComJogo } from '../src/renderer/src/colecao'
-import { calcularNivel } from '../src/renderer/src/nivel'
+import { calcularNivel, faixaDoNivel, FAIXAS } from '../src/renderer/src/nivel'
 
 const jogo = (nome: string, mudanca: Partial<JogoNaTela> = {}): JogoNaTela => ({
   id: nome,
@@ -56,6 +56,13 @@ it('calcula o nível pelas conquistas, pelos jogos completos e pelas horas', () 
   // Sem a última conquista não há bônus: 3.100 XP.
   const quase = [jogo('B', { conquistas: { feitas: 31, total: 32 } })]
   expect(calcularNivel(quase)).toEqual({ numero: 8, feito: 300, meta: 800 })
+})
+
+it('muda a cor e a borda a cada 10 níveis', () => {
+  const faixas = [1, 9, 10, 19, 20, 99, 100, 250].map((n) => FAIXAS.indexOf(faixaDoNivel(n)))
+  expect(faixas).toEqual([0, 0, 1, 1, 2, 9, 10, 10])
+  expect(new Set(FAIXAS.map((f) => f.cores.join())).size).toBe(FAIXAS.length)
+  expect(new Set(FAIXAS.map((f) => [f.lados, f.entrada, f.dupla].join())).size).toBe(FAIXAS.length)
 })
 
 const conquista = (nome: string, de: JogoNaTela, raridade: number | null, dia = '2026-01-02'): ConquistaComJogo => ({

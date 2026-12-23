@@ -1,7 +1,4 @@
-# 0.14.0
+# 0.16.0
 
-- O perfil ficou como na tela desenhada: nível, números, abas e o botão Editar perfil, que troca a arte do fundo.
-- A vitrine mostra a sua conquista mais rara em cada jogo, com a porcentagem de jogadores que têm cada uma.
-- As abas Conquistas e Atividade reúnem o que você fez em todos os jogos da Steam.
-- O topo, a barra lateral e a coluna de amigos já têm lugar. Amigos, conversas, voz e saves ainda não funcionam.
-- Tela cheia pelo botão do topo ou com F11.
+- A cor e a borda do nível mudam a cada 10 níveis: são 11 faixas, do nível 1 ao 100 em diante.
+- A sua faixa aparece no selo do nível, na barra de XP e em volta da sua foto, no perfil e no topo.
