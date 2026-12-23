@@ -74,6 +74,13 @@ h2 {
   letter-spacing: 0.16em;
 }
 
+.marca small {
+  color: var(--texto-suave);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
 .marca img {
   width: 36px;
   height: 36px;

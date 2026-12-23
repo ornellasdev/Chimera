@@ -6,6 +6,7 @@ As imagens apresentam a identidade visual e as telas planejadas para o Kymera. T
 
 - [Logo vetorial do Kymera (SVG)](Kymera-01.svg)
 - [Versão simplificada para tamanhos pequenos (SVG)](Kymera-01-pequena.svg)
+- Logo com o nome Kymera Launcher (SVG): [para fundo escuro](Kymera-01-nome.svg) e [para fundo claro](Kymera-01-nome-escura.svg)
 - [Logo transparente (PNG 2048 × 2048)](Kymera-01.png)
 - [Prévia da logo em fundo grafite](Kymera-01-previa.png)
 
