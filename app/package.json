@@ -5,7 +5,7 @@
   "private": true,
   "desktopName": "kymera.desktop",
   "description": "Launcher social para PC",
-  "homepage": "https://github.com/ornellasdev/Chimera",
+  "homepage": "https://github.com/ornellasdev/KymeraLauncher",
   "author": "Kymera",
   "license": "SEE LICENSE IN LICENSE.Kymera.txt",
   "main": "out/main/index.js",

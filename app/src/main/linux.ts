@@ -1,6 +1,6 @@
 import { accessSync, constants, existsSync, readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { basename, delimiter, dirname, join } from 'node:path'
+import { posix } from 'node:path'
 import type { InfoApp } from '../compartilhado/api'
 import { montarComando, type Comando } from './comando'
 
@@ -13,6 +13,8 @@ export interface Ferramentas {
   /** O `game-performance` do CachyOS, que liga o perfil de desempenho enquanto o jogo está aberto. */
   desempenho: boolean
 }
+
+const { basename, delimiter, dirname, join } = posix
 
 export const ehDeWindows = (executavel: string) => /\.exe$/i.test(executavel)
 

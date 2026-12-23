@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join } from 'node:path/posix'
 import { describe, expect, it } from 'vitest'
 import {
   descreverFerramentas,
@@ -13,7 +13,8 @@ const NADA: Ferramentas = { umu: false, wine: false, proton: null, desempenho: f
 const PROTON = '/usr/share/steam/compatibilitytools.d/proton-cachyos-slr'
 const CACHYOS: Ferramentas = { umu: true, wine: true, proton: PROTON, desempenho: true }
 
-const novaPasta = () => mkdtempSync(join(tmpdir(), 'kymera-linux-'))
+const novaPasta = () =>
+  mkdtempSync(join(tmpdir().replaceAll('\\', '/'), 'kymera-linux-'))
 function programa(pasta: string, nome: string) {
   writeFileSync(join(pasta, nome), '#!/bin/sh\n')
   chmodSync(join(pasta, nome), 0o755)
