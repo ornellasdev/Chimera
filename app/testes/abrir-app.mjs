@@ -48,6 +48,7 @@ const foto = async (nome) => {
 }
 try {
   await titulo(pagina, 'Seus jogos, em um só lugar.')
+  assert.equal(await pagina.title(), 'Kymera Launcher')
   await botao(pagina, 'Perfil').click()
   await titulo(pagina, 'Perfil')
   await botao(pagina, 'Configurações').click()

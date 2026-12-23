@@ -1,4 +1,4 @@
-# Servidor do Kymera
+# Servidor do Kymera Launcher
 
 Servidor em Node.js e TypeScript. Faz o login com a Steam e entrega o perfil e a biblioteca completa da conta ao aplicativo. Requer Node.js 22.18 ou mais novo, que roda TypeScript sem etapa de compilação.
 

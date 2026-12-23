@@ -1,4 +1,4 @@
-# Aplicativo Kymera
+# Kymera Launcher
 
 Launcher em Electron, React e TypeScript para Windows e Linux. Requer Node.js 22.
 

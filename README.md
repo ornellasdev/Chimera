@@ -1,8 +1,8 @@
-# Kymera
+# Kymera Launcher
 
 **Biblioteca de jogos, comunidade e perfil gamer em um só lugar.**
 
-Kymera é a proposta de um launcher social para PC, juntando bibliotecas de jogos, páginas de jogos, perfis e comunidade. A identidade visual parte da Quimera da mitologia grega, com tratamento minimalista, tecnológico e elegante.
+Kymera Launcher, ou só Kymera, é a proposta de um launcher social para PC, juntando bibliotecas de jogos, páginas de jogos, perfis e comunidade. A identidade visual parte da Quimera da mitologia grega, com tratamento minimalista, tecnológico e elegante.
 
 O projeto já se chamou Chimera e Kimera. O nome antigo e a logo antiga ainda aparecem nas imagens das telas e no endereço do repositório.
 
@@ -152,7 +152,7 @@ Valores anuais discutidos: Brasil — R$ 69 para Lite, R$ 249 para Kymera+ e R$ 
 
 ## Licença
 
-O Kymera usa a [Apache License 2.0 com a Commons Clause](LICENSE): você pode usar, modificar e compartilhar, mas não pode vender. As versões publicadas antes desta mudança continuam sob a GPLv3.
+O Kymera Launcher usa a [Apache License 2.0 com a Commons Clause](LICENSE): você pode usar, modificar e compartilhar, mas não pode vender. As versões publicadas antes desta mudança continuam sob a GPLv3.
 
 Marcas e imagens de jogos e lojas que aparecem nos conceitos pertencem aos seus donos e não são cobertas por esta licença.
 
