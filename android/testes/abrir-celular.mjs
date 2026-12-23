@@ -96,7 +96,8 @@ try {
     await Celular.gravarSessao({ sessao: 'sessao-de-teste' })
     return (await Celular.lerSessao()).sessao`)
   assert.equal(lida, 'sessao-de-teste')
-  const guardada = adb('shell', 'run-as', PACOTE, 'cat', 'shared_prefs/conta.xml')
+  // O Android grava o arquivo pouco depois.
+  const guardada = await ate('a sessão no disco', () => adb('shell', 'run-as', PACOTE, 'cat', 'shared_prefs/conta.xml'))
   assert.ok(!guardada.includes('sessao-de-teste'), 'a sessão está sem cifra')
   console.log('sessão cifrada: certo')
 
