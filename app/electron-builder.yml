@@ -14,11 +14,11 @@ linux:
   syncDesktopName: true
   target: [AppImage]
   category: Game
-  icon: build/icon.png
+  icon: build/icons
 win:
   executableName: Kymera
   target: [nsis, appx]
-  icon: build/icon.png
+  icon: build/icon.ico
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true

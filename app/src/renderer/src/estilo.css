@@ -74,6 +74,13 @@ h2 {
   letter-spacing: 0.16em;
 }
 
+.marca small {
+  color: var(--texto-suave);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
 .marca img {
   width: 36px;
   height: 36px;
@@ -190,7 +197,7 @@ main {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: url('./logo.svg') no-repeat right -90px center / auto 100%;
+  background: url('./logo.svg') no-repeat right center / auto 100%;
   opacity: 0.07;
 }
 

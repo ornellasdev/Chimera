@@ -4,7 +4,7 @@
 
 Kymera Launcher, ou só Kymera, é a proposta de um launcher social para PC, juntando bibliotecas de jogos, páginas de jogos, perfis e comunidade. A identidade visual parte da Quimera da mitologia grega, com tratamento minimalista, tecnológico e elegante.
 
-O projeto já se chamou Chimera e Kimera. O nome antigo e a logo antiga ainda aparecem nas imagens e no endereço do repositório.
+O projeto já se chamou Chimera e Kimera. O nome antigo e a logo antiga ainda aparecem nas imagens das telas e no endereço do repositório.
 
 > **Estado atual**
 > Este repositório guarda conceitos visuais, sons originais e o início do aplicativo. A base do aplicativo está em [`app/`](app/README.md); as integrações e a infraestrutura ainda não foram implementadas. Os prints são mockups: números, nomes, estados e preços exibidos neles são exemplos ilustrativos.
@@ -25,12 +25,12 @@ As telas abaixo mostram o que já foi desenhado. Elas são referências de produ
 
 ### Identidade e tela inicial
 
-A marca usa a Quimera como referência mitológica. A direção aprovada é elegante, tecnológica e minimalista.
+A marca usa a Quimera como referência mitológica: as três cabeças saem de um só corpo, que forma um K. A cabra é a haste, o leão é o braço de cima e a serpente é a perna. A direção aprovada é elegante, tecnológica e minimalista.
 
-[Abrir o símbolo vetorial em SVG](conceitos/Chimera-02.svg).
+[Abrir o símbolo vetorial em SVG](conceitos/Kymera-01.svg).
 
-<p align="center"><img src="conceitos/Chimera-02.png" alt="Símbolo da marca Kymera" width="220"></p>
-<p align="center"><img src="conceitos/Chimera-02-previa.png" alt="Prévia da logo Kymera sobre fundo grafite" width="720"></p>
+<p align="center"><img src="conceitos/Kymera-01.png" alt="Símbolo da marca Kymera" width="220"></p>
+<p align="center"><img src="conceitos/Kymera-01-previa.png" alt="Prévia da logo Kymera sobre fundo grafite" width="720"></p>
 
 A tela inicial combina a biblioteca e as áreas sociais do launcher.
 

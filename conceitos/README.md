@@ -4,9 +4,13 @@ As imagens apresentam a identidade visual e as telas planejadas para o Kymera. T
 
 ## Identidade da marca
 
-- [Logo vetorial da Quimera — SVG](Chimera-02.svg)
-- [Logo transparente — PNG 2048 × 2048](Chimera-02.png)
-- [Prévia da logo em fundo grafite](Chimera-02-previa.png)
+- [Logo vetorial do Kymera (SVG)](Kymera-01.svg)
+- [Versão simplificada para tamanhos pequenos (SVG)](Kymera-01-pequena.svg)
+- Logo com o nome Kymera Launcher (SVG): [para fundo escuro](Kymera-01-nome.svg) e [para fundo claro](Kymera-01-nome-escura.svg)
+- [Logo transparente (PNG 2048 × 2048)](Kymera-01.png)
+- [Prévia da logo em fundo grafite](Kymera-01-previa.png)
+
+Logo antiga, de quando o projeto se chamava Chimera: [SVG](Chimera-02.svg), [PNG](Chimera-02.png) e [prévia](Chimera-02-previa.png).
 
 ## Launcher e biblioteca
 
