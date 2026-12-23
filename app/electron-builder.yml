@@ -7,12 +7,20 @@ directories:
 files:
   - out/**
   - package.json
+electronLanguages: [pt-BR, en-US]
 extraFiles:
   - from: ../LICENSE
     to: LICENSE.Kymera.txt
+  # O código e a fonte destes pacotes vão dentro da interface.
+  - from: node_modules/react/LICENSE
+    to: licencas/react.txt
+  - from: node_modules/lucide-react/LICENSE
+    to: licencas/lucide-react.txt
+  - from: node_modules/@fontsource-variable/figtree/LICENSE
+    to: licencas/figtree.txt
 linux:
   syncDesktopName: true
-  target: [AppImage]
+  target: [AppImage, pacman]
   category: Game
   icon: build/icons
 win:
@@ -25,6 +33,20 @@ nsis:
   artifactName: Kymera-Launcher-Instalador-${version}.${ext}
 appImage:
   artifactName: Kymera-Launcher-${version}.${ext}
+# Este AppImage abre sem o libfuse2, que as distribuições atuais não trazem mais.
+toolsets:
+  appimage: 1.0.3
+# Arch, CachyOS e derivados.
+pacman:
+  artifactName: Kymera-Launcher-${version}-x86_64.pkg.tar.zst
+  packageName: kymera-launcher
+  maintainer: Kymera
+  compression: zstd
+  depends: [alsa-lib, at-spi2-core, gtk3, libnotify, libsecret, mesa, nss, xdg-utils]
+  # Vira o grupo do pacote no pacman, que sem isto seria "default".
+  packageCategory: kymera
+  # A descrição padrão ocupa duas linhas, e o pacman só aceita uma.
+  fpm: ['--description=Launcher social para PC']
 # Pacote para a Microsoft Store. A identidade é provisória: a definitiva vem do cadastro na loja.
 appx:
   identityName: Kymera.Launcher

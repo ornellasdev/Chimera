@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { accessSync, constants, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
@@ -24,6 +24,7 @@ import {
 import { Biblioteca } from './biblioteca'
 import { limparAmbiente, montarComando, sugerirNome, type Comando } from './comando'
 import { Conta, type Cofre } from './conta'
+import { ehDeWindows, montarComandoLinux, procurarFerramentas } from './linux'
 import { lerJogosDasLojas, type JogoEpic, type JogoLoja } from './lojas'
 import { Sessoes } from './sessoes'
 import {
@@ -64,13 +65,17 @@ function abrirExecutavel(executavel: string) {
   if (!existsSync(executavel)) {
     throw Object.assign(new Error('Arquivo ausente'), { code: 'ENOENT' })
   }
-  return iniciarProcesso(montarComando(executavel, process.platform))
+  if (process.platform !== 'linux') return iniciarProcesso(montarComando(executavel, process.platform))
+  // O modo de desempenho abre qualquer arquivo sem avisar da falha, então a permissão é vista antes.
+  if (!ehDeWindows(executavel)) accessSync(executavel, constants.X_OK)
+  const ferramentas = procurarFerramentas(limparAmbiente(process.env))
+  return iniciarProcesso(montarComandoLinux(executavel, ferramentas))
 }
 
-function iniciarProcesso({ programa, argumentos, pasta, literal }: Comando) {
+function iniciarProcesso({ programa, argumentos, pasta, literal, ambiente }: Comando) {
   const processo = spawn(programa, argumentos, {
     cwd: pasta,
-    env: limparAmbiente(process.env),
+    env: { ...limparAmbiente(process.env), ...ambiente },
     detached: true,
     windowsVerbatimArguments: literal ?? false,
     stdio: 'ignore'

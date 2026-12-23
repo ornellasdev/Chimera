@@ -16,7 +16,7 @@ interface Opcoes {
 const MENSAGENS: Record<string, string> = {
   EACCES: 'O arquivo do jogo não tem permissão para ser executado.',
   ENOENT: 'O jogo não foi encontrado. Ele pode ter sido movido ou desinstalado.',
-  SEM_WINE: 'Este é um programa de Windows. Instale o Wine para abri-lo no Linux.'
+  SEM_WINE: 'Este é um programa de Windows. Instale o umu-launcher ou o Wine para abri-lo no Linux.'
 }
 
 /** Abre os jogos e soma o tempo enquanto o processo de cada um está aberto. */

@@ -6,15 +6,14 @@ export interface Comando {
   pasta: string
   /** No Windows, passa os argumentos como estão, porque já vêm com as aspas certas. */
   literal?: boolean
+  /** Variáveis acrescentadas ao ambiente do jogo. */
+  ambiente?: Record<string, string>
 }
 
-/** No Linux, programas de Windows são abertos com o Wine. */
+/** Monta o comando que abre o arquivo. No Linux, veja `montarComandoLinux`. */
 export function montarComando(executavel: string, plataforma: NodeJS.Platform): Comando {
   const caminho = plataforma === 'win32' ? win32 : posix
   const pasta = caminho.dirname(executavel)
-  if (plataforma !== 'win32' && executavel.toLowerCase().endsWith('.exe')) {
-    return { programa: 'wine', argumentos: [executavel], pasta }
-  }
   return { programa: executavel, argumentos: [], pasta }
 }
 

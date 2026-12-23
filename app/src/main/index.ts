@@ -1,9 +1,11 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, Menu, protocol, screen, session } from 'electron'
 import { CANAIS, PROTOCOLO_CAPA, type InfoApp } from '../compartilhado/api'
+import { limparAmbiente } from './comando'
 import { NOMES_ANTIGOS, trazerDadosAntigos } from './dados-antigos'
 import { registrarJogos } from './jogos-ipc'
 import { gravarJanela, lerJanela, TAMANHO_MINIMO } from './janela-salva'
+import { descreverFerramentas, procurarFerramentas } from './linux'
 
 let janela: BrowserWindow | null = null
 
@@ -61,7 +63,13 @@ function infoApp(): InfoApp {
     win32: 'windows',
     linux: 'linux'
   }
-  return { versao: app.getVersion(), sistema: sistemas[process.platform] ?? 'outro' }
+  return {
+    versao: app.getVersion(),
+    sistema: sistemas[process.platform] ?? 'outro',
+    ...(process.platform === 'linux' && {
+      linux: descreverFerramentas(procurarFerramentas(limparAmbiente(process.env)))
+    })
+  }
 }
 
 if (!app.requestSingleInstanceLock()) {

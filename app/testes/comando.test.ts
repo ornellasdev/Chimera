@@ -9,13 +9,6 @@ describe('montarComando', () => {
       pasta: 'C:\\Jogos\\Hades'
     })
   })
-
-  it('usa o Wine para programas de Windows no Linux', () => {
-    expect(montarComando('/jogos/Hades.EXE', 'linux')).toMatchObject({
-      programa: 'wine',
-      argumentos: ['/jogos/Hades.EXE']
-    })
-  })
 })
 
 it('sugere um nome legível', () => {
