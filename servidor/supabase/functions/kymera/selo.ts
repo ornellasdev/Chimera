@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
 /** Para que serve o texto assinado. Impede que um código de login seja aceito como sessão. */

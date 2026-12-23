@@ -28,7 +28,7 @@ export function Perfil({ conta, jogos, aoFalhar }: Props) {
         <Vazio
           icone={LogIn}
           titulo="Continue no navegador"
-          texto="Entre na Steam pela página que abriu. Ela pode levar um minuto para aparecer."
+          texto="Entre na Steam pela página que abriu."
         >
           <div className="acoes">
             <button

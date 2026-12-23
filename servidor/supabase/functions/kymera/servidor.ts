@@ -7,6 +7,9 @@ import { Memoria } from './memoria.ts'
 import { Selo } from './selo.ts'
 import { ApiSteam, conferirLogin, enderecoDeLogin, ErroSteam, type JogoDaConta, type PerfilSteam } from './steam.ts'
 
+/** Nome da função, que o Supabase mantém no começo do caminho. */
+export const PREFIXO = '/kymera'
+
 const MINUTO = 60
 const DIA = 24 * 60 * MINUTO
 
@@ -15,7 +18,7 @@ const VALIDADE = { estado: 15 * MINUTO, codigo: 2 * MINUTO, sessao: 90 * DIA }
 export interface Configuracao {
   chaveSteam: string
   segredo: string
-  /** Endereço em que a internet vê este servidor. */
+  /** Endereço em que a internet vê este servidor, com o prefixo. */
   enderecoPublico: string
   buscar?: typeof fetch
 }
@@ -28,9 +31,9 @@ export function criarServidor({ chaveSteam, segredo, enderecoPublico, buscar = f
   const steam = new ApiSteam(chaveSteam, buscar)
   const perfis = new Memoria<PerfilSteam>(5 * MINUTO * 1000)
   const jogos = new Memoria<JogoDaConta[] | null>(5 * MINUTO * 1000)
-  const volta = new URL('/entrar/volta', enderecoPublico)
+  const volta = new URL(`${enderecoPublico}/entrar/volta`)
 
-  const app = new Hono<{ Variables: { steamId: string } }>()
+  const app = new Hono<{ Variables: { steamId: string } }>().basePath(PREFIXO)
   app.use(secureHeaders({ referrerPolicy: 'no-referrer' }))
   app.use(bodyLimit({ maxSize: 8 * 1024 }))
   app.use(async (c, next) => {
@@ -47,7 +50,8 @@ export function criarServidor({ chaveSteam, segredo, enderecoPublico, buscar = f
     return c.json({ erro: 'O servidor falhou.' }, 500)
   })
 
-  app.get('/saude', (c) => c.json({ ok: true }))
+  /** Diz também se a chave da Steam já foi configurada, sem mostrá-la. */
+  app.get('/saude', (c) => c.json({ ok: chaveSteam !== '' }, chaveSteam ? 200 : 503))
 
   /*
    * Login. O aplicativo abre /entrar no navegador e espera em 127.0.0.1:porta. O código que volta

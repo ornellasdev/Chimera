@@ -80,7 +80,6 @@ export class ApiSteam {
   readonly #buscar: Buscar
 
   constructor(chave: string, buscar: Buscar = fetch) {
-    if (!chave) throw new Error('Falta STEAM_CHAVE.')
     this.#chave = chave
     this.#buscar = buscar
   }
@@ -112,6 +111,7 @@ export class ApiSteam {
   }
 
   async #consultar(metodo: string, parametros: Record<string, string>): Promise<any> {
+    if (!this.#chave) throw new ErroSteam('falta STEAM_CHAVE')
     const url = new URL(metodo, `${API}/`)
     url.search = new URLSearchParams({ ...parametros, key: this.#chave }).toString()
     const resposta = await pedir(url, this.#buscar)

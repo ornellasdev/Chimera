@@ -7,6 +7,9 @@ const JOGOS = [
   { appId: '600', nome: 'Maré', minutosJogados: 0, ultimaVez: null }
 ]
 
+/** Como no Supabase, o servidor fica dentro de um caminho. */
+const PREFIXO = '/functions/v1/kymera'
+
 /** Imita o servidor do Kymera, com um login que a Steam aceita na hora. */
 export async function criarServidor() {
   let desafio = ''
@@ -15,12 +18,12 @@ export async function criarServidor() {
     const json = (dados, status = 200) =>
       resposta.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(dados))
 
-    if (url.pathname === '/entrar') {
+    if (url.pathname === `${PREFIXO}/entrar`) {
       desafio = url.searchParams.get('desafio')
       const volta = `http://127.0.0.1:${url.searchParams.get('porta')}/?codigo=codigo-certo`
       return resposta.writeHead(302, { Location: volta }).end()
     }
-    if (url.pathname === '/sessao') {
+    if (url.pathname === `${PREFIXO}/sessao`) {
       let corpo = ''
       for await (const parte of pedido) corpo += parte
       const { codigo, verificador } = JSON.parse(corpo)
@@ -31,11 +34,11 @@ export async function criarServidor() {
     if (pedido.headers.authorization !== 'Bearer sessao-certa') {
       return json({ erro: 'Entre de novo com a Steam.' }, 401)
     }
-    json(url.pathname === '/eu/perfil' ? PERFIL : { jogos: JOGOS })
+    json(url.pathname === `${PREFIXO}/eu/perfil` ? PERFIL : { jogos: JOGOS })
   })
   await new Promise((pronto) => servidor.listen(0, '127.0.0.1', pronto))
   return {
-    endereco: `http://127.0.0.1:${servidor.address().port}`,
+    endereco: `http://127.0.0.1:${servidor.address().port}${PREFIXO}`,
     fechar() {
       servidor.close()
       servidor.closeAllConnections()

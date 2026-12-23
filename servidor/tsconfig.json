@@ -15,5 +15,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "testes"]
+  "include": ["supabase", "testes"],
+  "exclude": ["supabase/functions/kymera/index.ts"]
 }
