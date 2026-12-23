@@ -4,6 +4,8 @@ export interface Comando {
   programa: string
   argumentos: string[]
   pasta: string
+  /** No Windows, passa os argumentos como estão, porque já vêm com as aspas certas. */
+  literal?: boolean
 }
 
 /** No Linux, programas de Windows são abertos com o Wine. */

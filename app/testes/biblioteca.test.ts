@@ -45,6 +45,26 @@ describe('Biblioteca', () => {
     expect(relida.steam.ocultos).toEqual([])
   })
 
+  it('guarda as horas e as escolhas dos jogos da Epic e da GOG', () => {
+    const b = new Biblioteca(arquivo)
+    expect(b.lojas.ativa).toBe(false)
+    b.ativarLojas()
+    b.ocultarDaLoja('gog:1')
+    const quando = new Date('2026-01-02T03:04:05Z')
+    b.registrarTempo('epic:A', 30, quando)
+    b.registrarTempo('epic:A', 60, quando)
+
+    const relida = new Biblioteca(arquivo)
+    expect(relida.lojas).toEqual({
+      ativa: true,
+      ocultos: ['gog:1'],
+      uso: { 'epic:A': { segundosJogados: 90, ultimaVez: '2026-01-02T03:04:05.000Z' } }
+    })
+    relida.ativarLojas()
+    expect(relida.lojas.ocultos).toEqual([])
+    expect(relida.lojas.uso['epic:A']?.segundosJogados).toBe(90)
+  })
+
   it('guarda os jogos entre uma abertura e outra', () => {
     const b = new Biblioteca(arquivo)
     expect(b.adicionar('  Celeste ', '/jogos/celeste')).toEqual({ ok: true })

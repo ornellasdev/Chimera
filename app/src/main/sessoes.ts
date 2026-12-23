@@ -1,6 +1,5 @@
 import type { ChildProcess } from 'node:child_process'
 import type { Resultado } from '../compartilhado/api'
-import type { Biblioteca } from './biblioteca'
 
 interface Sessao {
   /** Momento da última contagem já gravada, em milissegundos. */
@@ -8,8 +7,8 @@ interface Sessao {
 }
 
 interface Opcoes {
-  biblioteca: Biblioteca
-  iniciar: (executavel: string) => ChildProcess
+  /** Grava o tempo jogado desde a última contagem. */
+  registrar: (id: string, segundos: number, quando: Date) => Resultado
   aoMudar: () => void
   relogio?: () => number
 }
@@ -33,10 +32,21 @@ export class Sessoes {
     return this.abertas.has(id)
   }
 
-  abrir(id: string): Promise<Resultado> {
-    const { biblioteca, iniciar, aoMudar } = this.opcoes
-    const jogo = biblioteca.buscar(id)
-    if (!jogo) return Promise.resolve({ ok: false, erro: 'Esse jogo não está mais na biblioteca.' })
+  /** Passa a contar um jogo que já está aberto. */
+  comecar(id: string): void {
+    this.abertas.set(id, { contadoAte: this.relogio() })
+    this.opcoes.registrar(id, 0, new Date())
+    this.opcoes.aoMudar()
+  }
+
+  terminar(id: string): void {
+    if (!this.abertas.has(id)) return
+    this.contar(id)
+    this.abertas.delete(id)
+    this.opcoes.aoMudar()
+  }
+
+  abrir(id: string, iniciar: () => ChildProcess): Promise<Resultado> {
     if (this.abertas.has(id)) return Promise.resolve({ ok: false, erro: 'Esse jogo já está aberto.' })
 
     // Reserva a vaga antes de iniciar, para dois cliques não abrirem o jogo duas vezes.
@@ -45,8 +55,8 @@ export class Sessoes {
     return new Promise((responder) => {
       const falhar = (erro: NodeJS.ErrnoException) => {
         if (!this.abertas.delete(id)) return
-        console.error(`Não foi possível abrir ${jogo.executavel}:`, erro)
-        aoMudar()
+        console.error(`Não foi possível abrir o jogo ${id}:`, erro)
+        this.opcoes.aoMudar()
         responder({
           ok: false,
           erro: MENSAGENS[erro.code ?? ''] ?? 'Não foi possível abrir o jogo.'
@@ -55,23 +65,17 @@ export class Sessoes {
 
       let processo: ChildProcess
       try {
-        processo = iniciar(jogo.executavel)
+        processo = iniciar()
       } catch (erro) {
         falhar(erro as NodeJS.ErrnoException)
         return
       }
       processo.once('error', falhar)
       processo.once('spawn', () => {
-        this.abertas.set(id, { contadoAte: this.relogio() })
-        biblioteca.registrarTempo(id, 0, new Date())
-        aoMudar()
+        this.comecar(id)
         responder({ ok: true })
       })
-      processo.once('exit', () => {
-        this.contar(id)
-        this.abertas.delete(id)
-        aoMudar()
-      })
+      processo.once('exit', () => this.terminar(id))
     })
   }
 
@@ -87,7 +91,7 @@ export class Sessoes {
     if (!sessao) return
     const agora = this.relogio()
     const segundos = (agora - sessao.contadoAte) / 1000
-    if (this.opcoes.biblioteca.registrarTempo(id, segundos, new Date()).ok) {
+    if (this.opcoes.registrar(id, segundos, new Date()).ok) {
       sessao.contadoAte = agora
     }
   }

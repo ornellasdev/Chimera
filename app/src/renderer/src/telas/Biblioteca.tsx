@@ -42,7 +42,7 @@ export function Biblioteca({ jogos, aoFalhar }: Props) {
     if (escolhido) setDialogo({ tipo: 'adicionar', escolhido })
   }
   const importar = async () => {
-    const resultado = await window.kymera.importarSteam()
+    const resultado = await window.kymera.importarJogos()
     if (!resultado.ok) aoFalhar(resultado.erro)
   }
   const fechar = () => setDialogo(null)
@@ -51,7 +51,7 @@ export function Biblioteca({ jogos, aoFalhar }: Props) {
     <div className="acoes">
       <button type="button" className="secundario" onClick={importar}>
         <Download aria-hidden size={18} />
-        Importar da Steam
+        Importar jogos
       </button>
       <button type="button" className="principal" onClick={escolher}>
         <Plus aria-hidden size={18} />
@@ -72,7 +72,7 @@ export function Biblioteca({ jogos, aoFalhar }: Props) {
         <Vazio
           icone={Gamepad2}
           titulo="Sua biblioteca está vazia"
-          texto="Traga os jogos instalados da Steam ou escolha o arquivo de um jogo."
+          texto="Importe os jogos das suas lojas ou escolha o arquivo de um jogo."
         >
           {botoes}
         </Vazio>

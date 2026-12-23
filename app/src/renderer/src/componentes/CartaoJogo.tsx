@@ -1,7 +1,7 @@
 import { EyeOff, Pencil, Trash2 } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import type { JogoNaTela } from '../../../compartilhado/api'
-import { formatarUso, iniciais, matiz } from '../formato'
+import { NOMES_DAS_LOJAS, formatarUso, iniciais, matiz } from '../formato'
 import { BotaoJogar } from './BotaoJogar'
 
 interface Props {
@@ -13,8 +13,8 @@ interface Props {
 
 export function CartaoJogo({ jogo, aoFalhar, aoRenomear, aoRemover }: Props) {
   const [semCapa, setSemCapa] = useState(false)
-  const daSteam = jogo.origem === 'steam'
-  const remover = daSteam ? 'Ocultar' : 'Remover'
+  const loja = NOMES_DAS_LOJAS[jogo.origem]
+  const remover = loja ? 'Ocultar' : 'Remover'
 
   return (
     <li className="cartao">
@@ -27,12 +27,12 @@ export function CartaoJogo({ jogo, aoFalhar, aoRenomear, aoRemover }: Props) {
       </div>
       <h2 title={jogo.nome}>{jogo.nome}</h2>
       <p>
-        {daSteam && 'Steam · '}
+        {loja && `${loja} · `}
         {formatarUso(jogo)}
       </p>
       <div className="acoes">
         <BotaoJogar jogo={jogo} aoFalhar={aoFalhar} />
-        {!daSteam && (
+        {!loja && (
           <button
             type="button"
             className="icone"
@@ -51,7 +51,7 @@ export function CartaoJogo({ jogo, aoFalhar, aoRenomear, aoRemover }: Props) {
           disabled={jogo.rodando}
           onClick={aoRemover}
         >
-          {daSteam ? <EyeOff aria-hidden size={17} /> : <Trash2 aria-hidden size={17} />}
+          {loja ? <EyeOff aria-hidden size={17} /> : <Trash2 aria-hidden size={17} />}
         </button>
       </div>
     </li>

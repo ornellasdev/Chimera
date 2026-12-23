@@ -22,8 +22,9 @@ import {
   type Resultado
 } from '../compartilhado/api'
 import { Biblioteca } from './biblioteca'
-import { limparAmbiente, montarComando, sugerirNome } from './comando'
+import { limparAmbiente, montarComando, sugerirNome, type Comando } from './comando'
 import { Conta, type Cofre } from './conta'
+import { lerJogosDasLojas, type JogoEpic, type JogoLoja } from './lojas'
 import { Sessoes } from './sessoes'
 import {
   encontrarSteam,
@@ -33,6 +34,7 @@ import {
   type JogoSteam,
   type JogoSteamNaLista
 } from './steam'
+import { vigiarPasta } from './vigia'
 
 const INTERVALO_CONTAGEM_MS = 60_000
 const PREFIXO_STEAM = 'steam:'
@@ -57,15 +59,19 @@ const cofre: Cofre = {
 const FILTROS: FileFilter[] =
   process.platform === 'win32' ? [{ name: 'Programas', extensions: ['exe'] }] : []
 
-function iniciarProcesso(executavel: string) {
+function abrirExecutavel(executavel: string) {
   if (!existsSync(executavel)) {
     throw Object.assign(new Error('Arquivo ausente'), { code: 'ENOENT' })
   }
-  const { programa, argumentos, pasta } = montarComando(executavel, process.platform)
+  return iniciarProcesso(montarComando(executavel, process.platform))
+}
+
+function iniciarProcesso({ programa, argumentos, pasta, literal }: Comando) {
   const processo = spawn(programa, argumentos, {
     cwd: pasta,
     env: limparAmbiente(process.env),
     detached: true,
+    windowsVerbatimArguments: literal ?? false,
     stdio: 'ignore'
   })
   processo.unref()
@@ -84,6 +90,7 @@ export function registrarJogos(): void {
 
   let raizSteam: string | null = null
   let instalados: JogoSteam[] = []
+  let jogosDasLojas: JogoLoja[] = []
 
   const conta = new Conta({
     arquivo: join(app.getPath('userData'), 'conta.json'),
@@ -122,6 +129,19 @@ export function registrarJogos(): void {
           instalado: j.instalado,
           // Sem conta, nada é buscado na internet.
           capa: j.capa || conta.conectada ? `${PROTOCOLO_CAPA}://steam/${j.appId}` : null
+        })),
+      ...(biblioteca.lojas.ativa ? jogosDasLojas : [])
+        .filter((j) => !biblioteca.lojas.ocultos.includes(j.id))
+        .map(({ id, origem, nome }) => ({
+          id,
+          origem,
+          nome,
+          segundosJogados: biblioteca.lojas.uso[id]?.segundosJogados ?? 0,
+          ultimaVez: biblioteca.lojas.uso[id]?.ultimaVez ?? null,
+          adicionadoEm: '',
+          rodando: sessoes.rodando(id),
+          instalado: true,
+          capa: null
         }))
     ]
   }
@@ -137,6 +157,17 @@ export function registrarJogos(): void {
     return raizSteam !== null
   }
   if (biblioteca.steam.ativa) atualizarSteam()
+
+  /** Lê de novo os jogos da Epic e da GOG. Devolve `true` se algo mudou. */
+  const atualizarLojas = async (): Promise<boolean> => {
+    const antes = JSON.stringify(jogosDasLojas)
+    try {
+      jogosDasLojas = await lerJogosDasLojas()
+    } catch (erro) {
+      console.error('Não foi possível ler os jogos da Epic e da GOG:', erro)
+    }
+    return JSON.stringify(jogosDasLojas) !== antes
+  }
 
   const buscarSteam = (id: string) =>
     id.startsWith(PREFIXO_STEAM)
@@ -154,13 +185,32 @@ export function registrarJogos(): void {
     return eAvisar(biblioteca.registrarAberturaSteam(appId, new Date()))
   }
 
+  const abrirEpic = async ({ id, endereco, pasta }: JogoEpic): Promise<Resultado> => {
+    if (sessoes.rodando(id)) return { ok: false, erro: 'Esse jogo já está aberto.' }
+    try {
+      await shell.openExternal(endereco)
+    } catch (erro) {
+      console.error('Não foi possível chamar a Epic:', erro)
+      return { ok: false, erro: 'Não foi possível abrir a Epic Games.' }
+    }
+    vigiarPasta(pasta, {
+      aoAbrir: () => sessoes.comecar(id),
+      aoFechar: () => sessoes.terminar(id)
+    })
+    return eAvisar(biblioteca.registrarTempo(id, 0, new Date()))
+  }
+
   const enviar = (canal: string, dados: unknown) => {
     for (const janela of BrowserWindow.getAllWindows()) {
       if (!janela.isDestroyed()) janela.webContents.send(canal, dados)
     }
   }
   const avisar = () => enviar(CANAIS.jogosMudaram, listar())
-  const sessoes = new Sessoes({ biblioteca, iniciar: iniciarProcesso, aoMudar: avisar })
+  const sessoes = new Sessoes({
+    registrar: (id, segundos, quando) => biblioteca.registrarTempo(id, segundos, quando),
+    aoMudar: avisar
+  })
+  if (biblioteca.lojas.ativa) void atualizarLojas().then((mudou) => mudou && avisar())
 
   const eAvisar = (resultado: Resultado): Resultado => {
     if (resultado.ok) avisar()
@@ -198,31 +248,47 @@ export function registrarJogos(): void {
     const steam = buscarSteam(String(id))
     if (steam) return eAvisar(biblioteca.ocultarSteam(steam.appId))
     if (sessoes.rodando(String(id))) return { ok: false, erro: 'Feche o jogo antes de remover.' }
+    if (jogosDasLojas.some((j) => j.id === id)) return eAvisar(biblioteca.ocultarDaLoja(String(id)))
     return eAvisar(biblioteca.remover(String(id)))
   })
 
-  ipcMain.handle(CANAIS.abrirJogo, (_, id: unknown) => {
-    const steam = buscarSteam(String(id))
-    return steam ? abrirSteam(steam) : sessoes.abrir(String(id))
+  ipcMain.handle(CANAIS.abrirJogo, (_, pedido: unknown): Resultado | Promise<Resultado> => {
+    const id = String(pedido)
+    const steam = buscarSteam(id)
+    if (steam) return abrirSteam(steam)
+    const daLoja = jogosDasLojas.find((j) => j.id === id)
+    if (daLoja?.origem === 'epic') return abrirEpic(daLoja)
+    if (daLoja) return sessoes.abrir(id, () => iniciarProcesso(daLoja.comando))
+    const jogo = biblioteca.buscar(id)
+    if (!jogo) return { ok: false, erro: 'Esse jogo não está mais na biblioteca.' }
+    return sessoes.abrir(id, () => abrirExecutavel(jogo.executavel))
   })
 
-  ipcMain.handle(CANAIS.importarSteam, async (): Promise<Resultado> => {
+  ipcMain.handle(CANAIS.importarJogos, async (): Promise<Resultado> => {
+    await atualizarLojas()
+    if (jogosDasLojas.length > 0) {
+      const ativadas = eAvisar(biblioteca.ativarLojas())
+      if (!ativadas.ok) return ativadas
+    }
     const encontrada = atualizarSteam()
     const atualizada = await conta.atualizar()
     if (!atualizada.ok) return atualizada
-    if (instalados.length === 0 && conta.jogos.length === 0) {
-      return {
-        ok: false,
-        erro: encontrada
-          ? 'A Steam não tem jogos instalados neste computador.'
-          : 'A Steam não foi encontrada neste computador.'
-      }
+    if (instalados.length > 0 || conta.jogos.length > 0) return eAvisar(biblioteca.ativarSteam())
+    if (jogosDasLojas.length > 0) return { ok: true }
+    if (process.platform === 'win32') {
+      return { ok: false, erro: 'Nenhum jogo da Steam, da Epic ou da GOG foi encontrado.' }
     }
-    return eAvisar(biblioteca.ativarSteam())
+    return {
+      ok: false,
+      erro: encontrada
+        ? 'A Steam não tem jogos instalados neste computador.'
+        : 'A Steam não foi encontrada neste computador.'
+    }
   })
 
-  // Quem volta para o Kymera pode ter instalado, removido ou jogado algo na Steam.
+  // Quem volta para o Kymera pode ter instalado, removido ou jogado algo nas lojas.
   app.on('browser-window-focus', () => {
+    if (biblioteca.lojas.ativa) void atualizarLojas().then((mudou) => mudou && avisar())
     if (!biblioteca.steam.ativa) return
     const antes = JSON.stringify(instalados)
     atualizarSteam()
