@@ -24,7 +24,7 @@ function criarJanela(): void {
     minHeight: TAMANHO_MINIMO.height,
     show: false,
     backgroundColor: '#0c0e13',
-    title: 'Kymera',
+    title: 'Kymera Launcher',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
