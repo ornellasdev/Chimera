@@ -4,11 +4,11 @@ import type { Banco } from './banco.ts'
 import type { Variaveis } from './contas.ts'
 import type { Despertador } from './despertador.ts'
 
-const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i
+export const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i
 /** Número que o Firebase dá a cada instalação do aplicativo. */
 const FID = /^[\w:-]{10,200}$/
-const NUMERO = /^[1-9]\d{0,15}$/
-const TEXTO_MAXIMO = 2000
+export const NUMERO = /^[1-9]\d{0,15}$/
+export const TEXTO_MAXIMO = 2000
 const ESPERA_MS = 5_000
 
 const RECUSAS: Record<string, string> = {
@@ -16,12 +16,18 @@ const RECUSAS: Record<string, string> = {
   limite: 'Você enviou mensagens demais. Espere um minuto.'
 }
 
+export interface Aviso {
+  canal: string
+  /** Só diz o que buscar. Nunca leva o texto de uma mensagem. */
+  dados: Record<string, unknown>
+}
+
 /** Diz aos aplicativos abertos que há algo novo. O conteúdo eles buscam no servidor, com a sessão. */
 export interface Campainha {
   /** Endereço e chave pública do Supabase Realtime, que os aplicativos escutam. */
   endereco: string
   chave: string
-  tocar(canais: string[]): Promise<void>
+  tocar(avisos: Aviso[]): Promise<void>
 }
 
 export function criarCampainha(
@@ -31,11 +37,11 @@ export function criarCampainha(
   return {
     endereco: `${endereco.replace(/^http/, 'ws')}/realtime/v1/websocket`,
     chave,
-    async tocar(canais) {
+    async tocar(avisos) {
       const resposta = await buscar(`${endereco}/realtime/v1/api/broadcast`, {
         method: 'POST',
         headers: { apikey: segredo, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: canais.map((topic) => ({ topic, event: 'novidade', payload: {} })) }),
+        body: JSON.stringify({ messages: avisos.map(({ canal, dados }) => ({ topic: canal, event: 'novidade', payload: dados })) }),
         signal: AbortSignal.timeout(ESPERA_MS)
       })
       if (!resposta.ok) throw new Error(`Realtime: resposta ${resposta.status}`)
@@ -43,8 +49,12 @@ export function criarCampainha(
   }
 }
 
+/** Ninguém descobre o canal de outra pessoa sem o segredo do servidor. */
+export const canalDaPessoa = (segredo: string, pessoa: string) =>
+  createHmac('sha256', segredo).update(`canal:${pessoa}`).digest('base64url')
+
 /** Texto com quebras de linha, sem os outros caracteres invisíveis de controle. */
-function lerTexto(valor: unknown): string | null {
+export function lerTexto(valor: unknown): string | null {
   if (typeof valor !== 'string') return null
   const texto = valor.replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n\t]/gu, '').trim()
   return texto && [...texto].length <= TEXTO_MAXIMO ? texto : null
@@ -54,11 +64,10 @@ function lerTexto(valor: unknown): string | null {
 export function rotasDeConversas(banco: Banco, segredo: string, campainha: Campainha | null, despertador: Despertador | null) {
   const app = new Hono<{ Variables: Variaveis }>()
 
-  // Ninguém descobre o canal de outra pessoa sem o segredo do servidor.
-  const canal = (pessoa: string) => createHmac('sha256', segredo).update(`canal:${pessoa}`).digest('base64url')
+  const canal = (pessoa: string) => canalDaPessoa(segredo, pessoa)
   const avisar = (...pessoas: string[]) =>
     // Sem o aviso, a mensagem aparece na próxima busca do aplicativo.
-    campainha?.tocar(pessoas.map(canal)).catch((erro) => console.error('Campainha:', erro))
+    campainha?.tocar(pessoas.map((p) => ({ canal: canal(p), dados: { tipo: 'conversas' } }))).catch((erro) => console.error('Campainha:', erro))
 
   /** Acorda os celulares da pessoa, para ela saber da mensagem com o aplicativo fechado. */
   const acordar = async (pessoa: string) => {

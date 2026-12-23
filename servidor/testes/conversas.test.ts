@@ -29,9 +29,9 @@ const app = criarServidor({
   campainha: {
     endereco: 'wss://banco.exemplo/realtime/v1/websocket',
     chave: 'publica',
-    async tocar(canais) {
+    async tocar(avisos) {
       if (realtimeFora) throw new Error('fora do ar')
-      toques.push(canais)
+      toques.push(avisos.map((a) => a.canal))
     }
   },
   despertador: {
@@ -224,15 +224,15 @@ it('o aviso não leva conteúdo e usa a chave secreta só no cabeçalho', async 
     return new Response(null, { status })
   }) as typeof fetch)
   assert.equal(campainha.endereco, 'wss://banco.exemplo/realtime/v1/websocket')
-  await campainha.tocar(['a', 'b'])
+  await campainha.tocar(['a', 'b'].map((canal) => ({ canal, dados: { tipo: 'conversas' } })))
   const [url, { headers, body }] = pedidos[0]!
   assert.equal(url, 'https://banco.exemplo/realtime/v1/api/broadcast')
   assert.equal(new Headers(headers).get('apikey'), 'secreta')
   assert.deepEqual(JSON.parse(body as string), {
-    messages: ['a', 'b'].map((topic) => ({ topic, event: 'novidade', payload: {} }))
+    messages: ['a', 'b'].map((topic) => ({ topic, event: 'novidade', payload: { tipo: 'conversas' } }))
   })
   status = 500
-  await assert.rejects(campainha.tocar(['a']), /resposta 500/)
+  await assert.rejects(campainha.tocar([{ canal: 'a', dados: {} }]), /resposta 500/)
 })
 
 it('acorda pelo Firebase sem conteúdo e reaproveita o acesso', async () => {

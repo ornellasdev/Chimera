@@ -11,6 +11,7 @@ import type { Carteiro } from './email.ts'
 import { Memoria } from './memoria.ts'
 import type { Provedor } from './provedores.ts'
 import { Selo } from './selo.ts'
+import { rotasDeServidores } from './servidores.ts'
 import {
   ApiSteam,
   conferirLogin,
@@ -200,6 +201,7 @@ export function criarServidor({
   app.route('/eu', contas.rotas())
   app.route('/eu', rotasDeAmigos(banco, perfil))
   app.route('/eu', rotasDeConversas(banco, segredo, campainha, despertador))
+  app.route('/eu', rotasDeServidores(banco, segredo, campainha))
 
   /** `jogos` é `null` quando os detalhes de jogos da conta são privados, e vazio para quem não ligou a Steam. */
   app.get('/eu/jogos', async (c) => {
