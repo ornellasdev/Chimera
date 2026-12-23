@@ -40,6 +40,8 @@ async function abrir() {
   )
   const pagina = await app.firstWindow()
   pagina.setDefaultTimeout(15_000)
+  // A tela do Windows no GitHub é pequena, e janelas estreitas escondem a coluna de amigos.
+  await pagina.setViewportSize({ width: 1280, height: 800 })
   pagina.on('pageerror', (e) => erros.push(e.message))
   pagina.on('console', (m) => {
     // Uma capa que falta não é um erro: o cartão mostra as iniciais.
