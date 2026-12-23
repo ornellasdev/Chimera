@@ -41,8 +41,7 @@ const PREFIXO_STEAM = 'steam:'
 const CAPAS_STEAM = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 
 /** Servidor do Kymera. Com a variável vazia, o login não aparece. */
-const SERVIDOR =
-  process.env.KYMERA_SERVIDOR ?? 'https://olozgyqhgdthybrihfnj.supabase.co/functions/v1/kymera'
+const SERVIDOR = process.env.KYMERA_SERVIDOR ?? 'https://kymera.ornsoft.com.br/api'
 
 /** Usa o cofre de senhas do sistema. Sem ele, a sessão fica só com a proteção do arquivo. */
 const cofre: Cofre = {

@@ -18,7 +18,7 @@ const VALIDADE = { estado: 15 * MINUTO, codigo: 2 * MINUTO, sessao: 90 * DIA }
 export interface Configuracao {
   chaveSteam: string
   segredo: string
-  /** Endereço em que a internet vê este servidor, com o prefixo. */
+  /** Endereço em que a internet vê este servidor, sem barra no fim. */
   enderecoPublico: string
   buscar?: typeof fetch
 }

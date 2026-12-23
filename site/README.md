@@ -1,0 +1,24 @@
+# Site do Kymera Launcher
+
+Cuida de <https://kymera.ornsoft.com.br> em um [Worker](https://developers.cloudflare.com/workers/) grátis do Cloudflare:
+
+- `publico/` é a página, entregue sem gastar pedidos do Worker.
+- `worker.js` repassa `/api/*` à função `kymera` do Supabase, descrita em [`servidor/`](../servidor/README.md). O resto do domínio ornsoft.com.br não passa por aqui.
+
+O plano grátis aceita 100 mil pedidos por dia em `/api`, somados todos os Workers da conta. Os registros do Cloudflare guardam só os erros do Worker, sem os endereços pedidos, porque o do login traz a conta Steam da pessoa.
+
+## Testar
+
+Com o Node.js 22.18 ou mais novo, sem instalar nada:
+
+```sh
+npm run teste
+```
+
+## Publicar
+
+A página não é publicada sozinha quando um PR é mesclado. Com acesso à conta do Cloudflare, rode nesta pasta:
+
+```sh
+npx wrangler deploy
+```
