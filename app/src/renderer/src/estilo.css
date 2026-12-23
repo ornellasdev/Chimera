@@ -1777,3 +1777,62 @@ dialog .acoes {
     transition: none !important;
   }
 }
+
+/* Formas de entrar */
+
+.logins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.vazio .logins {
+  flex-direction: column;
+  width: 280px;
+  color: var(--texto);
+}
+
+.logins-ligados {
+  display: grid;
+  gap: 8px;
+  max-width: 520px;
+  margin-top: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.logins-ligados li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+}
+
+.logins-ligados span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--texto-suave);
+}
+
+.logins-ligados strong {
+  display: inline-block;
+  margin-right: 6px;
+  color: var(--texto);
+}
+
+.logins-ligados strong::first-letter {
+  text-transform: uppercase;
+}
+
+.subtitulo {
+  margin-top: 24px;
+}
+
+.numero {
+  font-size: 1.5rem;
+  letter-spacing: 0.3em;
+}

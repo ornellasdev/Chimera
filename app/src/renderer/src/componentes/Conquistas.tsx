@@ -58,7 +58,7 @@ export function TodasAsConquistas({ conquistas, aoAbrir }: Props) {
       <Vazio
         icone={Trophy}
         titulo="Nenhuma conquista ainda"
-        texto="As conquistas da Steam aparecem aqui aos poucos depois que você entra com a sua conta."
+        texto="As conquistas da Steam aparecem aqui aos poucos depois que você entra com a Steam ou a liga à sua conta."
       />
     )
   }

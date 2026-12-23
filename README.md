@@ -137,7 +137,7 @@ Valores anuais discutidos: Brasil — R$ 69 para Lite, R$ 249 para Kymera+ e R$ 
 ## Arquivos do repositório
 
 - [`app/`](app/README.md) — aplicativo em Electron e TypeScript, em construção.
-- [`servidor/`](servidor/README.md) — servidor em TypeScript, no Supabase, com o login da Steam e os amigos.
+- [`servidor/`](servidor/README.md) — servidor em TypeScript, no Supabase, com o login, as contas e os amigos.
 - [`site/`](site/README.md) — página do Kymera em <https://kymera.ornsoft.com.br> e endereço público do servidor.
 - [`conceitos/`](conceitos/README.md) — galeria e arquivos da identidade visual.
 - [`Sons/`](Sons/README.md) — sons originais de chat, avisos, conquista e platina, em WAV e OGG.

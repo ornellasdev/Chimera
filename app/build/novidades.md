@@ -1,7 +1,7 @@
-# 0.15.0
+# 0.16.0
 
-- Os amigos chegaram: passe o seu código ou digite o de alguém para enviar um pedido.
-- A coluna da direita mostra quem está online, quem está ausente e o jogo que cada um está jogando.
-- Só quem você aceitou vê sua situação. No menu da conta, dá para esconder o jogo ou ficar invisível.
-- O Kymera percebe quando um jogo da Steam está aberto, mesmo se ele foi aberto pela Steam.
-- Em Configurações, dá para apagar tudo o que o servidor guarda sobre você.
+- Agora dá para criar uma conta sem a Steam: entre com um código que chega no seu e-mail, sem criar senha.
+- O login com o Google e com a Epic Games aparece no Kymera assim que cada um for liberado.
+- Em Configurações, ligue várias formas de entrar à mesma conta. Quem já usa a Steam continua com os mesmos amigos.
+- Se você acabou com duas contas, ligar o login de uma na outra junta os amigos das duas.
+- Você pode escolher o nome que seus amigos veem.

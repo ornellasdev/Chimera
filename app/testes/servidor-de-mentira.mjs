@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 
-const PERFIL = { steamId: '76561197972611406', nome: 'Ana', avatar: null }
+const STEAM_ID = '76561197972611406'
 const JOGOS = [
   { appId: '100', nome: 'Farol', minutosJogados: 180, ultimaVez: '2026-02-01T00:00:00.000Z' },
   { appId: '600', nome: 'Maré', minutosJogados: 0, ultimaVez: null },
@@ -53,9 +53,19 @@ const criarAmigos = () => ({
 /** Como no Supabase, o servidor fica dentro de um caminho. */
 const PREFIXO = '/functions/v1/kymera'
 
-/** Imita o servidor do Kymera, com um login que a Steam aceita na hora. */
+/**
+ * Imita o servidor do Kymera, com logins aceitos na hora. A Steam é da Ana, os outros criam uma conta
+ * sem nome, e o login da Epic já é de outra conta. O código do e-mail é 123456.
+ */
 export async function criarServidor() {
   let desafio = ''
+  let provedor = 'steam'
+  const conta = { nome: 'Jogador', logins: [], semNome: true }
+  const temSteam = () => conta.logins.some((l) => l.provedor === 'steam')
+  const entrarCom = (nome) => {
+    conta.logins.push({ provedor: nome, rotulo: nome === 'email' ? 'ana@exemplo.com' : 'Ana' })
+    if (nome === 'steam') Object.assign(conta, { nome: 'Ana', semNome: false })
+  }
   /** Jogos pedidos em cada consulta de conquistas. */
   const consultas = []
   const lista = criarAmigos()
@@ -68,19 +78,45 @@ export async function criarServidor() {
 
     if (url.pathname === `${PREFIXO}/entrar`) {
       desafio = url.searchParams.get('desafio')
+      provedor = url.searchParams.get('provedor')
       const volta = `http://127.0.0.1:${url.searchParams.get('porta')}/?codigo=codigo-certo`
       return resposta.writeHead(302, { Location: volta }).end()
     }
     let corpo = ''
     for await (const parte of pedido) corpo += parte
-    if (url.pathname === `${PREFIXO}/sessao`) {
-      const { codigo, verificador } = JSON.parse(corpo)
+    if (url.pathname === `${PREFIXO}/entrar/opcoes`) {
+      return json({ provedores: ['steam', 'google', 'epic', 'email', 'futuro'] })
+    }
+    if (url.pathname === `${PREFIXO}/email`) return json({ ok: true })
+    if (url.pathname === `${PREFIXO}/email/conferir`) {
+      const { numero, ...resto } = JSON.parse(corpo)
+      if (numero !== '123456') return json({ erro: 'Código errado ou vencido.' }, 400)
+      desafio = resto.desafio
+      provedor = 'email'
+      return json({ codigo: 'codigo-certo' })
+    }
+    const ligando = url.pathname === `${PREFIXO}/eu/logins`
+    if (url.pathname === `${PREFIXO}/sessao` || ligando) {
+      const { codigo, verificador, juntar } = JSON.parse(corpo)
       const certo = createHash('sha256').update(verificador).digest('base64url') === desafio
       if (codigo !== 'codigo-certo' || !certo) return json({ erro: 'O login venceu.' }, 400)
+      if (ligando && provedor === 'epic' && !juntar) {
+        return json({ erro: 'Esse login já é de outra conta do Kymera.', juntar: true }, 409)
+      }
+      if (!ligando) Object.assign(conta, { nome: 'Jogador', logins: [], semNome: true })
+      entrarCom(provedor)
       return json({ token: 'sessao-certa' })
     }
     if (pedido.headers.authorization !== 'Bearer sessao-certa') {
-      return json({ erro: 'Entre de novo com a Steam.' }, 401)
+      return json({ erro: 'Entre de novo na sua conta.' }, 401)
+    }
+    if (url.pathname.startsWith(`${PREFIXO}/eu/logins/`)) {
+      conta.logins = conta.logins.filter((l) => !url.pathname.endsWith(`/${l.provedor}`))
+      return json({ token: 'sessao-certa' })
+    }
+    if (url.pathname === `${PREFIXO}/eu/nome`) {
+      Object.assign(conta, { nome: JSON.parse(corpo).nome, semNome: false })
+      return json({ ok: true })
     }
     if (url.pathname === `${PREFIXO}/eu/presenca`) {
       presencas.push(JSON.parse(corpo))
@@ -113,7 +149,10 @@ export async function criarServidor() {
       return json({ conquistas: Object.fromEntries(conquistas) })
     }
     if (url.pathname === `${PREFIXO}/eu/conquistas/100`) return json({ conquistas: LISTA })
-    json(url.pathname === `${PREFIXO}/eu/perfil` ? PERFIL : { jogos: JOGOS })
+    if (url.pathname === `${PREFIXO}/eu/perfil`) {
+      return json({ ...conta, avatar: null, steamId: temSteam() ? STEAM_ID : null })
+    }
+    json({ jogos: temSteam() ? JOGOS : [] })
   })
   await new Promise((pronto) => servidor.listen(0, '127.0.0.1', pronto))
   return {

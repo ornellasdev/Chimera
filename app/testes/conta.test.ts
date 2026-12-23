@@ -33,7 +33,7 @@ function criar(abrirNavegador: (endereco: string) => Promise<void> = async (e) =
 }
 
 it('entra, guarda a sessão cifrada e continua na próxima vez', async () => {
-  expect(await criar().entrar()).toEqual({ ok: true })
+  expect(await criar().entrar('steam')).toEqual({ ok: true })
   expect(readFileSync(arquivo, 'utf8')).not.toContain('sessao-certa')
 
   const outra = criar()
@@ -43,9 +43,43 @@ it('entra, guarda a sessão cifrada e continua na próxima vez', async () => {
   expect(await outra.atualizar()).toEqual({ ok: true })
 })
 
+it('entra com um código por e-mail, escolhe o nome e liga a Steam sem trocar de conta', async () => {
+  const conta = criar()
+  await conta.buscarProvedores()
+  // O aplicativo ignora uma forma de entrar que ele não conhece.
+  expect(conta.naTela().provedores).toEqual(['steam', 'google', 'epic', 'email'])
+  expect((await conta.entrarComEmail('123456')).ok).toBe(false)
+  await conta.pedirCodigoEmail('ana@exemplo.com')
+  expect(await conta.entrarComEmail('000000')).toEqual({ ok: false, erro: 'Código errado ou vencido.' })
+  expect(await conta.entrarComEmail('123456')).toEqual({ ok: true })
+  expect(conta.naTela()).toMatchObject({ nome: 'Jogador', semNome: true, jogosPrivados: false })
+  expect(conta.steamId).toBeNull()
+  await conta.escolherNome('Aninha')
+  expect(conta.naTela()).toMatchObject({ nome: 'Aninha', semNome: false })
+
+  await conta.entrar('steam')
+  expect(conta.naTela().logins.map((l) => l.provedor)).toEqual(['email', 'steam'])
+  expect(conta.jogos).toHaveLength(7)
+  await conta.atualizarConquistas()
+  expect(await conta.desligarLogin('steam')).toEqual({ ok: true })
+  expect(conta.jogos).toEqual([])
+  expect(conta.conquistas('100')).toBeNull()
+})
+
+it('só junta duas contas depois de a pessoa confirmar', async () => {
+  const conta = criar()
+  await conta.entrar('steam')
+  expect((await conta.juntar()).ok).toBe(false)
+  expect(await conta.entrar('epic')).toMatchObject({ ok: false, juntar: true })
+  expect(conta.naTela().logins).toHaveLength(1)
+  expect(await conta.juntar()).toEqual({ ok: true })
+  expect(conta.naTela().logins.map((l) => l.provedor)).toEqual(['steam', 'epic'])
+  expect((await conta.juntar()).ok).toBe(false)
+})
+
 it('busca as conquistas dos jogos jogados e só repete o que mudou', async () => {
   const conta = criar()
-  await conta.entrar()
+  await conta.entrar('steam')
   await conta.atualizarConquistas()
   // Maré nunca foi jogado.
   expect(servidor.consultas).toEqual([['100', '700', '701', '702', '703', '704']])
@@ -68,7 +102,7 @@ it('busca as conquistas dos jogos jogados e só repete o que mudou', async () =>
 it('lista as conquistas de um jogo, só com a conta ligada', async () => {
   const conta = criar()
   expect((await conta.listarConquistas('100')).ok).toBe(false)
-  await conta.entrar()
+  await conta.entrar('steam')
   const resultado = await conta.listarConquistas('100')
   expect(resultado.ok && resultado.conquistas).toHaveLength(3)
   servidor.fechar()
@@ -77,7 +111,7 @@ it('lista as conquistas de um jogo, só com a conta ligada', async () => {
 
 it('lê a conta salva por uma versão sem conquistas', async () => {
   const conta = criar()
-  await conta.entrar()
+  await conta.entrar('steam')
   const { conquistas: _, ...antiga } = JSON.parse(readFileSync(arquivo, 'utf8'))
   writeFileSync(arquivo, JSON.stringify(antiga))
   const nova = criar()
@@ -91,14 +125,14 @@ it('avisa quando o código não serve', async () => {
     const porta = new URL(endereco).searchParams.get('porta')
     void fetch(`http://127.0.0.1:${porta}/?codigo=errado`)
   })
-  expect(await conta.entrar()).toEqual({ ok: false, erro: 'O login venceu.' })
+  expect(await conta.entrar('steam')).toEqual({ ok: false, erro: 'O login venceu.' })
   expect(conta.naTela()).toMatchObject({ nome: null, entrando: false })
 })
 
 it('um login novo cancela o anterior, e cancelar não é erro', async () => {
   const conta = criar(async () => {})
-  const primeiro = conta.entrar()
-  const segundo = conta.entrar()
+  const primeiro = conta.entrar('steam')
+  const segundo = conta.entrar('steam')
   expect(await primeiro).toEqual({ ok: true })
   expect(conta.naTela().entrando).toBe(true)
   conta.cancelar()
@@ -108,13 +142,13 @@ it('um login novo cancela o anterior, e cancelar não é erro', async () => {
 
 it('mantém os dados sem servidor, mas sai quando a sessão vence', async () => {
   const conta = criar()
-  await conta.entrar()
+  await conta.entrar('steam')
   const salvo = JSON.parse(readFileSync(arquivo, 'utf8'))
   writeFileSync(arquivo, JSON.stringify({ ...salvo, token: await inverter('vencida') }))
 
   const vencida = criar()
   await vencida.carregar()
-  expect(await vencida.atualizar()).toEqual({ ok: false, erro: 'Entre de novo com a Steam.' })
+  expect(await vencida.atualizar()).toEqual({ ok: false, erro: 'Entre de novo na sua conta.' })
   expect(vencida.conectada).toBe(false)
   expect(existsSync(arquivo)).toBe(false)
 

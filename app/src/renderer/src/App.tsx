@@ -4,6 +4,7 @@ import { MODOS, type Modo, type NovidadesNaTela } from '../../compartilhado/api'
 import { useColecao } from './colecao'
 import { Avatar } from './componentes/Avatar'
 import { BarraLateral } from './componentes/BarraLateral'
+import { DialogoNome } from './componentes/Entrar'
 import { DialogoAtualizacao, DialogoNovidades } from './componentes/DialogosVersao'
 import { Menu } from './componentes/Menu'
 import { PainelAmigos } from './componentes/PainelAmigos'
@@ -50,6 +51,7 @@ export function App() {
   const amigos = useAmigos()
   const atualizacao = useAtualizacao()
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
+  const [nomeAdiado, setNomeAdiado] = useState(false)
   /** Aviso que a pessoa deixou para depois. Quando o download termina, há um aviso novo. */
   const [adiado, setAdiado] = useState<string | null>(null)
 
@@ -265,7 +267,7 @@ export function App() {
             atualizacao={atualizacao}
             abrirAtualizacao={() => setAdiado(null)}
             abrirNovidades={abrirNovidades}
-            conectada={conta?.nome != null}
+            conta={conta}
             aoFalhar={setErro}
           />
         )}
@@ -290,6 +292,8 @@ export function App() {
             void window.kymera.novidadesVistas()
           }}
         />
+      ) : conta?.nome != null && conta.semNome && !nomeAdiado ? (
+        <DialogoNome atual={conta.nome} aoFechar={() => setNomeAdiado(true)} />
       ) : (
         atualizacao &&
         aviso &&

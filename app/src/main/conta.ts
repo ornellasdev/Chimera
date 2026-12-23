@@ -3,7 +3,17 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { dirname } from 'node:path'
-import type { ConquistaNaTela, Conquistas, ContaNaTela, Resultado, ResultadoConquistas } from '../compartilhado/api'
+import {
+  PROVEDORES,
+  type ConquistaNaTela,
+  type Conquistas,
+  type ContaNaTela,
+  type LoginNaTela,
+  type Provedor,
+  type Resultado,
+  type ResultadoConquistas,
+  type ResultadoLogin
+} from '../compartilhado/api'
 
 const PRAZO_LOGIN_MS = 10 * 60_000
 const ESPERA_SERVIDOR_MS = 40_000
@@ -18,9 +28,19 @@ export interface JogoDaConta {
 }
 
 interface Perfil {
-  steamId: string
+  /** `null` para quem não ligou a Steam. */
+  steamId: string | null
   nome: string
   avatar: string | null
+  /** Faltam nas contas salvas até a versão 0.15.0. */
+  logins?: LoginNaTela[]
+  semNome?: boolean
+}
+
+/** Login que o servidor já confirmou. Só vira sessão junto com o verificador. */
+interface Comprovante {
+  codigo: string
+  verificador: string
 }
 
 interface ConquistasGuardadas extends Conquistas {
@@ -57,7 +77,8 @@ export type Resposta<T> = { ok: true; dados: T } | { ok: false; erro: string }
 class ErroConta extends Error {
   constructor(
     mensagem: string,
-    readonly sessaoVencida = false
+    readonly sessaoVencida = false,
+    readonly juntar = false
   ) {
     super(mensagem)
   }
@@ -68,12 +89,24 @@ const PAGINA = (texto: string) =>
   `<body style="background:#0c0e13;color:#f3f5f7;font:20px system-ui;display:grid;place-items:center;height:90vh">` +
   `<p>${texto}</p></body></html>`
 
-/** Conta da Steam ligada ao Kymera, com o último perfil e os últimos jogos recebidos. */
+function criarDesafio(): { verificador: string; desafio: string } {
+  const verificador = randomBytes(32).toString('base64url')
+  return { verificador, desafio: createHash('sha256').update(verificador).digest('base64url') }
+}
+
+/** Conta do Kymera, com o último perfil e os últimos jogos recebidos da Steam. */
 export class Conta {
   private guardado: Guardado | null = null
   private cancelarLogin: (() => void) | null = null
   /** Sessão que está buscando conquistas agora. */
   private buscandoConquistas: string | null = null
+  /** `null` até o servidor responder. */
+  private provedores: Provedor[] | null = null
+  private buscandoProvedores = false
+  /** E-mail que recebeu o último código. */
+  private email: string | null = null
+  /** Login de outra conta, que espera a pessoa decidir se junta as duas. */
+  private aJuntar: Comprovante | null = null
 
   constructor(private readonly opcoes: Opcoes) {}
 
@@ -96,41 +129,135 @@ export class Conta {
     return this.guardado?.perfil.avatar ?? null
   }
 
+  get steamId(): string | null {
+    return this.guardado?.perfil.steamId ?? null
+  }
+
   get conectada(): boolean {
     return this.guardado !== null
   }
 
   naTela(): ContaNaTela {
+    const perfil = this.guardado?.perfil
     return {
       disponivel: this.opcoes.servidor !== '',
       entrando: this.cancelarLogin !== null,
-      nome: this.guardado?.perfil.nome ?? null,
+      // Os servidores mais antigos só têm a Steam.
+      provedores: this.provedores ?? ['steam'],
+      logins: perfil?.logins ?? (perfil?.steamId ? [{ provedor: 'steam', rotulo: perfil.nome }] : []),
+      semNome: perfil?.semNome ?? false,
+      nome: perfil?.nome ?? null,
       temAvatar: this.avatar !== null,
       jogosPrivados: this.guardado?.jogos === null
     }
   }
 
-  /** Abre a Steam no navegador e espera a pessoa entrar. */
-  async entrar(): Promise<Resultado> {
+  /** Pergunta ao servidor como dá para entrar. Sem resposta, tenta de novo na próxima chamada. */
+  async buscarProvedores(): Promise<void> {
+    if (this.provedores || this.buscandoProvedores || !this.opcoes.servidor) return
+    this.buscandoProvedores = true
+    try {
+      const { provedores } = await this.pedir<{ provedores: string[] }>('/entrar/opcoes', {})
+      this.provedores = PROVEDORES.filter((p) => provedores.includes(p))
+      this.opcoes.aoMudar()
+    } catch (erro) {
+      console.error('Formas de entrar:', erro)
+    } finally {
+      this.buscandoProvedores = false
+    }
+  }
+
+  /** Abre o provedor no navegador e espera a pessoa entrar. */
+  async entrar(provedor: Exclude<Provedor, 'email'>): Promise<ResultadoLogin> {
     if (!this.opcoes.servidor) return { ok: false, erro: 'O login ainda não está disponível.' }
     this.cancelarLogin?.()
-
-    const verificador = randomBytes(32).toString('base64url')
-    const desafio = createHash('sha256').update(verificador).digest('base64url')
+    const { verificador, desafio } = criarDesafio()
     try {
-      const guardado = await this.esperarNavegador(desafio, async (codigo) => {
-        const { token } = await this.pedir<{ token: string }>('/sessao', {
-          method: 'POST',
-          body: JSON.stringify({ codigo, verificador })
-        })
-        return this.buscar(token)
-      })
-      // Sem navegador esperando: a pessoa cancelou.
-      if (guardado) await this.guardar(guardado)
+      // Sem resposta, a pessoa cancelou.
+      await this.esperarNavegador(provedor, desafio, (codigo) => this.concluir({ codigo, verificador }))
       return { ok: true }
     } catch (erro) {
       return this.falhar(erro)
     }
+  }
+
+  async pedirCodigoEmail(email: string): Promise<Resultado> {
+    try {
+      await this.pedir('/email', { method: 'POST', body: JSON.stringify({ email }) })
+      this.email = email
+      return { ok: true }
+    } catch (erro) {
+      return this.falhar(erro)
+    }
+  }
+
+  async entrarComEmail(numero: string): Promise<ResultadoLogin> {
+    if (!this.email) return { ok: false, erro: 'Peça um código primeiro.' }
+    const { verificador, desafio } = criarDesafio()
+    try {
+      const { codigo } = await this.pedir<{ codigo: string }>('/email/conferir', {
+        method: 'POST',
+        body: JSON.stringify({ email: this.email, numero, desafio })
+      })
+      await this.concluir({ codigo, verificador })
+      this.email = null
+      return { ok: true }
+    } catch (erro) {
+      return this.falhar(erro)
+    }
+  }
+
+  async juntar(): Promise<ResultadoLogin> {
+    const comprovante = this.aJuntar
+    if (!comprovante) return { ok: false, erro: 'O login venceu. Tente de novo.' }
+    try {
+      await this.concluir(comprovante, true)
+      return { ok: true }
+    } catch (erro) {
+      return this.falhar(erro)
+    }
+  }
+
+  async desligarLogin(provedor: Provedor): Promise<Resultado> {
+    const resposta = await this.pedirComSessao<{ token: string }>('DELETE', `/logins/${provedor}`)
+    if (!resposta.ok) return resposta
+    return this.trocarSessao(resposta.dados.token)
+  }
+
+  async escolherNome(nome: string): Promise<Resultado> {
+    const resposta = await this.pedirComSessao('PUT', '/nome', { nome })
+    return resposta.ok ? this.atualizar() : resposta
+  }
+
+  /** Entra com o login confirmado ou, para quem já está em uma conta, liga o login a ela. */
+  private async concluir(comprovante: Comprovante, juntar = false): Promise<void> {
+    this.aJuntar = null
+    const antes = this.guardado
+    const pedido = { method: 'POST', body: JSON.stringify({ ...comprovante, ...(juntar && { juntar }) }) }
+    if (!antes) {
+      const { token } = await this.pedir<{ token: string }>('/sessao', pedido)
+      return this.guardar(await this.buscar(token))
+    }
+    try {
+      const { token } = await this.pedir<{ token: string }>('/eu/logins', {
+        ...pedido,
+        headers: { Authorization: `Bearer ${antes.token}` }
+      })
+      const trocada = await this.trocarSessao(token)
+      if (!trocada.ok) throw new ErroConta(trocada.erro)
+    } catch (erro) {
+      if (erro instanceof ErroConta && erro.juntar) this.aJuntar = comprovante
+      if (erro instanceof ErroConta && erro.sessaoVencida && this.guardado?.token === antes.token) this.sair()
+      throw erro
+    }
+  }
+
+  /** Guarda a sessão nova da mesma conta antes de buscar o perfil, porque a antiga pode não servir mais. */
+  private async trocarSessao(token: string): Promise<Resultado> {
+    // A pessoa pode ter saído enquanto o servidor respondia.
+    if (!this.guardado) return { ok: true }
+    await this.guardar({ ...this.guardado, token })
+    return this.atualizar()
   }
 
   cancelar(): void {
@@ -151,7 +278,9 @@ export class Conta {
       const novo = await this.buscar(token)
       // A pessoa pode ter saído enquanto o servidor respondia.
       if (this.guardado?.token === token) {
-        await this.guardar({ ...novo, conquistas: this.guardado.conquistas })
+        // As conquistas são da conta da Steam, que pode ter mudado.
+        const mesmaSteam = novo.perfil.steamId === this.guardado.perfil.steamId
+        await this.guardar({ ...novo, conquistas: mesmaSteam ? this.guardado.conquistas : {} })
       }
       return { ok: true }
     } catch (erro) {
@@ -201,7 +330,7 @@ export class Conta {
   /** Cada conquista de um jogo, com o ícone no endereço da Steam. Elas não ficam guardadas. */
   async listarConquistas(appId: string): Promise<ResultadoConquistas> {
     const token = this.guardado?.token
-    if (!token) return { ok: false, erro: 'Entre com a Steam para ver as conquistas.' }
+    if (!token) return { ok: false, erro: 'Entre na sua conta para ver as conquistas.' }
     try {
       const { conquistas } = await this.pedir<{ conquistas: Omit<ConquistaNaTela, 'raridade'>[] }>(
         `/eu/conquistas/${appId}`,
@@ -216,7 +345,7 @@ export class Conta {
   /** Pede algo ao servidor em nome da pessoa. O caminho é o que vem depois de `/eu`. */
   async pedirComSessao<T>(metodo: string, caminho: string, corpo?: unknown): Promise<Resposta<T>> {
     const token = this.guardado?.token
-    if (!token) return { ok: false, erro: 'Entre com a Steam para ter amigos.' }
+    if (!token) return { ok: false, erro: 'Entre na sua conta primeiro.' }
     try {
       const dados = await this.pedir<T>(`/eu${caminho}`, {
         method: metodo,
@@ -230,10 +359,12 @@ export class Conta {
     }
   }
 
-  private falhar(erro: unknown): { ok: false; erro: string } {
-    if (erro instanceof ErroConta) return { ok: false, erro: erro.message }
+  private falhar(erro: unknown): { ok: false; erro: string; juntar?: boolean } {
+    if (erro instanceof ErroConta) {
+      return { ok: false, erro: erro.message, ...(erro.juntar && { juntar: true }) }
+    }
     console.error('Conta:', erro)
-    return { ok: false, erro: 'Não foi possível entrar com a Steam.' }
+    return { ok: false, erro: 'Não foi possível entrar.' }
   }
 
   private async buscar(token: string): Promise<Guardado> {
@@ -258,10 +389,11 @@ export class Conta {
       throw new ErroConta('O servidor do Kymera não respondeu. Tente de novo em alguns minutos.')
     }
     if (resposta.ok) return corpo as T
-    const erro = (corpo as { erro?: unknown } | null)?.erro
+    const { erro, juntar } = (corpo ?? {}) as { erro?: unknown; juntar?: unknown }
     throw new ErroConta(
       typeof erro === 'string' ? erro : 'O servidor do Kymera falhou.',
-      resposta.status === 401
+      resposta.status === 401,
+      juntar === true
     )
   }
 
@@ -270,6 +402,7 @@ export class Conta {
    * pessoa cancelar.
    */
   private async esperarNavegador<T>(
+    provedor: Provedor,
     desafio: string,
     aoReceber: (codigo: string) => Promise<T>
   ): Promise<T | null> {
@@ -306,13 +439,18 @@ export class Conta {
             responder(200, 'Tudo certo. Você já pode voltar ao Kymera.')
             resolver(valor)
           } catch (erro) {
-            responder(400, 'O login não funcionou. Volte ao Kymera e tente de novo.')
+            const juntar = erro instanceof ErroConta && erro.juntar
+            responder(
+              juntar ? 200 : 400,
+              juntar ? 'Falta um passo. Volte ao Kymera.' : 'O login não funcionou. Volte ao Kymera e tente de novo.'
+            )
             rejeitar(erro)
           }
         })
         local.on('error', rejeitar)
         local.listen(0, '127.0.0.1', () => {
           const endereco = new URL(`${this.opcoes.servidor}/entrar`)
+          endereco.searchParams.set('provedor', provedor)
           endereco.searchParams.set('porta', String((local!.address() as AddressInfo).port))
           endereco.searchParams.set('desafio', desafio)
           this.opcoes

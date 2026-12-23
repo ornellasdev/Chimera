@@ -76,12 +76,28 @@ export interface JogoNaTela {
   conquistas: Conquistas | null
 }
 
+/** Formas de entrar no Kymera. A GOG não oferece login para aplicativos de fora. */
+export const PROVEDORES = ['steam', 'google', 'epic', 'email'] as const
+export type Provedor = (typeof PROVEDORES)[number]
+
+export interface LoginNaTela {
+  provedor: Provedor
+  /** Nome ou e-mail que ajuda a reconhecer o login. */
+  rotulo: string | null
+}
+
 export interface ContaNaTela {
   /** Falso enquanto não houver um servidor do Kymera. */
   disponivel: boolean
   /** Verdadeiro enquanto a pessoa entra pelo navegador. */
   entrando: boolean
-  /** Nome na Steam, ou `null` se ninguém entrou. */
+  /** Formas de entrar que o servidor aceita agora. */
+  provedores: Provedor[]
+  /** Formas de entrar ligadas a esta conta. */
+  logins: LoginNaTela[]
+  /** Verdadeiro até a pessoa escolher um nome, em uma conta que não tem o da Steam. */
+  semNome: boolean
+  /** Nome no Kymera, ou `null` se ninguém entrou. */
   nome: string | null
   temAvatar: boolean
   /** A conta não deixa os detalhes de jogos públicos, então eles não aparecem. */
@@ -148,6 +164,8 @@ export interface NovidadesNaTela {
 }
 
 export type Resultado = { ok: true } | { ok: false; erro: string }
+/** `juntar` diz que o login é de outra conta da mesma pessoa, e que dá para juntar as duas. */
+export type ResultadoLogin = { ok: true } | { ok: false; erro: string; juntar?: boolean }
 export type ResultadoConquistas =
   | { ok: true; conquistas: ConquistaNaTela[] }
   | { ok: false; erro: string }
@@ -176,8 +194,19 @@ export interface ApiKymera {
   /** `null` se a loja não tiver o jogo ou não responder, e para quem não entrou com a Steam. */
   verSobre(id: string): Promise<SobreOJogo | null>
   verConta(): Promise<ContaNaTela>
-  /** Termina quando a pessoa entra, cancela ou demora demais. */
-  entrar(): Promise<Resultado>
+  /**
+   * Abre o navegador. Termina quando a pessoa entra, cancela ou demora demais. Quem já está em uma
+   * conta liga mais um login a ela.
+   */
+  entrar(provedor: Exclude<Provedor, 'email'>): Promise<ResultadoLogin>
+  /** Envia um código de 6 números. */
+  pedirCodigoEmail(email: string): Promise<Resultado>
+  /** Entra, ou liga o e-mail à conta, com o código recebido. */
+  entrarComEmail(numero: string): Promise<ResultadoLogin>
+  /** Junta à conta atual a outra conta do último login recusado. */
+  juntarContas(): Promise<ResultadoLogin>
+  desligarLogin(provedor: Provedor): Promise<Resultado>
+  escolherNome(nome: string): Promise<Resultado>
   cancelarEntrada(): Promise<void>
   sair(): Promise<void>
   aoMudarConta(avisar: (conta: ContaNaTela) => void): () => void
@@ -191,7 +220,7 @@ export interface ApiKymera {
   /** O código antigo deixa de valer. */
   trocarCodigo(): Promise<Resultado>
   mudarModo(modo: Modo): Promise<Resultado>
-  /** Apaga amigos, pedidos e código do servidor e sai da conta. */
+  /** Apaga do servidor a conta, com os logins e os amigos, e sai dela. */
   apagarDadosDeAmigos(): Promise<Resultado>
   verAtualizacao(): Promise<AtualizacaoNaTela>
   procurarAtualizacao(): Promise<Resultado>
@@ -222,6 +251,11 @@ export const CANAIS = {
   colecaoMudou: 'colecao:mudou',
   verConta: 'conta:ver',
   entrar: 'conta:entrar',
+  pedirCodigoEmail: 'conta:pedir-codigo-email',
+  entrarComEmail: 'conta:entrar-com-email',
+  juntarContas: 'conta:juntar',
+  desligarLogin: 'conta:desligar-login',
+  escolherNome: 'conta:escolher-nome',
   cancelarEntrada: 'conta:cancelar',
   sair: 'conta:sair',
   contaMudou: 'conta:mudou',
