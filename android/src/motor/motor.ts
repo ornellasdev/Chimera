@@ -15,7 +15,7 @@ import {
   type ResultadoConquistas
 } from '@app/compartilhado/api'
 import { LojaSteam } from '@app/main/loja-steam'
-import type { Celular } from './celular'
+import type { Celular, JogoAbertoNoCelular } from './celular'
 import type { Guarda } from './guarda'
 
 const PREFIXO_STEAM = 'steam:'
@@ -97,7 +97,7 @@ interface ListaDeAmigos {
   codigo: string
   amigos: (PessoaNaTela & {
     estado: 'online' | 'ausente' | 'offline'
-    jogo: { nome: string; appId: string | null } | null
+    jogo: { nome: string; appId: string | null; noCelular?: boolean } | null
   })[]
   recebidos: PessoaNaTela[]
   enviados: PessoaNaTela[]
@@ -553,7 +553,7 @@ export class Motor implements ApiDoCelular {
     return resultado
   }
 
-  /** Só lê. Quem diz aos amigos se a pessoa está online ou jogando é o computador. */
+  /** Só lê. Quem fala com o servidor sobre o jogo aberto é o computador ou o serviço nativo do celular. */
   private async atualizarAmigos(): Promise<void> {
     const { sessao } = this
     clearTimeout(this.esperaDosAmigos)
@@ -588,12 +588,33 @@ export class Motor implements ApiDoCelular {
         estado: this.amigosFalharam ? 'offline' : estado,
         jogo:
           jogo && !this.amigosFalharam
-            ? { nome: jogo.nome, capa: jogo.appId && `${IMAGENS_STEAM}/${jogo.appId}/library_600x900.jpg` }
+            ? {
+                nome: jogo.nome,
+                capa: jogo.appId && `${IMAGENS_STEAM}/${jogo.appId}/library_600x900.jpg`,
+                ...(jogo.noCelular && { noCelular: true })
+              }
             : null
       })),
       recebidos,
       enviados
     }
+  }
+
+  // Jogo aberto no celular
+
+  verJogoAberto(): Promise<JogoAbertoNoCelular> {
+    return this.opcoes.celular.verJogoAberto()
+  }
+
+  pedirAcessoAoUso(): Promise<void> {
+    return this.opcoes.celular.pedirAcessoAoUso()
+  }
+
+  async mostrarJogoAberto(mostrar: boolean): Promise<void> {
+    if (mostrar) return this.opcoes.celular.ligarJogoAberto({ servidor: this.opcoes.servidor })
+    await this.opcoes.celular.desligarJogoAberto()
+    // Para o jogo sumir na hora. Sem internet, o servidor o esquece em 7 minutos.
+    await this.pedirPelaPessoa('POST', '/celular', { jogo: null })
   }
 
   // Dentro do motor

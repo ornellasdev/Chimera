@@ -1,5 +1,13 @@
 import { registerPlugin } from '@capacitor/core'
 
+export interface JogoAbertoNoCelular {
+  ligado: boolean
+  /** A pessoa deu o "Acesso ao uso" ao Kymera nas configurações do Android. */
+  permitido: boolean
+  /** Está invisível no computador, então os amigos não veem o jogo. */
+  invisivel: boolean
+}
+
 /** O que só o Android faz. A parte nativa está em `nativo/`, em `CelularPlugin.java`. */
 export interface Celular {
   /** A sessão fica cifrada com uma chave do Android Keystore. */
@@ -8,6 +16,11 @@ export interface Celular {
   apagarSessao(): Promise<void>
   /** Abre no aplicativo dono do endereço, ou no navegador. */
   abrirFora(dados: { endereco: string }): Promise<void>
+  verJogoAberto(): Promise<JogoAbertoNoCelular>
+  /** Um serviço nativo passa a dizer ao servidor qual jogo está aberto. */
+  ligarJogoAberto(dados: { servidor: string }): Promise<void>
+  desligarJogoAberto(): Promise<void>
+  pedirAcessoAoUso(): Promise<void>
 }
 
 const CHAVE_DE_TESTE = 'sessao-de-teste'
@@ -18,6 +31,10 @@ export const celular = registerPlugin<Celular>('Celular', {
     lerSessao: async () => ({ sessao: localStorage.getItem(CHAVE_DE_TESTE) }),
     gravarSessao: async ({ sessao }: { sessao: string }) => localStorage.setItem(CHAVE_DE_TESTE, sessao),
     apagarSessao: async () => localStorage.removeItem(CHAVE_DE_TESTE),
-    abrirFora: async ({ endereco }: { endereco: string }) => void window.open(endereco)
+    abrirFora: async ({ endereco }: { endereco: string }) => void window.open(endereco),
+    verJogoAberto: async () => ({ ligado: false, permitido: false, invisivel: false }),
+    ligarJogoAberto: async () => {},
+    desligarJogoAberto: async () => {},
+    pedirAcessoAoUso: async () => {}
   })
 })

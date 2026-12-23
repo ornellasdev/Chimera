@@ -1,0 +1,122 @@
+// Abre o APK de teste em um Android ligado ao adb e confere a parte nativa.
+// Uso: ANDROID_HOME=… node testes/abrir-celular.mjs caminho/do/app-debug.apk
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readdirSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const APK = process.argv[2]
+const SDK = process.env.ANDROID_HOME
+const PACOTE = 'br.com.ornsoft.kymera'
+const PORTA_SERVIDOR = 8443
+const PORTA_WEBVIEW = 9333
+const ESPERA_MS = Number(process.env.KYMERA_ESPERA_MS ?? 60_000)
+
+const rodar = (programa, ...opcoes) => execFileSync(programa, opcoes, { encoding: 'utf8' }).trim()
+const adb = (...opcoes) => rodar(join(SDK, 'platform-tools/adb'), ...opcoes)
+const dormir = (ms) => new Promise((pronto) => setTimeout(pronto, ms))
+
+async function ate(oQue, acao) {
+  const fim = Date.now() + ESPERA_MS
+  let ultimo
+  while (Date.now() < fim) {
+    try {
+      const valor = await acao()
+      if (valor) return valor
+    } catch (erro) {
+      ultimo = erro
+    }
+    await dormir(1000)
+  }
+  console.error(adb('logcat', '-d', '-t', '200'))
+  throw new Error(`Não aconteceu: ${oQue}`, { cause: ultimo })
+}
+
+const maisNova = (pasta) => join(SDK, pasta, readdirSync(join(SDK, pasta)).sort().at(-1))
+
+function instalarJogo() {
+  const pasta = mkdtempSync(join(tmpdir(), 'jogo-'))
+  const apk = join(pasta, 'jogo.apk')
+  const chave = join(pasta, 'chave.jks')
+  const ferramentas = maisNova('build-tools')
+  const manifesto = new URL('./jogo/AndroidManifest.xml', import.meta.url).pathname
+  rodar(join(ferramentas, 'aapt2'), 'link', '-o', apk, '--manifest', manifesto, '-I', join(maisNova('platforms'), 'android.jar'))
+  rodar('keytool', '-genkeypair', '-keystore', chave, '-storepass', 'exemplo', '-keyalg', 'RSA', '-alias', 'a', '-dname', 'CN=a')
+  rodar(join(ferramentas, 'apksigner'), 'sign', '--ks', chave, '--ks-pass', 'pass:exemplo', apk)
+  adb('install', '-r', apk)
+}
+
+/** Roda um código dentro das telas do Kymera. */
+async function naTela(codigo) {
+  const processo = adb('shell', 'pidof', PACOTE)
+  adb('forward', `tcp:${PORTA_WEBVIEW}`, `localabstract:webview_devtools_remote_${processo}`)
+  const [pagina] = await (await fetch(`http://127.0.0.1:${PORTA_WEBVIEW}/json`)).json()
+  const canal = new WebSocket(pagina.webSocketDebuggerUrl)
+  try {
+    await new Promise((pronto, falhou) => {
+      canal.onopen = pronto
+      canal.onerror = () => falhou(new Error('A tela não respondeu'))
+    })
+    const resposta = new Promise((pronto) => (canal.onmessage = ({ data }) => pronto(JSON.parse(data))))
+    const params = { expression: `(async () => { ${codigo} })()`, awaitPromise: true, returnByValue: true }
+    canal.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params }))
+    const { result } = await resposta
+    assert.equal(result.exceptionDetails, undefined, JSON.stringify(result.exceptionDetails))
+    return result.result.value
+  } finally {
+    canal.close()
+  }
+}
+
+const abrir = (pacote, tela) => adb('shell', 'am', 'start', '-W', '-n', `${pacote}/${tela}`)
+
+// O serviço só fala por HTTPS. Aqui basta saber que ele tentou falar.
+let avisos = 0
+const servidor = createServer((conexao) => {
+  avisos++
+  conexao.on('error', () => {})
+  conexao.destroy()
+}).listen(PORTA_SERVIDOR)
+
+try {
+  adb('logcat', '-c')
+  adb('install', '-r', APK)
+  instalarJogo()
+  adb('reverse', `tcp:${PORTA_SERVIDOR}`, `tcp:${PORTA_SERVIDOR}`)
+
+  abrir(PACOTE, '.MainActivity')
+  await ate('a tela de entrada', () => naTela(`return document.body.innerText.includes('Entrar com a Steam')`))
+  console.log('abre: certo')
+
+  const lida = await naTela(`
+    const { Celular } = Capacitor.Plugins
+    await Celular.gravarSessao({ sessao: 'sessao-de-teste' })
+    return (await Celular.lerSessao()).sessao`)
+  assert.equal(lida, 'sessao-de-teste')
+  const guardada = adb('shell', 'run-as', PACOTE, 'cat', 'shared_prefs/conta.xml')
+  assert.ok(!guardada.includes('sessao-de-teste'), 'a sessão está sem cifra')
+  console.log('sessão cifrada: certo')
+
+  assert.equal(await naTela('return (await Capacitor.Plugins.Celular.verJogoAberto()).permitido'), false)
+  adb('shell', 'appops', 'set', PACOTE, 'GET_USAGE_STATS', 'allow')
+  await naTela(`await Capacitor.Plugins.Celular.ligarJogoAberto({ servidor: 'https://127.0.0.1:${PORTA_SERVIDOR}' })`)
+  const servico = () => adb('shell', 'dumpsys', 'activity', 'services', PACOTE).includes('isForeground=true')
+  await ate('o serviço do jogo aberto', servico)
+
+  adb('shell', 'am', 'start', '-W', '-a', 'android.settings.SETTINGS')
+  await dormir(25_000)
+  assert.equal(avisos, 0, 'avisou sobre um aplicativo que não é jogo')
+  abrir('exemplo.jogo', 'android.app.Activity')
+  await ate('o aviso do jogo', () => avisos > 0)
+  console.log('jogo aberto: certo')
+
+  abrir(PACOTE, '.MainActivity')
+  await naTela('await Capacitor.Plugins.Celular.desligarJogoAberto()')
+  await ate('o fim do serviço', () => !servico())
+  assert.ok(!adb('logcat', '-d').includes('FATAL EXCEPTION'), 'algum aplicativo fechou sozinho')
+  console.log('desligar: certo')
+} finally {
+  servidor.close()
+}

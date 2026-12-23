@@ -46,6 +46,14 @@ export function rotasDeAmigos(banco: Banco, perfil: (steamId: string) => Promise
     return c.json(amigos)
   })
 
+  /** O celular diz qual jogo está aberto nele. O jogo do computador continua como está. */
+  app.post('/celular', async (c) => {
+    const corpo: any = await c.req.json().catch(() => null)
+    const jogo = limpar(corpo?.jogo, 120) || null
+    const invisivel = await banco('marcar_jogo_no_celular', { p_eu: (await c.get('conta')()).id, p_jogo: jogo })
+    return c.json({ invisivel: Boolean(invisivel) })
+  })
+
   /** Só a lista, sem mudar a situação da pessoa. O celular usa esta, para não apagar o jogo aberto no computador. */
   app.get('/amigos', async (c) => {
     const { perfilVencido: _, ...amigos } = await banco('listar_amigos', { p_eu: (await c.get('conta')()).id })

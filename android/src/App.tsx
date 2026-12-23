@@ -100,7 +100,7 @@ export function App({ motor, aoOuvirFalhas }: Props) {
       )}
       {aberto?.tipo === 'configuracoes' && (
         <main>
-          <Configuracoes nome={conta.nome} aoVoltar={voltar} aoSair={() => irPara('inicio')} />
+          <Configuracoes motor={motor} nome={conta.nome} aoVoltar={voltar} aoSair={() => irPara('inicio')} />
         </main>
       )}
       <nav className="abas-do-app" aria-label="Principal">

@@ -42,7 +42,7 @@ function responder(url) {
       amigos: ['Bia', 'Caio', 'Duda'].map((nome, i) => ({
         ...pessoa(nome, i),
         estado: ['online', 'ausente', 'offline'][i],
-        jogo: i === 0 ? { nome: 'Farol', appId: null } : null
+        jogo: i === 0 ? { nome: 'Farol', appId: null, noCelular: true } : null
       })),
       recebidos: [pessoa('Edu', 8)],
       enviados: [pessoa('Fabi', 9)]
@@ -168,7 +168,7 @@ try {
     await conferir('editar')
     await pagina.getByRole('button', { name: 'Cancelar' }).click()
     await pagina.getByRole('button', { name: 'Configurações' }).click()
-    await pagina.getByRole('switch').click()
+    await pagina.getByRole('switch', { name: 'Fundo preto puro' }).click()
     assert.equal(await pagina.evaluate(() => document.documentElement.dataset.fundo), 'grafite')
     await conferir('configuracoes')
     await pagina.getByRole('button', { name: 'Sair' }).click()

@@ -1,16 +1,19 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { version } from '../../package.json'
 import { Dialogo } from '@app/renderer/src/componentes/Dialogo'
 import { Cabecalho } from '../Cabecalho'
 import { mudarFundo, pretoPuro } from '../fundo'
+import type { JogoAbertoNoCelular } from '../motor/celular'
+import type { Motor } from '../motor/motor'
 
 interface Props {
+  motor: Motor
   nome: string
   aoVoltar: () => void
   aoSair: () => void
 }
 
-export function Configuracoes({ nome, aoVoltar, aoSair }: Props) {
+export function Configuracoes({ motor, nome, aoVoltar, aoSair }: Props) {
   const [preto, setPreto] = useState(pretoPuro)
   const [dialogo, setDialogo] = useState<'sair' | 'apagar' | null>(null)
   const fechar = () => setDialogo(null)
@@ -42,6 +45,7 @@ export function Configuracoes({ nome, aoVoltar, aoSair }: Props) {
           }}
         />
       </label>
+      <MostrarJogo motor={motor} />
       <div className="opcao">
         <span>
           <strong>Conta</strong>
@@ -80,5 +84,87 @@ export function Configuracoes({ nome, aoVoltar, aoSair }: Props) {
         </Dialogo>
       )}
     </div>
+  )
+}
+
+/** Mostra aos amigos o jogo aberto no celular. Começa desligado e depende de uma permissão do Android. */
+function MostrarJogo({ motor }: { motor: Motor }) {
+  const [jogo, setJogo] = useState<JogoAbertoNoCelular | null>(null)
+  const [explicando, setExplicando] = useState(false)
+  const esperandoAcesso = useRef(false)
+
+  const mudar = useCallback(
+    async (mostrar: boolean) => {
+      await motor.mostrarJogoAberto(mostrar)
+      setJogo(await motor.verJogoAberto())
+    },
+    [motor]
+  )
+  useEffect(() => {
+    // A permissão é dada fora do Kymera, então a volta precisa olhar de novo.
+    const olhar = async () => {
+      if (document.visibilityState !== 'visible') return
+      const atual = await motor.verJogoAberto()
+      setJogo(atual)
+      if (!esperandoAcesso.current) return
+      esperandoAcesso.current = false
+      if (atual.permitido) await mudar(true)
+    }
+    void olhar()
+    document.addEventListener('visibilitychange', olhar)
+    return () => document.removeEventListener('visibilitychange', olhar)
+  }, [motor, mudar])
+
+  const pedirAcesso = async () => {
+    try {
+      esperandoAcesso.current = true
+      await motor.pedirAcessoAoUso()
+      return { ok: true as const }
+    } catch {
+      esperandoAcesso.current = false
+      return { ok: false as const, erro: 'Não foi possível abrir as configurações do Android.' }
+    }
+  }
+  if (!jogo) return null
+  const ligado = jogo.ligado && jogo.permitido
+  return (
+    <>
+      <label className="opcao">
+        <span>
+          <strong>Mostrar o jogo aberto no celular</strong>
+          <small>
+            {ligado && jogo.invisivel
+              ? 'Você está invisível no computador, então os amigos não veem.'
+              : 'Seus amigos veem o nome do jogo enquanto você joga.'}
+          </small>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={ligado}
+          onChange={(e) => {
+            if (e.target.checked && !jogo.permitido) setExplicando(true)
+            else void mudar(e.target.checked)
+          }}
+        />
+      </label>
+      {explicando && (
+        <Dialogo
+          titulo="Permitir o acesso ao uso"
+          confirmar="Abrir configurações"
+          aoConfirmar={pedirAcesso}
+          aoFechar={() => setExplicando(false)}
+        >
+          <p>
+            O Android só diz qual jogo está aberto a quem tem o acesso ao uso. Na próxima tela, escolha o Kymera e
+            permita.
+          </p>
+          <p>
+            O Kymera envia só o nome de jogos, e nunca o de outros aplicativos. Um aviso discreto fica nas
+            notificações enquanto a opção está ligada.
+          </p>
+        </Dialogo>
+      )}
+    </>
   )
 }

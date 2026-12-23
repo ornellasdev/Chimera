@@ -20,7 +20,11 @@ function criarCelular() {
     lerSessao: async () => ({ sessao: cofre.sessao }),
     gravarSessao: async ({ sessao }) => void (cofre.sessao = sessao),
     apagarSessao: async () => void (cofre.sessao = null),
-    abrirFora: vi.fn(async () => {})
+    abrirFora: vi.fn(async () => {}),
+    verJogoAberto: async () => ({ ligado: false, permitido: true, invisivel: false }),
+    ligarJogoAberto: vi.fn(async () => {}),
+    desligarJogoAberto: vi.fn(async () => {}),
+    pedirAcessoAoUso: async () => {}
   } satisfies Celular
   const paginas: URL[] = []
   const falhas: string[] = []
@@ -63,6 +67,7 @@ function criarCelular() {
       const bia = { id: 'b', nome: 'Bia', avatar: null }
       return { codigo: 'ABCD2345', amigos: [{ ...bia, estado: 'online', jogo: { nome: 'Farol', appId: '10' } }], recebidos: [], enviados: [] }
     }
+    if (caminho === '/eu/celular') return { invisivel: false }
     if (caminho === '/eu/perfil') return { steamId: estado.steamId, nome: 'Ana', avatar: null }
     if (caminho === '/eu/jogos') {
       return {
@@ -245,6 +250,17 @@ describe('biblioteca', () => {
 })
 
 describe('saída', () => {
+  it('liga o serviço que mostra o jogo e, ao desligar, tira o jogo na hora', async () => {
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    await motor.mostrarJogoAberto(true)
+    expect(aparelho.celular.ligarJogoAberto).toHaveBeenCalledWith({ servidor: SERVIDOR })
+    expect(aparelho.pedidos).not.toContain('/api/eu/celular')
+    await motor.mostrarJogoAberto(false)
+    expect(aparelho.celular.desligarJogoAberto).toHaveBeenCalled()
+    expect(aparelho.pedidos).toContain('/api/eu/celular')
+  })
+
   it('apaga tudo do celular', async () => {
     const motor = aparelho.abrir()
     await entrar(motor)

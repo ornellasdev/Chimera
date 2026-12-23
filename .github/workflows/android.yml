@@ -40,3 +40,20 @@ jobs:
       - run: npm run sincronizar
       - run: ./gradlew assembleRelease
         working-directory: android/nativo
+      - name: Ligar um Android simulado
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ferramentas="$ANDROID_HOME/cmdline-tools/latest/bin"
+          imagem='system-images;android-36;google_apis;x86_64'
+          (yes || true) | "$ferramentas/sdkmanager" --install emulator platform-tools "$imagem" > /dev/null
+          echo no | "$ferramentas/avdmanager" create avd -n galaxy -k "$imagem" -d pixel_7
+          nohup "$ANDROID_HOME/emulator/emulator" -avd galaxy -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect > "$RUNNER_TEMP/emulador.log" 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - name: Abrir o aplicativo no Android
+        run: |
+          (cd nativo && ./gradlew assembleDebug)
+          node testes/abrir-celular.mjs nativo/app/build/outputs/apk/debug/app-debug.apk
