@@ -6,6 +6,7 @@ import { rotasDeAmigos } from './amigos.ts'
 import type { Banco } from './banco.ts'
 import { Contas, type NomeDoProvedor, type Variaveis } from './contas.ts'
 import { rotasDeConversas, type Campainha } from './conversas.ts'
+import type { Despertador } from './despertador.ts'
 import type { Carteiro } from './email.ts'
 import { Memoria } from './memoria.ts'
 import type { Provedor } from './provedores.ts'
@@ -44,6 +45,8 @@ export interface Configuracao {
   carteiro?: Carteiro | null
   /** Sem ela, as mensagens novas só aparecem quando o aplicativo busca. */
   campainha?: Campainha | null
+  /** Sem ele, o celular só sabe das mensagens com o aplicativo aberto. */
+  despertador?: Despertador | null
   buscar?: typeof fetch
 }
 
@@ -67,6 +70,7 @@ export function criarServidor({
   provedores = {},
   carteiro = null,
   campainha = null,
+  despertador = null,
   buscar = fetch
 }: Configuracao) {
   const selo = new Selo(segredo)
@@ -195,7 +199,7 @@ export function criarServidor({
 
   app.route('/eu', contas.rotas())
   app.route('/eu', rotasDeAmigos(banco, perfil))
-  app.route('/eu', rotasDeConversas(banco, segredo, campainha))
+  app.route('/eu', rotasDeConversas(banco, segredo, campainha, despertador))
 
   /** `jogos` é `null` quando os detalhes de jogos da conta são privados, e vazio para quem não ligou a Steam. */
   app.get('/eu/jogos', async (c) => {

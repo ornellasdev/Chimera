@@ -4,21 +4,24 @@ import type { ConversaNaTela } from '@app/compartilhado/api'
 import { Conversa as Mensagens } from '@app/renderer/src/componentes/Conversa'
 import { descreverAmigo, Foto } from '@app/renderer/src/componentes/ListaAmigos'
 import { useAmigos } from '@app/renderer/src/useAmigos'
+import type { Motor } from '../motor/motor'
 
 interface Props {
+  motor: Motor
   id: string
   conversas: ConversaNaTela[]
   aoVoltar: () => void
   aoFalhar: (erro: string) => void
 }
 
-export function Conversa({ id, conversas, aoVoltar, aoFalhar }: Props) {
+export function Conversa({ motor, id, conversas, aoVoltar, aoFalhar }: Props) {
   const amigos = useAmigos()
   const amigo = amigos?.amigos.find((a) => a.id === id)
   const sumiu = amigos?.situacao === 'pronta' && !amigo
   useEffect(() => {
     if (sumiu) aoVoltar()
   }, [sumiu, aoVoltar])
+  useEffect(() => void motor.pedirAvisos(), [motor])
   if (!amigo) return null
   return (
     <>

@@ -25,7 +25,9 @@ O login volta por `br.com.ornsoft.kymera:/entrar`, porque o Android congela o ap
 
 ## Conversas
 
-As mensagens chegam na hora com o aplicativo aberto. Em segundo plano, ele se desliga do canal de avisos para poupar bateria, e busca o que chegou quando a pessoa volta. Avisar com o aplicativo fechado depende do Firebase, que ainda não está no projeto.
+As mensagens chegam na hora com o aplicativo aberto. Em segundo plano, ele se desliga do canal de avisos para poupar bateria, e busca o que chegou quando a pessoa volta.
+
+Com o aplicativo fechado, quem avisa é o Firebase Cloud Messaging. O servidor só acorda o celular, sem dizer o motivo. `AvisosService.java` busca as conversas no servidor do Kymera, com a sessão, e `Avisos.java` mostra a notificação. O registro acontece depois do login, com os dados públicos que vêm de `GET /eu/canal`, então não há `google-services.json` no projeto. Celulares sem os serviços do Google só recebem com o Kymera aberto.
 
 ## Jogo aberto no celular
 

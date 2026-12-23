@@ -162,10 +162,9 @@ export function registrarJogos(): Jogos {
   const conversas = new Conversas({
     pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
     aoMudar: (lista) => enviar(CANAIS.conversasMudaram, lista),
-    aoReceber: ({ amigo, ultima }) => {
+    aoReceber: ({ amigo, nome, ultima }) => {
       // Quem está com o Kymera na frente vê a contagem na própria tela.
       if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
-      const nome = amigos.naTela().amigos.find((a) => a.id === amigo)?.nome ?? 'Nova mensagem'
       aviso?.close()
       aviso = new Notification({ title: nome, body: ultima.texto.slice(0, LETRAS_NO_AVISO) })
       aviso.on('click', () => {

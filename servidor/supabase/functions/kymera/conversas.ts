@@ -2,8 +2,11 @@ import { createHmac } from 'node:crypto'
 import { Hono } from 'hono'
 import type { Banco } from './banco.ts'
 import type { Variaveis } from './contas.ts'
+import type { Despertador } from './despertador.ts'
 
 const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i
+/** Número que o Firebase dá a cada instalação do aplicativo. */
+const FID = /^[\w:-]{10,200}$/
 const NUMERO = /^[1-9]\d{0,15}$/
 const TEXTO_MAXIMO = 2000
 const ESPERA_MS = 5_000
@@ -48,7 +51,7 @@ function lerTexto(valor: unknown): string | null {
 }
 
 /** Conversas com amigos. Todas as rotas valem para quem está na sessão. */
-export function rotasDeConversas(banco: Banco, segredo: string, campainha: Campainha | null) {
+export function rotasDeConversas(banco: Banco, segredo: string, campainha: Campainha | null, despertador: Despertador | null) {
   const app = new Hono<{ Variables: Variaveis }>()
 
   // Ninguém descobre o canal de outra pessoa sem o segredo do servidor.
@@ -57,11 +60,37 @@ export function rotasDeConversas(banco: Banco, segredo: string, campainha: Campa
     // Sem o aviso, a mensagem aparece na próxima busca do aplicativo.
     campainha?.tocar(pessoas.map(canal)).catch((erro) => console.error('Campainha:', erro))
 
-  /** Onde o aplicativo escuta que há novidade. `null` se o servidor não tiver como avisar. */
+  /** Acorda os celulares da pessoa, para ela saber da mensagem com o aplicativo fechado. */
+  const acordar = async (pessoa: string) => {
+    if (!despertador) return
+    try {
+      const fids: string[] = await banco('listar_aparelhos', { p_pessoa: pessoa })
+      await Promise.all(
+        fids.map(async (fid) => {
+          if (!(await despertador.acordar(fid))) await banco('esquecer_aparelho', { p_fid: fid })
+        })
+      )
+    } catch (erro) {
+      console.error('Despertador:', erro)
+    }
+  }
+
+  /**
+   * Onde o aplicativo escuta que há novidade, ou `null` se o servidor não tiver como avisar. O celular
+   * também recebe os dados públicos do Firebase.
+   */
   app.get('/canal', async (c) => {
-    if (!campainha) return c.json({ canal: null })
+    const firebase = despertador?.aplicativo ?? null
+    if (!campainha) return c.json({ canal: null, firebase })
     const { endereco, chave } = campainha
-    return c.json({ canal: { endereco, chave, nome: canal((await c.get('conta')()).id) } })
+    return c.json({ canal: { endereco, chave, nome: canal((await c.get('conta')()).id) }, firebase })
+  })
+
+  app.put('/aparelho', async (c) => {
+    const corpo: any = await c.req.json().catch(() => null)
+    if (typeof corpo?.fid !== 'string' || !FID.test(corpo.fid)) return c.json({ erro: 'Aparelho inválido.' }, 400)
+    await banco('registrar_aparelho', { p_eu: (await c.get('conta')()).id, p_fid: corpo.fid })
+    return c.json({ ok: true })
   })
 
   app.get('/conversas', async (c) =>
@@ -94,7 +123,7 @@ export function rotasDeConversas(banco: Banco, segredo: string, campainha: Campa
     const { id, recusa } = await banco('enviar_mensagem', { p_eu: eu, p_para: amigo, p_texto: texto, p_chave: corpo.chave })
     if (recusa) return c.json({ erro: RECUSAS[recusa] }, 400)
     // A própria pessoa também, por causa dos outros aparelhos dela.
-    await avisar(eu, amigo)
+    await Promise.all([avisar(eu, amigo), acordar(amigo)])
     return c.json({ id })
   })
 

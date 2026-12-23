@@ -129,6 +129,26 @@ try {
   await ate('o fim do serviço', () => !servico())
   console.log('desligar: certo')
 
+  adb('shell', 'pm', 'grant', PACOTE, 'android.permission.POST_NOTIFICATIONS')
+  adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+  // Um código que só existe no APK de teste mostra uma conversa como se ela viesse do servidor.
+  const avisar = (id) => adb('shell', 'am', 'instrument', '-w', '-e', 'id', String(id), `${PACOTE}/.TesteDeAvisos`)
+  const notificacoes = () => adb('shell', 'dumpsys', 'notification', '--noredact').split('\n').filter((l) => l.includes('android.title=')).join()
+  assert.match(avisar(5), /INSTRUMENTATION_CODE: -1/)
+  await ate('a notificação da Bia', () => notificacoes().includes('Bia'))
+  // Abrir o Kymera tira a notificação, e a mesma mensagem não volta.
+  abrir(PACOTE, '.MainActivity')
+  await ate('o fim da notificação', () => !notificacoes().includes('Bia'))
+  adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+  avisar(5)
+  await dormir(2_000)
+  assert.ok(!notificacoes().includes('Bia'), 'repetiu uma mensagem já mostrada')
+  avisar(6)
+  await ate('a segunda notificação', () => notificacoes().includes('Bia'))
+  abrir(PACOTE, '.MainActivity')
+  await ate('a tela de entrada', () => naTela(`return document.body.innerText.includes('Entrar com a Steam')`))
+  console.log('notificação: certo')
+
   // O mesmo APK serve de atualização, porque tem a mesma assinatura.
   const instaladoEm = () => adb('shell', 'dumpsys', 'package', PACOTE).match(/lastUpdateTime=(.*)/)[1]
   const antes = instaladoEm()

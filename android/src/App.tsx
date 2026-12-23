@@ -36,9 +36,11 @@ interface Props {
   motor: Motor
   aoOuvirFalhas: (ouvir: (erro: string) => void) => void
   aoOuvirJuntar: (ouvir: () => void) => void
+  /** A pessoa tocou na notificação de uma mensagem. */
+  aoOuvirConversa: (ouvir: (amigo: string) => void) => void
 }
 
-export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
+export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Props) {
   const conta = useConta()
   const jogos = useJogos()
   const colecao = useColecao(jogos)
@@ -53,6 +55,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
   const [erro, setErro] = useState<string | null>(null)
 
   useEffect(() => aoOuvirFalhas(setErro), [aoOuvirFalhas])
+  useEffect(() => aoOuvirConversa(abrirConversa), [aoOuvirConversa, abrirConversa])
   useEffect(() => aoOuvirJuntar(() => setJuntando(true)), [aoOuvirJuntar])
   useEffect(() => {
     if (!erro) return
@@ -140,7 +143,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
       )}
       {aberto?.tipo === 'conversa' && (
         <main className="com-conversa">
-          <Conversa id={aberto.amigo} conversas={conversas} aoVoltar={voltar} aoFalhar={setErro} />
+          <Conversa motor={motor} id={aberto.amigo} conversas={conversas} aoVoltar={voltar} aoFalhar={setErro} />
         </main>
       )}
       {aberto?.tipo === 'configuracoes' && (

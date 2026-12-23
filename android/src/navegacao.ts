@@ -47,7 +47,10 @@ export function useNavegacao() {
     voltar,
     irPara: (tela: Tela) => setLugar({ tela, aberto: null }),
     abrirJogo: useCallback((id: string) => setLugar((l) => ({ ...l, aberto: { tipo: 'jogo', id } })), []),
-    abrirConversa: (amigo: string) => setLugar({ tela: 'amigos', aberto: { tipo: 'conversa', amigo } }),
+    abrirConversa: useCallback(
+      (amigo: string) => setLugar({ tela: 'amigos', aberto: { tipo: 'conversa', amigo } }),
+      []
+    ),
     abrirConfiguracoes: () => setLugar((l) => ({ ...l, aberto: { tipo: 'configuracoes' } }))
   }
 }

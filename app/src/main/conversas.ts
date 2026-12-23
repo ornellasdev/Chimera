@@ -20,11 +20,21 @@ interface Canal {
   nome: string
 }
 
+/** Dados públicos do Firebase, que acorda o celular quando chega uma mensagem. */
+export interface Firebase {
+  projeto: string
+  remetente: string
+  app: string
+  chave: string
+}
+
 interface Opcoes {
   pedir<T>(metodo: string, caminho: string, corpo?: unknown): Promise<Resposta<T>>
   aoMudar(conversas: ConversaNaTela[]): void
   /** Chegou uma mensagem de um amigo enquanto o aplicativo estava ligado. */
   aoReceber?(conversa: ConversaNaTela): void
+  /** Só no celular: o servidor sabe avisar com o aplicativo fechado. */
+  aoTerFirebase?(firebase: Firebase): void
   abrirSoquete?(endereco: string): WebSocket
 }
 
@@ -129,9 +139,10 @@ export class Conversas {
     const { vez } = this
     void this.buscar()
     if (!this.canal) {
-      const resposta = await this.opcoes.pedir<{ canal: Canal | null }>('GET', '/canal')
+      const resposta = await this.opcoes.pedir<{ canal: Canal | null; firebase?: Firebase | null }>('GET', '/canal')
       if (vez !== this.vez) return
       if (!resposta.ok) return this.tentarDeNovo()
+      if (resposta.dados.firebase) this.opcoes.aoTerFirebase?.(resposta.dados.firebase)
       // Este servidor não avisa. A busca de tempos em tempos continua.
       if (!resposta.dados.canal) return
       this.canal = resposta.dados.canal

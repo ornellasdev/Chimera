@@ -24,9 +24,18 @@ create table public.mensagens (
 create index mensagens_conversa on public.mensagens (conversa, id);
 create index mensagens_de on public.mensagens (de, enviada_em);
 
+-- Celulares que recebem o aviso de mensagem nova. O número é do Firebase e só serve ao Kymera.
+create table public.aparelhos (
+  fid text primary key check (length(fid) between 10 and 200),
+  pessoa uuid not null references public.pessoas on delete cascade,
+  visto_em timestamptz not null default now()
+);
+create index aparelhos_pessoa on public.aparelhos (pessoa, visto_em);
+
+alter table public.aparelhos enable row level security;
 alter table public.conversas enable row level security;
 alter table public.mensagens enable row level security;
-revoke all on public.conversas, public.mensagens from public, anon, authenticated;
+revoke all on public.conversas, public.mensagens, public.aparelhos from public, anon, authenticated;
 
 create function public.sao_amigos(p_eu uuid, p_com uuid)
 returns boolean language sql stable set search_path = '' as $$
@@ -78,13 +87,14 @@ $$;
 create function public.listar_conversas(p_eu uuid)
 returns jsonb language sql stable set search_path = '' as $$
   select coalesce(jsonb_agg(jsonb_build_object(
-    'amigo', c.amigo, 'novas', n.novas,
+    'amigo', c.amigo, 'nome', p.nome, 'novas', n.novas,
     'ultima', jsonb_build_object('id', u.id, 'minha', u.de = p_eu, 'texto', u.texto, 'em', u.enviada_em)
   ) order by u.id desc), '[]')
   from (
     select id, case when a = p_eu then b else a end as amigo, case when a = p_eu then lida_a else lida_b end as lida
     from public.conversas where p_eu in (a, b)
   ) c
+  join public.pessoas p on p.id = c.amigo
   cross join lateral (select * from public.mensagens where conversa = c.id order by id desc limit 1) u
   -- Acima de 99, o número exato não aparece na tela.
   cross join lateral (
@@ -111,12 +121,33 @@ returns uuid language sql set search_path = '' as $$
   select case when c.a = p_eu then c.b else c.a end from public.conversas c join apagada on apagada.conversa = c.id;
 $$;
 
+-- Um celular avisa só quem entrou nele por último.
+create function public.registrar_aparelho(p_eu uuid, p_fid text)
+returns void language sql set search_path = '' as $$
+  insert into public.aparelhos (fid, pessoa) values (p_fid, p_eu)
+  on conflict (fid) do update set pessoa = excluded.pessoa, visto_em = now();
+  delete from public.aparelhos where pessoa = p_eu and fid not in (
+    select fid from public.aparelhos where pessoa = p_eu order by visto_em desc limit 10);
+$$;
+
+create function public.listar_aparelhos(p_pessoa uuid)
+returns jsonb language sql stable set search_path = '' as $$
+  select coalesce(jsonb_agg(fid), '[]') from public.aparelhos where pessoa = p_pessoa;
+$$;
+
+-- O Firebase disse que o aplicativo saiu desse celular.
+create function public.esquecer_aparelho(p_fid text)
+returns void language sql set search_path = '' as $$
+  delete from public.aparelhos where fid = p_fid;
+$$;
+
 -- Juntar contas traz as conversas da outra, como já fazia com os amigos.
 create function public.juntar_conversas() returns trigger language plpgsql set search_path = '' as $$
 declare
   v record;
   v_minha bigint;
 begin
+  update public.aparelhos set pessoa = new.pessoa where pessoa = old.pessoa;
   -- Só ao juntar um login muda de dono, e nessa hora a conta antiga ainda existe.
   for v in
     select id, case when a = old.pessoa then b else a end as com, case when a = old.pessoa then lida_a else lida_b end as lida,
@@ -147,5 +178,8 @@ revoke all on function
   public.listar_conversas(uuid),
   public.marcar_lida(uuid, uuid, bigint),
   public.apagar_mensagem(uuid, bigint),
+  public.registrar_aparelho(uuid, text),
+  public.listar_aparelhos(uuid),
+  public.esquecer_aparelho(text),
   public.juntar_conversas()
 from public, anon, authenticated;

@@ -145,6 +145,7 @@ export interface MensagemNaTela {
 export interface ConversaNaTela {
   /** Id do amigo. */
   amigo: string
+  nome: string
   /** Mensagens que a pessoa ainda não leu, até 100. */
   novas: number
   ultima: MensagemNaTela

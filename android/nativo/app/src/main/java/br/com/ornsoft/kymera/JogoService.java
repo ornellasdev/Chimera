@@ -25,12 +25,6 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
-import java.util.Scanner;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -191,33 +185,13 @@ public class JogoService extends Service {
             return;
         }
         try {
-            HttpURLConnection pedido = (HttpURLConnection) new URL(servidor + "/eu/celular").openConnection();
-            try {
-                pedido.setConnectTimeout(10_000);
-                pedido.setReadTimeout(10_000);
-                pedido.setRequestMethod("POST");
-                pedido.setDoOutput(true);
-                pedido.setRequestProperty("Authorization", "Bearer " + sessao);
-                pedido.setRequestProperty("Content-Type", "application/json");
-                String corpo = new JSONObject().put("jogo", jogo == null ? JSONObject.NULL : jogo).toString();
-                try (OutputStream saida = pedido.getOutputStream()) {
-                    saida.write(corpo.getBytes(StandardCharsets.UTF_8));
-                }
-                int resposta = pedido.getResponseCode();
-                if (resposta == 401) {
-                    desligar(this);
-                    return;
-                }
-                if (resposta != 200) throw new IOException("Resposta " + resposta);
-                try (InputStream entrada = pedido.getInputStream(); Scanner texto = new Scanner(entrada, "UTF-8")) {
-                    boolean invisivel = new JSONObject(texto.useDelimiter("\\A").next()).optBoolean(INVISIVEL);
-                    preferencias(this).edit().putBoolean(INVISIVEL, invisivel).apply();
-                }
-                avisado = jogo;
-                avisadoEm = agora;
-            } finally {
-                pedido.disconnect();
-            }
+            JSONObject corpo = new JSONObject().put("jogo", jogo == null ? JSONObject.NULL : jogo);
+            JSONObject resposta = Servidor.pedir(servidor, sessao, "POST", "/eu/celular", corpo);
+            preferencias(this).edit().putBoolean(INVISIVEL, resposta.optBoolean(INVISIVEL)).apply();
+            avisado = jogo;
+            avisadoEm = agora;
+        } catch (Servidor.SessaoVencida erro) {
+            desligar(this);
         } catch (IOException | JSONException erro) {
             // Sem internet, o próximo olhar tenta de novo.
             Log.w("Kymera", "Jogo aberto", erro);

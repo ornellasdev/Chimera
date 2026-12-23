@@ -28,6 +28,10 @@ function criarCelular() {
     ligarJogoAberto: vi.fn(async () => {}),
     desligarJogoAberto: vi.fn(async () => {}),
     pedirAcessoAoUso: async () => {},
+    ligarAvisos: vi.fn(async () => {}),
+    verAvisos: async () => ({ permitidos: true }),
+    pedirAvisos: vi.fn(async () => ({ permitidos: true })),
+    configurarAvisos: async () => {},
     baixarVersao: vi.fn(async () => {}),
     addListener: async () => ({ remove: async () => {} }),
     podeInstalar: vi.fn(async () => ({ pode: true })),
@@ -84,9 +88,9 @@ function criarCelular() {
       return { codigo: 'ABCD2345', amigos: [{ ...bia, estado: 'online', jogo: { nome: 'Farol', appId: '10' } }], recebidos: [], enviados: [] }
     }
     if (caminho === '/eu/celular') return { invisivel: false }
-    if (caminho === '/eu/canal') return { canal: { endereco: 'wss://avisos', chave: 'x', nome: 'ana' } }
+    if (caminho === '/eu/canal') return { canal: { endereco: 'wss://avisos', chave: 'x', nome: 'ana' }, firebase: { projeto: 'p', remetente: '1', app: 'a', chave: 'c' } }
     if (caminho === '/eu/conversas') {
-      return { conversas: [{ amigo: 'b', novas: 1, ultima: { id: 1, minha: false, texto: 'Oi', em: '2026-12-01T00:00:00.000Z' } }] }
+      return { conversas: [{ amigo: 'b', nome: 'Bia', novas: 1, ultima: { id: 1, minha: false, texto: 'Oi', em: '2026-12-01T00:00:00.000Z' } }] }
     }
     if (caminho === '/eu/perfil') return { steamId: estado.steamId, nome: 'Ana', avatar: null }
     if (caminho === '/eu/jogos') {
@@ -278,6 +282,14 @@ describe('biblioteca', () => {
     await entrar(motor)
     await vi.waitFor(() => expect(aparelho.soquetes).toHaveLength(1))
     expect(await motor.verConversas()).toMatchObject([{ amigo: 'b', novas: 1 }])
+    // O registro no Firebase vem junto, e a pergunta do Android aparece uma vez só.
+    expect(aparelho.celular.ligarAvisos).toHaveBeenCalledExactlyOnceWith({
+      servidor: SERVIDOR,
+      firebase: { projeto: 'p', remetente: '1', app: 'a', chave: 'c' }
+    })
+    await motor.pedirAvisos()
+    await motor.pedirAvisos()
+    expect(aparelho.celular.pedirAvisos).toHaveBeenCalledTimes(1)
     aparelho.estado.visivel = false
     motor.aoEsconder()
     expect(aparelho.soquetes[0]!.close).toHaveBeenCalled()

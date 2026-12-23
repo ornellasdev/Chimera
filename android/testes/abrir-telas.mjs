@@ -40,10 +40,10 @@ const MENSAGENS = ['Você viu o final do farol?', 'Vi! Chorei um pouco, mas vale
 
 function responder(url, metodo, corpo) {
   const { pathname, searchParams } = url
-  if (pathname.endsWith('/eu/canal')) return { canal: null }
+  if (pathname.endsWith('/eu/canal')) return { canal: null, firebase: { projeto: 'p', remetente: '1', app: 'a', chave: 'c' } }
   if (pathname.endsWith('/eu/conversas')) {
     const ultima = mensagens.at(-1)
-    return { conversas: ultima ? [{ amigo: '0', novas: mensagens.filter((m) => m.nova).length, ultima }] : [] }
+    return { conversas: ultima ? [{ amigo: '0', nome: 'Bia', novas: mensagens.filter((m) => m.nova).length, ultima }] : [] }
   }
   if (pathname.endsWith('/lida')) {
     for (const m of mensagens) m.nova = false
@@ -232,6 +232,7 @@ try {
     await pagina.getByRole('switch', { name: 'Fundo preto puro' }).click()
     assert.equal(await pagina.evaluate(() => document.documentElement.dataset.fundo), 'grafite')
     await pagina.getByRole('button', { name: 'Ligar Google' }).waitFor()
+    await pagina.getByText('Ligado, mesmo com o Kymera fechado.').waitFor()
     await conferir('configuracoes')
     publicada = 'v99.0.0'
     await pagina.getByRole('button', { name: 'Procurar' }).click()

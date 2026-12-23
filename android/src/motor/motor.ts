@@ -218,6 +218,8 @@ export class Motor implements ApiDoCelular {
   private aJuntar: Comprovante | null = null
   private trocandoCodigo = false
   private atualizadoEm = 0
+  /** O servidor sabe avisar com o Kymera fechado. */
+  private temAvisos = false
   private readonly atualizacao: Atualizacao
   private procurouEm = 0
   private atualizando: Promise<Resultado> | null = null
@@ -248,6 +250,13 @@ export class Motor implements ApiDoCelular {
     this.conversas = new Conversas({
       pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
       aoMudar: (conversas) => this.conversasMudaram.enviar(conversas),
+      aoTerFirebase: (firebase) => {
+        this.temAvisos = true
+        // Sem os serviços do Google, o celular só recebe com o Kymera aberto.
+        opcoes.celular
+          .ligarAvisos({ servidor: opcoes.servidor, firebase })
+          .catch((erro) => console.error('Avisos:', erro))
+      },
       abrirSoquete: opcoes.abrirSoquete
     })
     this.pronto = this.carregar().catch((erro) => console.error('Dados guardados:', erro))
@@ -729,6 +738,23 @@ export class Motor implements ApiDoCelular {
 
   apagarMensagem(id: number): Promise<Resultado> {
     return this.conversas.apagar(id)
+  }
+
+  /** `null` se o servidor ainda não tiver como avisar. */
+  async verAvisos(): Promise<{ permitidos: boolean } | null> {
+    return this.temAvisos ? this.opcoes.celular.verAvisos() : null
+  }
+
+  /** Pergunta na primeira conversa, quando a pessoa entende para que serve. */
+  async pedirAvisos(): Promise<void> {
+    const { guarda, celular } = this.opcoes
+    if (!this.temAvisos || (await guarda.ler('avisos-pedidos'))) return
+    await guarda.gravar('avisos-pedidos', true)
+    await celular.pedirAvisos()
+  }
+
+  configurarAvisos(): Promise<void> {
+    return this.opcoes.celular.configurarAvisos()
   }
 
   // Versões

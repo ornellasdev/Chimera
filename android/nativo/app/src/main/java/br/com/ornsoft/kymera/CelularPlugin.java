@@ -1,19 +1,28 @@
 package br.com.ornsoft.kymera;
 
+import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.provider.Settings;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import java.io.IOException;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /** O que só o Android faz. A interface está em src/motor/celular.ts. */
-@CapacitorPlugin(name = "Celular")
+@CapacitorPlugin(
+    name = "Celular",
+    permissions = @Permission(alias = "avisos", strings = Manifest.permission.POST_NOTIFICATIONS)
+)
 public class CelularPlugin extends Plugin {
 
     private static final String VERSOES = "https://github.com/ornellasdev/KymeraLauncher/releases/download/";
@@ -43,6 +52,7 @@ public class CelularPlugin extends Plugin {
     public void apagarSessao(PluginCall chamada) {
         // Quem entrar depois decide de novo se quer mostrar o jogo.
         JogoService.desligar(getContext());
+        new Avisos(getContext()).desligar();
         cofre().apagar();
         chamada.resolve();
     }
@@ -165,6 +175,49 @@ public class CelularPlugin extends Plugin {
             }
         }
         chamada.reject("Este aparelho não tem a tela de acesso ao uso.");
+    }
+
+    /** Passa a receber mensagens com o Kymera fechado. Sem a permissão, elas só não aparecem. */
+    @PluginMethod
+    public void ligarAvisos(PluginCall chamada) {
+        String servidor = chamada.getString("servidor", "");
+        JSObject firebase = chamada.getObject("firebase");
+        if (!servidor.startsWith("https://") || firebase == null) {
+            chamada.reject("Endereço inválido.");
+            return;
+        }
+        try {
+            new Avisos(getContext()).ligar(servidor, firebase);
+            chamada.resolve();
+        } catch (JSONException erro) {
+            chamada.reject("Dados do Firebase incompletos.", erro);
+        }
+    }
+
+    @PluginMethod
+    public void verAvisos(PluginCall chamada) {
+        chamada.resolve(new JSObject().put("permitidos", new Avisos(getContext()).permitidos()));
+    }
+
+    /** Pergunta uma vez. Depois de a pessoa recusar, o Android não mostra mais a pergunta. */
+    @PluginMethod
+    public void pedirAvisos(PluginCall chamada) {
+        if (Build.VERSION.SDK_INT < 33 || getPermissionState("avisos") == PermissionState.GRANTED) verAvisos(chamada);
+        else requestPermissionForAlias("avisos", chamada, "avisosRespondidos");
+    }
+
+    @PermissionCallback
+    private void avisosRespondidos(PluginCall chamada) {
+        verAvisos(chamada);
+    }
+
+    /** Abre as notificações do Kymera nas configurações do Android. */
+    @PluginMethod
+    public void configurarAvisos(PluginCall chamada) {
+        Intent tela = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+        getActivity().startActivity(tela);
+        chamada.resolve();
     }
 
     private Cofre cofre() {

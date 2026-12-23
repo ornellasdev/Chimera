@@ -128,7 +128,7 @@ export async function criarServidor() {
     if (url.pathname === `${PREFIXO}/eu/canal`) return json({ canal: null })
     if (url.pathname === `${PREFIXO}/eu/conversas`) {
       const novas = mensagens.filter((m) => !m.minha && m.id > lida).length
-      return json({ conversas: [{ amigo: 'bia', novas, ultima: mensagens.at(-1) }] })
+      return json({ conversas: [{ amigo: 'bia', nome: 'Bia', novas, ultima: mensagens.at(-1) }] })
     }
     if (url.pathname === `${PREFIXO}/eu/conversas/bia/lida`) {
       lida = JSON.parse(corpo).ate

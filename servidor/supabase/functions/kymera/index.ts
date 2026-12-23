@@ -1,5 +1,6 @@
 import { criarBanco } from './banco.ts'
 import { criarCampainha } from './conversas.ts'
+import { criarDespertador } from './despertador.ts'
 import { criarCarteiro } from './email.ts'
 import { criarEpic, criarGoogle, type Chaves } from './provedores.ts'
 import { criarServidor } from './servidor.ts'
@@ -40,7 +41,9 @@ const app = criarServidor({
     : null,
   campainha: chavePublica
     ? criarCampainha({ endereco: variavel('SUPABASE_URL'), chave: chavePublica, segredo: segredo ?? '' })
-    : null
+    : null,
+  // A conta de serviço é secreta. O outro é o google-services.json, que vai dentro de qualquer aplicativo.
+  despertador: criarDespertador(Deno.env.get('FIREBASE_CONTA'), Deno.env.get('FIREBASE_APP'))
 })
 
 Deno.serve((pedido) => app.fetch(pedido))

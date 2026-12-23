@@ -9,7 +9,7 @@ const mensagem = (id: number, minha = false, em = '2026-02-01T12:00:00.000Z'): M
   texto: `Mensagem ${id}`,
   em
 })
-const da = (amigo: string, id: number, novas = 1): ConversaNaTela => ({ amigo, novas, ultima: mensagem(id, novas === 0) })
+const da = (amigo: string, id: number, novas = 1): ConversaNaTela => ({ amigo, nome: amigo, novas, ultima: mensagem(id, novas === 0) })
 
 class Soquete {
   onopen = () => {}
@@ -33,9 +33,10 @@ class Soquete {
 describe('canal de avisos', () => {
   let lista: ConversaNaTela[]
   let canal: unknown
+  let doCelular: unknown
   let soquetes: Soquete[]
   const pedir = vi.fn(async (_metodo: string, caminho: string): Promise<any> => {
-    if (caminho === '/canal') return { ok: true, dados: { canal } }
+    if (caminho === '/canal') return { ok: true, dados: { canal, firebase: doCelular } }
     if (caminho === '/conversas') return { ok: true, dados: { conversas: lista } }
     return { ok: true, dados: { id: 7 } }
   })
@@ -50,6 +51,7 @@ describe('canal de avisos', () => {
     lista = [da('bia', 1)]
     canal = { endereco: 'wss://avisos', chave: 'publica', nome: 'canal-da-ana' }
     soquetes = []
+    doCelular = null
   })
   afterEach(() => vi.useRealTimers())
 
@@ -88,6 +90,16 @@ describe('canal de avisos', () => {
     soquetes[0]!.receber('broadcast', { event: 'novidade' })
     await passar()
     expect(aoReceber).toHaveBeenCalledTimes(1)
+  })
+
+  it('entrega ao celular os dados do Firebase uma vez por ligação', async () => {
+    const firebase = { projeto: 'p', remetente: '1', app: 'a', chave: 'c' }
+    const aoTerFirebase = vi.fn()
+    canal = null
+    doCelular = firebase
+    new Conversas({ pedir, aoMudar, aoTerFirebase }).ligar(true)
+    await passar(5 * 60_000)
+    expect(aoTerFirebase).toHaveBeenCalledExactlyOnceWith(firebase)
   })
 
   it('volta a ouvir depois de cair, cada vez com mais calma', async () => {

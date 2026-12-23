@@ -61,6 +61,7 @@ export function Configuracoes(props: Props) {
           }}
         />
       </label>
+      <AvisarMensagens motor={motor} />
       <MostrarJogo motor={motor} />
       <div className="opcao">
         <span>
@@ -118,6 +119,29 @@ export function Configuracoes(props: Props) {
           </p>
         </Dialogo>
       )}
+    </div>
+  )
+}
+
+function AvisarMensagens({ motor }: { motor: Motor }) {
+  const [avisos, setAvisos] = useState<{ permitidos: boolean } | null>(null)
+  useEffect(() => {
+    // A escolha é feita nas configurações do Android, fora do Kymera.
+    const olhar = () => void (document.visibilityState === 'visible' && motor.verAvisos().then(setAvisos))
+    olhar()
+    document.addEventListener('visibilitychange', olhar)
+    return () => document.removeEventListener('visibilitychange', olhar)
+  }, [motor])
+  if (!avisos) return null
+  return (
+    <div className="opcao">
+      <span>
+        <strong>Avisar de mensagens novas</strong>
+        <small>{avisos.permitidos ? 'Ligado, mesmo com o Kymera fechado.' : 'Desligado nas configurações do Android.'}</small>
+      </span>
+      <button type="button" className="secundario" aria-label="Mudar os avisos de mensagens" onClick={() => void motor.configurarAvisos()}>
+        Mudar
+      </button>
     </div>
   )
 }
