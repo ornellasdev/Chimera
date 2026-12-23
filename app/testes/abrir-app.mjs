@@ -4,6 +4,7 @@ import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron } from 'playwright-core'
+import { criarServidor } from './servidor-de-mentira.mjs'
 import { criarSteam } from './steam-de-mentira.mjs'
 
 const [executavel, capturas] = process.argv.slice(2)
@@ -21,7 +22,8 @@ else {
 }
 
 const steam = criarSteam(pasta)
-const env = { ...process.env, KIMERA_PASTA_STEAM: join(pasta, 'sem-steam') }
+const servidor = await criarServidor()
+const env = { ...process.env, KIMERA_PASTA_STEAM: join(pasta, 'sem-steam'), KIMERA_SERVIDOR: '' }
 
 const erros = []
 async function abrir() {
@@ -31,7 +33,10 @@ async function abrir() {
   const pagina = await app.firstWindow()
   pagina.setDefaultTimeout(15_000)
   pagina.on('pageerror', (e) => erros.push(e.message))
-  pagina.on('console', (m) => m.type() === 'error' && erros.push(m.text()))
+  pagina.on('console', (m) => {
+    // Uma capa que falta não é um erro: o cartão mostra as iniciais.
+    if (m.type() === 'error' && !m.location().url.startsWith('capa:')) erros.push(m.text())
+  })
   return { app, pagina }
 }
 const titulo = (pagina, nome) => pagina.getByRole('heading', { level: 1, name: nome }).waitFor()
@@ -134,6 +139,49 @@ try {
   await botao(pagina, 'Importar da Steam').click()
   await pagina.getByRole('heading', { name: 'Farol' }).waitFor()
 
+  // Sem um servidor configurado, o login não aparece.
+  await botao(pagina, 'Perfil').click()
+  await pagina.getByText('chega em uma próxima versão').waitFor()
+
+  await app.close()
+  env.KIMERA_SERVIDOR = servidor.endereco
+  ;({ app, pagina } = await abrir())
+  await botao(pagina, 'Perfil').click()
+  await app.evaluate(({ shell }) => {
+    shell.openExternal = async () => {}
+  })
+  await botao(pagina, 'Entrar com a Steam').click()
+  await foto('entrando')
+  await botao(pagina, 'Cancelar').click()
+  await app.evaluate(({ shell }) => {
+    shell.openExternal = async (endereco) => {
+      globalThis.enderecoAberto = endereco
+      if (endereco.startsWith('http')) void fetch(endereco)
+    }
+  })
+  await botao(pagina, 'Entrar com a Steam').click()
+  await titulo(pagina, 'Ana')
+  await pagina.getByText('3 jogos').waitFor()
+  await foto('perfil')
+  await botao(pagina, 'Biblioteca').click()
+  await foto('conta')
+  await botao(pagina, 'Instalar Maré').click()
+  await pagina.waitForTimeout(200)
+  assert.equal(await app.evaluate(() => globalThis.enderecoAberto), 'steam://install/600')
+  await pagina.getByLabel('Só instalados').check()
+  await pagina.getByRole('heading', { name: 'Maré' }).waitFor({ state: 'hidden' })
+
+  // A conta continua depois de fechar, mesmo com o servidor fora do ar.
+  await app.close()
+  servidor.fechar()
+  ;({ app, pagina } = await abrir())
+  await botao(pagina, 'Perfil').click()
+  await titulo(pagina, 'Ana')
+  await botao(pagina, 'Sair').click()
+  await botao(pagina, 'Entrar com a Steam').waitFor()
+  await botao(pagina, 'Biblioteca').click()
+  await pagina.getByText('2 jogos').waitFor()
+
   // Quem usou o aplicativo com o nome antigo continua com a biblioteca. Só o Linux deixa trocar a pasta padrão.
   if (!windows) {
     await app.close()
@@ -150,5 +198,6 @@ try {
   console.log('Aplicativo abriu, e a biblioteca funciona do começo ao fim.')
 } finally {
   await app.close()
+  servidor.fechar()
   rmSync(pasta, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 }

@@ -1,17 +1,116 @@
-import { UserRound } from 'lucide-react'
+import { LogIn, UserRound } from 'lucide-react'
+import { useState } from 'react'
+import { ENDERECO_AVATAR, type ContaNaTela, type JogoNaTela } from '../../../compartilhado/api'
 import { Vazio } from '../componentes/Vazio'
+import { formatarTempo, iniciais } from '../formato'
 
-export function Perfil() {
+const MAIS_JOGADOS = 5
+
+interface Props {
+  conta: ContaNaTela
+  jogos: JogoNaTela[]
+  aoFalhar: (erro: string) => void
+}
+
+export function Perfil({ conta, jogos, aoFalhar }: Props) {
+  const entrar = async () => {
+    const resultado = await window.kimera.entrar()
+    if (!resultado.ok) aoFalhar(resultado.erro)
+  }
+
+  if (conta.nome !== null) return <PerfilConectado conta={conta} nome={conta.nome} jogos={jogos} />
   return (
     <>
       <header className="cabecalho">
         <h1>Perfil</h1>
       </header>
-      <Vazio
-        icone={UserRound}
-        titulo="Você ainda não tem um perfil"
-        texto="Suas horas e seus jogos mais jogados aparecem aqui quando houver uma conta."
-      />
+      {conta.entrando ? (
+        <Vazio
+          icone={LogIn}
+          titulo="Continue no navegador"
+          texto="Entre na Steam pela página que abriu. Ela pode levar um minuto para aparecer."
+        >
+          <div className="acoes">
+            <button
+              type="button"
+              className="secundario"
+              onClick={() => void window.kimera.cancelarEntrada()}
+            >
+              Cancelar
+            </button>
+          </div>
+        </Vazio>
+      ) : (
+        <Vazio
+          icone={UserRound}
+          titulo="Você ainda não entrou"
+          texto={
+            conta.disponivel
+              ? 'Entre com a Steam para ver seu perfil e todos os seus jogos, mesmo os não instalados.'
+              : 'O login com a Steam chega em uma próxima versão.'
+          }
+        >
+          {conta.disponivel && (
+            <div className="acoes">
+              <button type="button" className="principal" onClick={entrar}>
+                <LogIn aria-hidden size={18} />
+                Entrar com a Steam
+              </button>
+            </div>
+          )}
+        </Vazio>
+      )}
+    </>
+  )
+}
+
+function PerfilConectado({ conta, nome, jogos }: { conta: ContaNaTela; nome: string; jogos: JogoNaTela[] }) {
+  const [semAvatar, setSemAvatar] = useState(false)
+  const jogados = jogos
+    .filter((j) => j.segundosJogados > 0)
+    .sort((a, b) => b.segundosJogados - a.segundosJogados)
+  const total = jogados.reduce((soma, j) => soma + j.segundosJogados, 0)
+
+  return (
+    <>
+      <header className="perfil">
+        <div className="avatar" aria-hidden>
+          {conta.temAvatar && !semAvatar ? (
+            <img src={ENDERECO_AVATAR} alt="" onError={() => setSemAvatar(true)} />
+          ) : (
+            iniciais(nome)
+          )}
+        </div>
+        <div>
+          <h1>{nome}</h1>
+          <p>
+            {jogos.length === 1 ? '1 jogo' : `${jogos.length} jogos`}
+            {total > 0 && ` · ${formatarTempo(total)} no total`}
+          </p>
+        </div>
+        <button type="button" className="secundario" onClick={() => void window.kimera.sair()}>
+          Sair
+        </button>
+      </header>
+      {conta.jogosPrivados && (
+        <p className="nota">
+          A Steam não mostrou os jogos da sua conta. Na Steam, abra Editar perfil, Privacidade, e
+          deixe “Detalhes dos jogos” como Público. Depois, use “Importar da Steam” na biblioteca.
+        </p>
+      )}
+      {jogados.length > 0 && (
+        <>
+          <h2>Mais jogados</h2>
+          <ol className="mais-jogados">
+            {jogados.slice(0, MAIS_JOGADOS).map((j) => (
+              <li key={j.id}>
+                <span>{j.nome}</span>
+                <span>{formatarTempo(j.segundosJogados)}</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
     </>
   )
 }

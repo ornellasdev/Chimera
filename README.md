@@ -137,6 +137,7 @@ Valores anuais discutidos: Brasil — R$ 69 para Lite, R$ 249 para Kimera+ e R$ 
 ## Arquivos do repositório
 
 - [`app/`](app/README.md) — aplicativo em Electron e TypeScript, em construção.
+- [`servidor/`](servidor/README.md) — servidor em Node.js, com o login da Steam.
 - [`conceitos/`](conceitos/README.md) — galeria e arquivos da identidade visual.
 - [`Sons/`](Sons/README.md) — sons originais de chat, avisos, conquista e platina, em WAV e OGG.
 - [`Sons/src/compose.py`](Sons/src/compose.py) — script para compor as versões WAV.

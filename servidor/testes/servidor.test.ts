@@ -1,0 +1,205 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { describe, it } from 'node:test'
+import { Memoria } from '../src/memoria.ts'
+import { Selo } from '../src/selo.ts'
+import { criarServidor } from '../src/servidor.ts'
+
+const STEAM_ID = '76561197972611406'
+const SEGREDO = 'segredo-de-teste-com-mais-de-32-letras'
+const VERIFICADOR = 'v'.repeat(43)
+const DESAFIO = createHash('sha256').update(VERIFICADOR).digest('base64url')
+
+/** Steam de mentira. */
+function criar({ valido = true, privado = false, fora = false } = {}) {
+  const pedidos: URL[] = []
+  const buscar = (async (entrada: string | URL, opcoes?: RequestInit) => {
+    const url = new URL(entrada)
+    pedidos.push(url)
+    if (fora) return new Response('chave-secreta', { status: 503 })
+    if (url.pathname === '/openid/login') {
+      const corpo = opcoes?.body as URLSearchParams
+      assert.equal(corpo.get('openid.mode'), 'check_authentication')
+      return new Response(`ns:http://specs.openid.net/auth/2.0\nis_valid:${valido}\n`)
+    }
+    assert.equal(url.searchParams.get('key'), 'chave-secreta')
+    if (url.pathname.includes('GetPlayerSummaries')) {
+      return Response.json({ response: { players: [{ personaname: 'Ana', avatarfull: 'https://a/b.jpg' }] } })
+    }
+    if (privado) return Response.json({ response: {} })
+    return Response.json({
+      response: {
+        game_count: 2,
+        games: [
+          { appid: 100, name: 'Farol', playtime_forever: 150, rtime_last_played: 1767323045 },
+          { appid: 600, name: 'Maré', playtime_forever: 0, rtime_last_played: 0 }
+        ]
+      }
+    })
+  }) as typeof fetch
+  const app = criarServidor({
+    chaveSteam: 'chave-secreta',
+    segredo: SEGREDO,
+    enderecoPublico: 'https://kimera.exemplo',
+    buscar
+  })
+  return { app, pedidos }
+}
+
+type App = ReturnType<typeof criar>['app']
+
+/** Vai até a Steam e devolve o endereço de volta, com a resposta que ela daria. */
+async function irAteSteam(app: App, mudar: Record<string, string> = {}): Promise<string> {
+  const ida = await app.request(`/entrar?porta=50000&desafio=${DESAFIO}`)
+  assert.equal(ida.status, 302)
+  const steam = new URL(ida.headers.get('Location')!)
+  assert.equal(steam.origin + steam.pathname, 'https://steamcommunity.com/openid/login')
+  assert.equal(steam.searchParams.get('openid.realm'), 'https://kimera.exemplo')
+  const returnTo = steam.searchParams.get('openid.return_to')!
+  const volta = new URL(returnTo)
+  const resposta = {
+    ns: 'http://specs.openid.net/auth/2.0',
+    mode: 'id_res',
+    op_endpoint: 'https://steamcommunity.com/openid/login',
+    claimed_id: `https://steamcommunity.com/openid/id/${STEAM_ID}`,
+    identity: `https://steamcommunity.com/openid/id/${STEAM_ID}`,
+    return_to: returnTo,
+    response_nonce: '2026-01-01T00:00:00Zabc',
+    assoc_handle: '1234567890',
+    signed: 'signed,op_endpoint,claimed_id,identity,return_to,response_nonce,assoc_handle',
+    sig: 'x',
+    ...mudar
+  }
+  for (const [chave, valor] of Object.entries(resposta)) volta.searchParams.set(`openid.${chave}`, valor)
+  return volta.href
+}
+
+const trocar = (app: App, codigo: string, verificador = VERIFICADOR) =>
+  app.request('/sessao', { method: 'POST', body: JSON.stringify({ codigo, verificador }) })
+
+async function entrar(app: App): Promise<{ Authorization: string }> {
+  const volta = await app.request(await irAteSteam(app))
+  const local = new URL(volta.headers.get('Location')!)
+  assert.equal(local.origin, 'http://127.0.0.1:50000')
+  const resposta = await trocar(app, local.searchParams.get('codigo')!)
+  assert.equal(resposta.status, 200)
+  const { token } = (await resposta.json()) as { token: string }
+  return { Authorization: `Bearer ${token}` }
+}
+
+describe('login', () => {
+  it('leva da Steam até uma sessão que mostra o perfil', async () => {
+    const { app } = criar()
+    const perfil = await app.request('/eu/perfil', { headers: await entrar(app) })
+    assert.deepEqual(await perfil.json(), { steamId: STEAM_ID, nome: 'Ana', avatar: 'https://a/b.jpg' })
+  })
+
+  it('recusa porta e desafio inválidos', async () => {
+    const { app } = criar()
+    for (const consulta of ['', 'porta=80', 'porta=99999', 'porta=5000@x.y']) {
+      assert.equal((await app.request(`/entrar?${consulta}&desafio=${DESAFIO}`)).status, 400)
+    }
+    assert.equal((await app.request('/entrar?porta=50000&desafio=curto')).status, 400)
+  })
+
+  it('recusa respostas que a Steam não confirma', async () => {
+    const { app } = criar({ valido: false })
+    assert.equal((await app.request(await irAteSteam(app))).status, 400)
+  })
+
+  it('recusa respostas de outro site ou incompletas sem perguntar à Steam', async () => {
+    const { app, pedidos } = criar()
+    const falsas: Record<string, string>[] = [
+      { return_to: 'https://outro.exemplo/entrar/volta' },
+      { op_endpoint: 'https://outro.exemplo/openid' },
+      { claimed_id: `https://outro.exemplo/openid/id/${STEAM_ID}` },
+      { identity: 'https://steamcommunity.com/openid/id/76561197960265729' },
+      { signed: 'signed,op_endpoint' }
+    ]
+    for (const falsa of falsas) {
+      assert.equal((await app.request(await irAteSteam(app, falsa))).status, 400)
+    }
+    assert.equal(pedidos.length, 0)
+  })
+
+  it('avisa o aplicativo quando a pessoa cancela', async () => {
+    const { app } = criar()
+    const volta = await app.request(await irAteSteam(app, { mode: 'cancel' }))
+    assert.equal(volta.headers.get('Location'), 'http://127.0.0.1:50000/?erro=cancelado')
+  })
+
+  it('só entrega a sessão a quem começou o login', async () => {
+    const { app } = criar()
+    const volta = await app.request(await irAteSteam(app))
+    const codigo = new URL(volta.headers.get('Location')!).searchParams.get('codigo')!
+    assert.equal((await trocar(app, codigo, 'outro')).status, 400)
+    assert.equal((await trocar(app, 'lixo')).status, 400)
+    // Um código de login não vale como sessão.
+    const uso = await app.request('/eu/perfil', { headers: { Authorization: `Bearer ${codigo}` } })
+    assert.equal(uso.status, 401)
+  })
+})
+
+describe('conta', () => {
+  it('exige sessão', async () => {
+    const { app, pedidos } = criar()
+    assert.equal((await app.request('/eu/jogos')).status, 401)
+    assert.equal((await app.request('/eu/jogos', { headers: { Authorization: 'Bearer a.b' } })).status, 401)
+    assert.equal(pedidos.length, 0)
+  })
+
+  it('lista os jogos e não repete a consulta à Steam', async () => {
+    const { app, pedidos } = criar()
+    const headers = await entrar(app)
+    pedidos.length = 0
+    await app.request('/eu/jogos', { headers })
+    const resposta = await app.request('/eu/jogos', { headers })
+    assert.deepEqual(await resposta.json(), {
+      jogos: [
+        { appId: '100', nome: 'Farol', minutosJogados: 150, ultimaVez: '2026-01-02T03:04:05.000Z' },
+        { appId: '600', nome: 'Maré', minutosJogados: 0, ultimaVez: null }
+      ]
+    })
+    assert.equal(pedidos.length, 1)
+  })
+
+  it('diferencia conta privada de conta sem jogos', async () => {
+    const { app } = criar({ privado: true })
+    const resposta = await app.request('/eu/jogos', { headers: await entrar(app) })
+    assert.deepEqual(await resposta.json(), { jogos: null })
+  })
+
+  it('não vaza a chave quando a Steam falha', async (t) => {
+    const registro = t.mock.method(console, 'error', () => {})
+    const { app } = criar({ fora: true })
+    const token = new Selo(SEGREDO).criar('sessao', { steamId: STEAM_ID }, 60)
+    const resposta = await app.request('/eu/jogos', { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(resposta.status, 502)
+    const visto = (await resposta.text()) + JSON.stringify(registro.mock.calls.map((c) => c.arguments))
+    assert.ok(!visto.includes('chave-secreta'))
+  })
+})
+
+describe('peças', () => {
+  it('o selo recusa textos vencidos, alterados ou de outro uso', () => {
+    const selo = new Selo(SEGREDO)
+    const texto = selo.criar('sessao', { a: '1' }, 60, 0)
+    assert.deepEqual(selo.ler('sessao', texto, 59_000), { a: '1' })
+    assert.equal(selo.ler('sessao', texto, 60_000), null)
+    assert.equal(selo.ler('codigo', texto, 0), null)
+    assert.equal(selo.ler('sessao', `x${texto}`, 0), null)
+    assert.equal(new Selo('outro-segredo-com-mais-de-32-letras!').ler('sessao', texto, 0), null)
+    assert.throws(() => new Selo('curto'))
+  })
+
+  it('a memória respeita o limite e esquece falhas', async () => {
+    const memoria = new Memoria<number>(60_000, 1)
+    let buscas = 0
+    const buscar = async () => ++buscas
+    await memoria.obter('a', buscar)
+    await memoria.obter('b', buscar)
+    assert.equal(await memoria.obter('a', buscar), 3)
+    await assert.rejects(memoria.obter('c', async () => Promise.reject(new Error('x'))))
+    assert.equal(await memoria.obter('c', buscar), 4)
+  })
+})
