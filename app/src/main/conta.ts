@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { dirname } from 'node:path'
-import type { Conquistas, ContaNaTela, Resultado } from '../compartilhado/api'
+import type { ConquistaNaTela, Conquistas, ContaNaTela, Resultado, ResultadoConquistas } from '../compartilhado/api'
 
 const PRAZO_LOGIN_MS = 10 * 60_000
 const ESPERA_SERVIDOR_MS = 40_000
@@ -196,7 +196,22 @@ export class Conta {
     }
   }
 
-  private falhar(erro: unknown): Resultado {
+  /** Cada conquista de um jogo, com o ícone no endereço da Steam. Elas não ficam guardadas. */
+  async listarConquistas(appId: string): Promise<ResultadoConquistas> {
+    const token = this.guardado?.token
+    if (!token) return { ok: false, erro: 'Entre com a Steam para ver as conquistas.' }
+    try {
+      const { conquistas } = await this.pedir<{ conquistas: ConquistaNaTela[] }>(
+        `/eu/conquistas/${appId}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+      return { ok: true, conquistas }
+    } catch (erro) {
+      return this.falhar(erro)
+    }
+  }
+
+  private falhar(erro: unknown): { ok: false; erro: string } {
     if (erro instanceof ErroConta) return { ok: false, erro: erro.message }
     console.error('Conta:', erro)
     return { ok: false, erro: 'Não foi possível entrar com a Steam.' }

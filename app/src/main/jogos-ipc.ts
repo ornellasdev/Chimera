@@ -19,7 +19,8 @@ import {
   type ContaNaTela,
   type ExecutavelEscolhido,
   type JogoNaTela,
-  type Resultado
+  type Resultado,
+  type ResultadoConquistas
 } from '../compartilhado/api'
 import { Biblioteca } from './biblioteca'
 import { limparAmbiente, montarComando, sugerirNome, type Comando } from './comando'
@@ -305,6 +306,23 @@ export function registrarJogos(): () => boolean {
     if (JSON.stringify(instalados) !== antes) avisar()
   })
 
+  /** Ícones do último jogo aberto no perfil. A interface só conhece a posição de cada um. */
+  let icones: { appId: string; enderecos: (string | null)[] } = { appId: '', enderecos: [] }
+  ipcMain.handle(CANAIS.verConquistas, async (_, id: unknown): Promise<ResultadoConquistas> => {
+    const jogo = buscarSteam(String(id))
+    if (!jogo) return { ok: false, erro: 'Esse jogo não está mais na biblioteca.' }
+    const resultado = await conta.listarConquistas(jogo.appId)
+    if (!resultado.ok) return resultado
+    icones = { appId: jogo.appId, enderecos: resultado.conquistas.map((c) => c.icone) }
+    return {
+      ok: true,
+      conquistas: resultado.conquistas.map((c, i) => ({
+        ...c,
+        icone: c.icone?.startsWith('https://') ? `${PROTOCOLO_CAPA}://conquista/${jogo.appId}/${i}` : null
+      }))
+    }
+  })
+
   ipcMain.handle(CANAIS.verConta, (): ContaNaTela => conta.naTela())
   ipcMain.handle(CANAIS.entrar, async (): Promise<Resultado> => {
     const resultado = await conta.entrar()
@@ -327,6 +345,11 @@ export function registrarJogos(): () => boolean {
     const ausente = new Response(null, { status: 404 })
     if (hostname === 'conta') {
       return conta.avatar?.startsWith('https://') ? net.fetch(conta.avatar) : ausente
+    }
+    if (hostname === 'conquista') {
+      const [appId, posicao] = pathname.slice(1).split('/')
+      const icone = appId === icones.appId ? icones.enderecos[Number(posicao)] : null
+      return icone?.startsWith('https://') ? net.fetch(icone).catch(() => ausente) : ausente
     }
     const jogo = jogosSteam().find((j) => j.appId === pathname.slice(1))
     if (jogo?.capa) return net.fetch(pathToFileURL(jogo.capa).href)

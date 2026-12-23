@@ -17,6 +17,7 @@ const api: ApiKymera = {
   abrirJogo: (id) => ipcRenderer.invoke(CANAIS.abrirJogo, id),
   importarJogos: () => ipcRenderer.invoke(CANAIS.importarJogos),
   aoMudarJogos: (avisar) => ouvir(CANAIS.jogosMudaram, avisar),
+  verConquistas: (id) => ipcRenderer.invoke(CANAIS.verConquistas, id),
   verConta: () => ipcRenderer.invoke(CANAIS.verConta),
   entrar: () => ipcRenderer.invoke(CANAIS.entrar),
   cancelarEntrada: () => ipcRenderer.invoke(CANAIS.cancelarEntrada),

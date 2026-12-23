@@ -2,6 +2,8 @@ const LOGIN = 'https://steamcommunity.com/openid/login'
 const API = 'https://api.steampowered.com'
 const OPENID = 'http://specs.openid.net/auth/2.0'
 const ESPERA_MS = 15_000
+/** Nomes e descrições em português do Brasil, quando o jogo tem. */
+const IDIOMA = 'brazilian'
 const CAMPOS_ASSINADOS = ['op_endpoint', 'claimed_id', 'identity', 'return_to', 'response_nonce']
 
 export interface PerfilSteam {
@@ -20,6 +22,21 @@ export interface JogoDaConta {
 export interface Conquistas {
   feitas: number
   total: number
+}
+
+export interface Conquista {
+  /** `null` nas conquistas secretas que a pessoa ainda não fez. */
+  nome: string | null
+  descricao: string | null
+  icone: string | null
+  feita: boolean
+  feitaEm: string | null
+}
+
+export interface Icones {
+  feita: string | null
+  pendente: string | null
+  secreta: boolean
 }
 
 /** A Steam não respondeu como esperado. A mensagem nunca leva a chave. */
@@ -123,17 +140,45 @@ export class ApiSteam {
 
   /** Quantas conquistas a pessoa tem no jogo, ou `null` se ele não tiver conquistas. */
   async conquistas(steamId: string, appId: string): Promise<Conquistas | null> {
+    const lista = await this.#conquistasDaPessoa(steamId, appId)
+    return lista.length > 0 ? { feitas: lista.filter((c) => c.achieved === 1).length, total: lista.length } : null
+  }
+
+  /** Cada conquista do jogo, na ordem da Steam, com os ícones de `icones`. */
+  async listarConquistas(steamId: string, appId: string, icones: Map<string, Icones>): Promise<Conquista[]> {
+    const lista = await this.#conquistasDaPessoa(steamId, appId)
+    return lista.map((c) => {
+      const doJogo = icones.get(c.apiname)
+      const feita = c.achieved === 1
+      const escondida = !feita && doJogo?.secreta === true
+      return {
+        nome: escondida ? null : c.name || c.apiname,
+        descricao: (!escondida && c.description) || null,
+        icone: (feita ? doJogo?.feita : doJogo?.pendente) ?? null,
+        feita,
+        feitaEm: feita && c.unlocktime ? new Date(c.unlocktime * 1000).toISOString() : null
+      }
+    })
+  }
+
+  /** Ícones das conquistas de um jogo, pelo nome interno. São iguais para todas as pessoas. */
+  async icones(appId: string): Promise<Map<string, Icones>> {
+    const { game } = await this.#consultar('ISteamUserStats/GetSchemaForGame/v2/', { appid: appId, l: IDIOMA })
+    const lista: any[] = game?.availableGameStats?.achievements ?? []
+    return new Map(
+      lista.map((c) => [c.name, { feita: c.icon || null, pendente: c.icongray || null, secreta: c.hidden === 1 }])
+    )
+  }
+
+  async #conquistasDaPessoa(steamId: string, appId: string): Promise<any[]> {
     const { playerstats } = await this.#consultar(
       'ISteamUserStats/GetPlayerAchievements/v1/',
-      { steamid: steamId, appid: appId },
+      { steamid: steamId, appid: appId, l: IDIOMA },
       400
     )
-    if (playerstats?.success === true) {
-      const lista: any[] = playerstats.achievements ?? []
-      return lista.length > 0 ? { feitas: lista.filter((c) => c.achieved === 1).length, total: lista.length } : null
-    }
+    if (playerstats?.success === true) return playerstats.achievements ?? []
     // A Steam responde 400 quando o jogo não tem conquistas nem estatísticas.
-    if (playerstats?.error === 'Requested app has no stats') return null
+    if (playerstats?.error === 'Requested app has no stats') return []
     throw new ErroSteam('conquistas indisponíveis')
   }
 

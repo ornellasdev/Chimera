@@ -15,13 +15,34 @@ function conquistas(appId: string): Response {
   const falha = (error: string, status: number) =>
     Response.json({ playerstats: { error, success: false } }, { status })
   if (appId === '100') {
-    const achievements = [1, 0, 1].map((achieved, i) => ({ apiname: `c${i}`, achieved, unlocktime: 0 }))
+    const achievements = [1, 0, 1].map((achieved, i) => ({
+      apiname: `c${i}`,
+      achieved,
+      unlocktime: i === 0 ? 1767323045 : 0,
+      name: `Conquista ${i}`,
+      description: i === 2 ? '' : `Descrição ${i}`
+    }))
     return Response.json({ playerstats: { steamID: STEAM_ID, achievements, success: true } })
   }
   if (appId === '200') return Response.json({ playerstats: { steamID: STEAM_ID, success: true } })
   if (appId === '300') return falha('Requested app has no stats', 400)
   if (appId === '400') return falha('Profile is not public', 403)
   return new Response('chave-secreta', { status: 500 })
+}
+
+/** Lista de conquistas do jogo 100. A de número 1 é secreta. */
+const LISTA = {
+  game: {
+    availableGameStats: {
+      achievements: [0, 1].map((i) => ({
+        name: `c${i}`,
+        displayName: `Conquista ${i}`,
+        hidden: i,
+        icon: `https://a/c${i}.jpg`,
+        icongray: `https://a/c${i}-cinza.jpg`
+      }))
+    }
+  }
 }
 
 /** Steam de mentira. */
@@ -40,6 +61,7 @@ function criar({ valido = true, privado = false, fora = false, chaveSteam = 'cha
     if (url.pathname.includes('GetPlayerSummaries')) {
       return Response.json({ response: { players: [{ personaname: 'Ana', avatarfull: 'https://a/b.jpg' }] } })
     }
+    if (url.pathname.includes('GetSchemaForGame')) return Response.json(LISTA)
     if (url.pathname.includes('GetPlayerAchievements')) return conquistas(url.searchParams.get('appid')!)
     if (privado) return Response.json({ response: {} })
     return Response.json({
@@ -211,6 +233,40 @@ describe('conta', () => {
     assert.equal(pedidos.length, 5)
     await app.request('/kymera/eu/conquistas?jogos=100', { headers })
     assert.equal(pedidos.length, 5)
+  })
+
+  it('mostra cada conquista e não conta as secretas que faltam', async () => {
+    const { app, pedidos } = criar()
+    const headers = await entrar(app)
+    pedidos.length = 0
+    const resposta = await app.request('/kymera/eu/conquistas/100', { headers })
+    assert.deepEqual(await resposta.json(), {
+      conquistas: [
+        {
+          nome: 'Conquista 0',
+          descricao: 'Descrição 0',
+          icone: 'https://a/c0.jpg',
+          feita: true,
+          feitaEm: '2026-01-02T03:04:05.000Z'
+        },
+        { nome: null, descricao: null, icone: 'https://a/c1-cinza.jpg', feita: false, feitaEm: null },
+        // A lista do jogo não tem esta, então ela fica sem ícone.
+        { nome: 'Conquista 2', descricao: null, icone: null, feita: true, feitaEm: null }
+      ]
+    })
+    assert.ok(pedidos.every((p) => p.searchParams.get('l') === 'brazilian'))
+    await app.request('/kymera/eu/conquistas/100', { headers })
+    assert.equal(pedidos.length, 2)
+  })
+
+  it('devolve uma lista vazia para jogos sem conquistas e recusa jogos inválidos', async () => {
+    const { app } = criar()
+    const headers = await entrar(app)
+    assert.deepEqual(await (await app.request('/kymera/eu/conquistas/300', { headers })).json(), {
+      conquistas: []
+    })
+    assert.equal((await app.request('/kymera/eu/conquistas/abc', { headers })).status, 400)
+    assert.equal((await app.request('/kymera/eu/conquistas/100')).status, 401)
   })
 
   it('recusa listas de jogos inválidas sem perguntar à Steam', async () => {

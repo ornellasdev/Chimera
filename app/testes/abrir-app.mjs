@@ -183,6 +183,21 @@ try {
   await pagina.getByRole('button', { name: /^Mostrar todos/ }).click()
   await ultimo.waitFor()
   await foto('perfil-todos')
+
+  // Cada conquista de um jogo, com as secretas escondidas.
+  await botao(pagina, 'Ver conquistas de Farol').click()
+  await titulo(pagina, 'Farol')
+  const itens = pagina.locator('.conquistas li')
+  await itens.first().waitFor()
+  const textos = await itens.allInnerTexts()
+  assert.deepEqual(
+    textos.map((t) => t.split('\n')[0]),
+    ['Primeira noite', 'Luz acesa', 'Conquista secreta']
+  )
+  assert.match(textos[0], /Feita em 01\/02\/2026/)
+  await foto('conquistas')
+  await botao(pagina, 'Voltar ao perfil').click()
+  await ultimo.waitFor()
   await botao(pagina, 'Mostrar menos').click()
   await ultimo.waitFor({ state: 'hidden' })
   await botao(pagina, 'Biblioteca').click()
