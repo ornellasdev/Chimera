@@ -1,7 +1,7 @@
 {
   "name": "kimera",
   "productName": "Kimera",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "desktopName": "kimera.desktop",
   "description": "Launcher social para PC",

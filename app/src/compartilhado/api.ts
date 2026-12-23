@@ -22,8 +22,22 @@ export interface JogoNaTela {
   ultimaVez: string | null
   adicionadoEm: string
   rodando: boolean
-  /** Endereço da capa, quando existe uma neste computador. */
+  /** Falso para jogos da conta da Steam que não estão neste computador. */
+  instalado: boolean
+  /** Endereço da capa, quando pode haver uma. */
   capa: string | null
+}
+
+export interface ContaNaTela {
+  /** Falso enquanto não houver um servidor do Kimera. */
+  disponivel: boolean
+  /** Verdadeiro enquanto a pessoa entra pelo navegador. */
+  entrando: boolean
+  /** Nome na Steam, ou `null` se ninguém entrou. */
+  nome: string | null
+  temAvatar: boolean
+  /** A conta não deixa os detalhes de jogos públicos, então eles não aparecem. */
+  jogosPrivados: boolean
 }
 
 export interface ExecutavelEscolhido {
@@ -41,11 +55,18 @@ export interface ApiKimera {
   adicionarJogo(nome: string, executavel: string): Promise<Resultado>
   renomearJogo(id: string, nome: string): Promise<Resultado>
   removerJogo(id: string): Promise<Resultado>
+  /** Abre o jogo. Se ele não estiver instalado, abre a instalação na Steam. */
   abrirJogo(id: string): Promise<Resultado>
-  /** Traz os jogos instalados da Steam e passa a acompanhá-los. */
+  /** Traz os jogos da Steam deste computador e da conta, e passa a acompanhá-los. */
   importarSteam(): Promise<Resultado>
   /** Avisa quando a biblioteca muda. Devolve a função que cancela o aviso. */
   aoMudarJogos(avisar: (jogos: JogoNaTela[]) => void): () => void
+  verConta(): Promise<ContaNaTela>
+  /** Termina quando a pessoa entra, cancela ou demora demais. */
+  entrar(): Promise<Resultado>
+  cancelarEntrada(): Promise<void>
+  sair(): Promise<void>
+  aoMudarConta(avisar: (conta: ContaNaTela) => void): () => void
 }
 
 export const CANAIS = {
@@ -57,8 +78,14 @@ export const CANAIS = {
   removerJogo: 'jogos:remover',
   abrirJogo: 'jogos:abrir',
   importarSteam: 'jogos:importar-steam',
-  jogosMudaram: 'jogos:mudaram'
+  jogosMudaram: 'jogos:mudaram',
+  verConta: 'conta:ver',
+  entrar: 'conta:entrar',
+  cancelarEntrada: 'conta:cancelar',
+  sair: 'conta:sair',
+  contaMudou: 'conta:mudou'
 } as const
 
-/** Protocolo interno que entrega as capas à interface. */
+/** Protocolo interno que entrega imagens à interface, que não acessa a internet. */
 export const PROTOCOLO_CAPA = 'capa'
+export const ENDERECO_AVATAR = `${PROTOCOLO_CAPA}://conta/avatar`

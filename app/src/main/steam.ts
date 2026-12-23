@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import type { JogoDaConta } from './conta'
 import { blocoVdf, lerVdf, textoVdf, type Vdf } from './vdf'
 
 export interface JogoSteam {
@@ -9,7 +10,12 @@ export interface JogoSteam {
   nome: string
   segundosJogados: number
   ultimaVez: string | null
+  /** Arquivo da capa neste computador. */
   capa: string | null
+}
+
+export interface JogoSteamNaLista extends JogoSteam {
+  instalado: boolean
 }
 
 /** Itens que a Steam instala junto com os jogos, mas que não são jogos. */
@@ -126,6 +132,26 @@ export function lerJogosSteam(raiz: string): JogoSteam[] {
         capa: encontrarCapa(raiz, appId)
       })
     }
+  }
+  return [...jogos.values()]
+}
+
+export const maisRecente = (a: string | null, b: string | null) => (a && b ? (a > b ? a : b) : (a ?? b))
+
+/** Junta os jogos instalados com os da conta. Os dois lados podem estar desatualizados. */
+export function juntarJogosSteam(instalados: JogoSteam[], daConta: JogoDaConta[]): JogoSteamNaLista[] {
+  const jogos = new Map<string, JogoSteamNaLista>()
+  for (const j of instalados) jogos.set(j.appId, { ...j, instalado: true })
+  for (const { appId, nome, minutosJogados, ultimaVez } of daConta) {
+    const local = jogos.get(appId)
+    jogos.set(appId, {
+      appId,
+      nome: local?.nome ?? nome,
+      segundosJogados: Math.max(local?.segundosJogados ?? 0, minutosJogados * 60),
+      ultimaVez: maisRecente(local?.ultimaVez ?? null, ultimaVez),
+      capa: local?.capa ?? null,
+      instalado: local !== undefined
+    })
   }
   return [...jogos.values()]
 }

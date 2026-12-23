@@ -2,21 +2,57 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell, type FileFilter } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  net,
+  protocol,
+  safeStorage,
+  shell,
+  type FileFilter
+} from 'electron'
 import {
   CANAIS,
   PROTOCOLO_CAPA,
+  type ContaNaTela,
   type ExecutavelEscolhido,
   type JogoNaTela,
   type Resultado
 } from '../compartilhado/api'
 import { Biblioteca } from './biblioteca'
 import { limparAmbiente, montarComando, sugerirNome } from './comando'
+import { Conta, type Cofre } from './conta'
 import { Sessoes } from './sessoes'
-import { encontrarSteam, lerJogosSteam, type JogoSteam } from './steam'
+import {
+  encontrarSteam,
+  juntarJogosSteam,
+  lerJogosSteam,
+  maisRecente,
+  type JogoSteam,
+  type JogoSteamNaLista
+} from './steam'
 
 const INTERVALO_CONTAGEM_MS = 60_000
 const PREFIXO_STEAM = 'steam:'
+const CAPAS_STEAM = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
+
+/** Servidor do Kimera. Fica vazio até ele ser publicado, e o login não aparece sem ele. */
+const SERVIDOR = process.env.KIMERA_SERVIDOR ?? ''
+
+/** Usa o cofre de senhas do sistema. Sem ele, a sessão fica só com a proteção do arquivo. */
+const cofre: Cofre = {
+  async cifrar(texto) {
+    if (!(await safeStorage.isAsyncEncryptionAvailable())) return `texto:${texto}`
+    return `cofre:${(await safeStorage.encryptStringAsync(texto)).toString('base64')}`
+  },
+  async decifrar(texto) {
+    if (!texto.startsWith('cofre:')) return texto.slice('texto:'.length)
+    const cifrado = Buffer.from(texto.slice('cofre:'.length), 'base64')
+    return (await safeStorage.decryptStringAsync(cifrado)).result
+  }
+}
 
 const FILTROS: FileFilter[] =
   process.platform === 'win32' ? [{ name: 'Programas', extensions: ['exe'] }] : []
@@ -47,31 +83,45 @@ export function registrarJogos(): void {
   const escolhidos = new Set<string>()
 
   let raizSteam: string | null = null
-  let jogosSteam: JogoSteam[] = []
+  let instalados: JogoSteam[] = []
 
-  const maisRecente = (a: string | null, b: string | undefined) =>
-    a && b ? (a > b ? a : b) : (a ?? b ?? null)
+  const conta = new Conta({
+    arquivo: join(app.getPath('userData'), 'conta.json'),
+    servidor: SERVIDOR,
+    cofre,
+    abrirNavegador: (endereco) => shell.openExternal(endereco),
+    aoMudar: () => {
+      enviar(CANAIS.contaMudou, conta.naTela())
+      avisar()
+    }
+  })
+
+  const jogosSteam = (): JogoSteamNaLista[] =>
+    biblioteca.steam.ativa ? juntarJogosSteam(instalados, conta.jogos) : []
 
   const listar = (): JogoNaTela[] => {
-    const { ativa, ocultos, abertos } = biblioteca.steam
+    const { ocultos, abertos } = biblioteca.steam
     return [
       ...biblioteca.listar().map(({ executavel: _, ...jogo }) => ({
         ...jogo,
         origem: 'manual' as const,
         rodando: sessoes.rodando(jogo.id),
+        instalado: true,
         capa: null
       })),
-      ...jogosSteam
-        .filter((j) => ativa && !ocultos.includes(j.appId))
+      ...jogosSteam()
+        .filter((j) => !ocultos.includes(j.appId))
         .map((j) => ({
           id: PREFIXO_STEAM + j.appId,
           origem: 'steam' as const,
           nome: j.nome,
           segundosJogados: j.segundosJogados,
-          ultimaVez: maisRecente(j.ultimaVez, abertos[j.appId]),
+          ultimaVez: maisRecente(j.ultimaVez, abertos[j.appId] ?? null),
           adicionadoEm: '',
           rodando: false,
-          capa: j.capa && `${PROTOCOLO_CAPA}://steam/${j.appId}`
+          instalado: j.instalado,
+          // Sem conta, nada é buscado na internet.
+          capa: j.capa || conta.conectada ? `${PROTOCOLO_CAPA}://steam/${j.appId}` : null
         }))
     ]
   }
@@ -80,7 +130,7 @@ export function registrarJogos(): void {
   const atualizarSteam = (): boolean => {
     if (!raizSteam || !existsSync(raizSteam)) raizSteam = encontrarSteam()
     try {
-      jogosSteam = raizSteam ? lerJogosSteam(raizSteam) : []
+      instalados = raizSteam ? lerJogosSteam(raizSteam) : []
     } catch (erro) {
       console.error('Não foi possível ler os jogos da Steam:', erro)
     }
@@ -90,24 +140,26 @@ export function registrarJogos(): void {
 
   const buscarSteam = (id: string) =>
     id.startsWith(PREFIXO_STEAM)
-      ? jogosSteam.find((j) => j.appId === id.slice(PREFIXO_STEAM.length))
+      ? jogosSteam().find((j) => j.appId === id.slice(PREFIXO_STEAM.length))
       : undefined
 
-  const abrirSteam = async ({ appId }: JogoSteam): Promise<Resultado> => {
+  const abrirSteam = async ({ appId, instalado }: JogoSteamNaLista): Promise<Resultado> => {
     try {
-      await shell.openExternal(`steam://rungameid/${appId}`)
+      await shell.openExternal(`steam://${instalado ? 'rungameid' : 'install'}/${appId}`)
     } catch (erro) {
       console.error('Não foi possível chamar a Steam:', erro)
       return { ok: false, erro: 'Não foi possível abrir a Steam.' }
     }
+    if (!instalado) return { ok: true }
     return eAvisar(biblioteca.registrarAberturaSteam(appId, new Date()))
   }
 
-  const avisar = () => {
+  const enviar = (canal: string, dados: unknown) => {
     for (const janela of BrowserWindow.getAllWindows()) {
-      if (!janela.isDestroyed()) janela.webContents.send(CANAIS.jogosMudaram, listar())
+      if (!janela.isDestroyed()) janela.webContents.send(canal, dados)
     }
   }
+  const avisar = () => enviar(CANAIS.jogosMudaram, listar())
   const sessoes = new Sessoes({ biblioteca, iniciar: iniciarProcesso, aoMudar: avisar })
 
   const eAvisar = (resultado: Resultado): Resultado => {
@@ -154,12 +206,17 @@ export function registrarJogos(): void {
     return steam ? abrirSteam(steam) : sessoes.abrir(String(id))
   })
 
-  ipcMain.handle(CANAIS.importarSteam, (): Resultado => {
-    if (!atualizarSteam()) {
-      return { ok: false, erro: 'A Steam não foi encontrada neste computador.' }
-    }
-    if (jogosSteam.length === 0) {
-      return { ok: false, erro: 'A Steam não tem jogos instalados neste computador.' }
+  ipcMain.handle(CANAIS.importarSteam, async (): Promise<Resultado> => {
+    const encontrada = atualizarSteam()
+    const atualizada = await conta.atualizar()
+    if (!atualizada.ok) return atualizada
+    if (instalados.length === 0 && conta.jogos.length === 0) {
+      return {
+        ok: false,
+        erro: encontrada
+          ? 'A Steam não tem jogos instalados neste computador.'
+          : 'A Steam não foi encontrada neste computador.'
+      }
     }
     return eAvisar(biblioteca.ativarSteam())
   })
@@ -167,15 +224,34 @@ export function registrarJogos(): void {
   // Quem volta para o Kimera pode ter instalado, removido ou jogado algo na Steam.
   app.on('browser-window-focus', () => {
     if (!biblioteca.steam.ativa) return
-    const antes = JSON.stringify(jogosSteam)
+    const antes = JSON.stringify(instalados)
     atualizarSteam()
-    if (JSON.stringify(jogosSteam) !== antes) avisar()
+    if (JSON.stringify(instalados) !== antes) avisar()
   })
 
-  protocol.handle(PROTOCOLO_CAPA, (pedido) => {
-    const appId = new URL(pedido.url).pathname.slice(1)
-    const capa = jogosSteam.find((j) => j.appId === appId)?.capa
-    return capa ? net.fetch(pathToFileURL(capa).href) : new Response(null, { status: 404 })
+  ipcMain.handle(CANAIS.verConta, (): ContaNaTela => conta.naTela())
+  ipcMain.handle(CANAIS.entrar, async (): Promise<Resultado> => {
+    const resultado = await conta.entrar()
+    if (conta.conectada && !biblioteca.steam.ativa) {
+      atualizarSteam()
+      return eAvisar(biblioteca.ativarSteam())
+    }
+    return resultado
+  })
+  ipcMain.handle(CANAIS.cancelarEntrada, () => conta.cancelar())
+  ipcMain.handle(CANAIS.sair, () => conta.sair())
+  void conta.carregar().then(() => conta.atualizar())
+
+  protocol.handle(PROTOCOLO_CAPA, async (pedido) => {
+    const { hostname, pathname } = new URL(pedido.url)
+    const ausente = new Response(null, { status: 404 })
+    if (hostname === 'conta') {
+      return conta.avatar?.startsWith('https://') ? net.fetch(conta.avatar) : ausente
+    }
+    const jogo = jogosSteam().find((j) => j.appId === pathname.slice(1))
+    if (jogo?.capa) return net.fetch(pathToFileURL(jogo.capa).href)
+    if (!jogo || !conta.conectada) return ausente
+    return net.fetch(`${CAPAS_STEAM}/${jogo.appId}/library_600x900.jpg`).catch(() => ausente)
   })
 
   setInterval(() => sessoes.contarTodas(), INTERVALO_CONTAGEM_MS)

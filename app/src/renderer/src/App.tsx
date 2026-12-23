@@ -6,6 +6,7 @@ import { Biblioteca } from './telas/Biblioteca'
 import { Configuracoes } from './telas/Configuracoes'
 import { Inicio } from './telas/Inicio'
 import { Perfil } from './telas/Perfil'
+import { useConta } from './useConta'
 import { useJogos } from './useJogos'
 
 const ABAS = [
@@ -20,6 +21,7 @@ export function App() {
   const [tela, setTela] = useState<Tela>('inicio')
   const [erro, setErro] = useState<string | null>(null)
   const jogos = useJogos()
+  const conta = useConta()
 
   const irPara = (destino: Tela) => {
     setErro(null)
@@ -60,7 +62,9 @@ export function App() {
           <Inicio jogos={jogos} abrirBiblioteca={() => irPara('biblioteca')} aoFalhar={setErro} />
         )}
         {tela === 'biblioteca' && jogos && <Biblioteca jogos={jogos} aoFalhar={setErro} />}
-        {tela === 'perfil' && <Perfil />}
+        {tela === 'perfil' && jogos && conta && (
+          <Perfil conta={conta} jogos={jogos} aoFalhar={setErro} />
+        )}
         {tela === 'configuracoes' && <Configuracoes />}
       </main>
       <PainelAmigos />

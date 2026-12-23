@@ -27,12 +27,15 @@ interface Props {
 export function Biblioteca({ jogos, aoFalhar }: Props) {
   const [busca, setBusca] = useState('')
   const [ordem, setOrdem] = useState<Ordem>('recentes')
+  const [soInstalados, setSoInstalados] = useState(false)
   const [dialogo, setDialogo] = useState<Dialogo | null>(null)
 
   const visiveis = useMemo(() => {
     const termo = normalizar(busca.trim())
-    return jogos.filter((j) => normalizar(j.nome).includes(termo)).sort(COMPARAR[ordem])
-  }, [jogos, busca, ordem])
+    return jogos
+      .filter((j) => (j.instalado || !soInstalados) && normalizar(j.nome).includes(termo))
+      .sort(COMPARAR[ordem])
+  }, [jogos, busca, ordem, soInstalados])
 
   const escolher = async () => {
     const escolhido = await window.kimera.escolherExecutavel()
@@ -92,9 +95,19 @@ export function Biblioteca({ jogos, aoFalhar }: Props) {
               <option value="nome">Nome</option>
               <option value="tempo">Mais jogados</option>
             </select>
+            {(soInstalados || jogos.some((j) => !j.instalado)) && (
+              <label className="marcar">
+                <input
+                  type="checkbox"
+                  checked={soInstalados}
+                  onChange={(e) => setSoInstalados(e.target.checked)}
+                />
+                Só instalados
+              </label>
+            )}
           </div>
           {visiveis.length === 0 ? (
-            <Vazio icone={SearchX} titulo="Nenhum jogo encontrado" texto="Tente outro nome." />
+            <Vazio icone={SearchX} titulo="Nenhum jogo encontrado" texto="Tente outro nome ou filtro." />
           ) : (
             <ul className="grade">
               {visiveis.map((jogo) => (

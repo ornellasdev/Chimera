@@ -1,0 +1,44 @@
+import { createHash } from 'node:crypto'
+import { createServer } from 'node:http'
+
+const PERFIL = { steamId: '76561197972611406', nome: 'Ana', avatar: null }
+const JOGOS = [
+  { appId: '100', nome: 'Farol', minutosJogados: 180, ultimaVez: '2026-02-01T00:00:00.000Z' },
+  { appId: '600', nome: 'Maré', minutosJogados: 0, ultimaVez: null }
+]
+
+/** Imita o servidor do Kimera, com um login que a Steam aceita na hora. */
+export async function criarServidor() {
+  let desafio = ''
+  const servidor = createServer(async (pedido, resposta) => {
+    const url = new URL(pedido.url, 'http://127.0.0.1')
+    const json = (dados, status = 200) =>
+      resposta.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(dados))
+
+    if (url.pathname === '/entrar') {
+      desafio = url.searchParams.get('desafio')
+      const volta = `http://127.0.0.1:${url.searchParams.get('porta')}/?codigo=codigo-certo`
+      return resposta.writeHead(302, { Location: volta }).end()
+    }
+    if (url.pathname === '/sessao') {
+      let corpo = ''
+      for await (const parte of pedido) corpo += parte
+      const { codigo, verificador } = JSON.parse(corpo)
+      const certo = createHash('sha256').update(verificador).digest('base64url') === desafio
+      if (codigo !== 'codigo-certo' || !certo) return json({ erro: 'O login venceu.' }, 400)
+      return json({ token: 'sessao-certa' })
+    }
+    if (pedido.headers.authorization !== 'Bearer sessao-certa') {
+      return json({ erro: 'Entre de novo com a Steam.' }, 401)
+    }
+    json(url.pathname === '/eu/perfil' ? PERFIL : { jogos: JOGOS })
+  })
+  await new Promise((pronto) => servidor.listen(0, '127.0.0.1', pronto))
+  return {
+    endereco: `http://127.0.0.1:${servidor.address().port}`,
+    fechar() {
+      servidor.close()
+      servidor.closeAllConnections()
+    }
+  }
+}
