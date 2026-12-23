@@ -4,7 +4,14 @@ import { createServer } from 'node:http'
 const PERFIL = { steamId: '76561197972611406', nome: 'Ana', avatar: null }
 const JOGOS = [
   { appId: '100', nome: 'Farol', minutosJogados: 180, ultimaVez: '2026-02-01T00:00:00.000Z' },
-  { appId: '600', nome: 'Maré', minutosJogados: 0, ultimaVez: null }
+  { appId: '600', nome: 'Maré', minutosJogados: 0, ultimaVez: null },
+  // Com o Farol, passam dos 5 jogos que o perfil mostra de início.
+  ...['Neblina', 'Orvalho', 'Pedra', 'Quilha', 'Rochedo'].map((nome, i) => ({
+    appId: String(700 + i),
+    nome,
+    minutosJogados: 50 - i,
+    ultimaVez: null
+  }))
 ]
 
 /** Como no Supabase, o servidor fica dentro de um caminho. */

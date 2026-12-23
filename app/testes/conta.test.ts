@@ -39,7 +39,7 @@ it('entra, guarda a sessão cifrada e continua na próxima vez', async () => {
   const outra = criar()
   await outra.carregar()
   expect(outra.naTela()).toMatchObject({ nome: 'Ana', entrando: false, jogosPrivados: false })
-  expect(outra.jogos).toHaveLength(2)
+  expect(outra.jogos).toHaveLength(7)
   expect(await outra.atualizar()).toEqual({ ok: true })
 })
 
@@ -77,7 +77,7 @@ it('mantém os dados sem servidor, mas sai quando a sessão vence', async () => 
 
   servidor.fechar()
   expect((await conta.atualizar()).ok).toBe(false)
-  expect(conta.jogos).toHaveLength(2)
+  expect(conta.jogos).toHaveLength(7)
 })
 
 it('ignora um arquivo estragado', async () => {

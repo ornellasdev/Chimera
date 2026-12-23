@@ -66,6 +66,7 @@ export function Perfil({ conta, jogos, aoFalhar }: Props) {
 
 function PerfilConectado({ conta, nome, jogos }: { conta: ContaNaTela; nome: string; jogos: JogoNaTela[] }) {
   const [semAvatar, setSemAvatar] = useState(false)
+  const [todos, setTodos] = useState(false)
   const jogados = jogos
     .filter((j) => j.segundosJogados > 0)
     .sort((a, b) => b.segundosJogados - a.segundosJogados)
@@ -102,13 +103,23 @@ function PerfilConectado({ conta, nome, jogos }: { conta: ContaNaTela; nome: str
         <>
           <h2>Mais jogados</h2>
           <ol className="mais-jogados">
-            {jogados.slice(0, MAIS_JOGADOS).map((j) => (
+            {(todos ? jogados : jogados.slice(0, MAIS_JOGADOS)).map((j) => (
               <li key={j.id}>
                 <span>{j.nome}</span>
                 <span>{formatarTempo(j.segundosJogados)}</span>
               </li>
             ))}
           </ol>
+          {jogados.length > MAIS_JOGADOS && (
+            <button
+              type="button"
+              className="secundario mostrar"
+              aria-expanded={todos}
+              onClick={() => setTodos(!todos)}
+            >
+              {todos ? 'Mostrar menos' : `Mostrar todos os ${jogados.length}`}
+            </button>
+          )}
         </>
       )}
     </>
