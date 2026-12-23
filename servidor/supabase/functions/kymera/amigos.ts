@@ -46,6 +46,12 @@ export function rotasDeAmigos(banco: Banco, perfil: (steamId: string) => Promise
     return c.json(amigos)
   })
 
+  /** Só a lista, sem mudar a situação da pessoa. O celular usa esta, para não apagar o jogo aberto no computador. */
+  app.get('/amigos', async (c) => {
+    const { perfilVencido: _, ...amigos } = await banco('listar_amigos', { p_eu: (await c.get('conta')()).id })
+    return c.json(amigos)
+  })
+
   app.post('/amigos', async (c) => {
     const corpo: any = await c.req.json().catch(() => null)
     const codigo = String(corpo?.codigo ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')

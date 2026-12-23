@@ -95,8 +95,8 @@ function criar({ valido = true, privado = false, fora = false, chaveSteam = 'cha
 type App = ReturnType<typeof criar>['app']
 
 /** Vai até a Steam e devolve o endereço de volta, com a resposta que ela daria. */
-async function irAteSteam(app: App, mudar: Record<string, string> = {}): Promise<string> {
-  const ida = await app.request(`/kymera/entrar?porta=50000&desafio=${DESAFIO}`)
+async function irAteSteam(app: App, mudar: Record<string, string> = {}, destino = 'porta=50000'): Promise<string> {
+  const ida = await app.request(`/kymera/entrar?${destino}&desafio=${DESAFIO}`)
   assert.equal(ida.status, 302)
   const steam = new URL(ida.headers.get('Location')!)
   assert.equal(steam.origin + steam.pathname, 'https://steamcommunity.com/openid/login')
@@ -182,6 +182,16 @@ describe('login', () => {
     const { app } = criar()
     const volta = await app.request(await irAteSteam(app, { mode: 'cancel' }))
     assert.equal(volta.headers.get('Location'), 'http://127.0.0.1:50000/?erro=cancelado')
+  })
+
+  it('devolve a pessoa ao aplicativo do Android', async () => {
+    const { app } = criar()
+    const volta = await app.request(await irAteSteam(app, {}, 'app=android'))
+    const local = volta.headers.get('Location')!
+    assert.ok(local.startsWith('br.com.ornsoft.kymera:/entrar?codigo='))
+    assert.equal((await trocar(app, new URL(local).searchParams.get('codigo')!)).status, 200)
+    const cancelado = await app.request(await irAteSteam(app, { mode: 'cancel' }, 'app=android'))
+    assert.equal(cancelado.headers.get('Location'), 'br.com.ornsoft.kymera:/entrar?erro=cancelado')
   })
 
   it('só entrega a sessão a quem começou o login', async () => {

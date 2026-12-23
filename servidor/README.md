@@ -47,6 +47,8 @@ Uma forma de entrar só aparece no aplicativo quando as chaves dela estão salva
 
 No passo 3, o navegador entrega o código em `127.0.0.1`, que é o próprio computador da pessoa. O aplicativo só escuta ali durante o login, e ninguém precisa configurar nada.
 
+No Android, o navegador entrega o código em `br.com.ornsoft.kymera:/entrar`, que abre o aplicativo do celular. O sistema congela o aplicativo durante o login, então ele não conseguiria escutar em `127.0.0.1`.
+
 Por e-mail, não há navegador nem senha: `/email` envia 6 números, e `/email/conferir` os troca pelo mesmo código do passo 3. Os números valem por 10 minutos e 5 tentativas, e o banco guarda só um resumo assinado deles. O limite do dia é de todos: quem pedir códigos para muitos endereços pode deixar o login por e-mail parado até o dia seguinte, mas os outros continuam.
 
 As respostas da Steam ficam na memória por até 5 minutos. Como a sessão é só um texto assinado, sair apaga a sessão do computador, mas não a invalida no servidor antes do prazo.
@@ -65,6 +67,7 @@ O banco guarda, de cada conta: nome, foto da Steam, formas de entrar (SteamID, n
 
 - **Pedidos:** só com o código da pessoa, que ela pode trocar. Antes do aceite, os dois lados veem apenas nome e foto.
 - **Situação e jogo:** só para amigos aceitos. Quem está invisível fica no banco como quem fechou o Kymera, sem hora nem jogo.
+- **Celular:** lê a lista por `GET /eu/amigos`, que não muda a situação nem apaga o jogo aberto no computador.
 - **SteamID, e-mail e outros logins:** nunca vão para os amigos. Cada pessoa tem um número próprio no Kymera.
 
 As tabelas e funções ficam em `supabase/migrations`. A sessão do Kymera não é do Supabase Auth, então os papéis públicos do banco (`anon` e `authenticated`) não têm acesso a nada, e um teste confere isso. Só a função `kymera` chega ao banco, com a chave secreta. Toda função nova em `public` precisa do mesmo `revoke`.

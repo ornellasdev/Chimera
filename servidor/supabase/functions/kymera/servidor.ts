@@ -47,9 +47,13 @@ export interface Configuracao {
 const falha = (status: 400 | 401 | 502, erro: string) =>
   new HTTPException(status, { res: Response.json({ erro }, { status }) })
 
+/** O 127.0.0.1 não serve no Android, que congela o aplicativo enquanto a pessoa está no navegador. */
+const RETORNO_ANDROID = 'br.com.ornsoft.kymera:/entrar'
+
 /** Endereço em que o aplicativo que começou o login recebe a resposta. */
 function enderecoDoAplicativo(estado: Record<string, string>, resposta: { codigo: string } | { erro: string }): string {
-  return `http://127.0.0.1:${estado.porta}/?${new URLSearchParams(resposta)}`
+  const base = estado.app === 'android' ? RETORNO_ANDROID : `http://127.0.0.1:${estado.porta}/`
+  return `${base}?${new URLSearchParams(resposta)}`
 }
 
 export function criarServidor({
@@ -95,6 +99,7 @@ export function criarServidor({
   /*
    * Login. O aplicativo abre /entrar no navegador e espera em 127.0.0.1:porta. O código que volta
    * só vira sessão com o verificador, que nunca sai do aplicativo (o mesmo princípio do PKCE).
+   * O Android manda `app=android` no lugar da porta e recebe o código por um endereço só dele.
    */
   app.get('/entrar', (c) => {
     const porta = c.req.query('porta') ?? ''
@@ -103,10 +108,15 @@ export function criarServidor({
     const nome = (c.req.query('provedor') ?? 'steam') as NomeDoProvedor
     const provedor = Object.hasOwn(provedores, nome) ? provedores[nome] : undefined
     const portaValida = /^\d{4,5}$/.test(porta) && Number(porta) >= 1024 && Number(porta) <= 65535
-    if (!portaValida || !/^[\w-]{43}$/.test(desafio) || (nome !== 'steam' && !provedor)) {
+    const android = c.req.query('app') === 'android'
+    if (!(android || portaValida) || !/^[\w-]{43}$/.test(desafio) || (nome !== 'steam' && !provedor)) {
       return c.text('Abra o login pelo aplicativo Kymera.', 400)
     }
-    const estado = selo.criar('estado', { porta, desafio, provedor: nome }, VALIDADE_ESTADO)
+    const estado = selo.criar(
+      'estado',
+      { ...(android ? { app: 'android' } : { porta }), desafio, provedor: nome },
+      VALIDADE_ESTADO
+    )
     if (provedor) return c.redirect(provedor.endereco(volta.href, estado))
     const destino = new URL(volta)
     destino.searchParams.set('estado', estado)

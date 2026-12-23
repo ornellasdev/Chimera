@@ -1,0 +1,42 @@
+name: Android
+
+on:
+  pull_request:
+    paths: ['android/**', 'app/src/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: android/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm run tipos
+      - run: npm run teste
+      - run: npm run teste:telas
+        env:
+          KYMERA_NAVEGADOR: /usr/bin/google-chrome
+      - run: npm run sincronizar
+      - run: ./gradlew assembleRelease
+        working-directory: android/nativo
