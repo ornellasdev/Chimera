@@ -19,7 +19,7 @@ jobs:
       versao: ${{ steps.versao.outputs.versao }}
       nova: ${{ steps.versao.outputs.nova }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: versao
         env:
           GH_TOKEN: ${{ github.token }}
@@ -45,8 +45,8 @@ jobs:
       contents: write
     concurrency: publicar-versao
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: pacotes
           merge-multiple: true
