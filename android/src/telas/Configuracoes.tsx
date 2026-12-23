@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { version } from '../../package.json'
-import type { ContaNaTela } from '@app/compartilhado/api'
+import { version } from '../../../app/package.json'
+import type { AtualizacaoNaTela, ContaNaTela } from '@app/compartilhado/api'
 import { DialogoNome } from '@app/renderer/src/componentes/Entrar'
 import { FormasDeEntrar } from '@app/renderer/src/componentes/MinhaConta'
 import { Dialogo } from '@app/renderer/src/componentes/Dialogo'
+import { SITUACAO } from '@app/renderer/src/telas/Configuracoes'
 import { Cabecalho } from '../Cabecalho'
 import { mudarFundo, pretoPuro } from '../fundo'
 import type { JogoAbertoNoCelular } from '../motor/celular'
@@ -12,17 +13,26 @@ import type { Motor } from '../motor/motor'
 interface Props {
   motor: Motor
   conta: ContaNaTela & { nome: string }
+  atualizacao: AtualizacaoNaTela | null
+  abrirAtualizacao: () => void
+  abrirNovidades: () => void
   aoVoltar: () => void
   aoSair: () => void
   aoFalhar: (erro: string) => void
 }
 
-export function Configuracoes({ motor, conta, aoVoltar, aoSair, aoFalhar }: Props) {
+export function Configuracoes(props: Props) {
+  const { motor, conta, atualizacao, abrirAtualizacao, abrirNovidades, aoVoltar, aoSair, aoFalhar } = props
   // Só esta tela mostra as formas de entrar que faltam ligar.
   useEffect(() => void motor.buscarProvedores(), [motor])
   const [preto, setPreto] = useState(pretoPuro)
   const [dialogo, setDialogo] = useState<'nome' | 'sair' | 'apagar' | null>(null)
   const fechar = () => setDialogo(null)
+  const temVersao = ['disponivel', 'baixando', 'pronta'].includes(atualizacao?.estado ?? '')
+  const procurar = async () => {
+    const resultado = await motor.procurarAtualizacao()
+    if (!resultado.ok) aoFalhar(resultado.erro)
+  }
   const sair = async () => {
     await window.kymera.sair()
     aoSair()
@@ -70,9 +80,20 @@ export function Configuracoes({ motor, conta, aoVoltar, aoSair, aoFalhar }: Prop
       </section>
       <div className="opcao">
         <span>
-          <strong>Versão</strong>
-          <small>{version} para Android</small>
+          <strong>Versão {version}</strong>
+          <small>{atualizacao && SITUACAO[atualizacao.estado]}</small>
+          <button type="button" className="mais" onClick={abrirNovidades}>
+            Novidades desta versão
+          </button>
         </span>
+        <button
+          type="button"
+          className="secundario"
+          disabled={atualizacao?.estado === 'procurando' || atualizacao?.estado === 'instalando'}
+          onClick={temVersao ? abrirAtualizacao : () => void procurar()}
+        >
+          {temVersao ? 'Ver' : 'Procurar'}
+        </button>
       </div>
       <div className="opcao">
         <span>

@@ -1,4 +1,4 @@
-import { registerPlugin } from '@capacitor/core'
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 
 export interface JogoAbertoNoCelular {
   ligado: boolean
@@ -31,6 +31,13 @@ export interface Celular {
   ligarJogoAberto(dados: { servidor: string }): Promise<void>
   desligarJogoAberto(): Promise<void>
   pedirAcessoAoUso(): Promise<void>
+  /** Baixa o APK da versão nova e avisa o andamento em `progresso`. */
+  baixarVersao(dados: { endereco: string }): Promise<void>
+  addListener(evento: 'progresso', avisar: (dados: { porcento: number }) => void): Promise<PluginListenerHandle>
+  podeInstalar(): Promise<{ pode: boolean }>
+  pedirParaInstalar(): Promise<void>
+  /** Só termina se falhar. Quando dá certo, o Android fecha o Kymera. */
+  instalarVersao(): Promise<void>
 }
 
 const CHAVE_DE_TESTE = 'sessao-de-teste'
@@ -47,6 +54,11 @@ export const celular = registerPlugin<Celular>('Celular', {
     verJogoAberto: async () => ({ ligado: false, permitido: false, invisivel: false }),
     ligarJogoAberto: async () => {},
     desligarJogoAberto: async () => {},
-    pedirAcessoAoUso: async () => {}
+    pedirAcessoAoUso: async () => {},
+    baixarVersao: async () => {},
+    addListener: async () => ({ remove: async () => {} }),
+    podeInstalar: async () => ({ pode: true }),
+    pedirParaInstalar: async () => {},
+    instalarVersao: async () => {}
   })
 })

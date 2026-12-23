@@ -1,11 +1,14 @@
 import { House, LibraryBig, Trophy, UserRound, Users, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import type { NovidadesNaTela } from '@app/compartilhado/api'
 import { useColecao } from '@app/renderer/src/colecao'
+import { useAtualizacao } from '@app/renderer/src/useAtualizacao'
 import { useConta } from '@app/renderer/src/useConta'
 import { useJogos } from '@app/renderer/src/useJogos'
 import type { Motor } from './motor/motor'
 import { useNavegacao, type Tela } from './navegacao'
 import { DialogoNome } from '@app/renderer/src/componentes/Entrar'
+import { DialogoAtualizacao, DialogoNovidades } from '@app/renderer/src/componentes/DialogosVersao'
 import { DialogoJuntar } from '@app/renderer/src/componentes/MinhaConta'
 import { Amigos } from './telas/Amigos'
 import { Biblioteca } from './telas/Biblioteca'
@@ -38,6 +41,10 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
   const colecao = useColecao(jogos)
   const { lugar, voltar, irPara, abrirJogo, abrirConfiguracoes } = useNavegacao()
   const [nomeAdiado, setNomeAdiado] = useState(false)
+  const atualizacao = useAtualizacao()
+  const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
+  /** Aviso de versão que a pessoa deixou para depois. Quando o download termina, há um aviso novo. */
+  const [adiado, setAdiado] = useState<string | null>(null)
   const [juntando, setJuntando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
@@ -48,6 +55,29 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
     const prazo = setTimeout(() => setErro(null), AVISO_MS)
     return () => clearTimeout(prazo)
   }, [erro])
+
+  useEffect(() => {
+    void motor.verNovidades().then((n) => n.mostrar && setNovidades(n))
+  }, [motor])
+
+  const pronta = atualizacao?.estado === 'pronta' || atualizacao?.estado === 'instalando'
+  const temVersao = pronta || atualizacao?.estado === 'disponivel' || atualizacao?.estado === 'baixando'
+  const avisoDeVersao = temVersao ? `${pronta ? 'instalar' : 'baixar'} ${atualizacao.versao}` : null
+  const versoes = novidades ? (
+    <DialogoNovidades
+      novidades={novidades}
+      aoFechar={() => {
+        setNovidades(null)
+        void motor.novidadesVistas()
+      }}
+    />
+  ) : (
+    atualizacao &&
+    avisoDeVersao &&
+    avisoDeVersao !== adiado && (
+      <DialogoAtualizacao noCelular atualizacao={atualizacao} aoFechar={() => setAdiado(avisoDeVersao)} />
+    )
+  )
 
   const aviso = erro && (
     <div className="aviso" role="alert">
@@ -64,6 +94,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
     return (
       <>
         <Entrada conta={conta} aoFalhar={setErro} />
+        {versoes}
         {aviso}
       </>
     )
@@ -107,6 +138,9 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
           <Configuracoes
             motor={motor}
             conta={{ ...conta, nome: conta.nome }}
+            atualizacao={atualizacao}
+            abrirAtualizacao={() => setAdiado(null)}
+            abrirNovidades={() => void motor.verNovidades().then(setNovidades)}
             aoVoltar={voltar}
             aoSair={() => irPara('inicio')}
             aoFalhar={setErro}
@@ -129,7 +163,11 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
         ))}
       </nav>
       {juntando && <DialogoJuntar aoFechar={() => setJuntando(false)} />}
-      {conta.semNome && !nomeAdiado && <DialogoNome atual={conta.nome} aoFechar={() => setNomeAdiado(true)} />}
+      {conta.semNome && !nomeAdiado ? (
+        <DialogoNome atual={conta.nome} aoFechar={() => setNomeAdiado(true)} />
+      ) : (
+        versoes
+      )}
       {aviso}
     </div>
   )

@@ -4,6 +4,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Para instalar a versão nova baixada pelo próprio Kymera, com a confirmação da pessoa. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Só para mostrar aos amigos o jogo aberto, quando a pessoa liga essa opção. -->
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"

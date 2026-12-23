@@ -126,8 +126,29 @@ try {
   abrir(PACOTE, '.MainActivity')
   await naTela('await Capacitor.Plugins.Celular.desligarJogoAberto()')
   await ate('o fim do serviço', () => !servico())
-  assert.ok(!adb('logcat', '-d').includes('FATAL EXCEPTION'), 'algum aplicativo fechou sozinho')
   console.log('desligar: certo')
+
+  // O mesmo APK serve de atualização, porque tem a mesma assinatura.
+  const instaladoEm = () => adb('shell', 'dumpsys', 'package', PACOTE).match(/lastUpdateTime=(.*)/)[1]
+  const antes = instaladoEm()
+  adb('push', APK, '/data/local/tmp/kymera.apk')
+  adb('shell', 'run-as', PACOTE, 'cp', '/data/local/tmp/kymera.apk', 'cache/atualizacao.apk')
+  adb('shell', 'appops', 'set', PACOTE, 'REQUEST_INSTALL_PACKAGES', 'allow')
+  await naTela(`
+    if (!(await Capacitor.Plugins.Celular.podeInstalar()).pode) throw new Error('sem permissão')
+    void Capacitor.Plugins.Celular.instalarVersao()`)
+  await ate('a confirmação da atualização', () => {
+    adb('shell', 'uiautomator', 'dump', '/sdcard/tela.xml')
+    const botao = adb('shell', 'cat', '/sdcard/tela.xml').match(/text="(?:Update|Install)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i)
+    if (!botao) return false
+    const [x1, y1, x2, y2] = botao.slice(1).map(Number)
+    adb('shell', 'input', 'tap', String((x1 + x2) / 2), String((y1 + y2) / 2))
+    return true
+  })
+  await ate('a atualização', () => instaladoEm() !== antes)
+  console.log('atualizar: certo')
+
+  assert.ok(!adb('logcat', '-d').includes('FATAL EXCEPTION'), 'algum aplicativo fechou sozinho')
 } finally {
   servidor.close()
 }

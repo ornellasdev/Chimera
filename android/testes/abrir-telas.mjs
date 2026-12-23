@@ -31,8 +31,14 @@ const LISTA = Array.from({ length: 12 }, (_, i) => ({
 const capa = (id, w, h) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="hsl(${(id * 47) % 360} 60% 55%)"/><stop offset="1" stop-color="hsl(${(id * 47 + 70) % 360} 60% 22%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w * 0.6}" cy="${h * 0.38}" r="${h * 0.2}" fill="#fff" opacity=".25"/></svg>`
 
+/** Última versão no GitHub de mentira. */
+let publicada = 'v0.0.1'
+
 function responder(url) {
   const { pathname, searchParams } = url
+  if (pathname.endsWith('/releases/latest')) {
+    return { tag_name: publicada, body: '- Uma novidade.', assets: [{ name: 'k.apk', browser_download_url: 'x' }] }
+  }
   if (pathname.endsWith('/eu/perfil')) return { steamId: '1', nome: 'Ana', avatar: null, logins: [{ provedor: 'steam', rotulo: 'Ana' }, { provedor: 'email', rotulo: 'ana@exemplo.com' }] }
   if (pathname.endsWith('/entrar/opcoes')) return { provedores: ['steam', 'google', 'epic', 'email'] }
   if (pathname.endsWith('/eu/amigos')) {
@@ -87,7 +93,7 @@ try {
     const erros = []
     pagina.on('pageerror', (e) => erros.push(String(e)))
     pagina.on('console', (m) => m.type() === 'error' && erros.push(m.text()))
-    await pagina.route(/steamstatic|steampowered|ornsoft/, (rota) => {
+    await pagina.route(/steamstatic|steampowered|ornsoft|github/, (rota) => {
       const url = new URL(rota.request().url())
       const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }
       if (!url.hostname.includes('steamstatic')) return rota.fulfill({ json: responder(url), headers })
@@ -177,6 +183,12 @@ try {
     assert.equal(await pagina.evaluate(() => document.documentElement.dataset.fundo), 'grafite')
     await pagina.getByRole('button', { name: 'Ligar Google' }).waitFor()
     await conferir('configuracoes')
+    publicada = 'v99.0.0'
+    await pagina.getByRole('button', { name: 'Procurar' }).click()
+    await pagina.getByRole('dialog').getByText('Uma novidade.').waitFor()
+    await conferir('atualizacao')
+    await pagina.getByRole('button', { name: 'Depois' }).click()
+    publicada = 'v0.0.1'
     await pagina.getByRole('button', { name: 'Sair', exact: true }).click()
     await pagina.getByRole('dialog').getByRole('button', { name: 'Sair' }).click()
     await pagina.getByRole('button', { name: 'Entrar com a Steam' }).waitFor()

@@ -39,4 +39,8 @@ npm run teste:telas   # precisa de KYMERA_NAVEGADOR com o caminho do Chrome
 npm run apk           # nativo/app/build/outputs/apk/debug
 ```
 
-A versão sai de `package.json`. O APK final (`./gradlew assembleRelease` em `nativo/`) é assinado quando `KYMERA_CHAVE` tem o caminho da chave e `KYMERA_CHAVE_SENHA` tem a senha. A chave nunca entra no repositório, e toda versão nova precisa da mesma para atualizar a anterior.
+## Versões
+
+O celular e o computador têm a mesma versão, a de `app/package.json`, e saem na mesma Release do GitHub. O fluxo "Publicar versão" gera o APK assinado e o anexa. O aplicativo procura a versão nova ali, mostra as novidades, baixa o APK e o entrega ao Android, que pede a confirmação da pessoa.
+
+A assinatura usa os segredos `KYMERA_CHAVE_BASE64` (o arquivo da chave em base64) e `KYMERA_CHAVE_SENHA` do repositório. A chave nunca entra no código, e toda versão precisa da mesma: o Android recusa a atualização assinada por outra. Fora do GitHub, `./gradlew assembleRelease` em `nativo/` assina quando `KYMERA_CHAVE` tem o caminho da chave e `KYMERA_CHAVE_SENHA` tem a senha.

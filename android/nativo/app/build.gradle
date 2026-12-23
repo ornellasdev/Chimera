@@ -2,8 +2,8 @@ import groovy.json.JsonSlurper
 
 apply plugin: 'com.android.application'
 
-// A versão fica só em android/package.json. 1.2.3 vira o número 10203.
-def versao = new JsonSlurper().parse(file('../../package.json')).version
+// O celular e o computador têm a mesma versão, que fica só em app/package.json. 1.2.3 vira o número 10203.
+def versao = new JsonSlurper().parse(file('../../../app/package.json')).version
 def (maior, menor, correcao) = versao.tokenize('.')*.toInteger()
 
 // A chave de assinatura fica fora do repositório. Sem ela, só o APK de teste pode ser gerado.

@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import notas from '../build/novidades.md?raw'
-import { lerItens, NovidadesVistas } from '../src/main/novidades'
+import { lerItens } from '../src/compartilhado/novidades'
+import { NovidadesVistas } from '../src/main/novidades'
 
 const novaPasta = () => mkdtempSync(join(tmpdir(), 'kymera-novidades-'))
 

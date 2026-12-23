@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Celular } from '../src/motor/celular'
 import type { Guarda } from '../src/motor/guarda'
+import { criarMotorDeAtualizacao, maisNova } from '../src/motor/atualizacao'
 import { Motor } from '../src/motor/motor'
 
 const SERVIDOR = 'https://servidor.exemplo/api'
@@ -26,12 +27,17 @@ function criarCelular() {
     verJogoAberto: async () => ({ ligado: false, permitido: true, invisivel: false }),
     ligarJogoAberto: vi.fn(async () => {}),
     desligarJogoAberto: vi.fn(async () => {}),
-    pedirAcessoAoUso: async () => {}
+    pedirAcessoAoUso: async () => {},
+    baixarVersao: vi.fn(async () => {}),
+    addListener: async () => ({ remove: async () => {} }),
+    podeInstalar: vi.fn(async () => ({ pode: true })),
+    pedirParaInstalar: vi.fn(async () => {}),
+    instalarVersao: vi.fn(async () => {})
   } satisfies Celular
   const paginas: URL[] = []
   const falhas: string[] = []
   const pedidos: string[] = []
-  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1', deOutraConta: false, sessao: 'sessao-certa', juntar: 0 }
+  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1', deOutraConta: false, versao: '0.17.0', sessao: 'sessao-certa', juntar: 0 }
 
   const responder = (url: URL, opcoes?: RequestInit): unknown => {
     if (url.hostname === 'api.steampowered.com') {
@@ -106,6 +112,21 @@ function criarCelular() {
       celular,
       abrirPagina: async (endereco) => void paginas.push(new URL(endereco)),
       aoFalhar: (erro) => falhas.push(erro),
+      versao: estado.versao,
+      novidades: ['Agora no celular.'],
+      atualizador: criarMotorDeAtualizacao({
+        versao: estado.versao,
+        celular,
+        buscar: async () =>
+          Response.json({
+            tag_name: 'v0.18.0',
+            body: '- Uma novidade.',
+            assets: [
+              { name: 'latest.yml', browser_download_url: 'https://github.com/x/latest.yml' },
+              { name: 'Kymera-Launcher-0.18.0.apk', browser_download_url: 'https://github.com/x/k.apk' }
+            ]
+          })
+      }),
       aoPrecisarJuntar: () => void estado.juntar++,
       visivel: () => estado.visivel,
       buscar: async (endereco, opcoes) => {
@@ -317,5 +338,36 @@ describe('saída', () => {
     aparelho.estado.steamId = '2'
     await entrar(motor)
     expect((await motor.listarJogos())[0]!.favorito).toBe(false)
+  })
+})
+
+describe('versões', () => {
+  it('compara as partes como números', () => {
+    expect(maisNova('0.10.0', '0.9.9')).toBe(true)
+    expect(maisNova('0.17.0', '0.17.0')).toBe(false)
+    expect(maisNova('0.17.0', '1.0.0')).toBe(false)
+  })
+
+  it('acha a versão nova, baixa o APK e só instala com a permissão', async () => {
+    const motor = aparelho.abrir()
+    await motor.procurarAtualizacao()
+    expect(await motor.verAtualizacao()).toMatchObject({ estado: 'disponivel', versao: '0.18.0', novidades: ['Uma novidade.'] })
+    await motor.baixarAtualizacao()
+    expect(aparelho.celular.baixarVersao).toHaveBeenCalledWith({ endereco: 'https://github.com/x/k.apk' })
+
+    aparelho.celular.podeInstalar.mockResolvedValueOnce({ pode: false })
+    expect((await motor.instalarAtualizacao()).ok).toBe(false)
+    expect(aparelho.celular.pedirParaInstalar).toHaveBeenCalled()
+    expect(aparelho.celular.instalarVersao).not.toHaveBeenCalled()
+    expect(await motor.instalarAtualizacao()).toEqual({ ok: true })
+  })
+
+  it('mostra as novidades uma vez a quem atualizou, e não a quem acabou de instalar', async () => {
+    expect((await aparelho.abrir().verNovidades()).mostrar).toBe(false)
+    aparelho.estado.versao = '0.18.0'
+    const motor = aparelho.abrir()
+    expect(await motor.verNovidades()).toEqual({ versao: '0.18.0', itens: ['Agora no celular.'], mostrar: true })
+    await motor.novidadesVistas()
+    expect((await motor.verNovidades()).mostrar).toBe(false)
   })
 })

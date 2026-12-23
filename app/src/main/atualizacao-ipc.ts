@@ -1,9 +1,10 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import notas from '../../build/novidades.md?raw'
 import { CANAIS, type NovidadesNaTela } from '../compartilhado/api'
+import { lerItens } from '../compartilhado/novidades'
 import { Atualizacao } from './atualizacao'
 import { criarMotor } from './motor-atualizacao'
-import { lerItens, NovidadesVistas } from './novidades'
+import { NovidadesVistas } from './novidades'
 
 const PRIMEIRA_PROCURA_MS = 5_000
 const INTERVALO_PROCURA_MS = 6 * 60 * 60_000

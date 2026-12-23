@@ -9,11 +9,14 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.IOException;
 import org.json.JSONObject;
 
 /** O que só o Android faz. A interface está em src/motor/celular.ts. */
 @CapacitorPlugin(name = "Celular")
 public class CelularPlugin extends Plugin {
+
+    private static final String VERSOES = "https://github.com/ornellasdev/KymeraLauncher/releases/download/";
 
     @PluginMethod
     public void lerSessao(PluginCall chamada) {
@@ -73,6 +76,50 @@ public class CelularPlugin extends Plugin {
         }
         getActivity().startActivity(jogo);
         chamada.resolve();
+    }
+
+    @PluginMethod
+    public void baixarVersao(PluginCall chamada) {
+        String endereco = chamada.getString("endereco", "");
+        if (!endereco.startsWith(VERSOES)) {
+            chamada.reject("Endereço inválido.");
+            return;
+        }
+        // Fora da linha das telas, que continuam respondendo durante o download.
+        new Thread(() -> {
+            try {
+                new Atualizador(getContext()).baixar(endereco, (porcento) ->
+                    notifyListeners("progresso", new JSObject().put("porcento", porcento))
+                );
+                chamada.resolve();
+            } catch (IOException erro) {
+                chamada.reject("O download falhou.", erro);
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void podeInstalar(PluginCall chamada) {
+        boolean pode = getContext().getPackageManager().canRequestPackageInstalls();
+        chamada.resolve(new JSObject().put("pode", pode));
+    }
+
+    /** Abre a tela em que a pessoa deixa o Kymera instalar aplicativos. */
+    @PluginMethod
+    public void pedirParaInstalar(PluginCall chamada) {
+        Uri kymera = Uri.fromParts("package", getContext().getPackageName(), null);
+        getActivity().startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, kymera));
+        chamada.resolve();
+    }
+
+    /** Só responde se a instalação falhar, porque o Android fecha o Kymera quando ela dá certo. */
+    @PluginMethod
+    public void instalarVersao(PluginCall chamada) {
+        try {
+            new Atualizador(getContext()).instalar(chamada::reject);
+        } catch (IOException erro) {
+            chamada.reject("Não foi possível abrir a atualização. Tente de novo.", erro);
+        }
     }
 
     /** Como está a opção de mostrar o jogo aberto no celular. */

@@ -1,6 +1,7 @@
 import {
   PROVEDORES,
   type AmigosNaTela,
+  type AtualizacaoNaTela,
   type ApiKymera,
   type LoginNaTela,
   type PessoaNaTela,
@@ -11,9 +12,11 @@ import {
   type Conquistas,
   type ContaNaTela,
   type JogoNaTela,
+  type NovidadesNaTela,
   type Resultado,
   type ResultadoConquistas
 } from '@app/compartilhado/api'
+import { Atualizacao, type Motor as MotorDeAtualizacao } from '@app/main/atualizacao'
 import { LojaSteam } from '@app/main/loja-steam'
 import type { Celular, JogoAbertoNoCelular, JogoDaPlayStore } from './celular'
 import type { Guarda } from './guarda'
@@ -27,6 +30,7 @@ const MINUTO_MS = 60_000
 const VALIDADE_MS = 5 * MINUTO_MS
 const INTERVALO_DOS_AMIGOS_MS = MINUTO_MS
 const VALIDADE_LOGIN_MS = 15 * MINUTO_MS
+const INTERVALO_PROCURA_MS = 6 * 60 * MINUTO_MS
 const VALIDADE_CAPAS_MS = 7 * 24 * 60 * MINUTO_MS
 /** O máximo que o servidor aceita por pedido de conquistas. */
 const JOGOS_POR_PEDIDO = 20
@@ -65,6 +69,13 @@ export type ApiDoCelular = Pick<
   | 'copiarCodigo'
   | 'trocarCodigo'
   | 'sair'
+  | 'verAtualizacao'
+  | 'procurarAtualizacao'
+  | 'baixarAtualizacao'
+  | 'instalarAtualizacao'
+  | 'aoMudarAtualizacao'
+  | 'verNovidades'
+  | 'novidadesVistas'
 >
 
 interface JogoDaConta {
@@ -128,6 +139,10 @@ interface Opcoes {
   aoFalhar(erro: string): void
   /** O login feito no navegador é de outra conta da pessoa. Falta ela confirmar com `juntarContas`. */
   aoPrecisarJuntar(): void
+  versao: string
+  /** Novidades da versão aberta. */
+  novidades: string[]
+  atualizador: MotorDeAtualizacao
   /** Falso com o aplicativo em segundo plano, quando nada deve gastar bateria. */
   visivel?(): boolean
 }
@@ -192,6 +207,8 @@ export class Motor implements ApiDoCelular {
   private aJuntar: Comprovante | null = null
   private trocandoCodigo = false
   private atualizadoEm = 0
+  private readonly atualizacao: Atualizacao
+  private procurouEm = 0
   private atualizando: Promise<Resultado> | null = null
   /** Sessão que está buscando conquistas agora. */
   private buscandoConquistas: string | null = null
@@ -200,13 +217,21 @@ export class Motor implements ApiDoCelular {
   private readonly jogosMudaram = new Avisos<JogoNaTela[]>()
   private readonly contaMudou = new Avisos<ContaNaTela>()
   private readonly colecaoMudou = new Avisos<ConquistaFeita[]>()
+  private readonly atualizacaoMudou = new Avisos<AtualizacaoNaTela>()
   private readonly amigosMudaram = new Avisos<AmigosNaTela>()
   readonly aoMudarJogos = this.jogosMudaram.ouvir
   readonly aoMudarConta = this.contaMudou.ouvir
   readonly aoMudarColecao = this.colecaoMudou.ouvir
+  readonly aoMudarAtualizacao = this.atualizacaoMudou.ouvir
 
   constructor(private readonly opcoes: Opcoes) {
     this.loja = new LojaSteam((url, o) => opcoes.buscar(url, o))
+    this.atualizacao = new Atualizacao({
+      motor: opcoes.atualizador,
+      // No celular, o jogo aberto é outro aplicativo e não depende do Kymera.
+      jogoAberto: () => false,
+      aoMudar: () => this.atualizacaoMudou.enviar(this.atualizacao.naTela())
+    })
     this.pronto = this.carregar().catch((erro) => console.error('Dados guardados:', erro))
   }
 
@@ -391,6 +416,7 @@ export class Motor implements ApiDoCelular {
   /** Chamado ao abrir o aplicativo e ao voltar para ele. */
   async aoVoltar(): Promise<void> {
     await this.pronto
+    if (Date.now() - this.procurouEm > INTERVALO_PROCURA_MS) void this.procurarAtualizacao()
     if (!this.sessao) return this.buscarProvedores()
     if (this.amigosMudaram.alguemOuve) void this.atualizarAmigos()
     if (Date.now() - this.atualizadoEm > VALIDADE_MS) await this.atualizar()
@@ -657,6 +683,37 @@ export class Motor implements ApiDoCelular {
       recebidos,
       enviados
     }
+  }
+
+  // Versões
+
+  async verAtualizacao(): Promise<AtualizacaoNaTela> {
+    return this.atualizacao.naTela()
+  }
+
+  procurarAtualizacao(): Promise<Resultado> {
+    this.procurouEm = Date.now()
+    return this.atualizacao.procurar()
+  }
+
+  baixarAtualizacao(): Promise<Resultado> {
+    return this.atualizacao.baixar()
+  }
+
+  instalarAtualizacao(): Promise<Resultado> {
+    return this.atualizacao.instalar()
+  }
+
+  async verNovidades(): Promise<NovidadesNaTela> {
+    const { guarda, versao, novidades } = this.opcoes
+    const vista = await guarda.ler<string>('novidades')
+    // Para quem acabou de instalar, tudo é novo: não há o que contar.
+    if (vista === null) await this.novidadesVistas()
+    return { versao, itens: novidades, mostrar: vista !== null && vista !== versao }
+  }
+
+  novidadesVistas(): Promise<void> {
+    return this.opcoes.guarda.gravar('novidades', this.opcoes.versao)
   }
 
   // Jogos do celular
