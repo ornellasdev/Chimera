@@ -1,26 +1,15 @@
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
 import { after, before, beforeEach, describe, it } from 'node:test'
-import { PGlite } from '@electric-sql/pglite'
-import { criarBanco, type Banco } from '../supabase/functions/kymera/banco.ts'
+import { criarBanco } from '../supabase/functions/kymera/banco.ts'
 import { Selo } from '../supabase/functions/kymera/selo.ts'
 import { criarServidor } from '../supabase/functions/kymera/servidor.ts'
+import { banco, limparBanco, montarBanco, pg } from './banco-de-teste.ts'
 
 const SEGREDO = 'segredo-de-teste-com-mais-de-32-letras'
 const ANA = '76561197972611401'
 const BIA = '76561197972611402'
 const CAIO = '76561197972611403'
 const NOMES: Record<string, string> = { [ANA]: 'Ana', [BIA]: 'Bia', [CAIO]: 'Caio' }
-
-const pg = new PGlite()
-
-/** Banco de verdade, na memória, com o mesmo papel que o Supabase usa para a chave secreta. */
-const banco: Banco = async (funcao, parametros) => {
-  const nomes = Object.keys(parametros)
-  const lista = nomes.map((nome, i) => `${nome} => $${i + 1}`).join(', ')
-  const { rows } = await pg.query<{ r: unknown }>(`select public.${funcao}(${lista}) as r`, Object.values(parametros))
-  return rows[0]?.r || null
-}
 
 let steamFora = false
 const buscar = (async (entrada: string | URL) => {
@@ -61,19 +50,11 @@ async function ficarAmigas() {
 }
 
 describe('amigos', () => {
-  before(async () => {
-    // Como no Supabase, o que nasce em `public` já vem aberto para todos os papéis.
-    await pg.exec(`
-      create role anon; create role authenticated; create role service_role bypassrls;
-      alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-      alter default privileges in schema public grant all on functions to anon, authenticated, service_role;`)
-    const pasta = new URL('../supabase/migrations/', import.meta.url)
-    for (const arquivo of readdirSync(pasta).sort()) await pg.exec(readFileSync(new URL(arquivo, pasta), 'utf8'))
-  })
+  before(() => montarBanco())
   after(() => pg.close())
   beforeEach(async () => {
     steamFora = false
-    await pg.exec('reset role; truncate public.pessoas cascade; set role service_role')
+    await limparBanco()
   })
 
   it('pede, aceita e mostra quem está online e jogando', async () => {
@@ -151,11 +132,11 @@ describe('amigos', () => {
     assert.deepEqual(await amiga(), { estado: 'ausente', jogo: null })
     await bia.ver('invisivel', jogo)
     assert.deepEqual(await amiga(), { estado: 'offline', jogo: null })
-    const { rows } = await pg.query(`select jogo, visto_em from public.pessoas where steam_id = '${BIA}'`)
+    const { rows } = await pg.query(`select jogo, visto_em from public.pessoas where nome = 'Bia'`)
     assert.deepEqual(rows, [{ jogo: null, visto_em: null }])
 
     await bia.ver('online', jogo)
-    await pg.exec(`update public.pessoas set visto_em = now() - interval '8 minutes' where steam_id = '${BIA}'`)
+    await pg.exec(`update public.pessoas set visto_em = now() - interval '8 minutes' where nome = 'Bia'`)
     assert.deepEqual(await amiga(), { estado: 'offline', jogo: null })
   })
 
@@ -190,8 +171,8 @@ describe('amigos', () => {
     const { ana, bia } = await ficarAmigas()
     assert.equal((await bia.pedir('DELETE', '')).status, 200)
     assert.deepEqual((await ana.ver()).amigos, [])
-    const { rows } = await pg.query('select steam_id from public.pessoas')
-    assert.deepEqual(rows, [{ steam_id: ANA }])
+    const { rows } = await pg.query('select provedor, sujeito from public.logins')
+    assert.deepEqual(rows, [{ provedor: 'steam', sujeito: ANA }])
   })
 
   it('exige a sessão em todas as rotas', async () => {
@@ -217,7 +198,7 @@ describe('amigos', () => {
     assert.deepEqual(rows, [])
     await pg.exec('set role anon')
     await assert.rejects(pg.query('select * from public.pessoas'), /permission denied/)
-    await assert.rejects(pg.query(`select public.listar_amigos('${ANA}')`), /permission denied/)
+    await assert.rejects(pg.query(`select public.listar_amigos(gen_random_uuid())`), /permission denied/)
   })
 })
 

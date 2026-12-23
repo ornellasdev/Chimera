@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { describe, it } from 'node:test'
+import type { Banco } from '../supabase/functions/kymera/banco.ts'
 import { Memoria } from '../supabase/functions/kymera/memoria.ts'
 import { Selo } from '../supabase/functions/kymera/selo.ts'
 import { criarServidor } from '../supabase/functions/kymera/servidor.ts'
@@ -74,11 +75,18 @@ function criar({ valido = true, privado = false, fora = false, chaveSteam = 'cha
       }
     })
   }) as typeof fetch
+  /** Banco de mentira com uma conta da Steam. O de verdade é testado em `contas.test.ts`. */
+  const conta = { id: 'conta', nome: 'Ana', avatar: null, nomeEscolhido: false, steamId: STEAM_ID, logins: [] }
+  let criada = false
+  const banco: Banco = async (funcao) => {
+    if (funcao === 'entrar') criada = true
+    return funcao === 'entrar' ? conta.id : criada ? conta : null
+  }
   const app = criarServidor({
     chaveSteam,
     segredo: SEGREDO,
     enderecoPublico: 'https://kymera.exemplo/functions/v1/kymera',
-    banco: () => assert.fail('estas rotas não usam o banco'),
+    banco,
     buscar
   })
   return { app, pedidos }
@@ -132,7 +140,14 @@ describe('login', () => {
   it('leva da Steam até uma sessão que mostra o perfil', async () => {
     const { app } = criar()
     const perfil = await app.request('/kymera/eu/perfil', { headers: await entrar(app) })
-    assert.deepEqual(await perfil.json(), { steamId: STEAM_ID, nome: 'Ana', avatar: 'https://a/b.jpg' })
+    assert.deepEqual(await perfil.json(), {
+      id: 'conta',
+      steamId: STEAM_ID,
+      nome: 'Ana',
+      avatar: 'https://a/b.jpg',
+      logins: [],
+      semNome: false
+    })
   })
 
   it('recusa porta e desafio inválidos', async () => {
