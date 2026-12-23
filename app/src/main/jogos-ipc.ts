@@ -38,8 +38,8 @@ const INTERVALO_CONTAGEM_MS = 60_000
 const PREFIXO_STEAM = 'steam:'
 const CAPAS_STEAM = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 
-/** Servidor do Kimera. Fica vazio até ele ser publicado, e o login não aparece sem ele. */
-const SERVIDOR = process.env.KIMERA_SERVIDOR ?? ''
+/** Servidor do Kymera. Fica vazio até ele ser publicado, e o login não aparece sem ele. */
+const SERVIDOR = process.env.KYMERA_SERVIDOR ?? ''
 
 /** Usa o cofre de senhas do sistema. Sem ele, a sessão fica só com a proteção do arquivo. */
 const cofre: Cofre = {
@@ -221,7 +221,7 @@ export function registrarJogos(): void {
     return eAvisar(biblioteca.ativarSteam())
   })
 
-  // Quem volta para o Kimera pode ter instalado, removido ou jogado algo na Steam.
+  // Quem volta para o Kymera pode ter instalado, removido ou jogado algo na Steam.
   app.on('browser-window-focus', () => {
     if (!biblioteca.steam.ativa) return
     const antes = JSON.stringify(instalados)

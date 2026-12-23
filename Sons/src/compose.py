@@ -1,4 +1,4 @@
-"""Four earcons for Kimera. Original synthesis at 48 kHz, no audio samples."""
+"""Four earcons for Kymera. Original synthesis at 48 kHz, no audio samples."""
 import numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve, resample_poly
 from scipy.io.wavfile import write

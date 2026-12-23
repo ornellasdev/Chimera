@@ -37,7 +37,7 @@ export interface Cofre {
 
 interface Opcoes {
   arquivo: string
-  /** Endereço do servidor do Kimera, ou vazio se ainda não houver um. */
+  /** Endereço do servidor do Kymera, ou vazio se ainda não houver um. */
   servidor: string
   cofre: Cofre
   abrirNavegador(endereco: string): Promise<void>
@@ -54,11 +54,11 @@ class ErroConta extends Error {
 }
 
 const PAGINA = (texto: string) =>
-  `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Kimera</title>` +
+  `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Kymera</title>` +
   `<body style="background:#0c0e13;color:#f3f5f7;font:20px system-ui;display:grid;place-items:center;height:90vh">` +
   `<p>${texto}</p></body></html>`
 
-/** Conta da Steam ligada ao Kimera, com o último perfil e os últimos jogos recebidos. */
+/** Conta da Steam ligada ao Kymera, com o último perfil e os últimos jogos recebidos. */
 export class Conta {
   private guardado: Guardado | null = null
   private cancelarLogin: (() => void) | null = null
@@ -166,12 +166,12 @@ export class Conta {
       })
       corpo = await resposta.json()
     } catch {
-      throw new ErroConta('O servidor do Kimera não respondeu. Tente de novo em um minuto.')
+      throw new ErroConta('O servidor do Kymera não respondeu. Tente de novo em um minuto.')
     }
     if (resposta.ok) return corpo as T
     const erro = (corpo as { erro?: unknown } | null)?.erro
     throw new ErroConta(
-      typeof erro === 'string' ? erro : 'O servidor do Kimera falhou.',
+      typeof erro === 'string' ? erro : 'O servidor do Kymera falhou.',
       resposta.status === 401
     )
   }
@@ -214,10 +214,10 @@ export class Conta {
           recebido = true
           try {
             const valor = await aoReceber(codigo)
-            responder(200, 'Tudo certo. Você já pode voltar ao Kimera.')
+            responder(200, 'Tudo certo. Você já pode voltar ao Kymera.')
             resolver(valor)
           } catch (erro) {
-            responder(400, 'O login não funcionou. Volte ao Kimera e tente de novo.')
+            responder(400, 'O login não funcionou. Volte ao Kymera e tente de novo.')
             rejeitar(erro)
           }
         })

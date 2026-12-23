@@ -20,20 +20,28 @@ afterEach(() => rmSync(pasta, { recursive: true, force: true }))
 const ler = (de: string) => readFileSync(join(de, 'biblioteca.json'), 'utf8')
 
 it('copia a biblioteca antiga e mantém o original', () => {
-  trazerDadosAntigos(antiga, nova)
+  trazerDadosAntigos([join(pasta, 'nada'), antiga], nova)
   expect(ler(nova)).toBe('antiga')
   expect(ler(antiga)).toBe('antiga')
+})
+
+it('prefere a pasta mais nova', () => {
+  const doMeio = join(pasta, 'Meio')
+  mkdirSync(doMeio)
+  writeFileSync(join(doMeio, 'biblioteca.json'), 'do meio')
+  trazerDadosAntigos([doMeio, antiga], nova)
+  expect(ler(nova)).toBe('do meio')
 })
 
 it('nunca troca uma biblioteca que já existe', () => {
   mkdirSync(nova)
   writeFileSync(join(nova, 'biblioteca.json'), 'nova')
-  trazerDadosAntigos(antiga, nova)
+  trazerDadosAntigos([join(pasta, 'nada'), antiga], nova)
   expect(ler(nova)).toBe('nova')
 })
 
 it('não reclama quando não há nada para trazer', () => {
   const erro = vi.spyOn(console, 'error')
-  trazerDadosAntigos(join(pasta, 'nada'), nova)
+  trazerDadosAntigos([join(pasta, 'nada')], nova)
   expect(erro).not.toHaveBeenCalled()
 })

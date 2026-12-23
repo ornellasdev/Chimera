@@ -1,10 +1,10 @@
-# Kimera
+# Kymera
 
 **Biblioteca de jogos, comunidade e perfil gamer em um só lugar.**
 
-Kimera é a proposta de um launcher social para PC, juntando bibliotecas de jogos, páginas de jogos, perfis e comunidade. A identidade visual parte da Quimera da mitologia grega, com tratamento minimalista, tecnológico e elegante: cada parte do K representa uma cabeça dela.
+Kymera é a proposta de um launcher social para PC, juntando bibliotecas de jogos, páginas de jogos, perfis e comunidade. A identidade visual parte da Quimera da mitologia grega, com tratamento minimalista, tecnológico e elegante.
 
-O projeto se chamava Chimera até dezembro de 2026. O nome antigo e a logo antiga ainda aparecem nas imagens das telas e no endereço do repositório.
+O projeto já se chamou Chimera e Kimera. O nome antigo e a logo antiga ainda aparecem nas imagens das telas e no endereço do repositório.
 
 > **Estado atual**
 > Este repositório guarda conceitos visuais, sons originais e o início do aplicativo. A base do aplicativo está em [`app/`](app/README.md); as integrações e a infraestrutura ainda não foram implementadas. Os prints são mockups: números, nomes, estados e preços exibidos neles são exemplos ilustrativos.
@@ -16,7 +16,7 @@ O projeto se chamava Chimera até dezembro de 2026. O nome antigo e a logo antig
 - Perfil gamer com horas, jogos mais jogados, conquistas e conclusão dos jogos.
 - Servidores, mensagens, voz, webcam e transmissão de tela.
 - Saves sincronizados com o Google Drive do próprio jogador.
-- Assinaturas Kimera+ e Kimera Pro, com personalização, Boosts e transmissão 4K planejada no Pro.
+- Assinaturas Kymera+ e Kymera Pro, com personalização, Boosts e transmissão 4K planejada no Pro.
 - Interface Big Picture planejada para jogar com controle.
 
 ## Conceitos visuais
@@ -34,19 +34,19 @@ A marca usa a Quimera como referência mitológica: as três cabeças saem de um
 
 A tela inicial combina a biblioteca e as áreas sociais do launcher.
 
-<p align="center"><img src="conceitos/Chimera-Inicio-Hibrido.png" alt="Tela inicial híbrida do Kimera" width="900"></p>
+<p align="center"><img src="conceitos/Chimera-Inicio-Hibrido.png" alt="Tela inicial híbrida do Kymera" width="900"></p>
 
 ### Launcher e biblioteca
 
 A biblioteca deverá reunir jogos de outros launchers e títulos adicionados localmente. A primeira etapa do produto será para PC; a lista de sistemas operacionais e conectores será definida durante a implementação. Uma interface Big Picture navegável por controle também faz parte da visão, mas ainda não tem mockup próprio.
 
-<p align="center"><img src="conceitos/Chimera-Biblioteca.png" alt="Biblioteca universal do Kimera" width="900"></p>
+<p align="center"><img src="conceitos/Chimera-Biblioteca.png" alt="Biblioteca universal do Kymera" width="900"></p>
 
 O jogador poderá adicionar um jogo instalado ou associar um executável externo. A ideia também contempla emuladores e recompilações que o próprio usuário configurar.
 
 <p align="center"><img src="conceitos/Chimera-Adicionar-Jogo.png" alt="Adicionar jogo à biblioteca" width="760"></p>
 
-Existe um conceito de formulário para adicionar torrent. A proposta é o usuário inserir suas próprias referências, arquivos ou links; Kimera não hospeda jogos nem fornece mirrors.
+Existe um conceito de formulário para adicionar torrent. A proposta é o usuário inserir suas próprias referências, arquivos ou links; Kymera não hospeda jogos nem fornece mirrors.
 
 <p align="center"><img src="conceitos/Chimera-Adicionar-Torrent.png" alt="Adicionar uma referência de torrent" width="760"></p>
 
@@ -54,7 +54,7 @@ Existe um conceito de formulário para adicionar torrent. A proposta é o usuár
 
 A página de um jogo deverá reunir informações, progresso, conquistas e opiniões da comunidade. O comparador deve mostrar onde comprar legalmente, o preço por plataforma e região e qual oferta está melhor no momento, identificando edição e horário da consulta.
 
-<p align="center"><img src="conceitos/Chimera-Elden-Ring.png" alt="Página de jogo no Kimera" width="900"></p>
+<p align="center"><img src="conceitos/Chimera-Elden-Ring.png" alt="Página de jogo no Kymera" width="900"></p>
 
 <p align="center"><img src="conceitos/Chimera-Elden-Ring-Visao-Geral.png" alt="Visão geral do jogo e comparação de ofertas" width="900"></p>
 
@@ -68,9 +68,9 @@ O perfil, inspirado na apresentação de perfis da Steam, deverá exibir horas j
 
 A visão futura inclui dados de PlayStation, Xbox e Nintendo, como horas, percentual concluído e conquistas. A disponibilidade dependerá das APIs e permissões oferecidas por cada plataforma.
 
-No Kimera+, a pessoa poderá editar o perfil e usar GIFs como imagem de perfil. As vitrines de jogos e conquistas poderão ser organizadas para destacar o que ela quiser mostrar.
+No Kymera+, a pessoa poderá editar o perfil e usar GIFs como imagem de perfil. As vitrines de jogos e conquistas poderão ser organizadas para destacar o que ela quiser mostrar.
 
-<p align="center"><img src="conceitos/Chimera-Perfil.png" alt="Perfil gamer no Kimera" width="900"></p>
+<p align="center"><img src="conceitos/Chimera-Perfil.png" alt="Perfil gamer no Kymera" width="900"></p>
 
 <p align="center"><img src="conceitos/Chimera-Vitrines.png" alt="Edição das vitrines do perfil" width="900"></p>
 
@@ -86,7 +86,7 @@ A descoberta de jogos em comum pode ajudar a organizar uma partida com outras pe
 
 <p align="center"><img src="conceitos/Chimera-Servidor-Criar-Partida.png" alt="Criar uma partida com membros do servidor" width="900"></p>
 
-<p align="center"><img src="conceitos/Chimera-Sala-de-Voz.png" alt="Sala de voz e vídeo do Kimera" width="900"></p>
+<p align="center"><img src="conceitos/Chimera-Sala-de-Voz.png" alt="Sala de voz e vídeo do Kymera" width="900"></p>
 
 A transmissão de tela poderá ser vista em uma janela em destaque ou em Multiview, acompanhando várias transmissões ao mesmo tempo.
 
@@ -94,9 +94,9 @@ A transmissão de tela poderá ser vista em uma janela em destaque ou em Multivi
 
 <p align="center"><img src="conceitos/Chimera-Multiview.png" alt="Multiview com transmissões simultâneas" width="900"></p>
 
-Em servidores, os emojis personalizados serão um benefício exclusivo do Kimera+. Os **Kimera Boosts** servem para apoiar servidores e liberar melhorias coletivas.
+Em servidores, os emojis personalizados serão um benefício exclusivo do Kymera+. Os **Kymera Boosts** servem para apoiar servidores e liberar melhorias coletivas.
 
-### Kimera Overlay
+### Kymera Overlay
 
 O overlay planejado permite acessar funções sociais sem sair do jogo: chat, chamada, transmissões, conquistas e estatísticas. Também deverá ter visual compacto e ajustes para cada pessoa.
 
@@ -104,7 +104,7 @@ O overlay planejado permite acessar funções sociais sem sair do jogo: chat, ch
 
 <p align="center"><img src="conceitos/Chimera-Overlay-Compacto.png" alt="Overlay compacto sobre o jogo" width="900"></p>
 
-<p align="center"><img src="conceitos/Chimera-Overlay-Ajustes.png" alt="Configurações do Kimera Overlay" width="900"></p>
+<p align="center"><img src="conceitos/Chimera-Overlay-Ajustes.png" alt="Configurações do Kymera Overlay" width="900"></p>
 
 ### Saves e notificações
 
@@ -114,22 +114,22 @@ Os sons de chat, avisos gerais e conquistas serão diferentes. O efeito de conqu
 
 ## Planos discutidos
 
-Estes valores e benefícios são propostas do brainstorming, não preços publicados. Os valores regionais precisam ser validados antes do lançamento. Kimera+ e Pro não têm uma camada Pro Max; a proposta atual é manter três níveis pagos e uma opção gratuita.
+Estes valores e benefícios são propostas do brainstorming, não preços publicados. Os valores regionais precisam ser validados antes do lançamento. Kymera+ e Pro não têm uma camada Pro Max; a proposta atual é manter três níveis pagos e uma opção gratuita.
 
 | Plano | Brasil, mensal | EUA, mensal | Boosts incluídos | Benefício definido |
 |---|---:|---:|---:|---|
 | Gratuito | Grátis | Grátis | 0 | Recursos básicos do launcher e da comunidade |
-| Kimera+ Lite | R$ 6,90 | US$ 5 | 0 | Entrada paga; demais benefícios a definir |
-| Kimera+ | R$ 24,90 | US$ 10 | 4 | Edição de perfil, avatar em GIF e emojis personalizados por servidor |
-| Kimera Pro | R$ 49,90 | US$ 20 | 6 | Transmissão em até 4K, sujeita a validação técnica |
+| Kymera+ Lite | R$ 6,90 | US$ 5 | 0 | Entrada paga; demais benefícios a definir |
+| Kymera+ | R$ 24,90 | US$ 10 | 4 | Edição de perfil, avatar em GIF e emojis personalizados por servidor |
+| Kymera Pro | R$ 49,90 | US$ 20 | 6 | Transmissão em até 4K, sujeita a validação técnica |
 
-Valores anuais discutidos: Brasil — R$ 69 para Lite, R$ 249 para Kimera+ e R$ 499 para Pro; EUA — US$ 50, US$ 100 e US$ 200, respectivamente. Um Boost adicional foi discutido por R$ 6,90 no Brasil e US$ 5 nos EUA. Boosts mensais ficam ativos durante a assinatura e não acumulam para os meses seguintes.
+Valores anuais discutidos: Brasil — R$ 69 para Lite, R$ 249 para Kymera+ e R$ 499 para Pro; EUA — US$ 50, US$ 100 e US$ 200, respectivamente. Um Boost adicional foi discutido por R$ 6,90 no Brasil e US$ 5 nos EUA. Boosts mensais ficam ativos durante a assinatura e não acumulam para os meses seguintes.
 
 ## Escopo e dependências
 
 - **Primeiro lançamento:** PC. Integrações com PlayStation, Xbox e Nintendo são uma visão futura, condicionada ao acesso oficial a dados e às permissões de cada conta.
 - **Biblioteca externa:** integrações com outros launchers e importação de jogos locais ainda precisam ser especificadas e implementadas.
-- **Fontes adicionadas pelo usuário:** o conceito permite registrar executáveis, emuladores, recompilações e referências fornecidas pela própria pessoa. O Kimera não hospeda nem entrega arquivos de jogos.
+- **Fontes adicionadas pelo usuário:** o conceito permite registrar executáveis, emuladores, recompilações e referências fornecidas pela própria pessoa. O Kymera não hospeda nem entrega arquivos de jogos.
 - **Saves:** armazenamento na conta Google Drive do usuário requer autenticação, consentimento e sincronização segura.
 - **Voz, vídeo e streaming:** os custos de servidores, largura de banda e transmissão precisam ser medidos antes de confirmar limites dos planos.
 - **Privacidade e segurança:** perfis, mensagens, servidores e integrações precisam de regras próprias de consentimento, moderação e proteção de conta.
@@ -152,7 +152,7 @@ Valores anuais discutidos: Brasil — R$ 69 para Lite, R$ 249 para Kimera+ e R$ 
 
 ## Licença
 
-O Kimera usa a [Apache License 2.0 com a Commons Clause](LICENSE): você pode usar, modificar e compartilhar, mas não pode vender. As versões publicadas antes desta mudança continuam sob a GPLv3.
+O Kymera usa a [Apache License 2.0 com a Commons Clause](LICENSE): você pode usar, modificar e compartilhar, mas não pode vender. As versões publicadas antes desta mudança continuam sob a GPLv3.
 
 Marcas e imagens de jogos e lojas que aparecem nos conceitos pertencem aos seus donos e não são cobertas por esta licença.
 

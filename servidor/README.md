@@ -1,4 +1,4 @@
-# Servidor do Kimera
+# Servidor do Kymera
 
 Servidor em Node.js e TypeScript. Faz o login com a Steam e entrega o perfil e a biblioteca completa da conta ao aplicativo. Requer Node.js 22.18 ou mais novo, que roda TypeScript sem etapa de compilação.
 
@@ -10,7 +10,7 @@ npm run tipos
 npm run teste
 ```
 
-Para usar o servidor local, abra o aplicativo com `KIMERA_SERVIDOR=http://localhost:3000 npm run dev`.
+Para usar o servidor local, abra o aplicativo com `KYMERA_SERVIDOR=http://localhost:3000 npm run dev`.
 
 ## Chaves
 
@@ -25,7 +25,7 @@ Este código é público. As chaves ficam só no `.env` do seu computador, que o
 ## Login
 
 1. O aplicativo sorteia um verificador, espera em `127.0.0.1` e abre `/entrar` no navegador com o hash dele.
-2. A pessoa entra no site da Steam, que nunca mostra a senha ao Kimera.
+2. A pessoa entra no site da Steam, que nunca mostra a senha ao Kymera.
 3. O servidor confirma a resposta com a Steam e devolve ao aplicativo um código que vale 2 minutos.
 4. O aplicativo troca o código e o verificador por uma sessão de 90 dias em `/sessao`.
 

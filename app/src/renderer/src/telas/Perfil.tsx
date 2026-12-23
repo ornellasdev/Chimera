@@ -14,7 +14,7 @@ interface Props {
 
 export function Perfil({ conta, jogos, aoFalhar }: Props) {
   const entrar = async () => {
-    const resultado = await window.kimera.entrar()
+    const resultado = await window.kymera.entrar()
     if (!resultado.ok) aoFalhar(resultado.erro)
   }
 
@@ -34,7 +34,7 @@ export function Perfil({ conta, jogos, aoFalhar }: Props) {
             <button
               type="button"
               className="secundario"
-              onClick={() => void window.kimera.cancelarEntrada()}
+              onClick={() => void window.kymera.cancelarEntrada()}
             >
               Cancelar
             </button>
@@ -88,7 +88,7 @@ function PerfilConectado({ conta, nome, jogos }: { conta: ContaNaTela; nome: str
             {total > 0 && ` · ${formatarTempo(total)} no total`}
           </p>
         </div>
-        <button type="button" className="secundario" onClick={() => void window.kimera.sair()}>
+        <button type="button" className="secundario" onClick={() => void window.kymera.sair()}>
           Sair
         </button>
       </header>

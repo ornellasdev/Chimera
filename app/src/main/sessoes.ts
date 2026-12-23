@@ -75,7 +75,7 @@ export class Sessoes {
     })
   }
 
-  /** Grava o tempo de todos os jogos abertos. Chamado de tempos em tempos e ao fechar o Kimera. */
+  /** Grava o tempo de todos os jogos abertos. Chamado de tempos em tempos e ao fechar o Kymera. */
   contarTodas(): void {
     if (this.abertas.size === 0) return
     for (const id of this.abertas.keys()) this.contar(id)

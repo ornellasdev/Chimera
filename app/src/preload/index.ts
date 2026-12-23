@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
-import { CANAIS, type ApiKimera } from '../compartilhado/api'
+import { CANAIS, type ApiKymera } from '../compartilhado/api'
 
 function ouvir<T>(canal: string, avisar: (dados: T) => void): () => void {
   const receber = (_: IpcRendererEvent, dados: T) => avisar(dados)
@@ -7,7 +7,7 @@ function ouvir<T>(canal: string, avisar: (dados: T) => void): () => void {
   return () => ipcRenderer.off(canal, receber)
 }
 
-const api: ApiKimera = {
+const api: ApiKymera = {
   infoApp: () => ipcRenderer.invoke(CANAIS.infoApp),
   listarJogos: () => ipcRenderer.invoke(CANAIS.listarJogos),
   escolherExecutavel: () => ipcRenderer.invoke(CANAIS.escolherExecutavel),
@@ -24,4 +24,4 @@ const api: ApiKimera = {
   aoMudarConta: (avisar) => ouvir(CANAIS.contaMudou, avisar)
 }
 
-contextBridge.exposeInMainWorld('kimera', api)
+contextBridge.exposeInMainWorld('kymera', api)
