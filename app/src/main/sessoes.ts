@@ -36,6 +36,11 @@ export class Sessoes {
     return this.abertas.size > 0
   }
 
+  /** O jogo aberto por último entre os que continuam abertos. */
+  get atual(): string | undefined {
+    return [...this.abertas.keys()].at(-1)
+  }
+
   /** Passa a contar um jogo que já está aberto. */
   comecar(id: string): void {
     this.abertas.set(id, { contadoAte: this.relogio() })

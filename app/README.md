@@ -84,3 +84,9 @@ Sem login, as horas são da última conta que entrou na Steam neste computador. 
 "Entrar com a Steam", no perfil, acrescenta os jogos da conta que não estão instalados. Ele passa pelo [servidor do Kymera](../servidor/README.md), que fica em `SERVIDOR`, em `src/main/jogos-ipc.ts`. A variável `KYMERA_SERVIDOR` troca o endereço ou, vazia, esconde o login. A sessão fica em `conta.json`, cifrada com o cofre de senhas do sistema; se o sistema não tiver um, só as permissões do arquivo a protegem. O perfil mostra as conquistas da Steam dos jogos com horas. Elas chegam aos poucos, 20 jogos por pedido, e só são consultadas de novo quando o jogo ganha horas. A página de um jogo busca cada conquista dele, com nome, ícone e data. As conquistas feitas ficam em `conquistas.json`, com a raridade que a Steam publica, e são apagadas ao sair da conta. Com a conta ligada, o aplicativo também baixa da Steam o avatar, as capas e artes que faltam e, da loja, a descrição dos jogos.
 
 Se os detalhes de jogos da conta forem privados na Steam, só os jogos instalados aparecem.
+
+## Amigos
+
+Com a conta ligada, o aplicativo avisa o servidor a cada minuto, ou a cada 3 minutos em segundo plano, e recebe a situação dos amigos na mesma resposta. Ele avisa na hora quando um jogo abre ou fecha. A pessoa fica ausente depois de 10 minutos sem usar o computador, se nenhum jogo estiver aberto. Quem fecha o Kymera aparece como offline, mesmo que o jogo continue.
+
+Os jogos da Steam são percebidos no Linux pelo processo `reaper SteamLaunch` e no Windows pelo valor `RunningAppID` do registro. Um jogo oculto da biblioteca não aparece para os amigos. A escolha de esconder o jogo ou ficar invisível fica em `amigos.json`, só neste computador.

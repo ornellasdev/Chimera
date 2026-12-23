@@ -7,13 +7,14 @@ import {
   LogIn,
   Pencil,
   Trophy,
+  UserPlus,
   UserRound,
-  Users,
   type LucideIcon
 } from 'lucide-react'
 import { useState } from 'react'
-import type { ContaNaTela, JogoNaTela } from '../../../compartilhado/api'
+import type { AmigosNaTela, ContaNaTela, JogoNaTela } from '../../../compartilhado/api'
 import { vitrine, type ConquistaComJogo } from '../colecao'
+import { AdicionarAmigo } from '../componentes/AdicionarAmigo'
 import { Avatar } from '../componentes/Avatar'
 import { CartaoJogo } from '../componentes/CartaoJogo'
 import { ListaVitrine, TodasAsConquistas } from '../componentes/Conquistas'
@@ -23,6 +24,7 @@ import { Arte } from '../componentes/Imagens'
 import { ListaAtividade } from '../componentes/ListaAtividade'
 import { IconeLoja } from '../componentes/Loja'
 import { Progresso } from '../componentes/Progresso'
+import { ListaAmigos } from '../componentes/ListaAmigos'
 import { Vazio } from '../componentes/Vazio'
 import { NOMES_DAS_LOJAS } from '../formato'
 import { estaCompleto, jogadosRecentemente, maisJogados } from '../jogos'
@@ -33,6 +35,9 @@ interface Props {
   conta: ContaNaTela
   jogos: JogoNaTela[]
   colecao: ConquistaComJogo[]
+  amigos: AmigosNaTela | null
+  aba: AbaDoPerfil
+  aoMudarAba: (aba: AbaDoPerfil) => void
   aoAbrir: (id: string) => void
   aoFalhar: (erro: string) => void
 }
@@ -98,8 +103,11 @@ const ABAS = [
   { id: 'amigos', nome: 'Amigos' }
 ] as const
 
-function PerfilConectado({ conta, nome, jogos, colecao, aoAbrir, aoFalhar }: Props & { nome: string }) {
-  const [aba, setAba] = useState<(typeof ABAS)[number]['id']>('geral')
+export type AbaDoPerfil = (typeof ABAS)[number]['id']
+
+function PerfilConectado(props: Props & { nome: string }) {
+  const { conta, nome, jogos, colecao, amigos, aba, aoMudarAba: setAba, aoAbrir, aoFalhar } = props
+  const [adicionando, setAdicionando] = useState(false)
   const [editando, setEditando] = useState(false)
   const [fundo, setFundo] = useGuardado('perfil-fundo')
   const jogados = maisJogados(jogos)
@@ -178,12 +186,17 @@ function PerfilConectado({ conta, nome, jogos, colecao, aoAbrir, aoFalhar }: Pro
       )}
       {aba === 'conquistas' && <TodasAsConquistas conquistas={colecao} aoAbrir={aoAbrir} />}
       {aba === 'atividade' && <ListaAtividade jogos={jogos} colecao={colecao} aoAbrir={aoAbrir} />}
-      {aba === 'amigos' && (
-        <Vazio
-          icone={Users}
-          titulo="Nenhum amigo ainda"
-          texto="Adicionar amigos chega na próxima etapa do Kymera."
-        />
+      {aba === 'amigos' && amigos && (
+        <div className="aba-amigos">
+          <button type="button" className="secundario" onClick={() => setAdicionando(true)}>
+            <UserPlus aria-hidden size={18} />
+            Adicionar amigo
+          </button>
+          <ListaAmigos amigos={amigos} aoFalhar={aoFalhar} />
+        </div>
+      )}
+      {adicionando && amigos && (
+        <AdicionarAmigo codigo={amigos.codigo} aoFechar={() => setAdicionando(false)} />
       )}
       {editando && (
         <EditarPerfil

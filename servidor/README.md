@@ -1,6 +1,6 @@
 # Servidor do Kymera Launcher
 
-Faz o login com a Steam e entrega o perfil, a biblioteca completa e as conquistas da conta ao aplicativo. É uma [Edge Function](https://supabase.com/docs/guides/functions) do Supabase, em TypeScript, no projeto Kymera. O aplicativo chega a ela por `https://kymera.ornsoft.com.br/api`, que o [`site/`](../site/README.md) repassa ao Supabase.
+Faz o login com a Steam, entrega o perfil, a biblioteca completa e as conquistas da conta ao aplicativo e cuida dos amigos. É uma [Edge Function](https://supabase.com/docs/guides/functions) do Supabase, em TypeScript, no projeto Kymera. O aplicativo chega a ela por `https://kymera.ornsoft.com.br/api`, que o [`site/`](../site/README.md) repassa ao Supabase.
 
 O código fica em `supabase/functions/kymera`. Os testes rodam no Node.js 22.18 ou mais novo e no Deno, que o Supabase usa:
 
@@ -18,7 +18,7 @@ Este código é público. As chaves ficam só no Supabase.
 | Variável | Para quê |
 |---|---|
 | `STEAM_KEY` | Consultar a Steam. Os [termos](https://steamcommunity.com/dev/apiterms) proíbem compartilhá-la. |
-| `SUPABASE_SECRET_KEYS` | Assinar os logins. O Supabase cria e preenche sozinho; trocar a chave `default` desconecta todo mundo. |
+| `SUPABASE_SECRET_KEYS` | Assinar os logins e chegar ao banco. O Supabase cria e preenche sozinho; trocar a chave `default` desconecta todo mundo. |
 | `ENDERECO_PUBLICO` | Opcional. Troca o endereço público do servidor, sem barra no fim. Vazio, vale `https://kymera.ornsoft.com.br/api`. |
 
 Para configurar a chave da Steam:
@@ -36,13 +36,26 @@ Para configurar a chave da Steam:
 
 No passo 3, o navegador entrega o código em `127.0.0.1`, que é o próprio computador da pessoa. O aplicativo só escuta ali durante o login, e ninguém precisa configurar nada.
 
-O servidor ainda não usa o banco de dados e não grava nada sobre a pessoa. As respostas da Steam ficam na memória por até 5 minutos. Como a sessão é só um texto assinado, sair apaga a sessão do computador, mas não a invalida no servidor antes do prazo.
+As respostas da Steam ficam na memória por até 5 minutos. Como a sessão é só um texto assinado, sair apaga a sessão do computador, mas não a invalida no servidor antes do prazo.
+
+## Amigos
+
+O banco guarda, de quem usa os amigos: SteamID, nome, foto, código de convite, situação, jogo aberto, hora do último aviso, pedidos e amizades. Não há histórico: cada aviso substitui o anterior. `DELETE /eu` apaga tudo.
+
+- **Pedidos:** só com o código da pessoa, que ela pode trocar. Antes do aceite, os dois lados veem apenas nome e foto.
+- **Situação e jogo:** só para amigos aceitos. Quem está invisível fica no banco como quem fechou o Kymera, sem hora nem jogo.
+- **SteamID:** nunca vai para os amigos. Cada pessoa tem um número próprio no Kymera.
+
+As tabelas e funções ficam em `supabase/migrations`. A sessão do Kymera não é do Supabase Auth, então os papéis públicos do banco (`anon` e `authenticated`) não têm acesso a nada, e um teste confere isso. Só a função `kymera` chega ao banco, com a chave secreta. Toda função nova em `public` precisa do mesmo `revoke`.
+
+O plano grátis inclui 500 mil chamadas por mês. Uma pessoa com o aplicativo aberto faz de 20 a 60 por hora.
 
 ## Publicar
 
-A função não é publicada sozinha quando um PR é mesclado. Com a [CLI do Supabase](https://supabase.com/docs/guides/functions/deploy), rode nesta pasta:
+O banco e a função não são publicados sozinhos quando um PR é mesclado. Publique antes de mesclar uma versão do aplicativo que dependa deles. Com a [CLI do Supabase](https://supabase.com/docs/guides/functions/deploy), rode nesta pasta:
 
 ```sh
+npx supabase db push
 npx supabase functions deploy kymera --use-api
 ```
 
