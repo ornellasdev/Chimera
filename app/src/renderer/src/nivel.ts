@@ -5,7 +5,7 @@ import { estaCompleto } from './jogos'
 const XP_POR_CONQUISTA = 100
 const XP_POR_HORA = 50
 const XP_DO_PRIMEIRO_NIVEL = 100
-const AUMENTO_POR_NIVEL = 5
+const AUMENTO_POR_NIVEL = 8
 
 export const REGRA_DO_NIVEL =
   `Cada conquista vale ${XP_POR_CONQUISTA} XP, e cada hora jogada, ${XP_POR_HORA} XP. ` +
@@ -19,7 +19,7 @@ export interface Nivel {
   meta: number
 }
 
-/** O nível 1 pede 100 XP, o 2 pede 105 e assim por diante. Chegar ao 1000 pede 2,6 milhões. */
+/** O nível 1 pede 100 XP, o 2 pede 108 e assim por diante. Chegar ao 1000 pede 4,1 milhões. */
 export function calcularNivel(jogos: JogoNaTela[]): Nivel {
   const segundos = jogos.reduce((soma, j) => soma + j.segundosJogados, 0)
   let resto = Math.floor(segundos / 3600) * XP_POR_HORA
