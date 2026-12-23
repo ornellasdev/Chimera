@@ -1,4 +1,4 @@
-import { criarServidor, PREFIXO } from './servidor.ts'
+import { criarServidor } from './servidor.ts'
 
 const variavel = (nome: string): string => {
   const valor = Deno.env.get(nome)
@@ -12,7 +12,7 @@ const { default: segredo } = JSON.parse(variavel('SUPABASE_SECRET_KEYS')) as Rec
 const app = criarServidor({
   chaveSteam: Deno.env.get('STEAM_CHAVE') ?? '',
   segredo: segredo ?? '',
-  enderecoPublico: Deno.env.get('ENDERECO_PUBLICO') || `${variavel('SUPABASE_URL')}/functions/v1${PREFIXO}`
+  enderecoPublico: Deno.env.get('ENDERECO_PUBLICO') || 'https://kymera.ornsoft.com.br/api'
 })
 
 Deno.serve((pedido) => app.fetch(pedido))

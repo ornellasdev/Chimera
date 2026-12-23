@@ -1,6 +1,6 @@
 # Servidor do Kymera Launcher
 
-Faz o login com a Steam e entrega o perfil e a biblioteca completa da conta ao aplicativo. É uma [Edge Function](https://supabase.com/docs/guides/functions) do Supabase, em TypeScript, no projeto Kymera: `https://olozgyqhgdthybrihfnj.supabase.co/functions/v1/kymera`.
+Faz o login com a Steam e entrega o perfil e a biblioteca completa da conta ao aplicativo. É uma [Edge Function](https://supabase.com/docs/guides/functions) do Supabase, em TypeScript, no projeto Kymera. O aplicativo chega a ela por `https://kymera.ornsoft.com.br/api`, que o [`site/`](../site/README.md) repassa ao Supabase.
 
 O código fica em `supabase/functions/kymera`. Os testes rodam no Node.js 22.18 ou mais novo e no Deno, que o Supabase usa:
 
@@ -19,13 +19,13 @@ Este código é público. As chaves ficam só no Supabase.
 |---|---|
 | `STEAM_CHAVE` | Consultar a Steam. Os [termos](https://steamcommunity.com/dev/apiterms) proíbem compartilhá-la. |
 | `SUPABASE_SECRET_KEYS` | Assinar os logins. O Supabase cria e preenche sozinho; trocar a chave `default` desconecta todo mundo. |
-| `ENDERECO_PUBLICO` | Opcional. Endereço do servidor em um domínio próprio, sem barra no fim. Vazio, vale o do Supabase. |
+| `ENDERECO_PUBLICO` | Opcional. Troca o endereço público do servidor, sem barra no fim. Vazio, vale `https://kymera.ornsoft.com.br/api`. |
 
 Para configurar a chave da Steam:
 
 1. Crie a chave em <https://steamcommunity.com/dev/apikey>, com o domínio `kymera.ornsoft.com.br`.
 2. Salve em [Edge Functions > Secrets](https://supabase.com/dashboard/project/olozgyqhgdthybrihfnj/functions/secrets), com o nome `STEAM_CHAVE`.
-3. Abra [`/saude`](https://olozgyqhgdthybrihfnj.supabase.co/functions/v1/kymera/saude). A resposta é `{"ok":true}` com a chave salva e `{"ok":false}` sem ela.
+3. Abra [`/saude`](https://kymera.ornsoft.com.br/api/saude). A resposta é `{"ok":true}` com a chave salva e `{"ok":false}` sem ela.
 
 ## Login
 
