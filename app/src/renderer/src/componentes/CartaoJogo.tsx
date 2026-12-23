@@ -1,59 +1,50 @@
-import { EyeOff, Pencil, Trash2 } from 'lucide-react'
-import { useState, type CSSProperties } from 'react'
+import { Trophy } from 'lucide-react'
 import type { JogoNaTela } from '../../../compartilhado/api'
-import { NOMES_DAS_LOJAS, formatarUso, iniciais, matiz } from '../formato'
+import { NOMES_DAS_LOJAS, formatarResumo } from '../formato'
+import { estaCompleto } from '../jogos'
+import { BotaoFavorito } from './BotaoFavorito'
 import { BotaoJogar } from './BotaoJogar'
+import { Capa } from './Imagens'
+import { Progresso } from './Progresso'
 
 interface Props {
   jogo: JogoNaTela
+  aoAbrir: (id: string) => void
   aoFalhar: (erro: string) => void
-  aoRenomear: () => void
-  aoRemover: () => void
 }
 
-export function CartaoJogo({ jogo, aoFalhar, aoRenomear, aoRemover }: Props) {
-  const [semCapa, setSemCapa] = useState(false)
+export function CartaoJogo({ jogo, aoAbrir, aoFalhar }: Props) {
   const loja = NOMES_DAS_LOJAS[jogo.origem]
-  const remover = loja ? 'Ocultar' : 'Remover'
-
+  const { conquistas } = jogo
   return (
     <li className="cartao">
-      <div className="capa" style={{ '--matiz': matiz(jogo.id) } as CSSProperties} aria-hidden>
-        {jogo.capa && !semCapa ? (
-          <img src={jogo.capa} alt="" loading="lazy" onError={() => setSemCapa(true)} />
-        ) : (
-          iniciais(jogo.nome)
-        )}
-      </div>
-      <h2 title={jogo.nome}>{jogo.nome}</h2>
-      <p>
-        {loja && `${loja} · `}
-        {formatarUso(jogo)}
-      </p>
-      <div className="acoes">
-        <BotaoJogar jogo={jogo} aoFalhar={aoFalhar} />
-        {!loja && (
-          <button
-            type="button"
-            className="icone"
-            aria-label={`Renomear ${jogo.nome}`}
-            title="Renomear"
-            onClick={aoRenomear}
-          >
-            <Pencil aria-hidden size={17} />
-          </button>
-        )}
+      <div className="moldura">
         <button
           type="button"
-          className="icone"
-          aria-label={`${remover} ${jogo.nome}`}
-          title={jogo.rodando ? 'Feche o jogo antes de remover' : remover}
-          disabled={jogo.rodando}
-          onClick={aoRemover}
+          className="abrir"
+          aria-label={`Ver ${jogo.nome}`}
+          onClick={() => aoAbrir(jogo.id)}
         >
-          {loja ? <EyeOff aria-hidden size={17} /> : <Trash2 aria-hidden size={17} />}
+          <Capa jogo={jogo} />
         </button>
+        <BotaoFavorito jogo={jogo} aoFalhar={aoFalhar} />
+        <BotaoJogar jogo={jogo} aoFalhar={aoFalhar} />
       </div>
+      <h3 title={jogo.nome}>{jogo.nome}</h3>
+      <p>
+        <span>
+          {loja && `${loja} · `}
+          {formatarResumo(jogo)}
+        </span>
+        {conquistas && (
+          <span className={estaCompleto(jogo) ? 'trofeus completo' : 'trofeus'} title="Conquistas">
+            <Trophy aria-hidden size={13} />
+            <span className="so-leitor">Conquistas: </span>
+            {conquistas.feitas.toLocaleString('pt-BR')}/{conquistas.total.toLocaleString('pt-BR')}
+          </span>
+        )}
+      </p>
+      {conquistas && <Progresso {...conquistas} />}
     </li>
   )
 }

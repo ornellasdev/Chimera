@@ -1,0 +1,80 @@
+import { Lock, Trophy } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import type { ConquistaNaTela, JogoNaTela } from '../../../compartilhado/api'
+
+/** Feitas primeiro, das mais novas às mais antigas, e as secretas no fim. */
+function ordenar(conquistas: ConquistaNaTela[]): ConquistaNaTela[] {
+  const grupo = (c: ConquistaNaTela) => (c.feita ? 0 : c.nome !== null ? 1 : 2)
+  return [...conquistas].sort(
+    (a, b) => grupo(a) - grupo(b) || (b.feitaEm ?? '').localeCompare(a.feitaEm ?? '')
+  )
+}
+
+export function ListaConquistas({ jogo }: { jogo: JogoNaTela }) {
+  const [conquistas, setConquistas] = useState<ConquistaNaTela[] | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const [tentativa, setTentativa] = useState(0)
+
+  useEffect(() => {
+    let atual = true
+    setErro(null)
+    void window.kymera.verConquistas(jogo.id).then((resultado) => {
+      if (!atual) return
+      if (resultado.ok) setConquistas(ordenar(resultado.conquistas))
+      else setErro(resultado.erro)
+    })
+    return () => {
+      atual = false
+    }
+  }, [jogo.id, tentativa])
+
+  if (erro) {
+    return (
+      <div className="nota" role="alert">
+        <p>{erro}</p>
+        <button type="button" className="secundario mostrar" onClick={() => setTentativa(tentativa + 1)}>
+          Tentar de novo
+        </button>
+      </div>
+    )
+  }
+  if (!conquistas) {
+    return (
+      <p className="nota" role="status">
+        Buscando as conquistas…
+      </p>
+    )
+  }
+  if (conquistas.length === 0) return <p className="nota">Este jogo não tem conquistas.</p>
+  return (
+    <ul className="conquistas">
+      {conquistas.map((c, i) => (
+        <li key={i} className={c.feita ? undefined : 'pendente'}>
+          <Icone conquista={c} />
+          <div>
+            <strong>{c.nome ?? 'Conquista secreta'}</strong>
+            <p>{c.nome === null ? 'Continue jogando para descobrir.' : c.descricao}</p>
+          </div>
+          <span>
+            {c.feitaEm
+              ? `Feita em ${new Date(c.feitaEm).toLocaleDateString('pt-BR')}`
+              : c.feita
+                ? 'Feita'
+                : 'Falta fazer'}
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function Icone({ conquista: { icone, nome } }: { conquista: ConquistaNaTela }) {
+  const [falhou, setFalhou] = useState(false)
+  if (icone && !falhou) return <img src={icone} alt="" loading="lazy" onError={() => setFalhou(true)} />
+  const Desenho = nome === null ? Lock : Trophy
+  return (
+    <span className="sem-icone" aria-hidden>
+      <Desenho size={22} />
+    </span>
+  )
+}

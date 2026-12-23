@@ -24,6 +24,8 @@ Os jogos ficam em `biblioteca.json`, na pasta de dados do aplicativo. As horas c
 
 Na primeira abertura, a biblioteca salva pelo aplicativo quando ele se chamava Kimera (versões 0.4.0 e 0.5.0) ou Chimera (até a 0.3.0) é copiada para a pasta nova. A antiga não é apagada.
 
+Clicar na capa abre a página do jogo, onde ficam renomear, remover e ocultar. Os favoritos valem para jogos de qualquer origem e ficam no mesmo arquivo.
+
 ## Atualizações
 
 O Kymera procura uma versão nova 5 segundos depois de abrir e a cada 6 horas, na página de [versões do GitHub](https://github.com/ornellasdev/KymeraLauncher/releases). Ele mostra as novidades, baixa quando a pessoa aceita e confere o arquivo antes de instalar:
@@ -67,7 +69,7 @@ O que foi encontrado neste computador aparece em Configurações.
 - **Epic:** a lista vem dos manifestos em `%PROGRAMDATA%\Epic\EpicGamesLauncher\Data\Manifests`. Para abrir um jogo, o Kymera chama a Epic e acompanha os programas da pasta do jogo com o PowerShell, por até 10 minutos até ele abrir e depois até ele fechar.
 - **GOG:** a lista vem do registro do Windows. Os jogos abrem direto, sem o GOG Galaxy, e as horas contam enquanto o programa do jogo estiver aberto.
 
-As horas dessas lojas são só as contadas pelo Kymera. Conquistas, capas e jogos da conta que não estão instalados ficam de fora. No Linux, adicione o jogo pelo arquivo. Para testes, `KYMERA_PASTA_EPIC` e `KYMERA_REGISTRO_GOG` trocam a pasta dos manifestos e o registro por uma cópia em `.reg`.
+As horas dessas lojas são só as contadas pelo Kymera. Conquistas, capas, descrições e jogos da conta que não estão instalados ficam de fora. No Linux, adicione o jogo pelo arquivo. Para testes, `KYMERA_PASTA_EPIC` e `KYMERA_REGISTRO_GOG` trocam a pasta dos manifestos e o registro por uma cópia em `.reg`.
 
 ## Steam
 
@@ -77,6 +79,6 @@ Sem login, as horas são da última conta que entrou na Steam neste computador. 
 
 ### Login
 
-"Entrar com a Steam", no perfil, acrescenta os jogos da conta que não estão instalados. Ele passa pelo [servidor do Kymera](../servidor/README.md), que fica em `SERVIDOR`, em `src/main/jogos-ipc.ts`. A variável `KYMERA_SERVIDOR` troca o endereço ou, vazia, esconde o login. A sessão fica em `conta.json`, cifrada com o cofre de senhas do sistema; se o sistema não tiver um, só as permissões do arquivo a protegem. O perfil mostra as conquistas da Steam dos jogos com horas. Elas chegam aos poucos, 20 jogos por pedido, e só são consultadas de novo quando o jogo ganha horas. Clicar em um jogo busca cada conquista dele, com nome, ícone e data. Com a conta ligada, o aplicativo também baixa da Steam o avatar e as capas que faltam.
+"Entrar com a Steam", no perfil, acrescenta os jogos da conta que não estão instalados. Ele passa pelo [servidor do Kymera](../servidor/README.md), que fica em `SERVIDOR`, em `src/main/jogos-ipc.ts`. A variável `KYMERA_SERVIDOR` troca o endereço ou, vazia, esconde o login. A sessão fica em `conta.json`, cifrada com o cofre de senhas do sistema; se o sistema não tiver um, só as permissões do arquivo a protegem. O perfil mostra as conquistas da Steam dos jogos com horas. Elas chegam aos poucos, 20 jogos por pedido, e só são consultadas de novo quando o jogo ganha horas. A página de um jogo busca cada conquista dele, com nome, ícone e data. Com a conta ligada, o aplicativo também baixa da Steam o avatar, as capas e artes que faltam e, da loja, a descrição dos jogos.
 
-Se os detalhes de jogos da conta forem privados na Steam, só os jogos instalados aparecem. Conquistas ainda não são importadas.
+Se os detalhes de jogos da conta forem privados na Steam, só os jogos instalados aparecem.

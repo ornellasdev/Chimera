@@ -1,70 +1,100 @@
-import { Download, Gamepad2, Plus, SearchX } from 'lucide-react'
+import {
+  Download,
+  FolderPlus,
+  Gamepad2,
+  Heart,
+  LayoutGrid,
+  Library,
+  Plus,
+  SearchX,
+  Sparkles,
+  Trophy,
+  type LucideIcon
+} from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { ExecutavelEscolhido, JogoNaTela } from '../../../compartilhado/api'
 import { CartaoJogo } from '../componentes/CartaoJogo'
-import { AdicionarJogo, RemoverJogo, RenomearJogo } from '../componentes/DialogosJogo'
+import { AdicionarJogo } from '../componentes/DialogosJogo'
 import { Vazio } from '../componentes/Vazio'
-import { normalizar } from '../formato'
+import { contar } from '../formato'
+import { escolherJogos, passaNoFiltro, type Filtro, type Ordem } from '../jogos'
 
-type Ordem = 'recentes' | 'nome' | 'tempo'
+const FILTROS: { id: Filtro; nome: string; icone: LucideIcon }[] = [
+  { id: 'todos', nome: 'Todos os jogos', icone: LayoutGrid },
+  { id: 'instalados', nome: 'Instalados', icone: Download },
+  { id: 'favoritos', nome: 'Favoritos', icone: Heart },
+  { id: 'nunca-jogados', nome: 'Nunca jogados', icone: Sparkles },
+  { id: 'completos', nome: '100% completos', icone: Trophy }
+]
+const ORIGENS: typeof FILTROS = [
+  { id: 'steam', nome: 'Steam', icone: Library },
+  { id: 'epic', nome: 'Epic', icone: Library },
+  { id: 'gog', nome: 'GOG', icone: Library },
+  { id: 'manual', nome: 'Adicionados', icone: FolderPlus }
+]
 
-type Dialogo =
-  | { tipo: 'adicionar'; escolhido: ExecutavelEscolhido }
-  | { tipo: 'renomear' | 'remover'; jogo: JogoNaTela }
-
-const COMPARAR: Record<Ordem, (a: JogoNaTela, b: JogoNaTela) => number> = {
-  recentes: (a, b) =>
-    (b.ultimaVez ?? b.adicionadoEm).localeCompare(a.ultimaVez ?? a.adicionadoEm),
-  nome: (a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }),
-  tempo: (a, b) => b.segundosJogados - a.segundosJogados
+export interface Vista {
+  busca: string
+  filtro: Filtro
+  ordem: Ordem
 }
 
 interface Props {
   jogos: JogoNaTela[]
+  vista: Vista
+  aoMudarVista: (mudanca: Partial<Vista>) => void
+  aoAbrir: (id: string) => void
   aoFalhar: (erro: string) => void
 }
 
-export function Biblioteca({ jogos, aoFalhar }: Props) {
-  const [busca, setBusca] = useState('')
-  const [ordem, setOrdem] = useState<Ordem>('recentes')
-  const [soInstalados, setSoInstalados] = useState(false)
-  const [dialogo, setDialogo] = useState<Dialogo | null>(null)
+export function Biblioteca({ jogos, vista, aoMudarVista, aoAbrir, aoFalhar }: Props) {
+  const { busca, filtro, ordem } = vista
+  const [escolhido, setEscolhido] = useState<ExecutavelEscolhido | null>(null)
+  const visiveis = useMemo(
+    () => escolherJogos(jogos, busca, filtro, ordem),
+    [jogos, busca, filtro, ordem]
+  )
 
-  const visiveis = useMemo(() => {
-    const termo = normalizar(busca.trim())
-    return jogos
-      .filter((j) => (j.instalado || !soInstalados) && normalizar(j.nome).includes(termo))
-      .sort(COMPARAR[ordem])
-  }, [jogos, busca, ordem, soInstalados])
-
-  const escolher = async () => {
-    const escolhido = await window.kymera.escolherExecutavel()
-    if (escolhido) setDialogo({ tipo: 'adicionar', escolhido })
-  }
   const importar = async () => {
     const resultado = await window.kymera.importarJogos()
     if (!resultado.ok) aoFalhar(resultado.erro)
   }
-  const fechar = () => setDialogo(null)
-
   const botoes = (
     <div className="acoes">
       <button type="button" className="secundario" onClick={importar}>
         <Download aria-hidden size={18} />
         Importar jogos
       </button>
-      <button type="button" className="principal" onClick={escolher}>
+      <button
+        type="button"
+        className="principal"
+        onClick={async () => setEscolhido(await window.kymera.escolherExecutavel())}
+      >
         <Plus aria-hidden size={18} />
         Adicionar jogo
       </button>
     </div>
   )
+  const grupo = (itens: typeof FILTROS) =>
+    itens.map(({ id, nome, icone: Icone }) => (
+      <button
+        key={id}
+        type="button"
+        aria-pressed={filtro === id}
+        onClick={() => aoMudarVista({ filtro: id })}
+      >
+        <Icone aria-hidden size={18} />
+        {nome}
+        <span>{jogos.filter((j) => passaNoFiltro(j, id)).length}</span>
+      </button>
+    ))
+  const origens = ORIGENS.filter(({ id }) => jogos.some((j) => j.origem === id))
 
   return (
     <>
       <header className="cabecalho">
         <h1>Minha biblioteca</h1>
-        <span>{jogos.length === 1 ? '1 jogo' : `${jogos.length} jogos`}</span>
+        <span>{contar(jogos.length, 'jogo', 'jogos')}</span>
         {jogos.length > 0 && botoes}
       </header>
 
@@ -77,58 +107,56 @@ export function Biblioteca({ jogos, aoFalhar }: Props) {
           {botoes}
         </Vazio>
       ) : (
-        <>
-          <div className="filtros">
-            <input
-              type="search"
-              placeholder="Buscar jogos"
-              aria-label="Buscar jogos"
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-            />
-            <select
-              aria-label="Ordenar por"
-              value={ordem}
-              onChange={(e) => setOrdem(e.target.value as Ordem)}
-            >
-              <option value="recentes">Mais recentes</option>
-              <option value="nome">Nome</option>
-              <option value="tempo">Mais jogados</option>
-            </select>
-            {(soInstalados || jogos.some((j) => !j.instalado)) && (
-              <label className="marcar">
-                <input
-                  type="checkbox"
-                  checked={soInstalados}
-                  onChange={(e) => setSoInstalados(e.target.checked)}
-                />
-                Só instalados
-              </label>
+        <div className="estante">
+          <aside className="filtros" aria-label="Filtros">
+            {grupo(FILTROS)}
+            {(origens.length > 1 || origens.some((o) => o.id === filtro)) && (
+              <>
+                <h2>Origem</h2>
+                {grupo(origens)}
+              </>
             )}
-          </div>
-          {visiveis.length === 0 ? (
-            <Vazio icone={SearchX} titulo="Nenhum jogo encontrado" texto="Tente outro nome ou filtro." />
-          ) : (
-            <ul className="grade">
-              {visiveis.map((jogo) => (
-                <CartaoJogo
-                  key={jogo.id}
-                  jogo={jogo}
-                  aoFalhar={aoFalhar}
-                  aoRenomear={() => setDialogo({ tipo: 'renomear', jogo })}
-                  aoRemover={() => setDialogo({ tipo: 'remover', jogo })}
-                />
-              ))}
-            </ul>
-          )}
-        </>
+          </aside>
+          <section aria-label="Jogos">
+            <div className="ordem">
+              <span role="status">
+                {visiveis.length < jogos.length &&
+                  contar(visiveis.length, 'resultado', 'resultados')}
+                {busca.trim() && ` para “${busca.trim()}”`}
+              </span>
+              <select
+                aria-label="Ordenar por"
+                value={ordem}
+                onChange={(e) => aoMudarVista({ ordem: e.target.value as Ordem })}
+              >
+                <option value="recentes">Mais recentes</option>
+                <option value="nome">Nome</option>
+                <option value="tempo">Mais jogados</option>
+              </select>
+            </div>
+            {visiveis.length === 0 ? (
+              <Vazio icone={SearchX} titulo="Nenhum jogo encontrado" texto="Tente outro nome ou filtro.">
+                <div className="acoes">
+                  <button
+                    type="button"
+                    className="secundario"
+                    onClick={() => aoMudarVista({ busca: '', filtro: 'todos' })}
+                  >
+                    Ver todos os jogos
+                  </button>
+                </div>
+              </Vazio>
+            ) : (
+              <ul className="grade">
+                {visiveis.map((jogo) => (
+                  <CartaoJogo key={jogo.id} jogo={jogo} aoAbrir={aoAbrir} aoFalhar={aoFalhar} />
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       )}
-
-      {dialogo?.tipo === 'adicionar' && (
-        <AdicionarJogo escolhido={dialogo.escolhido} aoFechar={fechar} />
-      )}
-      {dialogo?.tipo === 'renomear' && <RenomearJogo jogo={dialogo.jogo} aoFechar={fechar} />}
-      {dialogo?.tipo === 'remover' && <RemoverJogo jogo={dialogo.jogo} aoFechar={fechar} />}
+      {escolhido && <AdicionarJogo escolhido={escolhido} aoFechar={() => setEscolhido(null)} />}
     </>
   )
 }
