@@ -49,9 +49,10 @@ describe('Steam', () => {
         nome: 'Farol',
         segundosJogados: 9000,
         ultimaVez: '2026-01-02T03:04:05.000Z',
-        capa: join(raiz, 'appcache/librarycache/100/a1b2c3/library_600x900.jpg')
+        capa: join(raiz, 'appcache/librarycache/100/a1b2c3/library_600x900.jpg'),
+        arte: join(raiz, 'appcache/librarycache/100/d4e5f6/library_hero.jpg')
       },
-      { appId: '200', nome: 'Dunas "II"', segundosJogados: 0, ultimaVez: null, capa: null }
+      { appId: '200', nome: 'Dunas "II"', segundosJogados: 0, ultimaVez: null, capa: null, arte: null }
     ])
   })
 

@@ -1,25 +1,27 @@
-import { LogIn, Trophy, UserRound } from 'lucide-react'
-import { useLayoutEffect, useRef, useState } from 'react'
-import { ENDERECO_AVATAR, type Conquistas, type ContaNaTela, type JogoNaTela } from '../../../compartilhado/api'
+import { Clock, Gamepad2, Gem, LogIn, Trophy, UserRound, type LucideIcon } from 'lucide-react'
+import type { ContaNaTela, JogoNaTela } from '../../../compartilhado/api'
+import { Avatar } from '../componentes/Avatar'
+import { Fileira } from '../componentes/Fileira'
+import { Arte } from '../componentes/Imagens'
 import { Vazio } from '../componentes/Vazio'
-import { formatarTempo, iniciais } from '../formato'
-import { ConquistasDoJogo } from './ConquistasDoJogo'
-
-const MAIS_JOGADOS = 5
+import { escolherJogos, maisJogados, type Filtro, type Ordem } from '../jogos'
 
 interface Props {
   conta: ContaNaTela
   jogos: JogoNaTela[]
+  abrirBiblioteca: (filtro: Filtro, ordem?: Ordem) => void
+  aoAbrir: (id: string) => void
   aoFalhar: (erro: string) => void
 }
 
-export function Perfil({ conta, jogos, aoFalhar }: Props) {
+export function Perfil(props: Props) {
+  const { conta, aoFalhar } = props
   const entrar = async () => {
     const resultado = await window.kymera.entrar()
     if (!resultado.ok) aoFalhar(resultado.erro)
   }
 
-  if (conta.nome !== null) return <PerfilConectado conta={conta} nome={conta.nome} jogos={jogos} />
+  if (conta.nome !== null) return <PerfilConectado {...props} nome={conta.nome} />
   return (
     <>
       <header className="cabecalho">
@@ -65,107 +67,71 @@ export function Perfil({ conta, jogos, aoFalhar }: Props) {
   )
 }
 
-function PerfilConectado({ conta, nome, jogos }: { conta: ContaNaTela; nome: string; jogos: JogoNaTela[] }) {
-  const [semAvatar, setSemAvatar] = useState(false)
-  const [todos, setTodos] = useState(false)
-  const [aberto, setAberto] = useState<string | null>(null)
-  /** Jogo aberto por último e a rolagem de antes, para a pessoa voltar ao mesmo ponto da lista. */
-  const saida = useRef<{ id: string; rolagem: number } | null>(null)
-  const jogados = jogos
-    .filter((j) => j.segundosJogados > 0)
-    .sort((a, b) => b.segundosJogados - a.segundosJogados)
-  const total = jogados.reduce((soma, j) => soma + j.segundosJogados, 0)
+function PerfilConectado({
+  conta,
+  nome,
+  jogos,
+  abrirBiblioteca,
+  aoAbrir,
+  aoFalhar
+}: Props & { nome: string }) {
+  const jogados = maisJogados(jogos)
+  const completos = escolherJogos(jogos, '', 'completos', 'recentes')
+  const segundos = jogados.reduce((soma, j) => soma + j.segundosJogados, 0)
   const conquistas = jogos.reduce((soma, j) => soma + (j.conquistas?.feitas ?? 0), 0)
+  const horas = Math.floor(segundos / 3600)
+  const [favorito] = jogados
 
-  useLayoutEffect(() => {
-    const pagina = document.querySelector('main')
-    if (!pagina || !saida.current) return
-    pagina.scrollTop = aberto ? 0 : saida.current.rolagem
-    if (!aberto) document.getElementById(saida.current.id)?.focus({ preventScroll: true })
-  }, [aberto])
-
-  const abrir = (id: string) => {
-    saida.current = { id, rolagem: document.querySelector('main')?.scrollTop ?? 0 }
-    setAberto(id)
-  }
-
-  const jogoAberto = jogos.find((j) => j.id === aberto)
-  if (jogoAberto) return <ConquistasDoJogo jogo={jogoAberto} aoVoltar={() => setAberto(null)} />
+  const numeros: [LucideIcon, number, string][] = [
+    [Clock, horas, horas === 1 ? 'hora jogada' : 'horas jogadas'],
+    [Gamepad2, jogos.length, jogos.length === 1 ? 'jogo' : 'jogos'],
+    [Trophy, conquistas, conquistas === 1 ? 'conquista' : 'conquistas'],
+    [Gem, completos.length, completos.length === 1 ? 'jogo 100%' : 'jogos 100%']
+  ]
 
   return (
     <>
-      <header className="perfil">
-        <div className="avatar" aria-hidden>
-          {conta.temAvatar && !semAvatar ? (
-            <img src={ENDERECO_AVATAR} alt="" onError={() => setSemAvatar(true)} />
-          ) : (
-            iniciais(nome)
-          )}
-        </div>
+      <header className="destaque perfil">
+        {favorito && <Arte key={favorito.id} jogo={favorito} />}
+        <Avatar conta={conta} />
         <div>
           <h1>{nome}</h1>
-          <p>
-            {jogos.length === 1 ? '1 jogo' : `${jogos.length} jogos`}
-            {total > 0 && ` · ${formatarTempo(total)} no total`}
-            {conquistas > 0 &&
-              ` · ${conquistas === 1 ? '1 conquista' : `${conquistas.toLocaleString('pt-BR')} conquistas`}`}
-          </p>
+          <p>Conta da Steam</p>
         </div>
         <button type="button" className="secundario" onClick={() => void window.kymera.sair()}>
           Sair
         </button>
       </header>
+      <ul className="numeros">
+        {numeros.map(([Icone, valor, texto]) => (
+          <li key={texto}>
+            <Icone aria-hidden size={26} strokeWidth={1.75} />
+            <span>
+              <strong>{valor.toLocaleString('pt-BR')}</strong> {texto}
+            </span>
+          </li>
+        ))}
+      </ul>
       {conta.jogosPrivados && (
         <p className="nota">
           A Steam não mostrou os jogos da sua conta. Na Steam, abra Editar perfil, Privacidade, e
           deixe “Detalhes dos jogos” como Público. Depois, use “Importar jogos” na biblioteca.
         </p>
       )}
-      {jogados.length > 0 && (
-        <>
-          <h2>Mais jogados</h2>
-          <ol className="mais-jogados">
-            {(todos ? jogados : jogados.slice(0, MAIS_JOGADOS)).map((j) => (
-              <li key={j.id}>
-                {j.conquistas ? (
-                  <button
-                    type="button"
-                    id={j.id}
-                    aria-label={`Ver conquistas de ${j.nome}`}
-                    onClick={() => abrir(j.id)}
-                  >
-                    {j.nome}
-                  </button>
-                ) : (
-                  <span>{j.nome}</span>
-                )}
-                {j.conquistas && <Progresso {...j.conquistas} />}
-                <span>{formatarTempo(j.segundosJogados)}</span>
-              </li>
-            ))}
-          </ol>
-          {jogados.length > MAIS_JOGADOS && (
-            <button
-              type="button"
-              className="secundario mostrar"
-              aria-expanded={todos}
-              onClick={() => setTodos(!todos)}
-            >
-              {todos ? 'Mostrar menos' : `Mostrar todos os ${jogados.length}`}
-            </button>
-          )}
-        </>
-      )}
+      <Fileira
+        titulo="Mais jogados"
+        jogos={jogados}
+        mais={{ nome: 'Ver todos', abrir: () => abrirBiblioteca('todos', 'tempo') }}
+        aoAbrir={aoAbrir}
+        aoFalhar={aoFalhar}
+      />
+      <Fileira
+        titulo="100% completos"
+        jogos={completos}
+        mais={{ nome: 'Ver completos', abrir: () => abrirBiblioteca('completos') }}
+        aoAbrir={aoAbrir}
+        aoFalhar={aoFalhar}
+      />
     </>
-  )
-}
-
-function Progresso({ feitas, total }: Conquistas) {
-  return (
-    <span className={feitas === total ? 'progresso completo' : 'progresso'} title="Conquistas">
-      <Trophy aria-hidden size={14} />
-      <span className="so-leitor">Conquistas: </span>
-      {feitas.toLocaleString('pt-BR')} de {total.toLocaleString('pt-BR')}
-    </span>
   )
 }

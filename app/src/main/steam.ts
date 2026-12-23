@@ -12,6 +12,8 @@ export interface JogoSteam {
   ultimaVez: string | null
   /** Arquivo da capa neste computador. */
   capa: string | null
+  /** Arquivo da arte larga neste computador. */
+  arte: string | null
 }
 
 export interface JogoSteamNaLista extends JogoSteam {
@@ -22,6 +24,7 @@ export interface JogoSteamNaLista extends JogoSteam {
 const FERRAMENTAS = /^(proton\b|steam linux runtime|steamworks common redistributables)/i
 const INSTALADO = 4
 const CAPAS = ['library_600x900.jpg', 'library_capsule.jpg']
+const ARTES = ['library_hero.jpg']
 
 function lerArquivoVdf(arquivo: string): Vdf | undefined {
   try {
@@ -90,16 +93,16 @@ function usoDaConta(raiz: string): Vdf | undefined {
   return blocoVdf(config, 'UserLocalConfigStore', 'Software', 'Valve', 'Steam', 'apps')
 }
 
-/** A Steam já guardou as capas de três jeitos diferentes, conforme a versão. */
-function encontrarCapa(raiz: string, appId: string): string | null {
+/** A Steam já guardou as imagens de três jeitos diferentes, conforme a versão. */
+function encontrarImagem(raiz: string, appId: string, nomes: string[]): string | null {
   const cache = join(raiz, 'appcache/librarycache')
-  const antiga = join(cache, `${appId}_library_600x900.jpg`)
+  const antiga = join(cache, `${appId}_${nomes[0]}`)
   if (existsSync(antiga)) return antiga
   const pasta = join(cache, appId)
   if (!existsSync(pasta)) return null
   const itens = readdirSync(pasta, { withFileTypes: true })
   const pastas = [pasta, ...itens.filter((i) => i.isDirectory()).map((i) => join(pasta, i.name))]
-  for (const nome of CAPAS) {
+  for (const nome of nomes) {
     for (const p of pastas) if (existsSync(join(p, nome))) return join(p, nome)
   }
   return null
@@ -129,7 +132,8 @@ export function lerJogosSteam(raiz: string): JogoSteam[] {
         nome,
         segundosJogados: inteiro(textoVdf(meuUso, 'Playtime')) * 60,
         ultimaVez: ultima ? new Date(ultima * 1000).toISOString() : null,
-        capa: encontrarCapa(raiz, appId)
+        capa: encontrarImagem(raiz, appId, CAPAS),
+        arte: encontrarImagem(raiz, appId, ARTES)
       })
     }
   }
@@ -150,6 +154,7 @@ export function juntarJogosSteam(instalados: JogoSteam[], daConta: JogoDaConta[]
       segundosJogados: Math.max(local?.segundosJogados ?? 0, minutosJogados * 60),
       ultimaVez: maisRecente(local?.ultimaVez ?? null, ultimaVez),
       capa: local?.capa ?? null,
+      arte: local?.arte ?? null,
       instalado: local !== undefined
     })
   }

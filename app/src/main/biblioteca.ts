@@ -46,12 +46,15 @@ interface Estado {
   jogos: Jogo[]
   steam: EscolhasSteam
   lojas: EscolhasLojas
+  /** Ids dos jogos favoritos, de qualquer origem. */
+  favoritos: string[]
 }
 
 const ESTADO_INICIAL: Estado = {
   jogos: [],
   steam: { ativa: false, ocultos: [], abertos: {} },
-  lojas: { ativa: false, ocultos: [], uso: {} }
+  lojas: { ativa: false, ocultos: [], uso: {} },
+  favoritos: []
 }
 const ID_DE_LOJA = /^(epic|gog):/
 
@@ -87,6 +90,12 @@ function lerEscolhasLojas(v: unknown): EscolhasLojas {
     )
   if (!validas) throw new Error('formato inesperado')
   return l as EscolhasLojas
+}
+
+function lerFavoritos(v: unknown): string[] {
+  if (v === undefined) return ESTADO_INICIAL.favoritos
+  if (!Array.isArray(v) || !v.every((id) => typeof id === 'string')) throw new Error('formato inesperado')
+  return v
 }
 
 /** Lista de jogos guardada em um arquivo JSON neste computador. */
@@ -132,6 +141,15 @@ export class Biblioteca {
     return this.gravar({ lojas: { ...this.lojas, ocultos: [...this.lojas.ocultos, id] } })
   }
 
+  get favoritos(): readonly string[] {
+    return this.estado.favoritos
+  }
+
+  favoritar(id: string, favorito: boolean): Resultado {
+    const outros = this.favoritos.filter((f) => f !== id)
+    return this.gravar({ favoritos: favorito ? [...outros, id] : outros })
+  }
+
   listar(): Jogo[] {
     return this.jogos.map((j) => ({ ...j }))
   }
@@ -167,7 +185,10 @@ export class Biblioteca {
 
   remover(id: string): Resultado {
     if (!this.buscar(id)) return falha('Esse jogo não está mais na biblioteca.')
-    return this.gravar({ jogos: this.jogos.filter((j) => j.id !== id) })
+    return this.gravar({
+      jogos: this.jogos.filter((j) => j.id !== id),
+      favoritos: this.favoritos.filter((f) => f !== id)
+    })
   }
 
   registrarTempo(id: string, segundos: number, quando: Date): Resultado {
@@ -193,9 +214,14 @@ export class Biblioteca {
     if (!existsSync(this.arquivo)) return ESTADO_INICIAL
     try {
       const dados: unknown = JSON.parse(readFileSync(this.arquivo, 'utf8'))
-      const { jogos, steam, lojas } = (dados ?? {}) as Record<string, unknown>
+      const { jogos, steam, lojas, favoritos } = (dados ?? {}) as Record<string, unknown>
       if (!Array.isArray(jogos) || !jogos.every(ehJogo)) throw new Error('formato inesperado')
-      return { jogos, steam: lerEscolhasSteam(steam), lojas: lerEscolhasLojas(lojas) }
+      return {
+        jogos,
+        steam: lerEscolhasSteam(steam),
+        lojas: lerEscolhasLojas(lojas),
+        favoritos: lerFavoritos(favoritos)
+      }
     } catch (erro) {
       // Guarda o arquivo com problema em vez de apagá-lo na próxima gravação.
       const copia = `${this.arquivo}.com-erro-${Date.now()}`
@@ -211,7 +237,7 @@ export class Biblioteca {
     try {
       mkdirSync(dirname(this.arquivo), { recursive: true })
       const temporario = `${this.arquivo}.tmp`
-      writeFileSync(temporario, JSON.stringify({ versao: 3, ...estado }, null, 2))
+      writeFileSync(temporario, JSON.stringify({ versao: 4, ...estado }, null, 2))
       renameSync(temporario, this.arquivo)
     } catch (erro) {
       console.error('Não foi possível gravar a biblioteca:', erro)

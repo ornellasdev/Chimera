@@ -97,6 +97,20 @@ describe('Biblioteca', () => {
     expect(new Biblioteca(arquivo).listar()).toEqual([])
   })
 
+  it('guarda os favoritos e esquece o do jogo removido', () => {
+    const b = new Biblioteca(arquivo)
+    b.adicionar('A', '/a')
+    const { id } = primeiro(b)
+    b.favoritar(id, true)
+    b.favoritar(id, true)
+    b.favoritar('steam:100', true)
+    expect(new Biblioteca(arquivo).favoritos).toEqual([id, 'steam:100'])
+    b.remover(id)
+    expect(b.favoritos).toEqual(['steam:100'])
+    b.favoritar('steam:100', false)
+    expect(new Biblioteca(arquivo).favoritos).toEqual([])
+  })
+
   it('guarda uma cópia quando o arquivo está corrompido', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     writeFileSync(arquivo, '{"jogos":[{"id":1}]}')

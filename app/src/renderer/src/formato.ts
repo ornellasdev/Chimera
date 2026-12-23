@@ -33,6 +33,13 @@ export function formatarUso(jogo: Pick<JogoNaTela, 'origem' | 'segundosJogados' 
   return mostrarTempo ? `${formatarTempo(jogo.segundosJogados)} · ${ultima}` : ultima
 }
 
+/** O que cabe embaixo da capa: as horas ou, sem elas, a última vez. */
+export const formatarResumo = (jogo: Pick<JogoNaTela, 'segundosJogados' | 'ultimaVez'>) =>
+  jogo.segundosJogados >= 60 ? formatarTempo(jogo.segundosJogados) : formatarUltimaVez(jogo.ultimaVez)
+
+export const contar = (n: number, um: string, varios: string) =>
+  `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`
+
 /** Texto sem acentos nem maiúsculas, para a busca. */
 export const normalizar = (texto: string) =>
   texto

@@ -20,12 +20,14 @@ import {
   type ExecutavelEscolhido,
   type JogoNaTela,
   type Resultado,
-  type ResultadoConquistas
+  type ResultadoConquistas,
+  type SobreOJogo
 } from '../compartilhado/api'
 import { Biblioteca } from './biblioteca'
 import { limparAmbiente, montarComando, sugerirNome, type Comando } from './comando'
 import { Conta, type Cofre } from './conta'
 import { ehDeWindows, montarComandoLinux, procurarFerramentas } from './linux'
+import { LojaSteam } from './loja-steam'
 import { lerJogosDasLojas, type JogoEpic, type JogoLoja } from './lojas'
 import { Sessoes } from './sessoes'
 import {
@@ -40,7 +42,7 @@ import { vigiarPasta } from './vigia'
 
 const INTERVALO_CONTAGEM_MS = 60_000
 const PREFIXO_STEAM = 'steam:'
-const CAPAS_STEAM = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
+const IMAGENS_STEAM = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 
 /** Servidor do Kymera. Com a variável vazia, o login não aparece. */
 const SERVIDOR = process.env.KYMERA_SERVIDOR ?? 'https://kymera.ornsoft.com.br/api'
@@ -95,6 +97,7 @@ export function registrarJogos(): () => boolean {
   /** Só entram na biblioteca arquivos que a pessoa escolheu na janela do sistema. */
   const escolhidos = new Set<string>()
 
+  const lojaSteam = new LojaSteam((url, opcoes) => net.fetch(url, opcoes))
   let raizSteam: string | null = null
   let instalados: JogoSteam[] = []
   let jogosDasLojas: JogoLoja[] = []
@@ -115,13 +118,15 @@ export function registrarJogos(): () => boolean {
 
   const listar = (): JogoNaTela[] => {
     const { ocultos, abertos } = biblioteca.steam
-    return [
+    const favoritos = new Set(biblioteca.favoritos)
+    const jogos: Omit<JogoNaTela, 'favorito'>[] = [
       ...biblioteca.listar().map(({ executavel: _, ...jogo }) => ({
         ...jogo,
         origem: 'manual' as const,
         rodando: sessoes.rodando(jogo.id),
         instalado: true,
         capa: null,
+        arte: null,
         conquistas: null
       })),
       ...jogosSteam()
@@ -137,6 +142,7 @@ export function registrarJogos(): () => boolean {
           instalado: j.instalado,
           // Sem conta, nada é buscado na internet.
           capa: j.capa || conta.conectada ? `${PROTOCOLO_CAPA}://steam/${j.appId}` : null,
+          arte: j.arte || conta.conectada ? `${PROTOCOLO_CAPA}://arte/${j.appId}` : null,
           conquistas: conta.conquistas(j.appId)
         })),
       ...(biblioteca.lojas.ativa ? jogosDasLojas : [])
@@ -151,9 +157,11 @@ export function registrarJogos(): () => boolean {
           rodando: sessoes.rodando(id),
           instalado: true,
           capa: null,
+          arte: null,
           conquistas: null
         }))
     ]
+    return jogos.map((j) => ({ ...j, favorito: favoritos.has(j.id) }))
   }
 
   /** Lê de novo os jogos instalados. Devolve `false` se a Steam não for encontrada. */
@@ -262,6 +270,13 @@ export function registrarJogos(): () => boolean {
     return eAvisar(biblioteca.remover(String(id)))
   })
 
+  ipcMain.handle(CANAIS.favoritarJogo, (_, id: unknown, favorito: unknown): Resultado => {
+    if (!listar().some((j) => j.id === id)) {
+      return { ok: false, erro: 'Esse jogo não está mais na biblioteca.' }
+    }
+    return eAvisar(biblioteca.favoritar(String(id), favorito === true))
+  })
+
   ipcMain.handle(CANAIS.abrirJogo, (_, pedido: unknown): Resultado | Promise<Resultado> => {
     const id = String(pedido)
     const steam = buscarSteam(id)
@@ -323,6 +338,16 @@ export function registrarJogos(): () => boolean {
     }
   })
 
+  ipcMain.handle(CANAIS.verSobre, async (_, id: unknown): Promise<SobreOJogo | null> => {
+    const jogo = buscarSteam(String(id))
+    // Sem conta, nada é buscado na internet.
+    if (!jogo || !conta.conectada) return null
+    return lojaSteam.item(jogo.appId).then(
+      (item) => item.sobre,
+      () => null
+    )
+  })
+
   ipcMain.handle(CANAIS.verConta, (): ContaNaTela => conta.naTela())
   ipcMain.handle(CANAIS.entrar, async (): Promise<Resultado> => {
     const resultado = await conta.entrar()
@@ -352,9 +377,16 @@ export function registrarJogos(): () => boolean {
       return icone?.startsWith('https://') ? net.fetch(icone).catch(() => ausente) : ausente
     }
     const jogo = jogosSteam().find((j) => j.appId === pathname.slice(1))
-    if (jogo?.capa) return net.fetch(pathToFileURL(jogo.capa).href)
+    const arte = hostname === 'arte'
+    const local = arte ? jogo?.arte : jogo?.capa
+    if (local) return net.fetch(pathToFileURL(local).href)
     if (!jogo || !conta.conectada) return ausente
-    return net.fetch(`${CAPAS_STEAM}/${jogo.appId}/library_600x900.jpg`).catch(() => ausente)
+    const naLoja = await lojaSteam.item(jogo.appId).catch(() => null)
+    const arquivo = arte ? 'library_hero.jpg' : 'library_600x900.jpg'
+    // O endereço fixo serve aos jogos que saíram da loja. Nos mais novos, ele falta ou está vencido.
+    const endereco =
+      (arte ? naLoja?.arte : naLoja?.capa) ?? `${IMAGENS_STEAM}/${jogo.appId}/${arquivo}`
+    return net.fetch(endereco).catch(() => ausente)
   })
 
   setInterval(() => sessoes.contarTodas(), INTERVALO_CONTAGEM_MS)

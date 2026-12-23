@@ -35,6 +35,15 @@ export interface ConquistaNaTela {
   feitaEm: string | null
 }
 
+/** O que a loja da Steam conta sobre um jogo. */
+export interface SobreOJogo {
+  descricao: string
+  desenvolvedora: string | null
+  publicadora: string | null
+  /** Data em ISO 8601. */
+  lancadoEm: string | null
+}
+
 export interface JogoNaTela {
   id: string
   origem: 'manual' | 'steam' | 'epic' | 'gog'
@@ -47,6 +56,9 @@ export interface JogoNaTela {
   instalado: boolean
   /** Endereço da capa, quando pode haver uma. */
   capa: string | null
+  /** Endereço da arte larga, quando pode haver uma. */
+  arte: string | null
+  favorito: boolean
   /** Só para jogos da conta da Steam que têm conquistas. */
   conquistas: Conquistas | null
 }
@@ -107,6 +119,7 @@ export interface ApiKymera {
   adicionarJogo(nome: string, executavel: string): Promise<Resultado>
   renomearJogo(id: string, nome: string): Promise<Resultado>
   removerJogo(id: string): Promise<Resultado>
+  favoritarJogo(id: string, favorito: boolean): Promise<Resultado>
   /** Abre o jogo. Se ele não estiver instalado, abre a instalação na Steam. */
   abrirJogo(id: string): Promise<Resultado>
   /** Traz os jogos da Steam, da Epic e da GOG, e passa a acompanhá-los. */
@@ -115,6 +128,8 @@ export interface ApiKymera {
   aoMudarJogos(avisar: (jogos: JogoNaTela[]) => void): () => void
   /** Cada conquista de um jogo da conta da Steam. */
   verConquistas(id: string): Promise<ResultadoConquistas>
+  /** `null` se a loja não tiver o jogo ou não responder, e para quem não entrou com a Steam. */
+  verSobre(id: string): Promise<SobreOJogo | null>
   verConta(): Promise<ContaNaTela>
   /** Termina quando a pessoa entra, cancela ou demora demais. */
   entrar(): Promise<Resultado>
@@ -139,10 +154,12 @@ export const CANAIS = {
   adicionarJogo: 'jogos:adicionar',
   renomearJogo: 'jogos:renomear',
   removerJogo: 'jogos:remover',
+  favoritarJogo: 'jogos:favoritar',
   abrirJogo: 'jogos:abrir',
   importarJogos: 'jogos:importar',
   jogosMudaram: 'jogos:mudaram',
   verConquistas: 'conta:conquistas',
+  verSobre: 'jogos:sobre',
   verConta: 'conta:ver',
   entrar: 'conta:entrar',
   cancelarEntrada: 'conta:cancelar',

@@ -49,6 +49,11 @@ async function abrir() {
 }
 const titulo = (pagina, nome) => pagina.getByRole('heading', { level: 1, name: nome }).waitFor()
 const botao = (pagina, nome) => pagina.getByRole('button', { name: nome, exact: true })
+/** Renomear, ocultar e remover ficam na página do jogo. */
+const abrirPagina = async (pagina, nome) => {
+  await botao(pagina, `Ver ${nome}`).click()
+  await titulo(pagina, nome)
+}
 
 let { app, pagina } = await abrir()
 const foto = async (nome) => {
@@ -78,7 +83,7 @@ try {
   assert.equal(await pagina.getByRole('textbox', { name: 'Nome' }).inputValue(), 'Jogo de Teste')
   await foto('adicionar')
   await botao(pagina, 'Adicionar').click()
-  await pagina.getByText('Nunca jogado').waitFor()
+  await pagina.getByText('Nunca jogado', { exact: true }).waitFor()
 
   await botao(pagina, 'Adicionar jogo').click()
   await botao(pagina, 'Adicionar').click()
@@ -92,11 +97,19 @@ try {
   await foto('jogando')
   await botao(pagina, 'Jogar Jogo de Teste').waitFor()
 
+  await abrirPagina(pagina, 'Jogo de Teste')
   await botao(pagina, 'Renomear Jogo de Teste').click()
   await pagina.getByRole('textbox', { name: 'Nome' }).fill('Órbita')
   await botao(pagina, 'Salvar').click()
-  await pagina.getByRole('heading', { name: 'Órbita' }).waitFor()
+  await titulo(pagina, 'Órbita')
+  await botao(pagina, 'Favoritar Órbita').click()
+  await pagina.keyboard.press('Escape')
+  await titulo(pagina, 'Minha biblioteca')
+  await pagina.getByRole('button', { name: /^Favoritos/ }).click()
+  // A busca leva para a biblioteca a partir de qualquer tela.
+  await botao(pagina, 'Início').click()
   await pagina.getByLabel('Buscar jogos').fill('orb')
+  await titulo(pagina, 'Minha biblioteca')
   await pagina.getByRole('heading', { name: 'Órbita' }).waitFor()
 
   // A biblioteca continua lá depois de fechar, e o último jogo vai para o início.
@@ -106,11 +119,12 @@ try {
   await foto('inicio')
 
   rmSync(jogo)
-  await botao(pagina, 'Jogar Órbita').click()
+  await botao(pagina.locator('.destaque'), 'Jogar Órbita').click()
   await pagina.getByText('O jogo não foi encontrado').waitFor()
   await foto('erro')
 
   await botao(pagina, 'Biblioteca').click()
+  await abrirPagina(pagina, 'Órbita')
   await botao(pagina, 'Remover Órbita').click()
   await foto('remover')
   await botao(pagina, 'Remover').click()
@@ -138,6 +152,9 @@ try {
   await pagina.getByText('Jogado hoje').waitFor()
   assert.equal(await app.evaluate(() => globalThis.enderecoAberto), 'steam://rungameid/200')
 
+  await abrirPagina(pagina, 'Farol')
+  await pagina.waitForFunction(() => document.querySelector('.arte img')?.naturalWidth === 1)
+  await foto('jogo')
   await botao(pagina, 'Ocultar Farol').click()
   await foto('ocultar')
   await botao(pagina, 'Ocultar').click()
@@ -174,18 +191,20 @@ try {
   })
   await botao(pagina, 'Entrar com a Steam').click()
   await titulo(pagina, 'Ana')
-  await pagina.getByText('8 jogos').waitFor()
-  const ultimo = pagina.getByRole('listitem').filter({ hasText: 'Rochedo' })
-  await ultimo.waitFor({ state: 'hidden' })
-  await pagina.getByText('1.245 conquistas').waitFor()
-  await pagina.getByRole('listitem').filter({ hasText: 'Farol' }).getByText('12 de 40').waitFor()
+  const numeros = pagina.locator('.numeros')
+  await numeros.getByText('8 jogos').waitFor()
+  await numeros.getByText('1.245 conquistas').waitFor()
+  await numeros.getByText('1 jogo 100%').waitFor()
+  const maisJogados = pagina.getByRole('region', { name: 'Mais jogados' })
+  await maisJogados.getByRole('listitem').filter({ hasText: 'Farol' }).getByText('12/40').waitFor()
   await foto('perfil')
-  await pagina.getByRole('button', { name: /^Mostrar todos/ }).click()
-  await ultimo.waitFor()
-  await foto('perfil-todos')
+  await maisJogados.getByRole('button', { name: 'Ver todos' }).click()
+  await pagina.getByRole('listitem').filter({ hasText: 'Rochedo' }).waitFor()
+  assert.equal(await pagina.getByLabel('Ordenar por').inputValue(), 'tempo')
+  await botao(pagina, 'Perfil').click()
 
   // Cada conquista de um jogo, com as secretas escondidas.
-  await botao(pagina, 'Ver conquistas de Farol').click()
+  await maisJogados.getByRole('button', { name: 'Ver Farol' }).click()
   await titulo(pagina, 'Farol')
   const itens = pagina.locator('.conquistas li')
   await itens.first().waitFor()
@@ -196,16 +215,16 @@ try {
   )
   assert.match(textos[0], /Feita em 01\/02\/2026/)
   await foto('conquistas')
-  await botao(pagina, 'Voltar ao perfil').click()
-  await ultimo.waitFor()
-  await botao(pagina, 'Mostrar menos').click()
-  await ultimo.waitFor({ state: 'hidden' })
+  await botao(pagina, 'Voltar').click()
+  await titulo(pagina, 'Ana')
+  // O foco volta para o cartão de onde a pessoa saiu.
+  assert.equal(await pagina.evaluate(() => document.activeElement?.ariaLabel), 'Ver Farol')
   await botao(pagina, 'Biblioteca').click()
   await foto('conta')
   await botao(pagina, 'Instalar Maré').click()
   await pagina.waitForTimeout(200)
   assert.equal(await app.evaluate(() => globalThis.enderecoAberto), 'steam://install/600')
-  await pagina.getByLabel('Só instalados').check()
+  await pagina.getByRole('button', { name: /^Instalados/ }).click()
   await pagina.getByRole('heading', { name: 'Maré' }).waitFor({ state: 'hidden' })
 
   // A conta continua depois de fechar, mesmo com o servidor fora do ar.
@@ -282,6 +301,7 @@ try {
     assert.ok(jogado.segundosJogados >= 10 && jogado.segundosJogados <= 40, `${jogado.segundosJogados} s`)
   }
 
+  await abrirPagina(pagina, 'Antigo')
   await botao(pagina, 'Ocultar Antigo').click()
   await foto('ocultar-gog')
   await botao(pagina, 'Ocultar').click()

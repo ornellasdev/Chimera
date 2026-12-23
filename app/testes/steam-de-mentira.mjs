@@ -33,7 +33,8 @@ export function criarSteam(pasta) {
     [join(raiz, `userdata/${CONTA}/config/localconfig.vdf`)]:
       '"UserLocalConfigStore"\n{\n"Software"\n{\n"Valve"\n{\n"Steam"\n{\n"apps"\n{\n' +
       '"100"\n{\n"LastPlayed"\t"1767323045"\n"Playtime"\t"150"\n}\n}\n}\n}\n}\n}\n',
-    [join(raiz, 'appcache/librarycache/100/a1b2c3/library_600x900.jpg')]: CAPA
+    [join(raiz, 'appcache/librarycache/100/a1b2c3/library_600x900.jpg')]: CAPA,
+    [join(raiz, 'appcache/librarycache/100/d4e5f6/library_hero.jpg')]: CAPA
   }
   for (const [arquivo, conteudo] of Object.entries(arquivos)) {
     mkdirSync(dirname(arquivo), { recursive: true })
