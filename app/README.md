@@ -4,7 +4,7 @@ Launcher em Electron, React e TypeScript para Windows e Linux. Requer Node.js 22
 
 ```sh
 npm install
-npm run dev # abre em modo de desenvolvimento
+npm run dev             # abre em modo de desenvolvimento
 npm run tipos           # confere os tipos
 npm run teste           # testes de unidade
 npm run teste:app       # abre o aplicativo e confere as telas
