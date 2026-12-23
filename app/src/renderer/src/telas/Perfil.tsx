@@ -26,7 +26,7 @@ import { Progresso } from '../componentes/Progresso'
 import { Vazio } from '../componentes/Vazio'
 import { NOMES_DAS_LOJAS } from '../formato'
 import { estaCompleto, jogadosRecentemente, maisJogados } from '../jogos'
-import { calcularNivel, faixaDoNivel, raioInterno, REGRA_DO_NIVEL, type Nivel } from '../nivel'
+import { calcularNivel, coresDaFaixa, faixaDoNivel, raioInterno, REGRA_DO_NIVEL, type Nivel } from '../nivel'
 import { useGuardado } from '../useGuardado'
 
 interface Props {
@@ -110,7 +110,7 @@ function PerfilConectado({ conta, nome, jogos, colecao, aoAbrir, aoFalhar }: Pro
 
   return (
     <>
-      <header className="destaque perfil" style={{ '--nivel': faixa.cores[0] } as CSSProperties}>
+      <header className="destaque perfil" style={coresDaFaixa(faixa)}>
         {capa && <Arte key={capa.id} jogo={capa} />}
         <span className="foto-perfil" style={{ '--folga': 1 / raioInterno(faixa) } as CSSProperties}>
           <BordaNivel faixa={faixa} traco={1.6} />
@@ -244,7 +244,7 @@ function Numeros({ jogos, nivel }: { jogos: JogoNaTela[]; nivel: Nivel }) {
   ]
   return (
     <ul className="numeros">
-      <li className="nivel" title={REGRA_DO_NIVEL} style={{ '--nivel': faixa.cores[0] } as CSSProperties}>
+      <li className="nivel" title={REGRA_DO_NIVEL} style={coresDaFaixa(faixa)}>
         <span className="selo-nivel" aria-hidden>
           <BordaNivel faixa={faixa} traco={4} />
           <b className={numero > 99 ? 'longo' : undefined}>{numero}</b>
