@@ -40,6 +40,9 @@ export const formatarResumo = (jogo: Pick<JogoNaTela, 'segundosJogados' | 'ultim
 export const contar = (n: number, um: string, varios: string) =>
   `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`
 
+export const formatarRaridade = (porcentagem: number) =>
+  `${porcentagem.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
+
 /** Texto sem acentos nem maiúsculas, para a busca. */
 export const normalizar = (texto: string) =>
   texto

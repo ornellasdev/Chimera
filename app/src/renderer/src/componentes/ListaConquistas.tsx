@@ -1,6 +1,7 @@
 import { Lock, Trophy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ConquistaNaTela, JogoNaTela } from '../../../compartilhado/api'
+import { Raridade } from './Conquistas'
 
 /** Feitas primeiro, das mais novas às mais antigas, e as secretas no fim. */
 function ordenar(conquistas: ConquistaNaTela[]): ConquistaNaTela[] {
@@ -55,6 +56,7 @@ export function ListaConquistas({ jogo }: { jogo: JogoNaTela }) {
             <strong>{c.nome ?? 'Conquista secreta'}</strong>
             <p>{c.nome === null ? 'Continue jogando para descobrir.' : c.descricao}</p>
           </div>
+          <Raridade valor={c.raridade} />
           <span>
             {c.feitaEm
               ? `Feita em ${new Date(c.feitaEm).toLocaleDateString('pt-BR')}`

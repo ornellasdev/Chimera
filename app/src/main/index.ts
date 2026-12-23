@@ -90,6 +90,7 @@ if (!app.requestSingleInstanceLock()) {
       trazerDadosAntigos(antigas, app.getPath('userData'))
     }
     ipcMain.handle(CANAIS.infoApp, infoApp)
+    ipcMain.handle(CANAIS.telaCheia, () => janela?.setFullScreen(!janela.isFullScreen()))
     registrarAtualizacao(registrarJogos())
     criarJanela()
   })

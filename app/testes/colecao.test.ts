@@ -1,0 +1,67 @@
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { ResultadoConquistas } from '../src/compartilhado/api'
+import { Colecao } from '../src/main/colecao'
+
+let pasta: string
+beforeEach(() => {
+  pasta = mkdtempSync(join(tmpdir(), 'colecao-'))
+})
+afterEach(() => rmSync(pasta, { recursive: true, force: true }))
+
+const LISTA: ResultadoConquistas = {
+  ok: true,
+  conquistas: [
+    { nome: 'Luz', descricao: 'Acenda.', icone: null, feita: true, feitaEm: '2026-01-01', raridade: null },
+    { nome: 'Mar', descricao: null, icone: null, feita: false, feitaEm: null, raridade: null },
+    { nome: null, descricao: null, icone: null, feita: false, feitaEm: null, raridade: null }
+  ]
+}
+
+function criar(listar = vi.fn(async (_: string): Promise<ResultadoConquistas> => LISTA)) {
+  const raridades = vi.fn(async () => new Map([['Luz', 8.2]]))
+  const arquivo = join(pasta, 'conquistas.json')
+  return { colecao: new Colecao({ arquivo, listar, raridades, aoMudar: () => {} }), listar, raridades, arquivo }
+}
+
+it('guarda só as feitas, com a raridade, e não repete o que já tem', async () => {
+  const { colecao } = criar()
+  await colecao.sincronizar([{ appId: '1', feitas: 1 }, { appId: '2', feitas: 0 }])
+  const outra = criar()
+  expect(outra.colecao.doJogo('1')).toEqual([
+    { nome: 'Luz', descricao: 'Acenda.', icone: null, feitaEm: '2026-01-01', raridade: 8.2 }
+  ])
+  await outra.colecao.sincronizar([{ appId: '1', feitas: 1 }])
+  expect(outra.listar).not.toHaveBeenCalled()
+  await outra.colecao.sincronizar([{ appId: '1', feitas: 2 }])
+  expect(outra.listar).toHaveBeenCalledTimes(1)
+})
+
+it('tenta a raridade de novo quando a Steam não responde', async () => {
+  const { colecao, listar, raridades } = criar()
+  raridades.mockRejectedValueOnce(new Error('fora do ar'))
+  await colecao.sincronizar([{ appId: '1', feitas: 1 }])
+  expect(colecao.doJogo('1')[0]?.raridade).toBeNull()
+  await colecao.sincronizar([{ appId: '1', feitas: 1 }])
+  expect(colecao.doJogo('1')[0]?.raridade).toBe(8.2)
+  expect(listar).toHaveBeenCalledTimes(2)
+})
+
+it('para depois de três falhas seguidas', async () => {
+  const { colecao, listar } = criar(vi.fn(async () => ({ ok: false as const, erro: 'x' })))
+  await colecao.sincronizar(['1', '2', '3', '4'].map((appId) => ({ appId, feitas: 1 })))
+  expect(listar).toHaveBeenCalledTimes(3)
+})
+
+it('sair apaga tudo e descarta a busca em andamento', async () => {
+  let responder!: (r: ResultadoConquistas) => void
+  const { colecao, arquivo } = criar(vi.fn(() => new Promise<ResultadoConquistas>((r) => (responder = r))))
+  const busca = colecao.sincronizar([{ appId: '1', feitas: 1 }])
+  colecao.apagar()
+  responder(LISTA)
+  await busca
+  expect(colecao.doJogo('1')).toEqual([])
+  expect(existsSync(arquivo)).toBe(false)
+})

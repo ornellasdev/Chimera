@@ -201,11 +201,11 @@ export class Conta {
     const token = this.guardado?.token
     if (!token) return { ok: false, erro: 'Entre com a Steam para ver as conquistas.' }
     try {
-      const { conquistas } = await this.pedir<{ conquistas: ConquistaNaTela[] }>(
+      const { conquistas } = await this.pedir<{ conquistas: Omit<ConquistaNaTela, 'raridade'>[] }>(
         `/eu/conquistas/${appId}`,
         { headers: { Authorization: `Bearer ${token}` } }
       )
-      return { ok: true, conquistas }
+      return { ok: true, conquistas: conquistas.map((c) => ({ ...c, raridade: null })) }
     } catch (erro) {
       return this.falhar(erro)
     }

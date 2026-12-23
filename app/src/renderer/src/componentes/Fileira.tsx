@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { JogoNaTela } from '../../../compartilhado/api'
-import { CartaoJogo } from './CartaoJogo'
+import { CartaoSimples } from './CartaoSimples'
 
 /** Largura mínima do cartão e espaço entre eles, iguais aos de `.grade` no estilo. */
 const LARGURA = 158
@@ -12,12 +12,16 @@ interface Props {
   jogos: JogoNaTela[]
   /** O que o botão ao lado do título abre. */
   mais?: { nome: string; abrir: () => void }
+  /** O que aparece embaixo da capa. */
+  legenda?: 'horas' | 'conquistas'
+  /** Quantas capas mostrar. Sem isto, quantas couberem. */
+  colunas?: number
   aoAbrir: (id: string) => void
   aoFalhar: (erro: string) => void
 }
 
 /** Uma linha de capas. As que não cabem na largura da janela ficam de fora. */
-export function Fileira({ titulo, jogos, mais, aoAbrir, aoFalhar }: Props) {
+export function Fileira({ titulo, jogos, mais, legenda = 'horas', colunas, aoAbrir, aoFalhar }: Props) {
   const lista = useRef<HTMLUListElement>(null)
   const [cabem, setCabem] = useState(0)
   const vazia = jogos.length === 0
@@ -46,9 +50,13 @@ export function Fileira({ titulo, jogos, mais, aoAbrir, aoFalhar }: Props) {
           </button>
         )}
       </header>
-      <ul className="grade" ref={lista}>
-        {jogos.slice(0, cabem).map((jogo) => (
-          <CartaoJogo key={jogo.id} jogo={jogo} aoAbrir={aoAbrir} aoFalhar={aoFalhar} />
+      <ul
+        className="grade"
+        ref={lista}
+        style={colunas ? { gridTemplateColumns: `repeat(${colunas}, 1fr)` } : undefined}
+      >
+        {jogos.slice(0, colunas ?? cabem).map((jogo) => (
+          <CartaoSimples key={jogo.id} jogo={jogo} legenda={legenda} aoAbrir={aoAbrir} aoFalhar={aoFalhar} />
         ))}
       </ul>
     </section>

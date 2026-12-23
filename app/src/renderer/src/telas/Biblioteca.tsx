@@ -1,20 +1,19 @@
 import {
   Download,
-  FolderPlus,
   Gamepad2,
   Heart,
   LayoutGrid,
-  Library,
   Plus,
   SearchX,
   Sparkles,
   Trophy,
   type LucideIcon
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type { ExecutavelEscolhido, JogoNaTela } from '../../../compartilhado/api'
 import { CartaoJogo } from '../componentes/CartaoJogo'
 import { AdicionarJogo } from '../componentes/DialogosJogo'
+import { IconeLoja } from '../componentes/Loja'
 import { Vazio } from '../componentes/Vazio'
 import { contar } from '../formato'
 import { escolherJogos, passaNoFiltro, type Filtro, type Ordem } from '../jogos'
@@ -26,11 +25,11 @@ const FILTROS: { id: Filtro; nome: string; icone: LucideIcon }[] = [
   { id: 'nunca-jogados', nome: 'Nunca jogados', icone: Sparkles },
   { id: 'completos', nome: '100% completos', icone: Trophy }
 ]
-const ORIGENS: typeof FILTROS = [
-  { id: 'steam', nome: 'Steam', icone: Library },
-  { id: 'epic', nome: 'Epic', icone: Library },
-  { id: 'gog', nome: 'GOG', icone: Library },
-  { id: 'manual', nome: 'Adicionados', icone: FolderPlus }
+const ORIGENS: { id: JogoNaTela['origem']; nome: string }[] = [
+  { id: 'steam', nome: 'Steam' },
+  { id: 'epic', nome: 'Epic' },
+  { id: 'gog', nome: 'GOG' },
+  { id: 'manual', nome: 'Adicionados' }
 ]
 
 export interface Vista {
@@ -75,19 +74,13 @@ export function Biblioteca({ jogos, vista, aoMudarVista, aoAbrir, aoFalhar }: Pr
       </button>
     </div>
   )
-  const grupo = (itens: typeof FILTROS) =>
-    itens.map(({ id, nome, icone: Icone }) => (
-      <button
-        key={id}
-        type="button"
-        aria-pressed={filtro === id}
-        onClick={() => aoMudarVista({ filtro: id })}
-      >
-        <Icone aria-hidden size={18} />
-        {nome}
-        <span>{jogos.filter((j) => passaNoFiltro(j, id)).length}</span>
-      </button>
-    ))
+  const botaoFiltro = (id: Filtro, nome: string, icone: ReactNode) => (
+    <button key={id} type="button" aria-pressed={filtro === id} onClick={() => aoMudarVista({ filtro: id })}>
+      {icone}
+      {nome}
+      <span>{jogos.filter((j) => passaNoFiltro(j, id)).length}</span>
+    </button>
+  )
   const origens = ORIGENS.filter(({ id }) => jogos.some((j) => j.origem === id))
 
   return (
@@ -109,11 +102,11 @@ export function Biblioteca({ jogos, vista, aoMudarVista, aoAbrir, aoFalhar }: Pr
       ) : (
         <div className="estante">
           <aside className="filtros" aria-label="Filtros">
-            {grupo(FILTROS)}
+            {FILTROS.map(({ id, nome, icone: Icone }) => botaoFiltro(id, nome, <Icone aria-hidden size={18} />))}
             {(origens.length > 1 || origens.some((o) => o.id === filtro)) && (
               <>
                 <h2>Origem</h2>
-                {grupo(origens)}
+                {origens.map(({ id, nome }) => botaoFiltro(id, nome, <IconeLoja origem={id} />))}
               </>
             )}
           </aside>
