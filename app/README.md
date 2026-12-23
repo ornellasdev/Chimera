@@ -25,9 +25,20 @@ Na primeira abertura, a biblioteca salva pelo aplicativo quando ele se chamava K
 
 No Linux, arquivos `.exe` são abertos com o Wine, que precisa estar instalado.
 
+## Importar jogos
+
+"Importar jogos" traz de uma vez os jogos instalados da Steam e, no Windows, também os da Epic e da GOG. As listas são lidas de novo quando o aplicativo abre e quando a janela volta a ter foco. Ocultar um jogo não o desinstala, e importar outra vez mostra os ocultos.
+
+### Epic e GOG
+
+- **Epic:** a lista vem dos manifestos em `%PROGRAMDATA%\Epic\EpicGamesLauncher\Data\Manifests`. Para abrir um jogo, o Kymera chama a Epic e acompanha os programas da pasta do jogo com o PowerShell, por até 10 minutos até ele abrir e depois até ele fechar.
+- **GOG:** a lista vem do registro do Windows. Os jogos abrem direto, sem o GOG Galaxy, e as horas contam enquanto o programa do jogo estiver aberto.
+
+As horas dessas lojas são só as contadas pelo Kymera. Conquistas, capas e jogos da conta que não estão instalados ficam de fora. No Linux, adicione o jogo pelo arquivo. Para testes, `KYMERA_PASTA_EPIC` e `KYMERA_REGISTRO_GOG` trocam a pasta dos manifestos e o registro por uma cópia em `.reg`.
+
 ## Steam
 
-"Importar da Steam" mostra os jogos já instalados, com as horas, as datas e as capas que a própria Steam guarda neste computador. Sem login, nada é enviado pela internet. A lista é lida de novo quando o aplicativo abre e quando a janela volta a ter foco. Para abrir um jogo, o Kymera chama a Steam, que também conta as horas.
+A importação mostra os jogos da Steam já instalados, com as horas, as datas e as capas que a própria Steam guarda neste computador. Sem login, nada é enviado pela internet. Para abrir um jogo, o Kymera chama a Steam, que também conta as horas.
 
 Sem login, as horas são da última conta que entrou na Steam neste computador. Para usar outra pasta da Steam, defina a variável `KYMERA_PASTA_STEAM`.
 

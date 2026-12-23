@@ -29,12 +29,31 @@ export interface EscolhasSteam {
   abertos: Record<string, string>
 }
 
+export interface Uso {
+  segundosJogados: number
+  ultimaVez: string
+}
+
+/** Escolhas e horas dos jogos da Epic e da GOG. Os jogos em si são lidos das lojas a cada vez. */
+export interface EscolhasLojas {
+  ativa: boolean
+  /** Ids no formato `epic:…` ou `gog:…`, como nas horas. */
+  ocultos: string[]
+  uso: Record<string, Uso>
+}
+
 interface Estado {
   jogos: Jogo[]
   steam: EscolhasSteam
+  lojas: EscolhasLojas
 }
 
-const ESTADO_INICIAL: Estado = { jogos: [], steam: { ativa: false, ocultos: [], abertos: {} } }
+const ESTADO_INICIAL: Estado = {
+  jogos: [],
+  steam: { ativa: false, ocultos: [], abertos: {} },
+  lojas: { ativa: false, ocultos: [], uso: {} }
+}
+const ID_DE_LOJA = /^(epic|gog):/
 
 function lerEscolhasSteam(v: unknown): EscolhasSteam {
   if (v === undefined) return ESTADO_INICIAL.steam
@@ -50,6 +69,24 @@ function lerEscolhasSteam(v: unknown): EscolhasSteam {
     Object.values(s.abertos).every((d) => typeof d === 'string')
   if (!validas) throw new Error('formato inesperado')
   return s as EscolhasSteam
+}
+
+function lerEscolhasLojas(v: unknown): EscolhasLojas {
+  if (v === undefined) return ESTADO_INICIAL.lojas
+  const l = v as Partial<EscolhasLojas> | null
+  const validas =
+    typeof l === 'object' &&
+    l !== null &&
+    typeof l.ativa === 'boolean' &&
+    Array.isArray(l.ocultos) &&
+    l.ocultos.every((o) => typeof o === 'string') &&
+    typeof l.uso === 'object' &&
+    l.uso !== null &&
+    Object.values(l.uso).every(
+      (u) => Number.isFinite(u?.segundosJogados) && typeof u.ultimaVez === 'string'
+    )
+  if (!validas) throw new Error('formato inesperado')
+  return l as EscolhasLojas
 }
 
 /** Lista de jogos guardada em um arquivo JSON neste computador. */
@@ -80,6 +117,19 @@ export class Biblioteca {
   registrarAberturaSteam(appId: string, quando: Date): Resultado {
     const abertos = { ...this.steam.abertos, [appId]: quando.toISOString() }
     return this.gravar({ steam: { ...this.steam, abertos } })
+  }
+
+  get lojas(): Readonly<EscolhasLojas> {
+    return this.estado.lojas
+  }
+
+  /** Liga a importação da Epic e da GOG e volta a mostrar o que estava oculto. */
+  ativarLojas(): Resultado {
+    return this.gravar({ lojas: { ...this.lojas, ativa: true, ocultos: [] } })
+  }
+
+  ocultarDaLoja(id: string): Resultado {
+    return this.gravar({ lojas: { ...this.lojas, ocultos: [...this.lojas.ocultos, id] } })
   }
 
   listar(): Jogo[] {
@@ -121,6 +171,11 @@ export class Biblioteca {
   }
 
   registrarTempo(id: string, segundos: number, quando: Date): Resultado {
+    if (ID_DE_LOJA.test(id)) {
+      const segundosJogados = (this.lojas.uso[id]?.segundosJogados ?? 0) + Math.max(0, segundos)
+      const uso = { ...this.lojas.uso, [id]: { segundosJogados, ultimaVez: quando.toISOString() } }
+      return this.gravar({ lojas: { ...this.lojas, uso } })
+    }
     return this.alterar(id, (j) => ({
       segundosJogados: j.segundosJogados + Math.max(0, segundos),
       ultimaVez: quando.toISOString()
@@ -138,9 +193,9 @@ export class Biblioteca {
     if (!existsSync(this.arquivo)) return ESTADO_INICIAL
     try {
       const dados: unknown = JSON.parse(readFileSync(this.arquivo, 'utf8'))
-      const { jogos, steam } = (dados ?? {}) as Record<string, unknown>
+      const { jogos, steam, lojas } = (dados ?? {}) as Record<string, unknown>
       if (!Array.isArray(jogos) || !jogos.every(ehJogo)) throw new Error('formato inesperado')
-      return { jogos, steam: lerEscolhasSteam(steam) }
+      return { jogos, steam: lerEscolhasSteam(steam), lojas: lerEscolhasLojas(lojas) }
     } catch (erro) {
       // Guarda o arquivo com problema em vez de apagá-lo na próxima gravação.
       const copia = `${this.arquivo}.com-erro-${Date.now()}`
@@ -156,7 +211,7 @@ export class Biblioteca {
     try {
       mkdirSync(dirname(this.arquivo), { recursive: true })
       const temporario = `${this.arquivo}.tmp`
-      writeFileSync(temporario, JSON.stringify({ versao: 2, ...estado }, null, 2))
+      writeFileSync(temporario, JSON.stringify({ versao: 3, ...estado }, null, 2))
       renameSync(temporario, this.arquivo)
     } catch (erro) {
       console.error('Não foi possível gravar a biblioteca:', erro)

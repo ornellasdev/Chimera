@@ -1,15 +1,16 @@
 // Abre o aplicativo de verdade e usa as telas. Uso: node testes/abrir-app.mjs [executável] [pasta das capturas]
 import assert from 'node:assert/strict'
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron } from 'playwright-core'
+import { criarEpic, criarGog } from './lojas-de-mentira.mjs'
 import { criarServidor } from './servidor-de-mentira.mjs'
 import { criarSteam } from './steam-de-mentira.mjs'
 
 const [executavel, capturas] = process.argv.slice(2)
 const windows = process.platform === 'win32'
-const pasta = mkdtempSync(join(tmpdir(), 'kymera-'))
+const pasta = realpathSync.native(mkdtempSync(join(tmpdir(), 'kymera-')))
 const args = [`--user-data-dir=${join(pasta, 'dados')}`]
 if (process.env.KYMERA_SEM_SANDBOX) args.push('--no-sandbox')
 
@@ -23,7 +24,13 @@ else {
 
 const steam = criarSteam(pasta)
 const servidor = await criarServidor()
-const env = { ...process.env, KYMERA_PASTA_STEAM: join(pasta, 'sem-steam'), KYMERA_SERVIDOR: '' }
+const env = {
+  ...process.env,
+  KYMERA_PASTA_STEAM: join(pasta, 'sem-steam'),
+  KYMERA_PASTA_EPIC: join(pasta, 'sem-epic'),
+  KYMERA_REGISTRO_GOG: join(pasta, 'sem-gog.reg'),
+  KYMERA_SERVIDOR: ''
+}
 
 const erros = []
 async function abrir() {
@@ -106,14 +113,16 @@ try {
   await botao(pagina, 'Remover').click()
   await pagina.getByText('Sua biblioteca está vazia').waitFor()
 
-  await botao(pagina, 'Importar da Steam').click()
-  await pagina.getByText('A Steam não foi encontrada').waitFor()
+  await botao(pagina, 'Importar jogos').click()
+  await pagina
+    .getByText(windows ? 'Nenhum jogo da Steam, da Epic ou da GOG' : 'A Steam não foi encontrada')
+    .waitFor()
 
   await app.close()
   env.KYMERA_PASTA_STEAM = steam
   ;({ app, pagina } = await abrir())
   await botao(pagina, 'Biblioteca').click()
-  await botao(pagina, 'Importar da Steam').click()
+  await botao(pagina, 'Importar jogos').click()
   await pagina.getByRole('heading', { name: 'Farol' }).waitFor()
   await pagina.getByText('2 jogos').waitFor()
   await pagina.waitForFunction(() => document.querySelector('.capa img')?.naturalWidth === 1)
@@ -137,7 +146,7 @@ try {
   await foto('inicio-steam')
   await botao(pagina, 'Biblioteca').click()
   await pagina.getByText('1 jogo', { exact: true }).waitFor()
-  await botao(pagina, 'Importar da Steam').click()
+  await botao(pagina, 'Importar jogos').click()
   await pagina.getByRole('heading', { name: 'Farol' }).waitFor()
 
   // Sem um servidor configurado, o login não aparece.
@@ -196,6 +205,64 @@ try {
       await titulo(pagina, 'Dunas "II"')
     }
   }
+
+  // Epic e GOG, em uma biblioteca nova.
+  await app.close()
+  const epic = criarEpic(pasta)
+  args.unshift(`--user-data-dir=${join(pasta, 'dados-lojas')}`)
+  Object.assign(env, {
+    KYMERA_PASTA_STEAM: join(pasta, 'sem-steam'),
+    KYMERA_PASTA_EPIC: epic.manifestos,
+    KYMERA_REGISTRO_GOG: criarGog(pasta, windows ? process.execPath : undefined),
+    KYMERA_SERVIDOR: ''
+  })
+  ;({ app, pagina } = await abrir())
+  await botao(pagina, 'Biblioteca').click()
+  await botao(pagina, 'Importar jogos').click()
+  await pagina.getByText('3 jogos').waitFor()
+  await foto('lojas')
+
+  const vale = pagina.getByRole('listitem').filter({ hasText: 'Vale É "II"' })
+  await botao(pagina, 'Jogar Vale É "II"').click()
+  if (!windows) await botao(pagina, 'Vale É "II" está aberto').waitFor()
+  await vale.getByText('Jogado hoje').waitFor()
+  await botao(pagina, 'Jogar Vale É "II"').waitFor()
+
+  // No lugar da Epic, abre um programa que fica na pasta do jogo por 20 segundos.
+  const aurora = join(epic.jogo, 'Aurora.exe')
+  if (windows) copyFileSync(process.execPath, aurora)
+  await app.evaluate(({ shell }, programa) => {
+    shell.openExternal = async (endereco) => {
+      globalThis.enderecoAberto = endereco
+      if (!programa) return
+      const { spawn } = process.getBuiltinModule('node:child_process')
+      spawn(programa, ['-e', 'setTimeout(() => {}, 20000)'], { stdio: 'ignore' })
+    }
+  }, windows ? aurora : null)
+  await botao(pagina, 'Jogar Aurora Ação').click()
+  await pagina.getByRole('listitem').filter({ hasText: 'Aurora' }).getByText('Jogado hoje').waitFor()
+  assert.equal(
+    await app.evaluate(() => globalThis.enderecoAberto),
+    'com.epicgames.launcher://apps/espaco%3Aitem%3AAurora?action=launch&silent=true'
+  )
+  if (windows) {
+    await botao(pagina, 'Aurora Ação está aberto').waitFor({ timeout: 30_000 })
+    await foto('epic-aberta')
+    await botao(pagina, 'Jogar Aurora Ação').waitFor({ timeout: 60_000 })
+    const [jogado] = await pagina.evaluate(async () =>
+      (await window.kymera.listarJogos()).filter((j) => j.origem === 'epic')
+    )
+    assert.ok(jogado.segundosJogados >= 10 && jogado.segundosJogados <= 40, `${jogado.segundosJogados} s`)
+  }
+
+  await botao(pagina, 'Ocultar Antigo').click()
+  await foto('ocultar-gog')
+  await botao(pagina, 'Ocultar').click()
+  await pagina.getByText('2 jogos').waitFor()
+  await app.close()
+  ;({ app, pagina } = await abrir())
+  await botao(pagina, 'Biblioteca').click()
+  await pagina.getByText('2 jogos').waitFor()
 
   assert.deepEqual(erros, [])
   console.log('Aplicativo abriu, e a biblioteca funciona do começo ao fim.')

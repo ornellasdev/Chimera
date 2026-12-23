@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { ExecutavelEscolhido, JogoNaTela } from '../../../compartilhado/api'
+import { NOMES_DAS_LOJAS } from '../formato'
 import { Dialogo } from './Dialogo'
 
 function CampoNome({ valor, aoMudar }: { valor: string; aoMudar: (nome: string) => void }) {
@@ -49,19 +50,19 @@ export function RenomearJogo({ jogo, aoFechar }: { jogo: JogoNaTela; aoFechar: (
 }
 
 export function RemoverJogo({ jogo, aoFechar }: { jogo: JogoNaTela; aoFechar: () => void }) {
-  const daSteam = jogo.origem === 'steam'
-  const acao = daSteam ? 'Ocultar' : 'Remover'
+  const loja = NOMES_DAS_LOJAS[jogo.origem]
+  const acao = loja ? 'Ocultar' : 'Remover'
   return (
     <Dialogo
       titulo={`${acao} ${jogo.nome}?`}
       confirmar={acao}
-      perigo={!daSteam}
+      perigo={!loja}
       aoConfirmar={() => window.kymera.removerJogo(jogo.id)}
       aoFechar={aoFechar}
     >
       <p>
-        {daSteam
-          ? 'O jogo continua na Steam. Para mostrar os ocultos de novo, importe da Steam outra vez.'
+        {loja
+          ? `O jogo continua na ${loja}. Para mostrar os ocultos de novo, importe os jogos outra vez.`
           : 'As horas contadas pelo Kymera serão apagadas. O jogo continua instalado.'}
       </p>
     </Dialogo>

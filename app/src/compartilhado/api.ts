@@ -16,7 +16,7 @@ export interface Jogo {
 
 export interface JogoNaTela {
   id: string
-  origem: 'manual' | 'steam'
+  origem: 'manual' | 'steam' | 'epic' | 'gog'
   nome: string
   segundosJogados: number
   ultimaVez: string | null
@@ -57,8 +57,8 @@ export interface ApiKymera {
   removerJogo(id: string): Promise<Resultado>
   /** Abre o jogo. Se ele não estiver instalado, abre a instalação na Steam. */
   abrirJogo(id: string): Promise<Resultado>
-  /** Traz os jogos da Steam deste computador e da conta, e passa a acompanhá-los. */
-  importarSteam(): Promise<Resultado>
+  /** Traz os jogos da Steam, da Epic e da GOG, e passa a acompanhá-los. */
+  importarJogos(): Promise<Resultado>
   /** Avisa quando a biblioteca muda. Devolve a função que cancela o aviso. */
   aoMudarJogos(avisar: (jogos: JogoNaTela[]) => void): () => void
   verConta(): Promise<ContaNaTela>
@@ -77,7 +77,7 @@ export const CANAIS = {
   renomearJogo: 'jogos:renomear',
   removerJogo: 'jogos:remover',
   abrirJogo: 'jogos:abrir',
-  importarSteam: 'jogos:importar-steam',
+  importarJogos: 'jogos:importar',
   jogosMudaram: 'jogos:mudaram',
   verConta: 'conta:ver',
   entrar: 'conta:entrar',

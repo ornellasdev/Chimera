@@ -1,5 +1,12 @@
 import type { JogoNaTela } from '../../compartilhado/api'
 
+/** Lojas de onde vêm os jogos. Os adicionados pela pessoa não têm uma. */
+export const NOMES_DAS_LOJAS: Partial<Record<JogoNaTela['origem'], string>> = {
+  steam: 'Steam',
+  epic: 'Epic',
+  gog: 'GOG'
+}
+
 export function formatarTempo(segundos: number): string {
   const minutos = Math.floor(segundos / 60)
   if (minutos < 1) return 'Menos de 1 min'
@@ -22,7 +29,7 @@ export function formatarUltimaVez(iso: string | null, agora = new Date()): strin
 /** Tempo e última vez. A Steam pode demorar a gravar o tempo, então zero fica de fora. */
 export function formatarUso(jogo: Pick<JogoNaTela, 'origem' | 'segundosJogados' | 'ultimaVez'>) {
   const ultima = formatarUltimaVez(jogo.ultimaVez)
-  const mostrarTempo = jogo.segundosJogados > 0 || (jogo.ultimaVez && jogo.origem === 'manual')
+  const mostrarTempo = jogo.segundosJogados > 0 || (jogo.ultimaVez && jogo.origem !== 'steam')
   return mostrarTempo ? `${formatarTempo(jogo.segundosJogados)} · ${ultima}` : ultima
 }
 

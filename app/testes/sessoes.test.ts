@@ -23,7 +23,11 @@ beforeEach(() => {
   processo = new EventEmitter()
   agora = 0
   iniciar.mockClear()
-  sessoes = new Sessoes({ biblioteca, iniciar, aoMudar: () => {}, relogio: () => agora })
+  sessoes = new Sessoes({
+    registrar: (qual, segundos, quando) => biblioteca.registrarTempo(qual, segundos, quando),
+    aoMudar: () => {},
+    relogio: () => agora
+  })
 })
 afterEach(() => rmSync(pasta, { recursive: true, force: true }))
 
@@ -31,7 +35,7 @@ const segundos = () => biblioteca.buscar(id)!.segundosJogados
 
 describe('Sessoes', () => {
   it('soma o tempo sem contar duas vezes o que já foi gravado', async () => {
-    const abrindo = sessoes.abrir(id)
+    const abrindo = sessoes.abrir(id, iniciar)
     processo.emit('spawn')
     expect(await abrindo).toEqual({ ok: true })
     expect(sessoes.rodando(id)).toBe(true)
@@ -46,17 +50,28 @@ describe('Sessoes', () => {
   })
 
   it('não abre o mesmo jogo duas vezes', async () => {
-    void sessoes.abrir(id)
-    expect((await sessoes.abrir(id)).ok).toBe(false)
+    void sessoes.abrir(id, iniciar)
+    expect((await sessoes.abrir(id, iniciar)).ok).toBe(false)
     expect(iniciar).toHaveBeenCalledTimes(1)
   })
 
   it('explica por que o jogo não abriu e libera nova tentativa', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const abrindo = sessoes.abrir(id)
+    const abrindo = sessoes.abrir(id, iniciar)
     processo.emit('error', Object.assign(new Error(), { code: 'EACCES' }))
     expect(await abrindo).toMatchObject({ ok: false, erro: expect.stringContaining('permissão') })
     expect(sessoes.rodando(id)).toBe(false)
     expect(biblioteca.buscar(id)!.ultimaVez).toBeNull()
+  })
+
+  it('conta um jogo aberto por outro programa', () => {
+    sessoes.comecar(id)
+    expect(sessoes.rodando(id)).toBe(true)
+    agora = 30_000
+    sessoes.terminar(id)
+    agora = 90_000
+    sessoes.terminar(id)
+    expect(segundos()).toBe(30)
+    expect(sessoes.rodando(id)).toBe(false)
   })
 })

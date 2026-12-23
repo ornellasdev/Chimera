@@ -95,7 +95,7 @@ function PerfilConectado({ conta, nome, jogos }: { conta: ContaNaTela; nome: str
       {conta.jogosPrivados && (
         <p className="nota">
           A Steam não mostrou os jogos da sua conta. Na Steam, abra Editar perfil, Privacidade, e
-          deixe “Detalhes dos jogos” como Público. Depois, use “Importar da Steam” na biblioteca.
+          deixe “Detalhes dos jogos” como Público. Depois, use “Importar jogos” na biblioteca.
         </p>
       )}
       {jogados.length > 0 && (
