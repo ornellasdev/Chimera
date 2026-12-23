@@ -114,7 +114,8 @@ export function registrarJogos(): void {
         origem: 'manual' as const,
         rodando: sessoes.rodando(jogo.id),
         instalado: true,
-        capa: null
+        capa: null,
+        conquistas: null
       })),
       ...jogosSteam()
         .filter((j) => !ocultos.includes(j.appId))
@@ -128,7 +129,8 @@ export function registrarJogos(): void {
           rodando: false,
           instalado: j.instalado,
           // Sem conta, nada é buscado na internet.
-          capa: j.capa || conta.conectada ? `${PROTOCOLO_CAPA}://steam/${j.appId}` : null
+          capa: j.capa || conta.conectada ? `${PROTOCOLO_CAPA}://steam/${j.appId}` : null,
+          conquistas: conta.conquistas(j.appId)
         })),
       ...(biblioteca.lojas.ativa ? jogosDasLojas : [])
         .filter((j) => !biblioteca.lojas.ocultos.includes(j.id))
@@ -141,7 +143,8 @@ export function registrarJogos(): void {
           adicionadoEm: '',
           rodando: sessoes.rodando(id),
           instalado: true,
-          capa: null
+          capa: null,
+          conquistas: null
         }))
     ]
   }
@@ -272,6 +275,7 @@ export function registrarJogos(): void {
     }
     const encontrada = atualizarSteam()
     const atualizada = await conta.atualizar()
+    void conta.atualizarConquistas()
     if (!atualizada.ok) return atualizada
     if (instalados.length > 0 || conta.jogos.length > 0) return eAvisar(biblioteca.ativarSteam())
     if (jogosDasLojas.length > 0) return { ok: true }
@@ -298,6 +302,7 @@ export function registrarJogos(): void {
   ipcMain.handle(CANAIS.verConta, (): ContaNaTela => conta.naTela())
   ipcMain.handle(CANAIS.entrar, async (): Promise<Resultado> => {
     const resultado = await conta.entrar()
+    void conta.atualizarConquistas()
     if (conta.conectada && !biblioteca.steam.ativa) {
       atualizarSteam()
       return eAvisar(biblioteca.ativarSteam())
@@ -306,7 +311,10 @@ export function registrarJogos(): void {
   })
   ipcMain.handle(CANAIS.cancelarEntrada, () => conta.cancelar())
   ipcMain.handle(CANAIS.sair, () => conta.sair())
-  void conta.carregar().then(() => conta.atualizar())
+  void conta
+    .carregar()
+    .then(() => conta.atualizar())
+    .then(() => conta.atualizarConquistas())
 
   protocol.handle(PROTOCOLO_CAPA, async (pedido) => {
     const { hostname, pathname } = new URL(pedido.url)

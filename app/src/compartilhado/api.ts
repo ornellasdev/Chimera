@@ -14,6 +14,11 @@ export interface Jogo {
   adicionadoEm: string
 }
 
+export interface Conquistas {
+  feitas: number
+  total: number
+}
+
 export interface JogoNaTela {
   id: string
   origem: 'manual' | 'steam' | 'epic' | 'gog'
@@ -26,6 +31,8 @@ export interface JogoNaTela {
   instalado: boolean
   /** Endereço da capa, quando pode haver uma. */
   capa: string | null
+  /** Só para jogos da conta da Steam que têm conquistas. */
+  conquistas: Conquistas | null
 }
 
 export interface ContaNaTela {

@@ -43,6 +43,39 @@ it('entra, guarda a sessão cifrada e continua na próxima vez', async () => {
   expect(await outra.atualizar()).toEqual({ ok: true })
 })
 
+it('busca as conquistas dos jogos jogados e só repete o que mudou', async () => {
+  const conta = criar()
+  await conta.entrar()
+  await conta.atualizarConquistas()
+  // Maré nunca foi jogado.
+  expect(servidor.consultas).toEqual([['100', '700', '701', '702', '703', '704']])
+  expect(conta.conquistas('100')).toEqual({ feitas: 12, total: 40 })
+  expect(conta.conquistas('702')).toBeNull()
+  expect(conta.conquistas('703')).toBeNull()
+
+  // Depois de fechar, falta só o jogo que a Steam não respondeu e o que ganhou horas.
+  const salvo = JSON.parse(readFileSync(arquivo, 'utf8'))
+  salvo.conquistas['704'].minutosJogados -= 1
+  writeFileSync(arquivo, JSON.stringify(salvo))
+  const outra = criar()
+  await outra.carregar()
+  expect(await outra.atualizar()).toEqual({ ok: true })
+  expect(outra.conquistas('100')).toEqual({ feitas: 12, total: 40 })
+  await outra.atualizarConquistas()
+  expect(servidor.consultas[1]).toEqual(['703', '704'])
+})
+
+it('lê a conta salva por uma versão sem conquistas', async () => {
+  const conta = criar()
+  await conta.entrar()
+  const { conquistas: _, ...antiga } = JSON.parse(readFileSync(arquivo, 'utf8'))
+  writeFileSync(arquivo, JSON.stringify(antiga))
+  const nova = criar()
+  await nova.carregar()
+  expect(nova.conectada).toBe(true)
+  expect(nova.conquistas('100')).toBeNull()
+})
+
 it('avisa quando o código não serve', async () => {
   const conta = criar(async (endereco) => {
     const porta = new URL(endereco).searchParams.get('porta')

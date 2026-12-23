@@ -174,6 +174,8 @@ try {
   await pagina.getByText('8 jogos').waitFor()
   const ultimo = pagina.getByRole('listitem').filter({ hasText: 'Rochedo' })
   await ultimo.waitFor({ state: 'hidden' })
+  await pagina.getByText('1.245 conquistas').waitFor()
+  await pagina.getByRole('listitem').filter({ hasText: 'Farol' }).getByText('12 de 40').waitFor()
   await foto('perfil')
   await pagina.getByRole('button', { name: /^Mostrar todos/ }).click()
   await ultimo.waitFor()
