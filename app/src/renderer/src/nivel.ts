@@ -4,11 +4,13 @@ import { estaCompleto } from './jogos'
 
 const XP_POR_CONQUISTA = 100
 const XP_POR_HORA = 50
+const XP_DO_PRIMEIRO_NIVEL = 100
+const AUMENTO_POR_NIVEL = 5
 
 export const REGRA_DO_NIVEL =
   `Cada conquista vale ${XP_POR_CONQUISTA} XP, e cada hora jogada, ${XP_POR_HORA} XP. ` +
   `A platina dá mais ${XP_POR_CONQUISTA} XP por conquista do jogo. ` +
-  'A cor e a borda mudam a cada 10 níveis.'
+  `Cada nível pede ${AUMENTO_POR_NIVEL} XP a mais que o anterior. A cor e a borda mudam a cada 10 níveis.`
 
 export interface Nivel {
   numero: number
@@ -17,7 +19,7 @@ export interface Nivel {
   meta: number
 }
 
-/** O nível 1 pede 100 XP, o 2 pede 200 e assim por diante. */
+/** O nível 1 pede 100 XP, o 2 pede 105 e assim por diante. Chegar ao 1000 pede 2,6 milhões. */
 export function calcularNivel(jogos: JogoNaTela[]): Nivel {
   const segundos = jogos.reduce((soma, j) => soma + j.segundosJogados, 0)
   let resto = Math.floor(segundos / 3600) * XP_POR_HORA
@@ -27,11 +29,13 @@ export function calcularNivel(jogos: JogoNaTela[]): Nivel {
     resto += estaCompleto(jogo) ? xp * 2 : xp
   }
   let numero = 1
-  while (resto >= numero * 100) {
-    resto -= numero * 100
+  let meta = XP_DO_PRIMEIRO_NIVEL
+  while (resto >= meta) {
+    resto -= meta
+    meta += AUMENTO_POR_NIVEL
     numero++
   }
-  return { numero, feito: resto, meta: numero * 100 }
+  return { numero, feito: resto, meta }
 }
 
 export interface Faixa {

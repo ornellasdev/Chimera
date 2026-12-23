@@ -200,7 +200,7 @@ try {
   const maisJogados = pagina.getByRole('region', { name: 'Mais jogados' })
   await maisJogados.getByRole('listitem').first().getByText('3 h').waitFor()
   // 1.245 conquistas, a platina de um jogo com 1.230 e 7 horas dão 247.850 XP.
-  await pagina.getByText('Nível 70', { exact: true }).waitFor()
+  await pagina.getByText('Nível 296', { exact: true }).waitFor()
   await pagina.getByRole('region', { name: 'Vitrine de conquistas' }).getByText('Primeira noite').waitFor()
   await foto('perfil')
   const abas = pagina.getByRole('navigation', { name: 'Perfil' })

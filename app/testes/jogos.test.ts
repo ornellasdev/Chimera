@@ -52,10 +52,12 @@ it('calcula o nível pelas conquistas, pelos jogos completos e pelas horas', () 
   expect(calcularNivel([])).toEqual({ numero: 1, feito: 0, meta: 100 })
   // 32 conquistas, a platina delas e 2 horas dão 3.200 + 3.200 + 100 XP.
   const completo = [jogo('A', { segundosJogados: 2 * 3600, conquistas: { feitas: 32, total: 32 } })]
-  expect(calcularNivel(completo)).toEqual({ numero: 11, feito: 1000, meta: 1100 })
+  expect(calcularNivel(completo)).toEqual({ numero: 36, feito: 25, meta: 275 })
   // Sem a última conquista não há bônus: 3.100 XP.
   const quase = [jogo('B', { conquistas: { feitas: 31, total: 32 } })]
-  expect(calcularNivel(quase)).toEqual({ numero: 8, feito: 300, meta: 800 })
+  expect(calcularNivel(quase)).toEqual({ numero: 21, feito: 150, meta: 200 })
+  // 2.592.450 XP.
+  expect(calcularNivel([jogo('C', { segundosJogados: 51_849 * 3600 })])).toEqual({ numero: 1000, feito: 45, meta: 5095 })
 })
 
 it('muda a cor e a borda a cada 10 níveis', () => {
