@@ -23,6 +23,7 @@ Este código é público. As chaves ficam só no Supabase.
 | `EPIC_CLIENT_ID` e `EPIC_CLIENT_SECRET` | Opcionais. Ligam o login com a Epic Games. `EPIC_DEPLOYMENT_ID` só é preciso se a Epic pedir. |
 | `RESEND_KEY` | Opcional. Liga o login por e-mail, enviado pelo [Resend](https://resend.com). |
 | `EMAIL_REMETENTE` | Opcional. Vazio, vale `Kymera <entrar@kymera.ornsoft.com.br>`. |
+| `VOZ_APLICATIVO`, `VOZ_SEGREDO`, `CLOUDFLARE_CONTA` e `CLOUDFLARE_LEITURA` | Opcionais. Os quatro juntos ligam as [chamadas](#chamadas). |
 | `ENDERECO_PUBLICO` | Opcional. Troca o endereço público do servidor, sem barra no fim. Vazio, vale `https://kymera.ornsoft.com.br/api`. |
 
 Para configurar a chave da Steam:
@@ -80,6 +81,24 @@ Com o aplicativo fechado, o celular é acordado pelo [Firebase Cloud Messaging](
 
 - `FIREBASE_CONTA`: a chave privada da conta de serviço, em JSON. É secreta.
 - `FIREBASE_APP`: o conteúdo do `google-services.json` do pacote `br.com.ornsoft.kymera`. É público, porque iria dentro do aplicativo.
+
+## Servidores
+
+Cada pessoa entra em um servidor com um convite, que o dono ou um moderador cria, troca ou desliga. Não há busca pública. O dono muda e apaga o servidor e escolhe os moderadores. Os moderadores cuidam dos canais, dos convites e das pessoas, e apagam mensagens de qualquer um.
+
+Os avisos na hora usam um canal secreto por servidor. Quando alguém sai ou é removido, o nome desse canal muda, para a pessoa não ouvir mais nada.
+
+## Chamadas
+
+A voz e a tela vão de cada aparelho para o [Cloudflare Realtime](https://developers.cloudflare.com/realtime/sfu/) e de lá para os outros, sem passar por este servidor. Ele confere quem pode entrar em cada sala, combina as conexões e guarda só quem está nela agora. Cabem 8 pessoas por sala. Quem fica 150 segundos sem dar sinal sai dela.
+
+A Cloudflare dá 1.000 GB por mês e cobra o que passar disso, sem oferecer uma trava. A trava é do Kymera: com alguém em chamada, ele consulta o gasto a cada 10 minutos e, aos 850 GB em 31 dias, encerra todas as chamadas e não abre outras. Se passar uma hora sem conseguir consultar, ele também para. Por isso as chamadas só ligam com os quatro segredos:
+
+- `VOZ_APLICATIVO` e `VOZ_SEGREDO`: o identificador e o segredo de um aplicativo SFU, criado em **Realtime** no painel da Cloudflare.
+- `CLOUDFLARE_CONTA`: o identificador da conta.
+- `CLOUDFLARE_LEITURA`: um token só com a permissão **Account Analytics: Read**, para consultar o gasto.
+
+## Banco
 
 As tabelas e funções ficam em `supabase/migrations`. A sessão do Kymera não é do Supabase Auth, então os papéis públicos do banco (`anon` e `authenticated`) não têm acesso a nada, e um teste confere isso. Só a função `kymera` chega ao banco, com a chave secreta. Toda função nova em `public` precisa do mesmo `revoke`.
 
