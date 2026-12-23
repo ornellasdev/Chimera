@@ -23,6 +23,19 @@ const CONQUISTAS = {
   704: { feitas: 3, total: 9 }
 }
 
+/** O Farol tem uma conquista feita, uma que falta e uma secreta. */
+const LISTA = [
+  { nome: null, descricao: null, icone: null, feita: false, feitaEm: null },
+  { nome: 'Luz acesa', descricao: 'Acenda o farol.', icone: null, feita: false, feitaEm: null },
+  {
+    nome: 'Primeira noite',
+    descricao: 'Passe uma noite no farol.',
+    icone: 'https://127.0.0.1:1/icone.jpg',
+    feita: true,
+    feitaEm: '2026-02-01T12:00:00.000Z'
+  }
+]
+
 /** Como no Supabase, o servidor fica dentro de um caminho. */
 const PREFIXO = '/functions/v1/kymera'
 
@@ -58,6 +71,7 @@ export async function criarServidor() {
       const conquistas = pedidos.filter((id) => id in CONQUISTAS).map((id) => [id, CONQUISTAS[id]])
       return json({ conquistas: Object.fromEntries(conquistas) })
     }
+    if (url.pathname === `${PREFIXO}/eu/conquistas/100`) return json({ conquistas: LISTA })
     json(url.pathname === `${PREFIXO}/eu/perfil` ? PERFIL : { jogos: JOGOS })
   })
   await new Promise((pronto) => servidor.listen(0, '127.0.0.1', pronto))

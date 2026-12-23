@@ -65,6 +65,16 @@ it('busca as conquistas dos jogos jogados e só repete o que mudou', async () =>
   expect(servidor.consultas[1]).toEqual(['703', '704'])
 })
 
+it('lista as conquistas de um jogo, só com a conta ligada', async () => {
+  const conta = criar()
+  expect((await conta.listarConquistas('100')).ok).toBe(false)
+  await conta.entrar()
+  const resultado = await conta.listarConquistas('100')
+  expect(resultado.ok && resultado.conquistas).toHaveLength(3)
+  servidor.fechar()
+  expect((await conta.listarConquistas('100')).ok).toBe(false)
+})
+
 it('lê a conta salva por uma versão sem conquistas', async () => {
   const conta = criar()
   await conta.entrar()

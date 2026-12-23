@@ -10,7 +10,9 @@ import {
   conferirLogin,
   enderecoDeLogin,
   ErroSteam,
+  type Conquista,
   type Conquistas,
+  type Icones,
   type JogoDaConta,
   type PerfilSteam
 } from './steam.ts'
@@ -43,6 +45,8 @@ export function criarServidor({ chaveSteam, segredo, enderecoPublico, buscar = f
   const perfis = new Memoria<PerfilSteam>(5 * MINUTO * 1000)
   const jogos = new Memoria<JogoDaConta[] | null>(5 * MINUTO * 1000)
   const conquistas = new Memoria<Conquistas | null>(5 * MINUTO * 1000, 5000)
+  const detalhes = new Memoria<Conquista[]>(5 * MINUTO * 1000)
+  const icones = new Memoria<Map<string, Icones>>(DIA * 1000)
   const volta = new URL(`${enderecoPublico}/entrar/volta`)
 
   const app = new Hono<{ Variables: { steamId: string } }>().basePath(PREFIXO)
@@ -146,6 +150,17 @@ export function criarServidor({ chaveSteam, segredo, enderecoPublico, buscar = f
       })
     )
     return c.json({ conquistas: Object.fromEntries(pares.filter((par) => par !== null)) })
+  })
+
+  /** Cada conquista de um jogo. */
+  app.get('/eu/conquistas/:jogo', async (c) => {
+    const id = c.get('steamId')
+    const appId = c.req.param('jogo')
+    if (!/^\d{1,10}$/.test(appId)) throw falha(400, 'Jogo inválido.')
+    const lista = await detalhes.obter(`${id}:${appId}`, async () =>
+      steam.listarConquistas(id, appId, await icones.obter(appId, () => steam.icones(appId)))
+    )
+    return c.json({ conquistas: lista })
   })
 
   return app

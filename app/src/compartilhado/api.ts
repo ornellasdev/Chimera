@@ -25,6 +25,16 @@ export interface Conquistas {
   total: number
 }
 
+export interface ConquistaNaTela {
+  /** `null` nas conquistas secretas que a pessoa ainda não fez. */
+  nome: string | null
+  descricao: string | null
+  /** Endereço do ícone, quando há um. */
+  icone: string | null
+  feita: boolean
+  feitaEm: string | null
+}
+
 export interface JogoNaTela {
   id: string
   origem: 'manual' | 'steam' | 'epic' | 'gog'
@@ -85,6 +95,9 @@ export interface NovidadesNaTela {
 }
 
 export type Resultado = { ok: true } | { ok: false; erro: string }
+export type ResultadoConquistas =
+  | { ok: true; conquistas: ConquistaNaTela[] }
+  | { ok: false; erro: string }
 
 /** Tudo o que a interface pode pedir ao processo principal. */
 export interface ApiKymera {
@@ -100,6 +113,8 @@ export interface ApiKymera {
   importarJogos(): Promise<Resultado>
   /** Avisa quando a biblioteca muda. Devolve a função que cancela o aviso. */
   aoMudarJogos(avisar: (jogos: JogoNaTela[]) => void): () => void
+  /** Cada conquista de um jogo da conta da Steam. */
+  verConquistas(id: string): Promise<ResultadoConquistas>
   verConta(): Promise<ContaNaTela>
   /** Termina quando a pessoa entra, cancela ou demora demais. */
   entrar(): Promise<Resultado>
@@ -127,6 +142,7 @@ export const CANAIS = {
   abrirJogo: 'jogos:abrir',
   importarJogos: 'jogos:importar',
   jogosMudaram: 'jogos:mudaram',
+  verConquistas: 'conta:conquistas',
   verConta: 'conta:ver',
   entrar: 'conta:entrar',
   cancelarEntrada: 'conta:cancelar',

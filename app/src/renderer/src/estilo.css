@@ -517,8 +517,27 @@ dialog .acoes {
   border-bottom: 1px solid var(--linha);
 }
 
-.mais-jogados li > span:first-child {
+.mais-jogados li > :first-child {
   flex: 1;
+}
+
+.mais-jogados li:has(button) {
+  position: relative;
+}
+
+.mais-jogados li:has(button):hover {
+  background: var(--superficie);
+}
+
+.mais-jogados li > button {
+  text-align: left;
+}
+
+/* A linha inteira abre as conquistas. */
+.mais-jogados li > button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
 }
 
 .mais-jogados li > span:last-child {
@@ -538,6 +557,72 @@ dialog .acoes {
 
 .progresso.completo {
   color: var(--destaque);
+}
+
+.voltar {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  margin: 0 0 20px -8px;
+  color: var(--texto-suave);
+}
+
+.voltar:hover {
+  color: var(--texto);
+}
+
+.nota-conquistas {
+  margin-top: 4px;
+  color: var(--texto-suave);
+}
+
+.conquistas {
+  max-width: 760px;
+  margin-top: 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.conquistas li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--linha);
+}
+
+.conquistas img,
+.conquistas .sem-icone {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+}
+
+.conquistas .sem-icone {
+  display: grid;
+  place-items: center;
+  background: var(--superficie);
+  color: var(--texto-suave);
+}
+
+.conquistas div {
+  flex: 1;
+  min-width: 0;
+}
+
+.conquistas p,
+.conquistas li > span:last-child {
+  color: var(--texto-suave);
+}
+
+.conquistas li > span:last-child {
+  flex: none;
+}
+
+.conquistas .pendente strong {
+  color: var(--texto-suave);
 }
 
 .so-leitor {

@@ -1,8 +1,9 @@
 import { LogIn, Trophy, UserRound } from 'lucide-react'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ENDERECO_AVATAR, type Conquistas, type ContaNaTela, type JogoNaTela } from '../../../compartilhado/api'
 import { Vazio } from '../componentes/Vazio'
 import { formatarTempo, iniciais } from '../formato'
+import { ConquistasDoJogo } from './ConquistasDoJogo'
 
 const MAIS_JOGADOS = 5
 
@@ -67,11 +68,29 @@ export function Perfil({ conta, jogos, aoFalhar }: Props) {
 function PerfilConectado({ conta, nome, jogos }: { conta: ContaNaTela; nome: string; jogos: JogoNaTela[] }) {
   const [semAvatar, setSemAvatar] = useState(false)
   const [todos, setTodos] = useState(false)
+  const [aberto, setAberto] = useState<string | null>(null)
+  /** Jogo aberto por último e a rolagem de antes, para a pessoa voltar ao mesmo ponto da lista. */
+  const saida = useRef<{ id: string; rolagem: number } | null>(null)
   const jogados = jogos
     .filter((j) => j.segundosJogados > 0)
     .sort((a, b) => b.segundosJogados - a.segundosJogados)
   const total = jogados.reduce((soma, j) => soma + j.segundosJogados, 0)
   const conquistas = jogos.reduce((soma, j) => soma + (j.conquistas?.feitas ?? 0), 0)
+
+  useLayoutEffect(() => {
+    const pagina = document.querySelector('main')
+    if (!pagina || !saida.current) return
+    pagina.scrollTop = aberto ? 0 : saida.current.rolagem
+    if (!aberto) document.getElementById(saida.current.id)?.focus({ preventScroll: true })
+  }, [aberto])
+
+  const abrir = (id: string) => {
+    saida.current = { id, rolagem: document.querySelector('main')?.scrollTop ?? 0 }
+    setAberto(id)
+  }
+
+  const jogoAberto = jogos.find((j) => j.id === aberto)
+  if (jogoAberto) return <ConquistasDoJogo jogo={jogoAberto} aoVoltar={() => setAberto(null)} />
 
   return (
     <>
@@ -108,7 +127,18 @@ function PerfilConectado({ conta, nome, jogos }: { conta: ContaNaTela; nome: str
           <ol className="mais-jogados">
             {(todos ? jogados : jogados.slice(0, MAIS_JOGADOS)).map((j) => (
               <li key={j.id}>
-                <span>{j.nome}</span>
+                {j.conquistas ? (
+                  <button
+                    type="button"
+                    id={j.id}
+                    aria-label={`Ver conquistas de ${j.nome}`}
+                    onClick={() => abrir(j.id)}
+                  >
+                    {j.nome}
+                  </button>
+                ) : (
+                  <span>{j.nome}</span>
+                )}
                 {j.conquistas && <Progresso {...j.conquistas} />}
                 <span>{formatarTempo(j.segundosJogados)}</span>
               </li>
