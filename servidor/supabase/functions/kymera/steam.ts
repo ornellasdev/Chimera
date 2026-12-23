@@ -111,7 +111,7 @@ export class ApiSteam {
   }
 
   async #consultar(metodo: string, parametros: Record<string, string>): Promise<any> {
-    if (!this.#chave) throw new ErroSteam('falta STEAM_CHAVE')
+    if (!this.#chave) throw new ErroSteam('falta STEAM_KEY')
     const url = new URL(metodo, `${API}/`)
     url.search = new URLSearchParams({ ...parametros, key: this.#chave }).toString()
     const resposta = await pedir(url, this.#buscar)

@@ -17,14 +17,14 @@ Este código é público. As chaves ficam só no Supabase.
 
 | Variável | Para quê |
 |---|---|
-| `STEAM_CHAVE` | Consultar a Steam. Os [termos](https://steamcommunity.com/dev/apiterms) proíbem compartilhá-la. |
+| `STEAM_KEY` | Consultar a Steam. Os [termos](https://steamcommunity.com/dev/apiterms) proíbem compartilhá-la. |
 | `SUPABASE_SECRET_KEYS` | Assinar os logins. O Supabase cria e preenche sozinho; trocar a chave `default` desconecta todo mundo. |
 | `ENDERECO_PUBLICO` | Opcional. Troca o endereço público do servidor, sem barra no fim. Vazio, vale `https://kymera.ornsoft.com.br/api`. |
 
 Para configurar a chave da Steam:
 
 1. Crie a chave em <https://steamcommunity.com/dev/apikey>, com o domínio `kymera.ornsoft.com.br`.
-2. Salve em [Edge Functions > Secrets](https://supabase.com/dashboard/project/olozgyqhgdthybrihfnj/functions/secrets), com o nome `STEAM_CHAVE`.
+2. Salve em [Edge Functions > Secrets](https://supabase.com/dashboard/project/olozgyqhgdthybrihfnj/functions/secrets), com o nome `STEAM_KEY`.
 3. Abra [`/saude`](https://kymera.ornsoft.com.br/api/saude). A resposta é `{"ok":true}` com a chave salva e `{"ok":false}` sem ela.
 
 ## Login
