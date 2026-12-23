@@ -1,4 +1,4 @@
-# 0.16.0
+# 0.17.0
 
 - Agora dá para criar uma conta sem a Steam: entre com um código que chega no seu e-mail, sem criar senha.
 - O login com o Google e com a Epic Games aparece no Kymera assim que cada um for liberado.
