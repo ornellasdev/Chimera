@@ -1,4 +1,4 @@
-import { House, LibraryBig, Trophy, UserRound, Users, X, type LucideIcon } from 'lucide-react'
+import { House, LibraryBig, Server, UserRound, Users, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { NovidadesNaTela } from '@app/compartilhado/api'
 import { useColecao } from '@app/renderer/src/colecao'
@@ -6,7 +6,9 @@ import { useAtualizacao } from '@app/renderer/src/useAtualizacao'
 import { useConta } from '@app/renderer/src/useConta'
 import { useConversas } from '@app/renderer/src/useConversas'
 import { useJogos } from '@app/renderer/src/useJogos'
+import { useServidores } from '@app/renderer/src/useServidores'
 import { Novas } from '@app/renderer/src/componentes/ListaAmigos'
+import { novasDoServidor } from '@app/renderer/src/componentes/Servidores'
 import type { Motor } from './motor/motor'
 import { useNavegacao, type Tela } from './navegacao'
 import { DialogoNome } from '@app/renderer/src/componentes/Entrar'
@@ -21,11 +23,12 @@ import { Entrada } from './telas/Entrada'
 import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
 import { Perfil } from './telas/Perfil'
+import { Servidor, Servidores } from './telas/Servidores'
 
 const ABAS: { id: Tela; nome: string; icone: LucideIcon }[] = [
   { id: 'inicio', nome: 'Início', icone: House },
   { id: 'biblioteca', nome: 'Biblioteca', icone: LibraryBig },
-  { id: 'conquistas', nome: 'Conquistas', icone: Trophy },
+  { id: 'servidores', nome: 'Servidores', icone: Server },
   { id: 'amigos', nome: 'Amigos', icone: Users },
   { id: 'perfil', nome: 'Perfil', icone: UserRound }
 ]
@@ -45,7 +48,8 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
   const jogos = useJogos()
   const colecao = useColecao(jogos)
   const conversas = useConversas()
-  const { lugar, voltar, irPara, abrirJogo, abrirConversa, abrirConfiguracoes } = useNavegacao()
+  const servidores = useServidores()
+  const { lugar, voltar, irPara, abrirJogo, abrirConversa, abrirServidor, abrirConfiguracoes } = useNavegacao()
   const [nomeAdiado, setNomeAdiado] = useState(false)
   const atualizacao = useAtualizacao()
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
@@ -108,7 +112,13 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
   }
 
   const { tela, aberto } = lugar
-  const novas = conversas.reduce((soma, c) => soma + c.novas, 0)
+  const novas: Partial<Record<Tela, number>> = {
+    amigos: conversas.reduce((soma, c) => soma + c.novas, 0),
+    servidores: servidores.reduce((soma, s) => soma + novasDoServidor(s), 0)
+  }
+  /** As mensagens usam a tela toda, para sobrar espaço acima do teclado. */
+  const lendo = aberto?.tipo === 'conversa' || (aberto?.tipo === 'servidor' && typeof aberto.canal === 'number')
+  const aba = tela === 'conquistas' ? 'perfil' : tela
   const jogo = aberto?.tipo === 'jogo' ? jogos.find((j) => j.id === aberto.id) : undefined
   const comum = { jogos, aoAbrir: abrirJogo, aoFalhar: setErro }
   const atualizar = async () => {
@@ -122,7 +132,8 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
       <main key={tela} hidden={aberto !== null}>
         {tela === 'inicio' && <Inicio {...comum} motor={motor} aoAtualizar={atualizar} abrirBiblioteca={() => irPara('biblioteca')} />}
         {tela === 'biblioteca' && <Biblioteca {...comum} motor={motor} aoAtualizar={atualizar} />}
-        {tela === 'conquistas' && <Conquistas {...comum} colecao={colecao} />}
+        {tela === 'conquistas' && <Conquistas {...comum} colecao={colecao} aoVoltar={voltar} />}
+        {tela === 'servidores' && <Servidores servidores={servidores} aoAbrir={abrirServidor} />}
         {tela === 'amigos' && <Amigos conversas={conversas} aoConversar={abrirConversa} aoFalhar={setErro} />}
         {tela === 'perfil' && (
           <Perfil
@@ -146,6 +157,17 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
           <Conversa motor={motor} id={aberto.amigo} conversas={conversas} aoVoltar={voltar} aoFalhar={setErro} />
         </main>
       )}
+      {aberto?.tipo === 'servidor' && (
+        <main key={`${aberto.id} ${aberto.canal}`} className={lendo ? 'com-conversa' : undefined}>
+          <Servidor
+            servidor={servidores.find((s) => s.id === aberto.id)}
+            lugar={aberto.canal}
+            aoAbrir={(canal) => abrirServidor(aberto.id, canal)}
+            aoVoltar={voltar}
+            aoFalhar={setErro}
+          />
+        </main>
+      )}
       {aberto?.tipo === 'configuracoes' && (
         <main>
           <Configuracoes
@@ -160,18 +182,17 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
           />
         </main>
       )}
-      {/* A conversa usa a tela toda, para sobrar espaço acima do teclado. */}
-      <nav className="abas-do-app" aria-label="Principal" hidden={aberto?.tipo === 'conversa'}>
+      <nav className="abas-do-app" aria-label="Principal" hidden={lendo}>
         {ABAS.map(({ id, nome, icone: Icone }) => (
           <button
             key={id}
             type="button"
-            aria-current={tela === id ? 'page' : undefined}
+            aria-current={aba === id ? 'page' : undefined}
             onClick={() => irPara(id)}
           >
             <span>
-              <Icone aria-hidden size={24} strokeWidth={tela === id ? 2.4 : 1.9} />
-              {id === 'amigos' && <Novas quantas={novas} />}
+              <Icone aria-hidden size={24} strokeWidth={aba === id ? 2.4 : 1.9} />
+              <Novas quantas={novas[id] ?? 0} />
             </span>
             {nome}
           </button>

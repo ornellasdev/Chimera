@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
+import { criarServidores } from '../../app/testes/servidores-de-mentira.mjs'
 
 /** Tamanhos em pixels de CSS. O último valor é a altura do furo da câmera. */
 const APARELHOS = {
@@ -38,8 +39,12 @@ let publicada = 'v0.0.1'
 let mensagens = []
 const MENSAGENS = ['Você viu o final do farol?', 'Vi! Chorei um pouco, mas valeu cada hora.', 'Hoje tem mais?', 'Entro às 21h. Leva o mapa que a gente achou na ilha, senão vamos dar volta de novo.']
 
+let servidores
+
 function responder(url, metodo, corpo) {
   const { pathname, searchParams } = url
+  const dosServidores = servidores(metodo, pathname.split('/eu')[1] ?? '', corpo)
+  if (dosServidores) return dosServidores
   if (pathname.endsWith('/eu/canal')) return { canal: null, firebase: { projeto: 'p', remetente: '1', app: 'a', chave: 'c' } }
   if (pathname.endsWith('/eu/conversas')) {
     const ultima = mensagens.at(-1)
@@ -144,6 +149,7 @@ try {
       assert.deepEqual(pequenos, [], `${nome}, ${tela}: botões menores que 48px`)
     }
 
+    servidores = criarServidores('ana')
     mensagens = MENSAGENS.map((texto, i) => ({
       id: i + 1,
       minha: i % 3 === 0,
@@ -196,9 +202,41 @@ try {
     assert.equal(await pagina.getByRole('searchbox').inputValue(), 'ancora')
     await pagina.getByRole('button', { name: 'Favoritos 1' }).waitFor()
 
-    await abas.getByRole('button', { name: 'Conquistas' }).click()
-    await pagina.getByRole('heading', { name: 'Suas conquistas' }).waitFor()
-    await conferir('conquistas')
+    await abas.getByRole('button', { name: 'Servidores' }).click()
+    await conferir('sem-servidores')
+    await pagina.getByRole('button', { name: 'Criar servidor' }).click()
+    await pagina.getByLabel('Nome do servidor').fill('Galera')
+    await conferir('criar-servidor')
+    await pagina.getByRole('button', { name: 'Criar', exact: true }).click()
+    await pagina.getByRole('button', { name: 'Opções de Galera' }).click()
+    await conferir('opcoes-do-servidor')
+    await pagina.getByRole('button', { name: 'Convidar pessoas' }).click()
+    await pagina.getByRole('button', { name: 'Criar convite' }).click()
+    await pagina.getByText('NOVO-2345').waitFor()
+    await conferir('convite')
+    await pagina.getByRole('button', { name: 'Fechar', exact: true }).click()
+    await pagina.getByRole('button', { name: 'Pessoas' }).click()
+    await pagina.getByRole('button', { name: 'Opções de Caio' }).click()
+    await conferir('pessoas')
+    await pagina.getByRole('button', { name: 'Tornar moderador' }).click()
+    await pagina.getByText('Moderador').waitFor()
+    // Voltar passa pelos canais antes da lista de servidores.
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await pagina.getByRole('button', { name: 'geral' }).waitFor()
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await pagina.getByRole('button', { name: 'Entrar com um convite' }).click()
+    await pagina.getByLabel('Convite que você recebeu').fill('tave-2345')
+    await pagina.getByRole('button', { name: 'Entrar', exact: true }).click()
+    await pagina.getByRole('button', { name: /geral.*3 mensagens novas/ }).click()
+    await pagina.getByText('Vou levar a lanterna.').waitFor()
+    await pagina.getByRole('textbox', { name: 'Mensagem em geral' }).fill('Cheguei!')
+    await pagina.getByRole('button', { name: 'Enviar' }).click()
+    await pagina.getByText('Cheguei!').waitFor()
+    await conferir('canal')
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await conferir('canais')
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await conferir('servidores')
 
     await abas.getByRole('button', { name: 'Amigos' }).click()
     await pagina.getByText('Bia').waitFor()
@@ -225,6 +263,10 @@ try {
     await abas.getByRole('button', { name: 'Perfil' }).click()
     await pagina.getByText(/^Nível/).waitFor()
     await conferir('perfil')
+    await pagina.getByRole('button', { name: 'Ver todas' }).click()
+    await pagina.getByRole('heading', { name: 'Suas conquistas' }).waitFor()
+    await conferir('conquistas')
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
     await pagina.getByRole('button', { name: 'Editar perfil' }).click()
     await conferir('editar')
     await pagina.getByRole('button', { name: 'Cancelar' }).click()

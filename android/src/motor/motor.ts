@@ -15,12 +15,14 @@ import {
   type JogoNaTela,
   type NovidadesNaTela,
   type Resultado,
+  type ServidorNaTela,
   type ResultadoConquistas
 } from '@app/compartilhado/api'
 import { Atualizacao, type Motor as MotorDeAtualizacao } from '@app/main/atualizacao'
 import type { Resposta } from '@app/main/conta'
 import { Conversas } from '@app/main/conversas'
 import { LojaSteam } from '@app/main/loja-steam'
+import { Servidores } from '@app/main/servidores'
 import type { Celular, JogoAbertoNoCelular, JogoDaPlayStore } from './celular'
 import type { Guarda } from './guarda'
 
@@ -77,6 +79,10 @@ export type ApiDoCelular = Pick<
   | 'enviarMensagem'
   | 'marcarLida'
   | 'apagarMensagem'
+  | 'servidores'
+  | 'aoMudarServidores'
+  | 'aoMudarCanal'
+  | 'copiarTexto'
   | 'sair'
   | 'verAtualizacao'
   | 'procurarAtualizacao'
@@ -202,6 +208,7 @@ class Avisos<T> {
 export class Motor implements ApiDoCelular {
   private readonly loja: LojaSteam
   private readonly conversas: Conversas
+  readonly servidores: Servidores
   private sessao: string | null = null
   private dados: DadosDaConta | null = null
   private colecao: Colecao = {}
@@ -233,6 +240,10 @@ export class Motor implements ApiDoCelular {
   private readonly atualizacaoMudou = new Avisos<AtualizacaoNaTela>()
   private readonly amigosMudaram = new Avisos<AmigosNaTela>()
   private readonly conversasMudaram = new Avisos<ConversaNaTela[]>()
+  private readonly servidoresMudaram = new Avisos<ServidorNaTela[]>()
+  private readonly canalMudou = new Avisos<number>()
+  readonly aoMudarServidores = this.servidoresMudaram.ouvir
+  readonly aoMudarCanal = this.canalMudou.ouvir
   readonly aoMudarConversas = this.conversasMudaram.ouvir
   readonly aoMudarJogos = this.jogosMudaram.ouvir
   readonly aoMudarConta = this.contaMudou.ouvir
@@ -257,7 +268,15 @@ export class Motor implements ApiDoCelular {
           .ligarAvisos({ servidor: opcoes.servidor, firebase })
           .catch((erro) => console.error('Avisos:', erro))
       },
+      aoOuvir: (aviso) => this.servidores.ouvir(aviso),
+      aoConectar: () => this.servidores.conectou(),
       abrirSoquete: opcoes.abrirSoquete
+    })
+    this.servidores = new Servidores({
+      pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
+      aoMudar: (servidores) => this.servidoresMudaram.enviar(servidores),
+      aoMudarCanal: (canal) => this.canalMudou.enviar(canal),
+      seguir: (canais) => this.conversas.seguir(canais)
     })
     this.pronto = this.carregar().catch((erro) => console.error('Dados guardados:', erro))
   }
@@ -445,7 +464,7 @@ export class Motor implements ApiDoCelular {
     await this.pronto
     if (Date.now() - this.procurouEm > INTERVALO_PROCURA_MS) void this.procurarAtualizacao()
     if (!this.sessao) return this.buscarProvedores()
-    this.conversas.ligar(this.visivel())
+    this.ligarAvisosNaHora(this.visivel())
     if (this.amigosMudaram.alguemOuve) void this.atualizarAmigos()
     if (Date.now() - this.atualizadoEm > VALIDADE_MS) await this.atualizar()
     else await this.completar()
@@ -454,6 +473,7 @@ export class Motor implements ApiDoCelular {
   /** Em segundo plano, nada fica ligado à internet. */
   aoEsconder(): void {
     this.conversas.pausar()
+    this.servidores.pausar()
   }
 
   private async atualizarAgora(): Promise<Resultado> {
@@ -660,8 +680,12 @@ export class Motor implements ApiDoCelular {
     return this.mudarAmigos('POST', '/codigo')
   }
 
-  async copiarCodigo(): Promise<void> {
-    await navigator.clipboard.writeText(this.amigos?.codigo ?? '')
+  copiarCodigo(): Promise<void> {
+    return this.copiarTexto(this.amigos?.codigo ?? '')
+  }
+
+  copiarTexto(texto: string): Promise<void> {
+    return navigator.clipboard.writeText(texto)
   }
 
   private async mudarAmigos(metodo: string, caminho: string, corpo?: unknown): Promise<Resultado> {
@@ -902,8 +926,13 @@ export class Motor implements ApiDoCelular {
     this.opcoes.guarda.gravar(chave, valor).catch((erro) => console.error('Não foi possível salvar:', erro))
   }
 
+  private ligarAvisosNaHora(ligado: boolean): void {
+    this.conversas.ligar(ligado)
+    this.servidores.ligar(ligado)
+  }
+
   private avisarTudo(): void {
-    if (this.sessao === null || this.visivel()) this.conversas.ligar(this.sessao !== null)
+    if (this.sessao === null || this.visivel()) this.ligarAvisosNaHora(this.sessao !== null)
     this.contaMudou.enviar(this.contaNaTela())
     this.jogosMudaram.enviar(this.jogosNaTela())
     this.colecaoMudou.enviar(this.colecaoNaTela())

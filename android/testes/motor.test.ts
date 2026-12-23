@@ -92,6 +92,10 @@ function criarCelular() {
     if (caminho === '/eu/conversas') {
       return { conversas: [{ amigo: 'b', nome: 'Bia', novas: 1, ultima: { id: 1, minha: false, texto: 'Oi', em: '2026-12-01T00:00:00.000Z' } }] }
     }
+    if (caminho === '/eu/servidores') {
+      const canais = [{ id: 1, tipo: 'texto', nome: 'geral', novas: 2, ultima: 5 }]
+      return { eu: 'a', servidores: [{ id: 's', nome: 'Galera', simbolo: 'gato', cor: 'roxo', papel: 'membro', canais, avisos: 'galera' }] }
+    }
     if (caminho === '/eu/perfil') return { steamId: estado.steamId, nome: 'Ana', avatar: null }
     if (caminho === '/eu/jogos') {
       return {
@@ -271,10 +275,23 @@ describe('biblioteca', () => {
     aparelho.pedidos.length = 0
     await outro.aoVoltar()
     await new Promise((pronto) => setTimeout(pronto, 50))
-    expect(aparelho.pedidos.sort()).toEqual(['/api/eu/canal', '/api/eu/conversas', '/api/eu/jogos', '/api/eu/perfil'])
+    expect(aparelho.pedidos.sort()).toEqual(['/api/eu/canal', '/api/eu/conversas', '/api/eu/jogos', '/api/eu/perfil', '/api/eu/servidores'])
     // Logo depois, voltar ao aplicativo não gasta nenhum pedido.
     await outro.aoVoltar()
-    expect(aparelho.pedidos).toHaveLength(4)
+    expect(aparelho.pedidos).toHaveLength(5)
+  })
+
+  it('mostra os servidores e os esquece ao sair', async () => {
+    const motor = aparelho.abrir()
+    const ouvinte = vi.fn()
+    motor.aoMudarServidores(ouvinte)
+    await entrar(motor)
+    await vi.waitFor(() => expect(ouvinte).toHaveBeenCalled())
+    expect(await motor.servidores.ver()).toMatchObject([{ nome: 'Galera', canais: [{ novas: 2 }] }])
+    motor.aoEsconder()
+    expect(await motor.servidores.ver()).toHaveLength(1)
+    await motor.sair()
+    expect(await motor.servidores.ver()).toEqual([])
   })
 
   it('ouve as conversas só com o aplicativo na frente', async () => {

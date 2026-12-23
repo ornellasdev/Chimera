@@ -1425,3 +1425,48 @@ dialog :is(input, .secundario) {
 .falha button {
   min-height: 48px;
 }
+
+/* Servidores */
+
+:is(.lista-servidores, .canais) {
+  max-width: 640px;
+}
+
+:is(.lista-servidores, .canais) button {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 68px;
+  text-align: left;
+}
+
+.canais button {
+  min-height: 56px;
+}
+
+.lista-servidores strong {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* A abertura do menu fica por cima do título grande da página. */
+.cabecalho .quadro {
+  z-index: 3;
+}
+
+.cabecalho h1 {
+  overflow-wrap: anywhere;
+}
+
+.quadro button {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+
+.cabecalho > .menu {
+  flex: none;
+}
