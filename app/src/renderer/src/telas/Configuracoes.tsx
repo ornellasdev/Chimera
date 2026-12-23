@@ -1,14 +1,40 @@
 import { useEffect, useState } from 'react'
-import type { InfoApp } from '../../../compartilhado/api'
+import type { AtualizacaoNaTela, InfoApp } from '../../../compartilhado/api'
 
 const NOMES = { windows: 'Windows', linux: 'Linux', outro: 'Outro' } as const
 
-export function Configuracoes() {
+const SITUACAO: Record<AtualizacaoNaTela['estado'], string> = {
+  indisponivel: 'Esta cópia não se atualiza sozinha.',
+  parada: 'Ainda não verificado.',
+  procurando: 'Procurando…',
+  'em-dia': 'Você tem a versão mais recente.',
+  disponivel: 'Há uma versão nova.',
+  baixando: 'Baixando a versão nova…',
+  pronta: 'A versão nova está pronta para instalar.',
+  instalando: 'Instalando…'
+}
+
+interface Props {
+  atualizacao: AtualizacaoNaTela
+  abrirAtualizacao: () => void
+  abrirNovidades: () => void
+  aoFalhar: (erro: string) => void
+}
+
+export function Configuracoes({ atualizacao, abrirAtualizacao, abrirNovidades, aoFalhar }: Props) {
   const [info, setInfo] = useState<InfoApp | null>(null)
 
   useEffect(() => {
     void window.kymera.infoApp().then(setInfo)
   }, [])
+
+  const { estado } = atualizacao
+  const temNova = estado === 'disponivel' || estado === 'baixando' || estado === 'pronta'
+
+  const procurar = async () => {
+    const resultado = await window.kymera.procurarAtualizacao()
+    if (!resultado.ok) aoFalhar(resultado.erro)
+  }
 
   return (
     <>
@@ -21,7 +47,30 @@ export function Configuracoes() {
         <dd data-testid="versao">{info?.versao ?? '…'}</dd>
         <dt>Sistema</dt>
         <dd>{info ? NOMES[info.sistema] : '…'}</dd>
+        <dt>Atualizações</dt>
+        <dd>{SITUACAO[estado]}</dd>
       </dl>
+      <div className="botoes">
+        {temNova ? (
+          <button type="button" className="principal" onClick={abrirAtualizacao}>
+            Ver atualização
+          </button>
+        ) : (
+          estado !== 'indisponivel' && (
+            <button
+              type="button"
+              className="secundario"
+              disabled={estado === 'procurando' || estado === 'instalando'}
+              onClick={procurar}
+            >
+              Procurar atualizações
+            </button>
+          )
+        )}
+        <button type="button" className="secundario" onClick={abrirNovidades}>
+          Novidades desta versão
+        </button>
+      </div>
       {info?.linux && (
         <>
           <h2>Jogos no Linux</h2>

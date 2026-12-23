@@ -21,7 +21,14 @@ const api: ApiKymera = {
   entrar: () => ipcRenderer.invoke(CANAIS.entrar),
   cancelarEntrada: () => ipcRenderer.invoke(CANAIS.cancelarEntrada),
   sair: () => ipcRenderer.invoke(CANAIS.sair),
-  aoMudarConta: (avisar) => ouvir(CANAIS.contaMudou, avisar)
+  aoMudarConta: (avisar) => ouvir(CANAIS.contaMudou, avisar),
+  verAtualizacao: () => ipcRenderer.invoke(CANAIS.verAtualizacao),
+  procurarAtualizacao: () => ipcRenderer.invoke(CANAIS.procurarAtualizacao),
+  baixarAtualizacao: () => ipcRenderer.invoke(CANAIS.baixarAtualizacao),
+  instalarAtualizacao: () => ipcRenderer.invoke(CANAIS.instalarAtualizacao),
+  aoMudarAtualizacao: (avisar) => ouvir(CANAIS.atualizacaoMudou, avisar),
+  verNovidades: () => ipcRenderer.invoke(CANAIS.verNovidades),
+  novidadesVistas: () => ipcRenderer.invoke(CANAIS.novidadesVistas)
 }
 
 contextBridge.exposeInMainWorld('kymera', api)

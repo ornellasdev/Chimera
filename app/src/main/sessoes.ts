@@ -32,6 +32,10 @@ export class Sessoes {
     return this.abertas.has(id)
   }
 
+  get algumaAberta(): boolean {
+    return this.abertas.size > 0
+  }
+
   /** Passa a contar um jogo que já está aberto. */
   comecar(id: string): void {
     this.abertas.set(id, { contadoAte: this.relogio() })

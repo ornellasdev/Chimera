@@ -1,0 +1,63 @@
+name: Publicar versão
+
+# Quando a versão em app/package.json muda na main, publica os instaladores em Releases.
+# É de lá que os aplicativos instalados baixam as atualizações.
+on:
+  push:
+    branches: [main]
+    paths: ['app/**', '.github/workflows/versao.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    outputs:
+      versao: ${{ steps.versao.outputs.versao }}
+      nova: ${{ steps.versao.outputs.nova }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: versao
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versao=$(jq -r .version app/package.json)
+          echo "versao=$versao" >> "$GITHUB_OUTPUT"
+          publicadas=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name')
+          if grep -qxF "v$versao" <<< "$publicadas"; then
+            echo "A versão $versao já foi publicada."
+          else
+            echo "nova=sim" >> "$GITHUB_OUTPUT"
+          fi
+
+  pacote:
+    needs: conferir
+    if: needs.conferir.outputs.nova == 'sim'
+    uses: ./.github/workflows/app.yml
+
+  publicar:
+    needs: [conferir, pacote]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: publicar-versao
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: pacotes
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ needs.conferir.outputs.versao }}
+        run: |
+          # A Microsoft Store recebe o próprio pacote, que não serve para baixar daqui.
+          rm -f pacotes/*.appx
+          ls -l pacotes
+          test -f pacotes/latest.yml && test -f pacotes/latest-linux.yml
+          tail -n +2 app/build/novidades.md > notas.md
+          gh release create "v$VERSAO" pacotes/* --target "$GITHUB_SHA" \
+            --title "Kymera Launcher $VERSAO" --notes-file notas.md --latest

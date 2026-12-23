@@ -51,6 +51,32 @@ export interface ExecutavelEscolhido {
   nomeSugerido: string
 }
 
+export interface AtualizacaoNaTela {
+  /** `indisponivel` quando esta cópia não se atualiza sozinha. */
+  estado:
+    | 'indisponivel'
+    | 'parada'
+    | 'procurando'
+    | 'em-dia'
+    | 'disponivel'
+    | 'baixando'
+    | 'pronta'
+    | 'instalando'
+  /** Versão nova, se houver. */
+  versao: string | null
+  novidades: string[]
+  /** De 0 a 100. */
+  progresso: number
+  pedeSenha: boolean
+}
+
+export interface NovidadesNaTela {
+  versao: string
+  itens: string[]
+  /** Verdadeiro até a pessoa ver as novidades desta versão. */
+  mostrar: boolean
+}
+
 export type Resultado = { ok: true } | { ok: false; erro: string }
 
 /** Tudo o que a interface pode pedir ao processo principal. */
@@ -73,6 +99,15 @@ export interface ApiKymera {
   cancelarEntrada(): Promise<void>
   sair(): Promise<void>
   aoMudarConta(avisar: (conta: ContaNaTela) => void): () => void
+  verAtualizacao(): Promise<AtualizacaoNaTela>
+  procurarAtualizacao(): Promise<Resultado>
+  baixarAtualizacao(): Promise<Resultado>
+  /** Fecha o Kymera e abre a versão nova. */
+  instalarAtualizacao(): Promise<Resultado>
+  aoMudarAtualizacao(avisar: (atualizacao: AtualizacaoNaTela) => void): () => void
+  /** Novidades da versão que está aberta. */
+  verNovidades(): Promise<NovidadesNaTela>
+  novidadesVistas(): Promise<void>
 }
 
 export const CANAIS = {
@@ -89,7 +124,14 @@ export const CANAIS = {
   entrar: 'conta:entrar',
   cancelarEntrada: 'conta:cancelar',
   sair: 'conta:sair',
-  contaMudou: 'conta:mudou'
+  contaMudou: 'conta:mudou',
+  verAtualizacao: 'atualizacao:ver',
+  procurarAtualizacao: 'atualizacao:procurar',
+  baixarAtualizacao: 'atualizacao:baixar',
+  instalarAtualizacao: 'atualizacao:instalar',
+  atualizacaoMudou: 'atualizacao:mudou',
+  verNovidades: 'novidades:ver',
+  novidadesVistas: 'novidades:vistas'
 } as const
 
 /** Protocolo interno que entrega imagens à interface, que não acessa a internet. */
