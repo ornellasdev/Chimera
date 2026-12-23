@@ -36,7 +36,7 @@ async function ate(oQue, acao) {
 
 const maisNova = (pasta) => join(SDK, pasta, readdirSync(join(SDK, pasta)).sort().at(-1))
 
-function instalarJogo() {
+function montarJogo() {
   const pasta = mkdtempSync(join(tmpdir(), 'jogo-'))
   const apk = join(pasta, 'jogo.apk')
   const chave = join(pasta, 'chave.jks')
@@ -45,7 +45,7 @@ function instalarJogo() {
   rodar(join(ferramentas, 'aapt2'), 'link', '-o', apk, '--manifest', manifesto, '-I', join(maisNova('platforms'), 'android.jar'))
   rodar('keytool', '-genkeypair', '-keystore', chave, '-storepass', 'exemplo', '-keyalg', 'RSA', '-alias', 'a', '-dname', 'CN=a')
   rodar(join(ferramentas, 'apksigner'), 'sign', '--ks', chave, '--ks-pass', 'pass:exemplo', apk)
-  adb('install', '-r', apk)
+  return apk
 }
 
 /** Roda um código dentro das telas do Kymera. */
@@ -83,7 +83,8 @@ const servidor = createServer((conexao) => {
 try {
   adb('logcat', '-c')
   adb('install', '-r', APK)
-  instalarJogo()
+  const jogo = montarJogo()
+  adb('install', '-r', jogo)
   adb('reverse', `tcp:${PORTA_SERVIDOR}`, `tcp:${PORTA_SERVIDOR}`)
 
   abrir(PACOTE, '.MainActivity')
@@ -99,6 +100,15 @@ try {
   assert.ok(!guardada.includes('sessao-de-teste'), 'a sessão está sem cifra')
   console.log('sessão cifrada: certo')
 
+  const listar = () => naTela('return (await Capacitor.Plugins.Celular.listarJogos()).jogos')
+  assert.deepEqual(await listar(), [], 'mostrou um jogo que não veio da Play Store')
+  adb('uninstall', 'exemplo.jogo')
+  adb('install', '-i', 'com.android.vending', jogo)
+  const [vila] = await listar()
+  assert.equal(vila?.nome, 'Vila')
+  assert.match(vila.icone, /^data:image\/png;base64,/)
+  console.log('jogos da Play Store: certo')
+
   assert.equal(await naTela('return (await Capacitor.Plugins.Celular.verJogoAberto()).permitido'), false)
   adb('shell', 'appops', 'set', PACOTE, 'GET_USAGE_STATS', 'allow')
   await naTela(`await Capacitor.Plugins.Celular.ligarJogoAberto({ servidor: 'https://127.0.0.1:${PORTA_SERVIDOR}' })`)
@@ -108,7 +118,8 @@ try {
   adb('shell', 'am', 'start', '-W', '-a', 'android.settings.SETTINGS')
   await dormir(25_000)
   assert.equal(avisos, 0, 'avisou sobre um aplicativo que não é jogo')
-  abrir('exemplo.jogo', 'android.app.Activity')
+  abrir(PACOTE, '.MainActivity')
+  await naTela(`await Capacitor.Plugins.Celular.abrirJogo({ pacote: 'exemplo.jogo' })`)
   await ate('o aviso do jogo', () => avisos > 0)
   console.log('jogo aberto: certo')
 

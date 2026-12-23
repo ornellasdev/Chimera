@@ -15,6 +15,7 @@ import { aplicarFundo } from './fundo'
 aplicarFundo()
 
 let falhar: (erro: string) => void = () => {}
+let pedirParaJuntar: () => void = () => {}
 const motor = new Motor({
   servidor: 'https://kymera.ornsoft.com.br/api',
   guarda: criarGuarda(),
@@ -22,6 +23,7 @@ const motor = new Motor({
   buscar,
   abrirPagina: (url) => Browser.open({ url, toolbarColor: '#0c0e13' }),
   aoFalhar: (erro) => falhar(erro),
+  aoPrecisarJuntar: () => pedirParaJuntar(),
   visivel: () => document.visibilityState === 'visible'
 })
 
@@ -40,6 +42,10 @@ void motor.aoVoltar()
 
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>
-    <App motor={motor} aoOuvirFalhas={(ouvir) => (falhar = ouvir)} />
+    <App
+      motor={motor}
+      aoOuvirFalhas={(ouvir) => (falhar = ouvir)}
+      aoOuvirJuntar={(ouvir) => (pedirParaJuntar = ouvir)}
+    />
   </StrictMode>
 )

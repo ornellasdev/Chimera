@@ -13,8 +13,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.content.pm.ApplicationInfo;
-import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
 import android.os.Handler;
@@ -37,7 +35,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Diz aos amigos qual jogo está aberto no celular. Só existe depois que a pessoa liga a opção.
+ * Diz aos amigos qual jogo da Play Store está aberto no celular. Só existe depois que a pessoa liga a opção.
  * É um serviço nativo porque o Android congela as telas do Kymera durante o jogo.
  */
 public class JogoService extends Service {
@@ -47,7 +45,6 @@ public class JogoService extends Service {
     private static final String SERVIDOR = "servidor";
     private static final String INVISIVEL = "invisivel";
     private static final int NOTIFICACAO = 1;
-    private static final int NOME_MAXIMO = 120;
     private static final long OLHAR_MS = 20_000;
     /** O servidor esquece o jogo depois de 7 minutos sem aviso. */
     private static final long REPETIR_MS = 180_000;
@@ -183,22 +180,7 @@ public class JogoService extends Service {
             naFrente = evento.getPackageName();
             desde = evento.getTimeStamp();
         }
-        return naFrente == null ? null : nomeDoJogo(naFrente);
-    }
-
-    /** Vale o que a loja ou o próprio jogo declara. Os outros aplicativos nunca são informados. */
-    private String nomeDoJogo(String pacote) {
-        PackageManager pacotes = getPackageManager();
-        try {
-            ApplicationInfo dados = pacotes.getApplicationInfo(pacote, 0);
-            boolean eJogo =
-                dados.category == ApplicationInfo.CATEGORY_GAME || (dados.flags & ApplicationInfo.FLAG_IS_GAME) != 0;
-            if (!eJogo) return null;
-            String nome = dados.loadLabel(pacotes).toString().trim();
-            return nome.length() > NOME_MAXIMO ? nome.substring(0, NOME_MAXIMO) : nome;
-        } catch (PackageManager.NameNotFoundException erro) {
-            return null;
-        }
+        return naFrente == null ? null : new JogosDaPlayStore(this).nome(naFrente);
     }
 
     private void avisar(long agora) {

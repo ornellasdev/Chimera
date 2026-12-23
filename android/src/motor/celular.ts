@@ -8,6 +8,13 @@ export interface JogoAbertoNoCelular {
   invisivel: boolean
 }
 
+export interface JogoDaPlayStore {
+  pacote: string
+  nome: string
+  /** Imagem em `data:`. */
+  icone: string
+}
+
 /** O que só o Android faz. A parte nativa está em `nativo/`, em `CelularPlugin.java`. */
 export interface Celular {
   /** A sessão fica cifrada com uma chave do Android Keystore. */
@@ -16,6 +23,9 @@ export interface Celular {
   apagarSessao(): Promise<void>
   /** Abre no aplicativo dono do endereço, ou no navegador. */
   abrirFora(dados: { endereco: string }): Promise<void>
+  /** Só os jogos instalados pela Play Store. */
+  listarJogos(): Promise<{ jogos: JogoDaPlayStore[] }>
+  abrirJogo(dados: { pacote: string }): Promise<void>
   verJogoAberto(): Promise<JogoAbertoNoCelular>
   /** Um serviço nativo passa a dizer ao servidor qual jogo está aberto. */
   ligarJogoAberto(dados: { servidor: string }): Promise<void>
@@ -32,6 +42,8 @@ export const celular = registerPlugin<Celular>('Celular', {
     gravarSessao: async ({ sessao }: { sessao: string }) => localStorage.setItem(CHAVE_DE_TESTE, sessao),
     apagarSessao: async () => localStorage.removeItem(CHAVE_DE_TESTE),
     abrirFora: async ({ endereco }: { endereco: string }) => void window.open(endereco),
+    listarJogos: async () => ({ jogos: JSON.parse(localStorage.getItem('jogos-de-teste') ?? '[]') }),
+    abrirJogo: async () => {},
     verJogoAberto: async () => ({ ligado: false, permitido: false, invisivel: false }),
     ligarJogoAberto: async () => {},
     desligarJogoAberto: async () => {},

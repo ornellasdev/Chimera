@@ -21,6 +21,8 @@ function criarCelular() {
     gravarSessao: async ({ sessao }) => void (cofre.sessao = sessao),
     apagarSessao: async () => void (cofre.sessao = null),
     abrirFora: vi.fn(async () => {}),
+    listarJogos: async () => ({ jogos: [] }),
+    abrirJogo: async () => {},
     verJogoAberto: async () => ({ ligado: false, permitido: true, invisivel: false }),
     ligarJogoAberto: vi.fn(async () => {}),
     desligarJogoAberto: vi.fn(async () => {}),
@@ -29,7 +31,7 @@ function criarCelular() {
   const paginas: URL[] = []
   const falhas: string[] = []
   const pedidos: string[] = []
-  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1' }
+  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1', deOutraConta: false, sessao: 'sessao-certa', juntar: 0 }
 
   const responder = (url: URL, opcoes?: RequestInit): unknown => {
     if (url.hostname === 'api.steampowered.com') {
@@ -54,6 +56,13 @@ function criarCelular() {
       const certo = codigo === 'certo' && desafio === paginas.at(-1)?.searchParams.get('desafio')
       return certo ? { token: 'sessao-certa' } : null
     }
+    if (caminho === '/eu/logins') {
+      const { codigo, juntar } = JSON.parse(String(opcoes?.body))
+      if (codigo !== 'certo') return null
+      if (estado.deOutraConta && !juntar) return Response.json({ erro: 'É de outra conta.', juntar: true }, { status: 409 })
+      return { token: (estado.sessao = 'sessao-nova') }
+    }
+    if (caminho === '/eu/logins/google') return { token: (estado.sessao = 'sessao-sem-google') }
     if (caminho === '/entrar/opcoes') return { provedores: ['steam', 'email', 'outro'] }
     if (caminho === '/email') return { ok: true }
     if (caminho === '/email/conferir') {
@@ -97,6 +106,7 @@ function criarCelular() {
       celular,
       abrirPagina: async (endereco) => void paginas.push(new URL(endereco)),
       aoFalhar: (erro) => falhas.push(erro),
+      aoPrecisarJuntar: () => void estado.juntar++,
       visivel: () => estado.visivel,
       buscar: async (endereco, opcoes) => {
         if (estado.semInternet) throw new TypeError('sem rede')
@@ -104,10 +114,11 @@ function criarCelular() {
         pedidos.push(url.pathname + (url.hostname === 'api.steampowered.com' ? '' : url.search))
         const protegido = url.pathname.startsWith('/api/eu/')
         const headers = opcoes?.headers as Record<string, string> | undefined
-        if (protegido && (estado.vencida || headers?.Authorization !== 'Bearer sessao-certa')) {
+        if (protegido && (estado.vencida || headers?.Authorization !== `Bearer ${estado.sessao}`)) {
           return Response.json({ erro: 'Entre de novo com a Steam.' }, { status: 401 })
         }
         const corpo = responder(url, opcoes)
+        if (corpo instanceof Response) return corpo
         return corpo ? Response.json(corpo) : Response.json({ erro: 'O login venceu.' }, { status: 400 })
       }
     })
@@ -250,6 +261,26 @@ describe('biblioteca', () => {
 })
 
 describe('saída', () => {
+  it('liga outro login à conta aberta, junta as contas quando a pessoa confirma e desliga', async () => {
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    aparelho.estado.deOutraConta = true
+    await motor.entrar('google')
+    await motor.receberRetorno(`${RETORNO}?codigo=certo`)
+    expect(aparelho.estado.juntar).toBe(1)
+    expect(aparelho.falhas).toEqual([])
+    expect(aparelho.cofre.sessao).toBe('sessao-certa')
+
+    expect(await motor.juntarContas()).toEqual({ ok: true })
+    expect(aparelho.cofre.sessao).toBe('sessao-nova')
+    expect((await motor.juntarContas()).ok).toBe(false)
+
+    expect(await motor.desligarLogin('google')).toEqual({ ok: true })
+    expect(aparelho.cofre.sessao).toBe('sessao-sem-google')
+    expect((await motor.verConta()).nome).toBe('Ana')
+    expect(await motor.listarJogos()).toHaveLength(2)
+  })
+
   it('liga o serviço que mostra o jogo e, ao desligar, tira o jogo na hora', async () => {
     const motor = aparelho.abrir()
     await entrar(motor)
@@ -282,6 +313,7 @@ describe('saída', () => {
     const motor = aparelho.abrir()
     await entrar(motor)
     await motor.favoritarJogo('steam:10', true)
+    await motor.sair()
     aparelho.estado.steamId = '2'
     await entrar(motor)
     expect((await motor.listarJogos())[0]!.favorito).toBe(false)

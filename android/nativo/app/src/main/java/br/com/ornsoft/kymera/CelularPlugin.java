@@ -59,6 +59,22 @@ public class CelularPlugin extends Plugin {
         }
     }
 
+    @PluginMethod
+    public void listarJogos(PluginCall chamada) {
+        chamada.resolve(new JSObject().put("jogos", new JogosDaPlayStore(getContext()).listar()));
+    }
+
+    @PluginMethod
+    public void abrirJogo(PluginCall chamada) {
+        Intent jogo = new JogosDaPlayStore(getContext()).abertura(chamada.getString("pacote", ""));
+        if (jogo == null) {
+            chamada.reject("Esse jogo não está mais no celular.");
+            return;
+        }
+        getActivity().startActivity(jogo);
+        chamada.resolve();
+    }
+
     /** Como está a opção de mostrar o jogo aberto no celular. */
     @PluginMethod
     public void verJogoAberto(PluginCall chamada) {

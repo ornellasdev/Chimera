@@ -1,6 +1,6 @@
 # Kymera para Android
 
-Versão do Kymera para celular, ajustada para os Samsung Galaxy. Mostra o início, a biblioteca da Steam, as conquistas, os amigos e o perfil. Os jogos continuam no computador: aqui, "Abrir na Steam" abre a página do jogo.
+Versão do Kymera para celular, ajustada para os Samsung Galaxy. Mostra o início, a biblioteca da Steam, as conquistas, os amigos e o perfil. Os jogos do computador continuam nele: aqui, "Abrir na Steam" abre a página do jogo. O celular só abre os jogos instalados pela Play Store.
 
 As telas são em React e reaproveitam componentes e regras de [`app/`](../app/README.md) pelo atalho `@app`. O [Capacitor](https://capacitorjs.com) coloca essas telas em um aplicativo Android.
 
@@ -25,7 +25,7 @@ O login volta por `br.com.ornsoft.kymera:/entrar`, porque o Android congela o ap
 
 ## Jogo aberto no celular
 
-A opção começa desligada e pede o "Acesso ao uso" do Android. `JogoService.java` olha a cada 20 segundos qual aplicativo está na frente e só informa o nome dos que a loja ou o próprio aplicativo declara como jogo. O nome vai para `POST /eu/celular` quando muda e a cada 3 minutos.
+A opção começa desligada e pede o "Acesso ao uso" do Android. `JogoService.java` olha a cada 20 segundos qual aplicativo está na frente e só informa o nome dos jogos instalados pela Play Store. O nome vai para `POST /eu/celular` quando muda e a cada 3 minutos.
 
 ## Desenvolver
 

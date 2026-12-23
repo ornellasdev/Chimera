@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { version } from '../../package.json'
+import type { ContaNaTela } from '@app/compartilhado/api'
+import { DialogoNome } from '@app/renderer/src/componentes/Entrar'
+import { FormasDeEntrar } from '@app/renderer/src/componentes/MinhaConta'
 import { Dialogo } from '@app/renderer/src/componentes/Dialogo'
 import { Cabecalho } from '../Cabecalho'
 import { mudarFundo, pretoPuro } from '../fundo'
@@ -8,14 +11,17 @@ import type { Motor } from '../motor/motor'
 
 interface Props {
   motor: Motor
-  nome: string
+  conta: ContaNaTela & { nome: string }
   aoVoltar: () => void
   aoSair: () => void
+  aoFalhar: (erro: string) => void
 }
 
-export function Configuracoes({ motor, nome, aoVoltar, aoSair }: Props) {
+export function Configuracoes({ motor, conta, aoVoltar, aoSair, aoFalhar }: Props) {
+  // Só esta tela mostra as formas de entrar que faltam ligar.
+  useEffect(() => void motor.buscarProvedores(), [motor])
   const [preto, setPreto] = useState(pretoPuro)
-  const [dialogo, setDialogo] = useState<'sair' | 'apagar' | null>(null)
+  const [dialogo, setDialogo] = useState<'nome' | 'sair' | 'apagar' | null>(null)
   const fechar = () => setDialogo(null)
   const sair = async () => {
     await window.kymera.sair()
@@ -49,12 +55,19 @@ export function Configuracoes({ motor, nome, aoVoltar, aoSair }: Props) {
       <div className="opcao">
         <span>
           <strong>Conta</strong>
-          <small>{nome}</small>
+          <small>{conta.nome}</small>
         </span>
+        <button type="button" className="secundario" aria-label="Mudar nome" onClick={() => setDialogo('nome')}>
+          Mudar
+        </button>
         <button type="button" className="secundario" onClick={() => setDialogo('sair')}>
           Sair
         </button>
       </div>
+      <section className="opcao formas-de-entrar" aria-label="Formas de entrar">
+        <h2>Formas de entrar</h2>
+        <FormasDeEntrar conta={conta} aoFalhar={aoFalhar} />
+      </section>
       <div className="opcao">
         <span>
           <strong>Versão</strong>
@@ -70,6 +83,7 @@ export function Configuracoes({ motor, nome, aoVoltar, aoSair }: Props) {
           Apagar
         </button>
       </div>
+      {dialogo === 'nome' && <DialogoNome atual={conta.nome} aoFechar={fechar} />}
       {dialogo === 'sair' && (
         <Dialogo titulo="Sair da conta?" confirmar="Sair" perigo aoConfirmar={sair} aoFechar={fechar}>
           <p>Os favoritos marcados neste celular também são apagados.</p>
@@ -135,7 +149,7 @@ function MostrarJogo({ motor }: { motor: Motor }) {
           <small>
             {ligado && jogo.invisivel
               ? 'Você está invisível no computador, então os amigos não veem.'
-              : 'Seus amigos veem o nome do jogo enquanto você joga.'}
+              : 'Seus amigos veem o nome do jogo da Play Store enquanto você joga.'}
           </small>
         </span>
         <input
@@ -160,7 +174,7 @@ function MostrarJogo({ motor }: { motor: Motor }) {
             permita.
           </p>
           <p>
-            O Kymera envia só o nome de jogos, e nunca o de outros aplicativos. Um aviso discreto fica nas
+            O Kymera envia só o nome de jogos da Play Store, e nunca o de outros aplicativos. Um aviso discreto fica nas
             notificações enquanto a opção está ligada.
           </p>
         </Dialogo>

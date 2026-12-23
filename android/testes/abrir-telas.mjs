@@ -33,7 +33,7 @@ const capa = (id, w, h) =>
 
 function responder(url) {
   const { pathname, searchParams } = url
-  if (pathname.endsWith('/eu/perfil')) return { steamId: '1', nome: 'Ana', avatar: null }
+  if (pathname.endsWith('/eu/perfil')) return { steamId: '1', nome: 'Ana', avatar: null, logins: [{ provedor: 'steam', rotulo: 'Ana' }, { provedor: 'email', rotulo: 'ana@exemplo.com' }] }
   if (pathname.endsWith('/entrar/opcoes')) return { provedores: ['steam', 'google', 'epic', 'email'] }
   if (pathname.endsWith('/eu/amigos')) {
     const pessoa = (nome, i) => ({ id: String(i), nome, avatar: null })
@@ -116,7 +116,11 @@ try {
     await pagina.getByRole('button', { name: /e-mail/ }).waitFor()
     await conferir('entrada')
 
-    await pagina.evaluate(() => localStorage.setItem('sessao-de-teste', 'x'))
+    await pagina.evaluate(() => {
+      localStorage.setItem('sessao-de-teste', 'x')
+      const icone = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="9" height="9" fill="#c86"/><circle cx="4.5" cy="4.5" r="2" fill="#fff"/></svg>')}`
+      localStorage.setItem('jogos-de-teste', JSON.stringify([{ pacote: 'exemplo.jogo', nome: 'Vila', icone }]))
+    })
     await pagina.reload()
     // Um aparelho com a letra maior e o furo da câmera.
     await pagina.addStyleTag({
@@ -125,6 +129,7 @@ try {
     const abas = pagina.getByRole('navigation', { name: 'Principal' })
     await pagina.getByText('Jogado por último').waitFor()
     await pagina.getByRole('region', { name: 'Perto dos 100%' }).waitFor()
+    await pagina.getByRole('button', { name: 'Jogar Vila' }).waitFor()
     await conferir('inicio')
 
     await abas.getByRole('button', { name: 'Biblioteca' }).click()
@@ -170,8 +175,9 @@ try {
     await pagina.getByRole('button', { name: 'Configurações' }).click()
     await pagina.getByRole('switch', { name: 'Fundo preto puro' }).click()
     assert.equal(await pagina.evaluate(() => document.documentElement.dataset.fundo), 'grafite')
+    await pagina.getByRole('button', { name: 'Ligar Google' }).waitFor()
     await conferir('configuracoes')
-    await pagina.getByRole('button', { name: 'Sair' }).click()
+    await pagina.getByRole('button', { name: 'Sair', exact: true }).click()
     await pagina.getByRole('dialog').getByRole('button', { name: 'Sair' }).click()
     await pagina.getByRole('button', { name: 'Entrar com a Steam' }).waitFor()
 

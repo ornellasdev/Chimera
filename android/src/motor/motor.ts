@@ -15,7 +15,7 @@ import {
   type ResultadoConquistas
 } from '@app/compartilhado/api'
 import { LojaSteam } from '@app/main/loja-steam'
-import type { Celular, JogoAbertoNoCelular } from './celular'
+import type { Celular, JogoAbertoNoCelular, JogoDaPlayStore } from './celular'
 import type { Guarda } from './guarda'
 
 const PREFIXO_STEAM = 'steam:'
@@ -53,6 +53,8 @@ export type ApiDoCelular = Pick<
   | 'pedirCodigoEmail'
   | 'entrarComEmail'
   | 'escolherNome'
+  | 'juntarContas'
+  | 'desligarLogin'
   | 'cancelarEntrada'
   | 'apagarDadosDeAmigos'
   | 'verAmigos'
@@ -76,6 +78,12 @@ interface JogoDaConta {
 interface Login {
   verificador: string
   quando: number
+}
+
+/** Prova de um login feito agora. */
+interface Comprovante {
+  codigo: string
+  verificador: string
 }
 
 interface DadosDaConta {
@@ -118,6 +126,8 @@ interface Opcoes {
   abrirPagina(endereco: string): Promise<void>
   /** Falhas que não têm uma ação da pessoa esperando a resposta. */
   aoFalhar(erro: string): void
+  /** O login feito no navegador é de outra conta da pessoa. Falta ela confirmar com `juntarContas`. */
+  aoPrecisarJuntar(): void
   /** Falso com o aplicativo em segundo plano, quando nada deve gastar bateria. */
   visivel?(): boolean
 }
@@ -125,7 +135,8 @@ interface Opcoes {
 class ErroServidor extends Error {
   constructor(
     mensagem: string,
-    readonly sessaoVencida = false
+    readonly sessaoVencida = false,
+    readonly juntar = false
   ) {
     super(mensagem)
   }
@@ -177,6 +188,8 @@ export class Motor implements ApiDoCelular {
   private amigosFalharam = false
   private esperaDosAmigos: ReturnType<typeof setTimeout> | undefined
   private entrando = false
+  /** Último login recusado por ser de outra conta que dá para juntar. */
+  private aJuntar: Comprovante | null = null
   private trocandoCodigo = false
   private atualizadoEm = 0
   private atualizando: Promise<Resultado> | null = null
@@ -212,7 +225,7 @@ export class Motor implements ApiDoCelular {
   /** Pergunta ao servidor como dá para entrar. Sem resposta, vale só a Steam. */
   async buscarProvedores(): Promise<void> {
     await this.pronto
-    if (this.sessao || this.provedores) return
+    if (this.provedores) return
     try {
       const { provedores } = await this.pedir<{ provedores: string[] }>('/entrar/opcoes', null)
       this.provedores = PROVEDORES.filter((p) => provedores.includes(p))
@@ -222,7 +235,7 @@ export class Motor implements ApiDoCelular {
     }
   }
 
-  /** Abre o navegador. O resto acontece em `receberRetorno`, mesmo que o Android feche o aplicativo. */
+  /** Abre o navegador para entrar, ou para ligar mais um login à conta aberta. O resto acontece em `receberRetorno`, mesmo que o Android feche o aplicativo. */
   async entrar(provedor: Exclude<Provedor, 'email'>): Promise<ResultadoLogin> {
     await this.pronto
     try {
@@ -246,15 +259,37 @@ export class Motor implements ApiDoCelular {
   }
 
   async entrarComEmail(numero: string): Promise<ResultadoLogin> {
-    const resultado = await this.tentar(async () => {
+    try {
       const { verificador, desafio } = await criarDesafio()
       const corpo = { email: this.email, numero, desafio }
       const { codigo } = await this.pedir<{ codigo: string }>('/email/conferir', null, comCorpo('POST', corpo))
-      await this.trocarPorSessao(codigo, verificador)
+      await this.concluir({ codigo, verificador })
       this.email = null
+      void this.completar()
+      return { ok: true }
+    } catch (erro) {
+      return this.falhar(erro)
+    }
+  }
+
+  async juntarContas(): Promise<ResultadoLogin> {
+    const comprovante = this.aJuntar
+    if (!comprovante) return { ok: false, erro: 'O login venceu. Tente de novo.' }
+    try {
+      await this.concluir(comprovante, true)
+      return { ok: true }
+    } catch (erro) {
+      return this.falhar(erro)
+    }
+  }
+
+  async desligarLogin(provedor: Provedor): Promise<Resultado> {
+    const { sessao } = this
+    if (!sessao) return { ok: false, erro: 'Entre na sua conta primeiro.' }
+    return this.tentar(async () => {
+      const { token } = await this.pedir<{ token: string }>(`/eu/logins/${provedor}`, sessao, comCorpo('DELETE'))
+      await this.trocarSessao(sessao, token)
     })
-    void this.completar()
-    return resultado
   }
 
   async escolherNome(nome: string): Promise<Resultado> {
@@ -295,9 +330,10 @@ export class Motor implements ApiDoCelular {
       if (Date.now() - login.quando > VALIDADE_LOGIN_MS) {
         throw new ErroServidor('O login demorou demais. Tente de novo.')
       }
-      await this.trocarPorSessao(codigo, login.verificador)
+      await this.concluir({ codigo, verificador: login.verificador })
     } catch (erro) {
-      this.opcoes.aoFalhar(this.mensagem(erro))
+      if (erro instanceof ErroServidor && erro.juntar) this.opcoes.aoPrecisarJuntar()
+      else this.opcoes.aoFalhar(this.mensagem(erro))
     } finally {
       this.trocandoCodigo = false
       this.mudarEntrando(false)
@@ -305,8 +341,21 @@ export class Motor implements ApiDoCelular {
     void this.completar()
   }
 
-  private async trocarPorSessao(codigo: string, verificador: string): Promise<void> {
-    const pedido = comCorpo('POST', { codigo, verificador })
+  /** Entra na conta. Quem já está em uma liga o login a ela. */
+  private async concluir(comprovante: Comprovante, juntar = false): Promise<void> {
+    this.aJuntar = null
+    const { sessao } = this
+    const pedido = comCorpo('POST', { ...comprovante, ...(juntar && { juntar }) })
+    if (sessao) {
+      try {
+        const { token } = await this.pedir<{ token: string }>('/eu/logins', sessao, pedido)
+        return await this.trocarSessao(sessao, token)
+      } catch (erro) {
+        if (erro instanceof ErroServidor && erro.juntar) this.aJuntar = comprovante
+        if (erro instanceof ErroServidor && erro.sessaoVencida && this.sessao === sessao) await this.sair()
+        throw erro
+      }
+    }
     const { token } = await this.pedir<{ token: string }>('/sessao', null, pedido)
     const novos = await this.buscarConta(token)
     const { steamId } = novos.perfil
@@ -314,6 +363,16 @@ export class Motor implements ApiDoCelular {
     await this.opcoes.celular.gravarSessao({ sessao: token })
     this.sessao = token
     this.receberConta(novos)
+  }
+
+  /** Os logins mudaram, e o servidor deu uma sessão nova. */
+  private async trocarSessao(antiga: string, nova: string): Promise<void> {
+    // A pessoa pode ter saído enquanto o servidor respondia.
+    if (this.sessao !== antiga) return
+    await this.opcoes.celular.gravarSessao({ sessao: nova })
+    this.sessao = nova
+    const resultado = await this.atualizarAgora()
+    if (!resultado.ok) throw new ErroServidor(resultado.erro)
   }
 
   async sair(): Promise<void> {
@@ -600,7 +659,30 @@ export class Motor implements ApiDoCelular {
     }
   }
 
-  // Jogo aberto no celular
+  // Jogos do celular
+
+  async listarJogosDoCelular(): Promise<JogoDaPlayStore[]> {
+    const { jogos } = await this.opcoes.celular.listarJogos()
+    return jogos.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  }
+
+  async abrirJogoDoCelular(pacote: string): Promise<Resultado> {
+    try {
+      await this.opcoes.celular.abrirJogo({ pacote })
+      return { ok: true }
+    } catch {
+      return { ok: false, erro: 'Esse jogo não está mais no celular.' }
+    }
+  }
+
+  async abrirPlayStore(): Promise<Resultado> {
+    try {
+      await this.opcoes.celular.abrirFora({ endereco: 'https://play.google.com/store/games' })
+      return { ok: true }
+    } catch {
+      return { ok: false, erro: 'Não foi possível abrir a Play Store.' }
+    }
+  }
 
   verJogoAberto(): Promise<JogoAbertoNoCelular> {
     return this.opcoes.celular.verJogoAberto()
@@ -665,6 +747,7 @@ export class Motor implements ApiDoCelular {
 
   private async esquecer(): Promise<void> {
     this.sessao = null
+    this.aJuntar = null
     this.dados = null
     this.colecao = {}
     this.imagens = {}
@@ -764,11 +847,17 @@ export class Motor implements ApiDoCelular {
       throw new ErroServidor('Não foi possível falar com o Kymera. Confira a internet e tente de novo.')
     }
     if (resposta.ok) return corpo as T
-    const erro = (corpo as { erro?: unknown } | null)?.erro
+    const { erro, juntar } = (corpo ?? {}) as { erro?: unknown; juntar?: unknown }
     throw new ErroServidor(
       typeof erro === 'string' ? erro : 'O servidor do Kymera falhou.',
-      resposta.status === 401
+      resposta.status === 401,
+      juntar === true
     )
+  }
+
+  private falhar(erro: unknown): { ok: false; erro: string; juntar?: boolean } {
+    const juntar = erro instanceof ErroServidor && erro.juntar
+    return { ok: false, erro: this.mensagem(erro), ...(juntar && { juntar }) }
   }
 
   private mensagem(erro: unknown): string {
