@@ -38,11 +38,11 @@ export function Biblioteca({ jogos, aoFalhar }: Props) {
   }, [jogos, busca, ordem, soInstalados])
 
   const escolher = async () => {
-    const escolhido = await window.kimera.escolherExecutavel()
+    const escolhido = await window.kymera.escolherExecutavel()
     if (escolhido) setDialogo({ tipo: 'adicionar', escolhido })
   }
   const importar = async () => {
-    const resultado = await window.kimera.importarSteam()
+    const resultado = await window.kymera.importarSteam()
     if (!resultado.ok) aoFalhar(resultado.erro)
   }
   const fechar = () => setDialogo(null)

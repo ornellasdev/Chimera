@@ -9,7 +9,7 @@ const app = criarServidor({
   enderecoPublico: ENDERECO_PUBLICO || RENDER_EXTERNAL_URL || `http://localhost:${PORT}`
 })
 const servidor = serve({ fetch: app.fetch, port: Number(PORT) }, ({ port }) => {
-  console.log(`Servidor do Kimera na porta ${port}`)
+  console.log(`Servidor do Kymera na porta ${port}`)
 })
 
 process.on('SIGTERM', () => servidor.close(() => process.exit(0)))

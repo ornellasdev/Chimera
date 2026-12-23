@@ -8,7 +8,7 @@ interface Props {
 
 export function BotaoJogar({ jogo, aoFalhar }: Props) {
   const abrir = async () => {
-    const resultado = await window.kimera.abrirJogo(jogo.id)
+    const resultado = await window.kymera.abrirJogo(jogo.id)
     if (!resultado.ok) aoFalhar(`${jogo.nome}: ${resultado.erro}`)
   }
   if (!jogo.instalado) {

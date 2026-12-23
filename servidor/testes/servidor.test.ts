@@ -40,7 +40,7 @@ function criar({ valido = true, privado = false, fora = false } = {}) {
   const app = criarServidor({
     chaveSteam: 'chave-secreta',
     segredo: SEGREDO,
-    enderecoPublico: 'https://kimera.exemplo',
+    enderecoPublico: 'https://kymera.exemplo',
     buscar
   })
   return { app, pedidos }
@@ -54,7 +54,7 @@ async function irAteSteam(app: App, mudar: Record<string, string> = {}): Promise
   assert.equal(ida.status, 302)
   const steam = new URL(ida.headers.get('Location')!)
   assert.equal(steam.origin + steam.pathname, 'https://steamcommunity.com/openid/login')
-  assert.equal(steam.searchParams.get('openid.realm'), 'https://kimera.exemplo')
+  assert.equal(steam.searchParams.get('openid.realm'), 'https://kymera.exemplo')
   const returnTo = steam.searchParams.get('openid.return_to')!
   const volta = new URL(returnTo)
   const resposta = {

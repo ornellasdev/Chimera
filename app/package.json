@@ -1,12 +1,12 @@
 {
-  "name": "kimera",
-  "productName": "Kimera",
-  "version": "0.5.0",
+  "name": "kymera",
+  "productName": "Kymera",
+  "version": "0.6.0",
   "private": true,
-  "desktopName": "kimera.desktop",
+  "desktopName": "kymera.desktop",
   "description": "Launcher social para PC",
-  "author": "Kimera",
-  "license": "SEE LICENSE IN LICENSE.Kimera.txt",
+  "author": "Kymera",
+  "license": "SEE LICENSE IN LICENSE.Kymera.txt",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",

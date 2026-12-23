@@ -25,7 +25,7 @@ export function AdicionarJogo(props: { escolhido: ExecutavelEscolhido; aoFechar:
     <Dialogo
       titulo="Adicionar jogo"
       confirmar="Adicionar"
-      aoConfirmar={() => window.kimera.adicionarJogo(nome, caminho)}
+      aoConfirmar={() => window.kymera.adicionarJogo(nome, caminho)}
       aoFechar={props.aoFechar}
     >
       <CampoNome valor={nome} aoMudar={setNome} />
@@ -40,7 +40,7 @@ export function RenomearJogo({ jogo, aoFechar }: { jogo: JogoNaTela; aoFechar: (
     <Dialogo
       titulo="Renomear jogo"
       confirmar="Salvar"
-      aoConfirmar={() => window.kimera.renomearJogo(jogo.id, nome)}
+      aoConfirmar={() => window.kymera.renomearJogo(jogo.id, nome)}
       aoFechar={aoFechar}
     >
       <CampoNome valor={nome} aoMudar={setNome} />
@@ -56,13 +56,13 @@ export function RemoverJogo({ jogo, aoFechar }: { jogo: JogoNaTela; aoFechar: ()
       titulo={`${acao} ${jogo.nome}?`}
       confirmar={acao}
       perigo={!daSteam}
-      aoConfirmar={() => window.kimera.removerJogo(jogo.id)}
+      aoConfirmar={() => window.kymera.removerJogo(jogo.id)}
       aoFechar={aoFechar}
     >
       <p>
         {daSteam
           ? 'O jogo continua na Steam. Para mostrar os ocultos de novo, importe da Steam outra vez.'
-          : 'As horas contadas pelo Kimera serão apagadas. O jogo continua instalado.'}
+          : 'As horas contadas pelo Kymera serão apagadas. O jogo continua instalado.'}
       </p>
     </Dialogo>
   )

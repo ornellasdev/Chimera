@@ -1,5 +1,5 @@
-appId: br.kimera.launcher
-productName: Kimera
+appId: br.kymera.launcher
+productName: Kymera Launcher
 publish: null
 directories:
   output: dist
@@ -9,27 +9,28 @@ files:
   - package.json
 extraFiles:
   - from: ../LICENSE
-    to: LICENSE.Kimera.txt
+    to: LICENSE.Kymera.txt
 linux:
   syncDesktopName: true
   target: [AppImage]
   category: Game
   icon: build/icon.png
 win:
+  executableName: Kymera
   target: [nsis, appx]
   icon: build/icon.png
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
-  artifactName: Kimera-Instalador-${version}.${ext}
+  artifactName: Kymera-Launcher-Instalador-${version}.${ext}
 appImage:
-  artifactName: Kimera-${version}.${ext}
+  artifactName: Kymera-Launcher-${version}.${ext}
 # Pacote para a Microsoft Store. A identidade é provisória: a definitiva vem do cadastro na loja.
 appx:
-  identityName: Kimera.Launcher
-  publisher: CN=Kimera
-  publisherDisplayName: Kimera
-  displayName: Kimera
+  identityName: Kymera.Launcher
+  publisher: CN=Kymera
+  publisherDisplayName: Kymera
+  displayName: Kymera Launcher
   backgroundColor: '#14171d'
   languages: [pt-BR]
-  artifactName: Kimera-Loja-${version}.${ext}
+  artifactName: Kymera-Launcher-Loja-${version}.${ext}

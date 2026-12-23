@@ -58,7 +58,7 @@ export function criarServidor({ chaveSteam, segredo, enderecoPublico, buscar = f
     const desafio = c.req.query('desafio') ?? ''
     const portaValida = /^\d{4,5}$/.test(porta) && Number(porta) >= 1024 && Number(porta) <= 65535
     if (!portaValida || !/^[\w-]{43}$/.test(desafio)) {
-      return c.text('Abra o login pelo aplicativo Kimera.', 400)
+      return c.text('Abra o login pelo aplicativo Kymera.', 400)
     }
     const destino = new URL(volta)
     destino.searchParams.set('estado', selo.criar('estado', { porta, desafio }, VALIDADE.estado))
@@ -69,7 +69,7 @@ export function criarServidor({ chaveSteam, segredo, enderecoPublico, buscar = f
     const parametros = new URL(c.req.url).searchParams
     const texto = parametros.get('estado') ?? ''
     const estado = selo.ler('estado', texto)
-    if (!estado) return c.text('Este login venceu. Volte ao Kimera e tente de novo.', 400)
+    if (!estado) return c.text('Este login venceu. Volte ao Kymera e tente de novo.', 400)
 
     const local = new URL(`http://127.0.0.1:${estado.porta}/`)
     if (parametros.get('openid.mode') === 'cancel') {
@@ -79,7 +79,7 @@ export function criarServidor({ chaveSteam, segredo, enderecoPublico, buscar = f
     const esperada = new URL(volta)
     esperada.searchParams.set('estado', texto)
     const steamId = await conferirLogin(parametros, esperada.href, buscar)
-    if (!steamId) return c.text('A Steam não confirmou o login. Volte ao Kimera e tente de novo.', 400)
+    if (!steamId) return c.text('A Steam não confirmou o login. Volte ao Kymera e tente de novo.', 400)
 
     const codigo = selo.criar('codigo', { steamId, desafio: estado.desafio! }, VALIDADE.codigo)
     local.searchParams.set('codigo', codigo)

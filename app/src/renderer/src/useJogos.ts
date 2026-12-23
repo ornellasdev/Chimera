@@ -6,8 +6,8 @@ export function useJogos(): JogoNaTela[] | null {
   const [jogos, setJogos] = useState<JogoNaTela[] | null>(null)
 
   useEffect(() => {
-    const cancelar = window.kimera.aoMudarJogos(setJogos)
-    void window.kimera.listarJogos().then(setJogos)
+    const cancelar = window.kymera.aoMudarJogos(setJogos)
+    void window.kymera.listarJogos().then(setJogos)
     return cancelar
   }, [])
 

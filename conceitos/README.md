@@ -1,6 +1,6 @@
-# Conceitos visuais do Kimera
+# Conceitos visuais do Kymera
 
-As imagens apresentam a identidade visual e as telas planejadas para o Kimera. Todas as prévias são conceituais. Nomes, dados, valores e estados de interface são ilustrativos.
+As imagens apresentam a identidade visual e as telas planejadas para o Kymera. Todas as prévias são conceituais. Nomes, dados, valores e estados de interface são ilustrativos.
 
 ## Identidade da marca
 
@@ -36,7 +36,7 @@ As imagens apresentam a identidade visual e as telas planejadas para o Kimera. T
 - [Transmissão em destaque](Chimera-Transmissao.png)
 - [Multiview](Chimera-Multiview.png)
 
-## Kimera Overlay
+## Kymera Overlay
 
 - [Overlay aberto no jogo](Chimera-Overlay-Aberto.png)
 - [Overlay compacto durante a partida](Chimera-Overlay-Compacto.png)

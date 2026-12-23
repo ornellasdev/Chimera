@@ -1,7 +1,7 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, Menu, protocol, screen, session } from 'electron'
 import { CANAIS, PROTOCOLO_CAPA, type InfoApp } from '../compartilhado/api'
-import { NOME_ANTIGO, trazerDadosAntigos } from './dados-antigos'
+import { NOMES_ANTIGOS, trazerDadosAntigos } from './dados-antigos'
 import { registrarJogos } from './jogos-ipc'
 import { gravarJanela, lerJanela, TAMANHO_MINIMO } from './janela-salva'
 
@@ -24,7 +24,7 @@ function criarJanela(): void {
     minHeight: TAMANHO_MINIMO.height,
     show: false,
     backgroundColor: '#0c0e13',
-    title: 'Kimera',
+    title: 'Kymera Launcher',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -77,7 +77,8 @@ if (!app.requestSingleInstanceLock()) {
     if (app.isPackaged) Menu.setApplicationMenu(null)
     session.defaultSession.setPermissionRequestHandler((_, __, responder) => responder(false))
     if (!app.commandLine.hasSwitch('user-data-dir')) {
-      trazerDadosAntigos(join(app.getPath('appData'), NOME_ANTIGO), app.getPath('userData'))
+      const antigas = NOMES_ANTIGOS.map((nome) => join(app.getPath('appData'), nome))
+      trazerDadosAntigos(antigas, app.getPath('userData'))
     }
     ipcMain.handle(CANAIS.infoApp, infoApp)
     registrarJogos()

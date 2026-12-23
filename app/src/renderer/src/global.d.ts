@@ -1,7 +1,7 @@
-import type { ApiKimera } from '../../compartilhado/api'
+import type { ApiKymera } from '../../compartilhado/api'
 
 declare global {
   interface Window {
-    kimera: ApiKimera
+    kymera: ApiKymera
   }
 }

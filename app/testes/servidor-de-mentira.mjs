@@ -7,7 +7,7 @@ const JOGOS = [
   { appId: '600', nome: 'Maré', minutosJogados: 0, ultimaVez: null }
 ]
 
-/** Imita o servidor do Kimera, com um login que a Steam aceita na hora. */
+/** Imita o servidor do Kymera, com um login que a Steam aceita na hora. */
 export async function criarServidor() {
   let desafio = ''
   const servidor = createServer(async (pedido, resposta) => {

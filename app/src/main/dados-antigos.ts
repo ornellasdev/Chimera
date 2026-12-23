@@ -1,15 +1,17 @@
 import { constants, copyFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** Nome do aplicativo, e da pasta de dados dele, até a versão 0.3.0. */
-export const NOME_ANTIGO = 'Chimera'
+/** Nomes que o aplicativo, e a pasta de dados dele, já tiveram. O mais novo vem primeiro. */
+export const NOMES_ANTIGOS = ['Kimera', 'Chimera']
 
 /**
- * Traz a biblioteca de quem usou o aplicativo com o nome antigo. Copia só uma vez e deixa a pasta
- * antiga como está.
+ * Traz a biblioteca de quem usou o aplicativo com um nome antigo. Copia só uma vez, da primeira
+ * pasta que tiver uma, e deixa as pastas antigas como estão.
  */
-export function trazerDadosAntigos(antiga: string, nova: string): void {
+export function trazerDadosAntigos(antigas: string[], nova: string): void {
   if (existsSync(join(nova, 'biblioteca.json'))) return
+  const antiga = antigas.find((pasta) => existsSync(join(pasta, 'biblioteca.json')))
+  if (!antiga) return
   for (const nome of ['biblioteca.json', 'janela.json']) {
     try {
       mkdirSync(nova, { recursive: true })

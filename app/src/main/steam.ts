@@ -50,8 +50,8 @@ function pastaNoRegistro(): string | undefined {
 /** Pasta de instalação da Steam, ou `null` se ela não estiver neste computador. */
 export function encontrarSteam(): string | null {
   const casa = homedir()
-  const candidatas = process.env.KIMERA_PASTA_STEAM
-    ? [process.env.KIMERA_PASTA_STEAM]
+  const candidatas = process.env.KYMERA_PASTA_STEAM
+    ? [process.env.KYMERA_PASTA_STEAM]
     : process.platform === 'win32'
       ? [pastaNoRegistro(), 'C:\\Program Files (x86)\\Steam']
       : [

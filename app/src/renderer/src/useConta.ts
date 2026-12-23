@@ -6,8 +6,8 @@ export function useConta(): ContaNaTela | null {
   const [conta, setConta] = useState<ContaNaTela | null>(null)
 
   useEffect(() => {
-    const cancelar = window.kimera.aoMudarConta(setConta)
-    void window.kimera.verConta().then(setConta)
+    const cancelar = window.kymera.aoMudarConta(setConta)
+    void window.kymera.verConta().then(setConta)
     return cancelar
   }, [])
 
