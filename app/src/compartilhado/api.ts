@@ -29,7 +29,7 @@ export interface JogoNaTela {
 }
 
 export interface ContaNaTela {
-  /** Falso enquanto não houver um servidor do Kimera. */
+  /** Falso enquanto não houver um servidor do Kymera. */
   disponivel: boolean
   /** Verdadeiro enquanto a pessoa entra pelo navegador. */
   entrando: boolean
@@ -48,7 +48,7 @@ export interface ExecutavelEscolhido {
 export type Resultado = { ok: true } | { ok: false; erro: string }
 
 /** Tudo o que a interface pode pedir ao processo principal. */
-export interface ApiKimera {
+export interface ApiKymera {
   infoApp(): Promise<InfoApp>
   listarJogos(): Promise<JogoNaTela[]>
   escolherExecutavel(): Promise<ExecutavelEscolhido | null>

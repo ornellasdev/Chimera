@@ -33,7 +33,7 @@ export function App() {
       <header className="barra">
         <div className="marca">
           <img src={logo} alt="" />
-          <span>KIMERA</span>
+          <span>KYMERA</span>
         </div>
         <nav aria-label="Principal">
           {ABAS.map((aba) => (

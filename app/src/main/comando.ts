@@ -25,7 +25,7 @@ export function sugerirNome(executavel: string, plataforma: NodeJS.Platform): st
     .trim()
 }
 
-/** Remove o que o AppImage do Kimera acrescenta ao ambiente e que atrapalharia o jogo. */
+/** Remove o que o AppImage do Kymera acrescenta ao ambiente e que atrapalharia o jogo. */
 export function limparAmbiente(ambiente: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const { APPDIR: raiz, APPIMAGE: _a, ARGV0: _b, OWD: _c, ELECTRON_RUN_AS_NODE: _d, ...resto } = ambiente
   if (!raiz) return resto

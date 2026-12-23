@@ -1,7 +1,7 @@
 # Hospedagem do servidor no plano grátis do Render. As chaves são preenchidas no site, nunca aqui.
 services:
   - type: web
-    name: kimera-servidor
+    name: kymera-servidor
     runtime: node
     plan: free
     region: virginia

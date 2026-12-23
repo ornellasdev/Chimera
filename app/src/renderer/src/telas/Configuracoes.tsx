@@ -7,7 +7,7 @@ export function Configuracoes() {
   const [info, setInfo] = useState<InfoApp | null>(null)
 
   useEffect(() => {
-    void window.kimera.infoApp().then(setInfo)
+    void window.kymera.infoApp().then(setInfo)
   }, [])
 
   return (

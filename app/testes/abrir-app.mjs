@@ -9,9 +9,9 @@ import { criarSteam } from './steam-de-mentira.mjs'
 
 const [executavel, capturas] = process.argv.slice(2)
 const windows = process.platform === 'win32'
-const pasta = mkdtempSync(join(tmpdir(), 'kimera-'))
+const pasta = mkdtempSync(join(tmpdir(), 'kymera-'))
 const args = [`--user-data-dir=${join(pasta, 'dados')}`]
-if (process.env.KIMERA_SEM_SANDBOX) args.push('--no-sandbox')
+if (process.env.KYMERA_SEM_SANDBOX) args.push('--no-sandbox')
 
 /** Jogo de mentira: no Linux fica aberto por 3 segundos; no Windows é o próprio Node, que fecha logo. */
 const jogo = join(pasta, windows ? 'Jogo_de-Teste.exe' : 'Jogo_de-Teste.sh')
@@ -23,7 +23,7 @@ else {
 
 const steam = criarSteam(pasta)
 const servidor = await criarServidor()
-const env = { ...process.env, KIMERA_PASTA_STEAM: join(pasta, 'sem-steam'), KIMERA_SERVIDOR: '' }
+const env = { ...process.env, KYMERA_PASTA_STEAM: join(pasta, 'sem-steam'), KYMERA_SERVIDOR: '' }
 
 const erros = []
 async function abrir() {
@@ -55,7 +55,7 @@ try {
   assert.equal(await pagina.evaluate(() => typeof window.require), 'undefined')
 
   // Um arquivo que não passou pela janela do sistema não pode entrar na biblioteca.
-  const recusado = await pagina.evaluate(() => window.kimera.adicionarJogo('x', '/bin/sh'))
+  const recusado = await pagina.evaluate(() => window.kymera.adicionarJogo('x', '/bin/sh'))
   assert.equal(recusado.ok, false)
 
   await botao(pagina, 'Biblioteca').click()
@@ -109,7 +109,7 @@ try {
   await pagina.getByText('A Steam não foi encontrada').waitFor()
 
   await app.close()
-  env.KIMERA_PASTA_STEAM = steam
+  env.KYMERA_PASTA_STEAM = steam
   ;({ app, pagina } = await abrir())
   await botao(pagina, 'Biblioteca').click()
   await botao(pagina, 'Importar da Steam').click()
@@ -144,7 +144,7 @@ try {
   await pagina.getByText('chega em uma próxima versão').waitFor()
 
   await app.close()
-  env.KIMERA_SERVIDOR = servidor.endereco
+  env.KYMERA_SERVIDOR = servidor.endereco
   ;({ app, pagina } = await abrir())
   await botao(pagina, 'Perfil').click()
   await app.evaluate(({ shell }) => {
@@ -182,16 +182,18 @@ try {
   await botao(pagina, 'Biblioteca').click()
   await pagina.getByText('2 jogos').waitFor()
 
-  // Quem usou o aplicativo com o nome antigo continua com a biblioteca. Só o Linux deixa trocar a pasta padrão.
+  // Quem usou o aplicativo com um nome antigo continua com a biblioteca. Só o Linux deixa trocar a pasta padrão.
   if (!windows) {
-    await app.close()
-    const antiga = join(pasta, 'config/Chimera')
-    mkdirSync(antiga, { recursive: true })
-    copyFileSync(join(pasta, 'dados/biblioteca.json'), join(antiga, 'biblioteca.json'))
-    env.XDG_CONFIG_HOME = join(pasta, 'config')
     args.shift()
-    ;({ app, pagina } = await abrir())
-    await titulo(pagina, 'Dunas "II"')
+    for (const nome of ['Chimera', 'Kimera']) {
+      await app.close()
+      env.XDG_CONFIG_HOME = join(pasta, `config-${nome}`)
+      const antiga = join(env.XDG_CONFIG_HOME, nome)
+      mkdirSync(antiga, { recursive: true })
+      copyFileSync(join(pasta, 'dados/biblioteca.json'), join(antiga, 'biblioteca.json'))
+      ;({ app, pagina } = await abrir())
+      await titulo(pagina, 'Dunas "II"')
+    }
   }
 
   assert.deepEqual(erros, [])

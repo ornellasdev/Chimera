@@ -25,7 +25,7 @@ function ehJogo(v: unknown): v is Jogo {
 export interface EscolhasSteam {
   ativa: boolean
   ocultos: string[]
-  /** Última vez que cada jogo foi aberto pelo Kimera, em ISO 8601. */
+  /** Última vez que cada jogo foi aberto pelo Kymera, em ISO 8601. */
   abertos: Record<string, string>
 }
 

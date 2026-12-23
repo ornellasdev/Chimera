@@ -1,9 +1,9 @@
 {
-  "name": "kimera-servidor",
+  "name": "kymera-servidor",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Servidor do Kimera",
+  "description": "Servidor do Kymera",
   "license": "SEE LICENSE IN ../LICENSE",
   "engines": {
     "node": ">=22.18"
