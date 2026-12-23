@@ -18,6 +18,10 @@ public class AvisosService extends FirebaseMessagingService {
     @Override
     public void onMessageReceived(RemoteMessage aviso) {
         if (MainActivity.naFrente) return;
+        if ("chamada".equals(aviso.getData().get("tipo"))) {
+            new Avisos(this).buscarChamadas();
+            return;
+        }
         SystemClock.sleep(CORTESIA_MS);
         new Avisos(this).buscar();
     }

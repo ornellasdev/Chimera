@@ -36,6 +36,10 @@ function criarCelular() {
     addListener: async () => ({ remove: async () => {} }),
     podeInstalar: vi.fn(async () => ({ pode: true })),
     pedirParaInstalar: vi.fn(async () => {}),
+    comecarChamada: vi.fn(async () => {}),
+    terminarChamada: vi.fn(async () => {}),
+    capturarTela: vi.fn(async () => ({ aceitou: false })),
+    pararTela: vi.fn(async () => {}),
     instalarVersao: vi.fn(async () => {})
   } satisfies Celular
   const soquetes: { close: () => void }[] = []
@@ -279,6 +283,20 @@ describe('biblioteca', () => {
     // Logo depois, voltar ao aplicativo não gasta nenhum pedido.
     await outro.aoVoltar()
     expect(aparelho.pedidos).toHaveLength(5)
+  })
+
+  it('continua ouvindo os avisos em segundo plano durante uma chamada', async () => {
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    await vi.waitFor(() => expect(aparelho.soquetes).toHaveLength(1))
+    const [soquete] = aparelho.soquetes
+    await motor.mudarSala('Sala da galera')
+    aparelho.estado.visivel = false
+    motor.aoEsconder()
+    expect(soquete!.close).not.toHaveBeenCalled()
+    await motor.mudarSala(null)
+    expect(soquete!.close).toHaveBeenCalled()
+    expect(aparelho.celular.terminarChamada).toHaveBeenCalled()
   })
 
   it('mostra os servidores e os esquece ao sair', async () => {

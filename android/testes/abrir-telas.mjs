@@ -1,9 +1,10 @@
 // Abre a interface pronta (`saida/`) em tamanhos de Galaxy, com um servidor de mentira, e confere o
-// que uma pessoa faria. As imagens ficam em `capturas/`.
+// que uma pessoa faria. As imagens ficam em `capturas/`. Uso: node testes/abrir-telas.mjs [aparelho…]
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
+import { criarEstudio } from '../../app/testes/estudio-de-mentira.mjs'
 import { criarServidores } from '../../app/testes/servidores-de-mentira.mjs'
 
 /** Tamanhos em pixels de CSS. O último valor é a altura do furo da câmera. */
@@ -41,9 +42,9 @@ const MENSAGENS = ['Você viu o final do farol?', 'Vi! Chorei um pouco, mas vale
 
 let servidores
 
-function responder(url, metodo, corpo) {
+async function responder(url, metodo, corpo) {
   const { pathname, searchParams } = url
-  const dosServidores = servidores(metodo, pathname.split('/eu')[1] ?? '', corpo)
+  const dosServidores = await servidores(metodo, pathname.split('/eu')[1] ?? '', corpo)
   if (dosServidores) return dosServidores
   if (pathname.endsWith('/eu/canal')) return { canal: null, firebase: { projeto: 'p', remetente: '1', app: 'a', chave: 'c' } }
   if (pathname.endsWith('/eu/conversas')) {
@@ -107,26 +108,32 @@ function responder(url, metodo, corpo) {
 mkdirSync('capturas', { recursive: true })
 const site = await preview({ preview: { port: 0 }, logLevel: 'error' })
 const endereco = site.resolvedUrls.local[0]
-const navegador = await chromium.launch({ executablePath: process.env.KYMERA_NAVEGADOR })
+const navegador = await chromium.launch({
+  executablePath: process.env.KYMERA_NAVEGADOR,
+  args: ['--use-fake-device-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required']
+})
 try {
+  const pedidos = process.argv.slice(2)
   for (const [nome, [width, height, topo, letra = 1]] of Object.entries(APARELHOS)) {
+    if (pedidos.length > 0 && !pedidos.includes(nome)) continue
     const contexto = await navegador.newContext({
       viewport: { width, height },
       deviceScaleFactor: Number(process.env.KYMERA_ESCALA ?? 1),
       hasTouch: nome !== 'dex',
-      locale: 'pt-BR'
+      locale: 'pt-BR',
+      permissions: ['microphone']
     })
     const pagina = await contexto.newPage()
     const erros = []
     pagina.on('pageerror', (e) => erros.push(String(e)))
     pagina.on('console', (m) => m.type() === 'error' && erros.push(m.text()))
-    await pagina.route(/steamstatic|steampowered|ornsoft|github/, (rota) => {
+    await pagina.route(/steamstatic|steampowered|ornsoft|github/, async (rota) => {
       const url = new URL(rota.request().url())
       const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }
       if (!url.hostname.includes('steamstatic')) {
         const pedido = rota.request()
         if (pedido.method() === 'OPTIONS') return rota.fulfill({ headers: { ...headers, 'Access-Control-Allow-Methods': '*' } })
-        return rota.fulfill({ json: responder(url, pedido.method(), pedido.postDataJSON()), headers })
+        return rota.fulfill({ json: await responder(url, pedido.method(), pedido.postDataJSON()), headers })
       }
       const id = Number(/(\d+)\/\w+\.svg/.exec(url.pathname)[1])
       const corpo = url.pathname.endsWith('capa.svg') ? capa(id, 300, 450) : capa(id, 960, 310)
@@ -150,6 +157,9 @@ try {
     }
 
     servidores = criarServidores('ana')
+    const outroLado = await contexto.newPage()
+    const estudio = await criarEstudio((codigo) => outroLado.evaluate(codigo))
+    servidores.ligarVoz(estudio)
     mensagens = MENSAGENS.map((texto, i) => ({
       id: i + 1,
       minha: i % 3 === 0,
@@ -235,8 +245,25 @@ try {
     await conferir('canal')
     await pagina.getByRole('button', { name: 'Voltar' }).click()
     await conferir('canais')
+
+    // Uma chamada: entrar na sala, ver a tela do Caio e continuar nela em outra parte do aplicativo.
+    await pagina.getByRole('button', { name: /^Sala da galera/ }).click()
+    await pagina.getByRole('button', { name: 'Entrar na sala' }).click()
+    await pagina.getByText('Voz conectada').waitFor()
+    await pagina.locator('.presentes .falando').filter({ hasText: 'Caio' }).waitFor()
+    await conferir('sala-de-voz')
+    await pagina.getByRole('button', { name: 'Ver a tela' }).click()
+    await pagina.waitForFunction(() => document.querySelector('.tela video')?.videoWidth > 2)
+    await conferir('vendo-a-tela')
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
     await pagina.getByRole('button', { name: 'Voltar' }).click()
     await conferir('servidores')
+    await pagina.getByRole('button', { name: 'Microfone' }).click()
+    await pagina.getByRole('button', { name: 'Sala da galera' }).click()
+    await pagina.getByRole('button', { name: 'Sair da chamada' }).click()
+    await pagina.getByText('Voz conectada').waitFor({ state: 'detached' })
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
 
     await abas.getByRole('button', { name: 'Amigos' }).click()
     await pagina.getByText('Bia').waitFor()
@@ -253,6 +280,11 @@ try {
     await pagina.getByRole('button', { name: 'Enviar' }).click()
     await pagina.getByText('Levo sim!').waitFor()
     await conferir('conversa')
+    await pagina.getByRole('button', { name: 'Ligar para Bia' }).click()
+    await pagina.getByText('Esperando Bia…').waitFor()
+    await pagina.getByText('Voz conectada').waitFor()
+    await conferir('ligando')
+    await pagina.getByRole('button', { name: 'Sair da chamada' }).click()
     await pagina.getByText('Levo sim!').click()
     await pagina.getByRole('button', { name: 'Apagar mensagem' }).last().click()
     await pagina.getByRole('dialog').getByRole('button', { name: 'Apagar' }).click()

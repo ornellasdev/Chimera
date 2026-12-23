@@ -6,6 +6,8 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import android.util.Log;
 import androidx.core.app.NotificationCompat;
@@ -25,12 +27,16 @@ import org.json.JSONObject;
 final class Avisos {
 
     static final String CANAL = "mensagens";
+    static final String CANAL_DAS_LIGACOES = "ligacoes";
 
     private static final String SERVIDOR = "servidor";
     private static final String[] FIREBASE = { "projeto", "remetente", "app", "chave" };
     /** Antes do número da última mensagem já mostrada de cada conversa. */
     private static final String MOSTRADA = "mostrada:";
     private static final int NOTIFICACAO = 2;
+    private static final int LIGACAO = 4;
+    /** Quem liga desiste depois de 45 segundos. */
+    private static final long TOQUE_MS = 40_000;
 
     private final Context contexto;
     private final SharedPreferences preferencias;
@@ -91,7 +97,8 @@ final class Avisos {
     void limpar() {
         NotificationManager notificacoes = contexto.getSystemService(NotificationManager.class);
         for (var notificacao : notificacoes.getActiveNotifications()) {
-            if (notificacao.getId() == NOTIFICACAO) notificacoes.cancel(notificacao.getTag(), NOTIFICACAO);
+            int id = notificacao.getId();
+            if (id == NOTIFICACAO || id == LIGACAO) notificacoes.cancel(notificacao.getTag(), id);
         }
     }
 
@@ -113,6 +120,90 @@ final class Avisos {
             // A mensagem continua no servidor e aparece quando a pessoa abrir o Kymera.
             Log.w("Kymera", "Mensagem nova", erro);
         }
+    }
+
+    /** Um amigo está ligando. */
+    void buscarChamadas() {
+        try {
+            JSONObject resposta = pedir("GET", "/eu/servidores", null);
+            if (resposta != null) tocar(resposta.getString("eu"), resposta.getJSONArray("chamadas"));
+        } catch (IOException | JSONException erro) {
+            Log.w("Kymera", "Ligação", erro);
+        }
+    }
+
+    void recusar(String amigo) {
+        contexto.getSystemService(NotificationManager.class).cancel(amigo, LIGACAO);
+        try {
+            pedir("POST", "/eu/voz/recusar", new JSONObject().put("amigo", amigo));
+        } catch (IOException | JSONException erro) {
+            // Quem ligou desiste sozinho depois de 45 segundos.
+            Log.w("Kymera", "Recusar", erro);
+        }
+    }
+
+    void tocar(String eu, JSONArray chamadas) throws JSONException {
+        for (int i = 0; i < chamadas.length(); i++) {
+            JSONObject chamada = chamadas.getJSONObject(i);
+            String amigo = chamada.getString("amigo");
+            JSONArray pessoas = chamada.getJSONArray("pessoas");
+            String nome = null;
+            boolean atendida = false;
+            for (int p = 0; p < pessoas.length(); p++) {
+                JSONObject pessoa = pessoas.getJSONObject(p);
+                if (pessoa.getString("id").equals(amigo)) nome = pessoa.getString("nome");
+                if (pessoa.getString("id").equals(eu)) atendida = true;
+            }
+            if (nome == null || atendida) continue;
+            android.app.Notification ligacao = ligacao(amigo, nome);
+            // O toque se repete até a pessoa responder.
+            ligacao.flags |= android.app.Notification.FLAG_INSISTENT;
+            contexto.getSystemService(NotificationManager.class).notify(amigo, LIGACAO, ligacao);
+        }
+    }
+
+    private android.app.Notification ligacao(String amigo, String nome) {
+        NotificationChannel canal = new NotificationChannel(
+            CANAL_DAS_LIGACOES,
+            contexto.getString(R.string.canal_das_ligacoes),
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        canal.enableVibration(true);
+        canal.setSound(
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+            new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build()
+        );
+        contexto.getSystemService(NotificationManager.class).createNotificationChannel(canal);
+        PendingIntent recusar = PendingIntent.getBroadcast(
+            contexto,
+            amigo.hashCode(),
+            new Intent(contexto, RecusarReceiver.class).putExtra(RecusarReceiver.AMIGO, amigo),
+            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+        );
+        return new NotificationCompat.Builder(contexto, CANAL_DAS_LIGACOES)
+            .setSmallIcon(R.drawable.logo)
+            .setContentTitle(nome)
+            .setContentText(contexto.getString(R.string.esta_ligando))
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setContentIntent(abrirConversa(amigo, false))
+            .addAction(0, contexto.getString(R.string.recusar), recusar)
+            .addAction(0, contexto.getString(R.string.atender), abrirConversa(amigo, true))
+            .setTimeoutAfter(TOQUE_MS)
+            .setAutoCancel(true)
+            .build();
+    }
+
+    /** A tela recebe este endereço em `appUrlOpen`, como a volta do login. */
+    private PendingIntent abrirConversa(String amigo, boolean atender) {
+        Uri.Builder lugar = Uri.parse("br.com.ornsoft.kymera:/conversa").buildUpon().appendQueryParameter("amigo", amigo);
+        if (atender) lugar.appendQueryParameter("atender", "1");
+        return PendingIntent.getActivity(
+            contexto,
+            0,
+            new Intent(Intent.ACTION_VIEW, lugar.build(), contexto, MainActivity.class),
+            PendingIntent.FLAG_IMMUTABLE
+        );
     }
 
     /** `null` para quem não está em uma conta. */
@@ -145,14 +236,6 @@ final class Avisos {
     }
 
     private android.app.Notification notificacao(JSONObject conversa, String amigo, String texto) throws JSONException {
-        // A tela recebe este endereço em `appUrlOpen`, como a volta do login.
-        Uri lugar = Uri.parse("br.com.ornsoft.kymera:/conversa").buildUpon().appendQueryParameter("amigo", amigo).build();
-        PendingIntent abrir = PendingIntent.getActivity(
-            contexto,
-            0,
-            new Intent(Intent.ACTION_VIEW, lugar, contexto, MainActivity.class),
-            PendingIntent.FLAG_IMMUTABLE
-        );
         return new NotificationCompat.Builder(contexto, CANAL)
             .setSmallIcon(R.drawable.logo)
             .setContentTitle(conversa.getString("nome"))
@@ -161,7 +244,7 @@ final class Avisos {
             .setNumber(conversa.getInt("novas"))
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setContentIntent(abrir)
+            .setContentIntent(abrirConversa(amigo, false))
             .setAutoCancel(true)
             .build();
     }

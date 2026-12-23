@@ -75,8 +75,8 @@ interface Conexao {
 interface Opcoes {
   api: ApiDaVoz
   aoFalhar(erro: string): void
-  /** No celular, mantém o microfone ligado com o aplicativo em segundo plano. */
-  aoMudarSituacao?(emChamada: boolean): void
+  /** Entrou em uma sala, ou saiu dela. A chamada espera, porque no celular a pessoa responde às permissões. */
+  aoMudarSala?(sala: SalaAberta | null): Promise<void> | void
 }
 
 class Recusa extends Error {}
@@ -129,8 +129,9 @@ export class Chamada {
     await this.sair()
     const vez = ++this.vez
     this.mudar({ ...PARADA, situacao: 'entrando', sala, mudo, surdo })
-    this.opcoes.aoMudarSituacao?.(true)
     try {
+      await this.opcoes.aoMudarSala?.(sala)
+      if (vez !== this.vez) return
       this.microfone = await this.ligarMicrofone()
       if (vez !== this.vez) return this.desligarMicrofone()
       await this.conectar(vez)
@@ -342,7 +343,7 @@ export class Chamada {
     this.quando = 0
     this.teveGente = false
     this.mudar({ ...PARADA, mudo: this.estado.mudo && !this.estado.semMicrofone })
-    this.opcoes.aoMudarSituacao?.(false)
+    void this.opcoes.aoMudarSala?.(null)
     if (motivo) this.opcoes.aoFalhar(motivo)
     if (bilhete) await this.opcoes.api.sair(bilhete)
   }

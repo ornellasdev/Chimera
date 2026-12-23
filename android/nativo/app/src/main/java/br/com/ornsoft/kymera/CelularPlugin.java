@@ -1,31 +1,131 @@
 package br.com.ornsoft.kymera;
 
 import android.Manifest;
+import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
+import android.util.Log;
+import androidx.activity.result.ActivityResult;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 /** O que só o Android faz. A interface está em src/motor/celular.ts. */
 @CapacitorPlugin(
     name = "Celular",
-    permissions = @Permission(alias = "avisos", strings = Manifest.permission.POST_NOTIFICATIONS)
+    permissions = {
+        @Permission(alias = "avisos", strings = Manifest.permission.POST_NOTIFICATIONS),
+        @Permission(alias = "microfone", strings = Manifest.permission.RECORD_AUDIO),
+        // Sem ela, a voz não sai em um fone sem fio.
+        @Permission(alias = "fone", strings = Manifest.permission.BLUETOOTH_CONNECT)
+    }
 )
 public class CelularPlugin extends Plugin {
 
     private static final String VERSOES = "https://github.com/ornellasdev/KymeraLauncher/releases/download/";
+
+    /** Por aqui chegam às telas as imagens da transmissão. O Android antigo demais para isso não transmite. */
+    @Override
+    public void load() {
+        ChamadaService.ouvinte = new ChamadaService.Ouvinte() {
+            @Override
+            public void sair() {
+                notifyListeners("sairDaChamada", new JSObject());
+            }
+
+            @Override
+            public void telaParou() {
+                notifyListeners("telaParou", new JSObject());
+            }
+        };
+        if (
+            !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER) ||
+            !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_ARRAY_BUFFER)
+        ) return;
+        WebViewCompat.addWebMessageListener(
+            bridge.getWebView(),
+            "telaDoCelular",
+            Set.of(bridge.getLocalUrl()),
+            (telas, mensagem, origem, principal, resposta) -> {
+                TelaCapturada.destino = resposta;
+                TelaCapturada tela = ChamadaService.tela;
+                if (tela != null) tela.pedirChave();
+            }
+        );
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        // As telas fecharam, e a chamada estava nelas.
+        TelaCapturada.destino = null;
+        ChamadaService.ouvinte = null;
+        ChamadaService.terminar(getContext());
+    }
+
+    /** Pede o microfone e o fone sem fio. A chamada começa mesmo com uma recusa, só para ouvir. */
+    @PluginMethod
+    public void comecarChamada(PluginCall chamada) {
+        List<String> faltam = new ArrayList<>();
+        if (getPermissionState("microfone") != PermissionState.GRANTED) faltam.add("microfone");
+        if (Build.VERSION.SDK_INT >= 31 && getPermissionState("fone") != PermissionState.GRANTED) faltam.add("fone");
+        if (faltam.isEmpty()) chamadaPermitida(chamada);
+        else requestPermissionForAliases(faltam.toArray(new String[0]), chamada, "chamadaPermitida");
+    }
+
+    @PermissionCallback
+    private void chamadaPermitida(PluginCall chamada) {
+        try {
+            ChamadaService.comecar(getContext(), chamada.getString("sala", ""));
+        } catch (IllegalStateException erro) {
+            // Com o Kymera na frente, a chamada funciona mesmo assim.
+            Log.w("Kymera", "Chamada em segundo plano", erro);
+        }
+        chamada.resolve();
+    }
+
+    @PluginMethod
+    public void terminarChamada(PluginCall chamada) {
+        ChamadaService.terminar(getContext());
+        chamada.resolve();
+    }
+
+    @PluginMethod
+    public void capturarTela(PluginCall chamada) {
+        MediaProjectionManager capturas = getContext().getSystemService(MediaProjectionManager.class);
+        startActivityForResult(chamada, capturas.createScreenCaptureIntent(), "telaRespondida");
+    }
+
+    @ActivityCallback
+    private void telaRespondida(PluginCall chamada, ActivityResult resposta) {
+        if (chamada == null) return;
+        boolean aceitou = resposta.getResultCode() == Activity.RESULT_OK && resposta.getData() != null;
+        if (aceitou) ChamadaService.capturar(getContext(), resposta.getData());
+        chamada.resolve(new JSObject().put("aceitou", aceitou));
+    }
+
+    @PluginMethod
+    public void pararTela(PluginCall chamada) {
+        ChamadaService.pararTela(getContext());
+        chamada.resolve();
+    }
 
     @PluginMethod
     public void lerSessao(PluginCall chamada) {

@@ -1,19 +1,20 @@
 /**
- * Faz o papel da Cloudflare nas chamadas, dentro de uma janela escondida: recebe a voz de quem usa o
- * aplicativo e devolve a voz e a tela de uma pessoa de mentira, por WebRTC de verdade.
+ * Faz o papel da Cloudflare nas chamadas, dentro de uma página à parte: recebe a voz de quem usa o
+ * aplicativo e devolve a voz e a tela de uma pessoa de mentira, por WebRTC de verdade. `rodar` executa
+ * um código nessa página.
  */
-export async function criarEstudio(app) {
-  await app.evaluate(async ({ BrowserWindow }, preparar) => {
-    const janela = new BrowserWindow({ show: false, webPreferences: { backgroundThrottling: false } })
-    await janela.loadURL('about:blank')
-    await janela.webContents.executeJavaScript(`(${preparar})()`)
-    globalThis.estudio = janela
-  }, preparar.toString())
-  return {
-    pedir: (acao, dados) =>
-      app.evaluate((_, codigo) => globalThis.estudio.webContents.executeJavaScript(codigo), `estudio.${acao}(${JSON.stringify(dados ?? {})})`),
-    fechar: () => app.evaluate(() => globalThis.estudio.destroy())
-  }
+export async function criarEstudio(rodar) {
+  await rodar(`(${preparar})()`)
+  return { pedir: (acao, dados) => rodar(`estudio.${acao}(${JSON.stringify(dados ?? {})})`) }
+}
+
+/** Uma janela escondida do próprio aplicativo de computador. */
+export async function janelaEscondida(app) {
+  await app.evaluate(async ({ BrowserWindow }) => {
+    globalThis.estudio = new BrowserWindow({ show: false, webPreferences: { backgroundThrottling: false } })
+    await globalThis.estudio.loadURL('about:blank')
+  })
+  return (codigo) => app.evaluate((_, c) => globalThis.estudio.webContents.executeJavaScript(c), codigo)
 }
 
 function preparar() {

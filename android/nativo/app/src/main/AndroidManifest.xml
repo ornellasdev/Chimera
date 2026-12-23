@@ -18,6 +18,17 @@
     <!-- Para avisar de mensagens novas. O Android pergunta à pessoa. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Para as chamadas de voz, também com outro aplicativo na frente, e para transmitir a tela. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+
     <!-- Para ler o nome do jogo e saber que é um jogo. -->
     <queries>
         <intent>
@@ -65,6 +76,14 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Mostra aos amigos o jogo aberto no celular, enquanto a pessoa joga" />
         </service>
+
+        <service
+            android:name=".ChamadaService"
+            android:exported="false"
+            android:foregroundServiceType="microphone|mediaPlayback|mediaProjection" />
+        <receiver
+            android:name=".RecusarReceiver"
+            android:exported="false" />
 
         <service
             android:name=".AvisosService"

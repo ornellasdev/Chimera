@@ -1,6 +1,8 @@
 import {
   PROVEDORES,
   type AmigosNaTela,
+  type AvisoDaVoz,
+  type EstadoDaVoz,
   type AtualizacaoNaTela,
   type ApiKymera,
   type LoginNaTela,
@@ -23,6 +25,7 @@ import type { Resposta } from '@app/main/conta'
 import { Conversas } from '@app/main/conversas'
 import { LojaSteam } from '@app/main/loja-steam'
 import { Servidores } from '@app/main/servidores'
+import { Voz } from '@app/main/voz'
 import type { Celular, JogoAbertoNoCelular, JogoDaPlayStore } from './celular'
 import type { Guarda } from './guarda'
 
@@ -82,6 +85,9 @@ export type ApiDoCelular = Pick<
   | 'servidores'
   | 'aoMudarServidores'
   | 'aoMudarCanal'
+  | 'voz'
+  | 'aoMudarVoz'
+  | 'aoAvisarVoz'
   | 'copiarTexto'
   | 'sair'
   | 'verAtualizacao'
@@ -210,6 +216,9 @@ export class Motor implements ApiDoCelular {
   private readonly loja: LojaSteam
   private readonly conversas: Conversas
   readonly servidores: Servidores
+  readonly voz: Voz
+  /** Durante uma chamada, os avisos continuam chegando em segundo plano. */
+  private emChamada = false
   private sessao: string | null = null
   private dados: DadosDaConta | null = null
   private colecao: Colecao = {}
@@ -243,6 +252,10 @@ export class Motor implements ApiDoCelular {
   private readonly conversasMudaram = new Avisos<ConversaNaTela[]>()
   private readonly servidoresMudaram = new Avisos<ServidorNaTela[]>()
   private readonly canalMudou = new Avisos<number>()
+  private readonly vozMudou = new Avisos<EstadoDaVoz>()
+  private readonly vozAvisou = new Avisos<AvisoDaVoz>()
+  readonly aoMudarVoz = this.vozMudou.ouvir
+  readonly aoAvisarVoz = this.vozAvisou.ouvir
   readonly aoMudarServidores = this.servidoresMudaram.ouvir
   readonly aoMudarCanal = this.canalMudou.ouvir
   readonly aoMudarConversas = this.conversasMudaram.ouvir
@@ -269,11 +282,20 @@ export class Motor implements ApiDoCelular {
           .ligarAvisos({ servidor: opcoes.servidor, firebase })
           .catch((erro) => console.error('Avisos:', erro))
       },
-      aoOuvir: (aviso) => this.servidores.ouvir(aviso),
+      aoOuvir: (aviso) => {
+        this.servidores.ouvir(aviso)
+        this.voz.ouvirAviso(aviso)
+      },
       aoConectar: () => this.servidores.conectou(),
       abrirSoquete: opcoes.abrirSoquete
     })
+    this.voz = new Voz({
+      pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
+      aoMudar: (estado) => this.vozMudou.enviar(estado),
+      aoAvisar: (aviso) => this.vozAvisou.enviar(aviso)
+    })
     this.servidores = new Servidores({
+      voz: this.voz,
       pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
       aoMudar: (servidores) => this.servidoresMudaram.enviar(servidores),
       aoMudarCanal: (canal) => this.canalMudou.enviar(canal),
@@ -473,6 +495,7 @@ export class Motor implements ApiDoCelular {
 
   /** Em segundo plano, nada fica ligado à internet. */
   aoEsconder(): void {
+    if (this.emChamada) return
     this.conversas.pausar()
     this.servidores.pausar()
   }
@@ -495,6 +518,17 @@ export class Motor implements ApiDoCelular {
       if (erro instanceof ErroServidor && erro.sessaoVencida && this.sessao === sessao) await this.sair()
       return { ok: false, erro: this.mensagem(erro) }
     }
+  }
+
+  // Chamadas
+
+  /** Mantém a chamada viva com o Kymera em segundo plano. Nulo quando ela termina. */
+  async mudarSala(sala: string | null): Promise<void> {
+    this.emChamada = sala !== null
+    const { celular } = this.opcoes
+    if (sala !== null) return celular.comecarChamada({ sala })
+    await celular.terminarChamada()
+    if (!this.visivel()) this.aoEsconder()
   }
 
   // Biblioteca
@@ -861,7 +895,7 @@ export class Motor implements ApiDoCelular {
 
   private async pedirPelaPessoa(metodo: string, caminho: string, corpo?: unknown): Promise<Resultado> {
     const resposta = await this.pedirComSessao(metodo, caminho, corpo)
-    return resposta.ok ? { ok: true } : resposta
+    return resposta.ok ? { ok: true } : { ok: false, erro: resposta.erro }
   }
 
   private async pedirComSessao<T>(metodo: string, caminho: string, corpo?: unknown): Promise<Resposta<T>> {
@@ -870,7 +904,8 @@ export class Motor implements ApiDoCelular {
     try {
       return { ok: true, dados: await this.pedir<T>(`/eu${caminho}`, sessao, comCorpo(metodo, corpo)) }
     } catch (erro) {
-      return { ok: false, erro: this.mensagem(erro) }
+      const status = erro instanceof ErroServidor ? erro.status : undefined
+      return { ok: false, erro: this.mensagem(erro), ...(status !== undefined && { status }) }
     }
   }
 

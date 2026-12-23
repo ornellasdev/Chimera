@@ -7,8 +7,12 @@ import { useConta } from '@app/renderer/src/useConta'
 import { useConversas } from '@app/renderer/src/useConversas'
 import { useJogos } from '@app/renderer/src/useJogos'
 import { useServidores } from '@app/renderer/src/useServidores'
+import { ProvedorDaVoz, useVoz } from '@app/renderer/src/voz/contexto'
+import type { SalaAberta } from '@app/renderer/src/voz/chamada'
+import { ChamadaRecebida, PainelDeVoz } from '@app/renderer/src/componentes/Voz'
 import { Novas } from '@app/renderer/src/componentes/ListaAmigos'
 import { novasDoServidor } from '@app/renderer/src/componentes/Servidores'
+import { celular } from './motor/celular'
 import type { Motor } from './motor/motor'
 import { useNavegacao, type Tela } from './navegacao'
 import { DialogoNome } from '@app/renderer/src/componentes/Entrar'
@@ -23,6 +27,7 @@ import { Entrada } from './telas/Entrada'
 import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
 import { Perfil } from './telas/Perfil'
+import { TransmitirTela } from './TransmitirTela'
 import { Servidor, Servidores } from './telas/Servidores'
 
 const ABAS: { id: Tela; nome: string; icone: LucideIcon }[] = [
@@ -34,13 +39,15 @@ const ABAS: { id: Tela; nome: string; icone: LucideIcon }[] = [
 ]
 
 const AVISO_MS = 6000
+/** Tempo para saber se quem ligou ainda espera, depois de a pessoa atender pela notificação. */
+const ATENDER_MS = 10_000
 
 interface Props {
   motor: Motor
   aoOuvirFalhas: (ouvir: (erro: string) => void) => void
   aoOuvirJuntar: (ouvir: () => void) => void
-  /** A pessoa tocou na notificação de uma mensagem. */
-  aoOuvirConversa: (ouvir: (amigo: string) => void) => void
+  /** A pessoa tocou na notificação de uma mensagem ou de uma ligação. */
+  aoOuvirConversa: (ouvir: (amigo: string, atender: boolean) => void) => void
 }
 
 export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Props) {
@@ -57,9 +64,18 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
   const [adiado, setAdiado] = useState<string | null>(null)
   const [juntando, setJuntando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  /** Amigo que ligou, até a chamada dele chegar do servidor. */
+  const [atendendo, setAtendendo] = useState<string | null>(null)
 
   useEffect(() => aoOuvirFalhas(setErro), [aoOuvirFalhas])
-  useEffect(() => aoOuvirConversa(abrirConversa), [aoOuvirConversa, abrirConversa])
+  useEffect(
+    () =>
+      aoOuvirConversa((amigo, atender) => {
+        abrirConversa(amigo)
+        if (atender) setAtendendo(amigo)
+      }),
+    [aoOuvirConversa, abrirConversa]
+  )
   useEffect(() => aoOuvirJuntar(() => setJuntando(true)), [aoOuvirJuntar])
   useEffect(() => {
     if (!erro) return
@@ -126,7 +142,13 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
     if (!resultado.ok) setErro(resultado.erro)
   }
 
+  const abrirSala = ({ onde, servidor }: SalaAberta) => {
+    if ('amigo' in onde) abrirConversa(onde.amigo)
+    else if (servidor) abrirServidor(servidor, onde.canal)
+  }
+
   return (
+    <ProvedorDaVoz aoFalhar={setErro} aoMudarSala={(sala) => motor.mudarSala(sala?.nome ?? null)} Transmitir={TransmitirTela}>
     <div className="app">
       {/* A tela continua montada embaixo do jogo aberto, para voltar ao mesmo ponto da lista. */}
       <main key={tela} hidden={aberto !== null}>
@@ -182,6 +204,8 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
           />
         </main>
       )}
+      <VozNoCelular atendendo={atendendo} aoTerminar={() => setAtendendo(null)} aoAbrir={abrirSala} aoFalhar={setErro} />
+      <ChamadaRecebida aoAtender={abrirConversa} />
       <nav className="abas-do-app" aria-label="Principal" hidden={lendo}>
         {ABAS.map(({ id, nome, icone: Icone }) => (
           <button
@@ -206,5 +230,37 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
       )}
       {aviso}
     </div>
+    </ProvedorDaVoz>
   )
+}
+
+interface PropsVoz {
+  atendendo: string | null
+  aoTerminar: () => void
+  aoAbrir: (sala: SalaAberta) => void
+  aoFalhar: (erro: string) => void
+}
+
+/** Os botões da chamada, acima das abas, e o que chega dela pela notificação. */
+function VozNoCelular({ atendendo, aoTerminar, aoAbrir, aoFalhar }: PropsVoz) {
+  const { chamada, chamadas, estado, atender } = useVoz()
+  const quem = chamadas.find((c) => c.amigo === atendendo)?.pessoas.find((p) => p.id === atendendo)
+  useEffect(() => {
+    if (atendendo === null) return
+    if (quem) {
+      atender(quem.id, quem.nome)
+      return aoTerminar()
+    }
+    const prazo = setTimeout(() => {
+      aoTerminar()
+      aoFalhar('A chamada já terminou.')
+    }, ATENDER_MS)
+    return () => clearTimeout(prazo)
+    // O resto muda a cada desenho da tela, e recomeçaria o prazo.
+  }, [atendendo, quem?.id])
+  useEffect(() => {
+    const ouvinte = celular.addListener('sairDaChamada', () => void chamada.sair())
+    return () => void ouvinte.then((o) => o.remove())
+  }, [chamada])
+  return estado.sala && <PainelDeVoz aoAbrir={aoAbrir} />
 }

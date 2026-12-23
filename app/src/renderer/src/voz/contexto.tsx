@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
 import type { EstadoDaVoz } from '../../../compartilhado/api'
-import { Chamada, type EstadoDaChamada } from './chamada'
+import { Chamada, type EstadoDaChamada, type SalaAberta } from './chamada'
 
 interface Voz extends EstadoDaVoz {
   chamada: Chamada
@@ -17,22 +17,22 @@ const Contexto = createContext<Voz | null>(null)
 
 interface Props {
   aoFalhar: (erro: string) => void
-  aoMudarSituacao?: (emChamada: boolean) => void
+  aoMudarSala?: (sala: SalaAberta | null) => Promise<void> | void
   /** Escolhe a tela e começa a transmitir, do jeito de cada aparelho. */
   Transmitir: ComponentType<{ aoFechar: () => void; aoFalhar: (erro: string) => void }>
   children: ReactNode
 }
 
 /** Guarda a chamada enquanto o aplicativo está aberto, para ela continuar ao trocar de tela. */
-export function ProvedorDaVoz({ aoFalhar, aoMudarSituacao, Transmitir, children }: Props) {
-  const avisos = useRef({ aoFalhar, aoMudarSituacao })
-  avisos.current = { aoFalhar, aoMudarSituacao }
+export function ProvedorDaVoz({ aoFalhar, aoMudarSala, Transmitir, children }: Props) {
+  const avisos = useRef({ aoFalhar, aoMudarSala })
+  avisos.current = { aoFalhar, aoMudarSala }
   const chamada = useMemo(
     () =>
       new Chamada({
         api: window.kymera.voz,
         aoFalhar: (erro) => avisos.current.aoFalhar(erro),
-        aoMudarSituacao: (emChamada) => avisos.current.aoMudarSituacao?.(emChamada)
+        aoMudarSala: (sala) => avisos.current.aoMudarSala?.(sala)
       }),
     []
   )

@@ -1,4 +1,4 @@
-import { ArrowLeft, Hash, Plus, Server, Ticket } from 'lucide-react'
+import { ArrowLeft, Hash, Plus, Server, Ticket, Volume2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ServidorNaTela } from '@app/compartilhado/api'
 import { Conversa } from '@app/renderer/src/componentes/Conversa'
@@ -11,9 +11,11 @@ import {
   OpcoesDoCanal,
   OpcoesDoServidor,
   PessoasDoServidor,
+  salaDoCanal,
   SimboloDoServidor
 } from '@app/renderer/src/componentes/Servidores'
 import { Vazio } from '@app/renderer/src/componentes/Vazio'
+import { SalaDeVoz } from '@app/renderer/src/componentes/Voz'
 import { mensagensDoCanal } from '@app/renderer/src/mensagens'
 import { Cabecalho } from '../Cabecalho'
 
@@ -74,14 +76,18 @@ export function Servidor({ servidor, lugar, aoAbrir, aoVoltar, aoFalhar }: Props
           <button type="button" className="icone" aria-label="Voltar" onClick={aoVoltar}>
             <ArrowLeft aria-hidden size={24} />
           </button>
-          <Hash aria-hidden size={24} />
+          {canal.tipo === 'voz' ? <Volume2 aria-hidden size={24} /> : <Hash aria-hidden size={24} />}
           <div>
             <h1>{canal.nome}</h1>
             <p>{servidor.nome}</p>
           </div>
           <OpcoesDoCanal servidor={servidor} canal={canal} />
         </header>
-        <Conversa lugar={mensagensDoCanal(canal, servidor.papel !== 'membro')} novas={canal.novas} aoFalhar={aoFalhar} />
+        {canal.tipo === 'voz' ? (
+          <SalaDeVoz sala={salaDoCanal(servidor, canal)} pessoas={canal.pessoas ?? []} />
+        ) : (
+          <Conversa lugar={mensagensDoCanal(canal, servidor.papel !== 'membro')} novas={canal.novas} aoFalhar={aoFalhar} />
+        )}
       </>
     )
   }

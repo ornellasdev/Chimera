@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import type { ConversaNaTela } from '@app/compartilhado/api'
 import { Conversa as Mensagens } from '@app/renderer/src/componentes/Conversa'
 import { descreverAmigo, Foto } from '@app/renderer/src/componentes/ListaAmigos'
+import { BotaoLigar, ChamadaComAmigo } from '@app/renderer/src/componentes/Voz'
 import { conversaCom } from '@app/renderer/src/mensagens'
 import { useAmigos } from '@app/renderer/src/useAmigos'
 import type { Motor } from '../motor/motor'
@@ -35,7 +36,9 @@ export function Conversa({ motor, id, conversas, aoVoltar, aoFalhar }: Props) {
           <h1>{amigo.nome}</h1>
           <p>{descreverAmigo(amigo)}</p>
         </div>
+        <BotaoLigar amigo={amigo} />
       </header>
+      <ChamadaComAmigo amigo={amigo} />
       <Mensagens
         key={amigo.id}
         lugar={conversaCom(amigo)}

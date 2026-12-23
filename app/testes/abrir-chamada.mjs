@@ -4,7 +4,7 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron } from 'playwright-core'
-import { criarEstudio } from './estudio-de-mentira.mjs'
+import { criarEstudio, janelaEscondida } from './estudio-de-mentira.mjs'
 import { criarServidor } from './servidor-de-mentira.mjs'
 
 const [executavel, capturas] = process.argv.slice(2)
@@ -52,7 +52,7 @@ try {
   const foto = async (nome) => {
     if (capturas) await pagina.screenshot({ path: join(capturas, `${nome}.png`) })
   }
-  const estudio = await criarEstudio(app)
+  const estudio = await criarEstudio(await janelaEscondida(app))
   servidor.ligarVoz(estudio)
 
   await app.evaluate(({ shell }) => {
