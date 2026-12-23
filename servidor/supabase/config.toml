@@ -1,0 +1,5 @@
+project_id = "olozgyqhgdthybrihfnj"
+
+# A função confere a própria sessão, e o navegador chega ao login sem nenhuma.
+[functions.kymera]
+verify_jwt = false

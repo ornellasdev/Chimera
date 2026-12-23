@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { describe, it } from 'node:test'
-import { Memoria } from '../src/memoria.ts'
-import { Selo } from '../src/selo.ts'
-import { criarServidor } from '../src/servidor.ts'
+import { Memoria } from '../supabase/functions/kymera/memoria.ts'
+import { Selo } from '../supabase/functions/kymera/selo.ts'
+import { criarServidor } from '../supabase/functions/kymera/servidor.ts'
 
 const STEAM_ID = '76561197972611406'
 const SEGREDO = 'segredo-de-teste-com-mais-de-32-letras'
@@ -11,7 +11,7 @@ const VERIFICADOR = 'v'.repeat(43)
 const DESAFIO = createHash('sha256').update(VERIFICADOR).digest('base64url')
 
 /** Steam de mentira. */
-function criar({ valido = true, privado = false, fora = false } = {}) {
+function criar({ valido = true, privado = false, fora = false, chaveSteam = 'chave-secreta' } = {}) {
   const pedidos: URL[] = []
   const buscar = (async (entrada: string | URL, opcoes?: RequestInit) => {
     const url = new URL(entrada)
@@ -38,9 +38,9 @@ function criar({ valido = true, privado = false, fora = false } = {}) {
     })
   }) as typeof fetch
   const app = criarServidor({
-    chaveSteam: 'chave-secreta',
+    chaveSteam,
     segredo: SEGREDO,
-    enderecoPublico: 'https://kymera.exemplo',
+    enderecoPublico: 'https://kymera.exemplo/functions/v1/kymera',
     buscar
   })
   return { app, pedidos }
@@ -50,7 +50,7 @@ type App = ReturnType<typeof criar>['app']
 
 /** Vai até a Steam e devolve o endereço de volta, com a resposta que ela daria. */
 async function irAteSteam(app: App, mudar: Record<string, string> = {}): Promise<string> {
-  const ida = await app.request(`/entrar?porta=50000&desafio=${DESAFIO}`)
+  const ida = await app.request(`/kymera/entrar?porta=50000&desafio=${DESAFIO}`)
   assert.equal(ida.status, 302)
   const steam = new URL(ida.headers.get('Location')!)
   assert.equal(steam.origin + steam.pathname, 'https://steamcommunity.com/openid/login')
@@ -71,11 +71,14 @@ async function irAteSteam(app: App, mudar: Record<string, string> = {}): Promise
     ...mudar
   }
   for (const [chave, valor] of Object.entries(resposta)) volta.searchParams.set(`openid.${chave}`, valor)
+  // O Supabase entrega o pedido à função sem o começo do endereço público.
+  assert.equal(volta.origin + volta.pathname, 'https://kymera.exemplo/functions/v1/kymera/entrar/volta')
+  volta.pathname = '/kymera/entrar/volta'
   return volta.href
 }
 
 const trocar = (app: App, codigo: string, verificador = VERIFICADOR) =>
-  app.request('/sessao', { method: 'POST', body: JSON.stringify({ codigo, verificador }) })
+  app.request('/kymera/sessao', { method: 'POST', body: JSON.stringify({ codigo, verificador }) })
 
 async function entrar(app: App): Promise<{ Authorization: string }> {
   const volta = await app.request(await irAteSteam(app))
@@ -90,16 +93,16 @@ async function entrar(app: App): Promise<{ Authorization: string }> {
 describe('login', () => {
   it('leva da Steam até uma sessão que mostra o perfil', async () => {
     const { app } = criar()
-    const perfil = await app.request('/eu/perfil', { headers: await entrar(app) })
+    const perfil = await app.request('/kymera/eu/perfil', { headers: await entrar(app) })
     assert.deepEqual(await perfil.json(), { steamId: STEAM_ID, nome: 'Ana', avatar: 'https://a/b.jpg' })
   })
 
   it('recusa porta e desafio inválidos', async () => {
     const { app } = criar()
     for (const consulta of ['', 'porta=80', 'porta=99999', 'porta=5000@x.y']) {
-      assert.equal((await app.request(`/entrar?${consulta}&desafio=${DESAFIO}`)).status, 400)
+      assert.equal((await app.request(`/kymera/entrar?${consulta}&desafio=${DESAFIO}`)).status, 400)
     }
-    assert.equal((await app.request('/entrar?porta=50000&desafio=curto')).status, 400)
+    assert.equal((await app.request('/kymera/entrar?porta=50000&desafio=curto')).status, 400)
   })
 
   it('recusa respostas que a Steam não confirma', async () => {
@@ -110,7 +113,7 @@ describe('login', () => {
   it('recusa respostas de outro site ou incompletas sem perguntar à Steam', async () => {
     const { app, pedidos } = criar()
     const falsas: Record<string, string>[] = [
-      { return_to: 'https://outro.exemplo/entrar/volta' },
+      { return_to: 'https://outro.exemplo/functions/v1/kymera/entrar/volta' },
       { op_endpoint: 'https://outro.exemplo/openid' },
       { claimed_id: `https://outro.exemplo/openid/id/${STEAM_ID}` },
       { identity: 'https://steamcommunity.com/openid/id/76561197960265729' },
@@ -135,16 +138,28 @@ describe('login', () => {
     assert.equal((await trocar(app, codigo, 'outro')).status, 400)
     assert.equal((await trocar(app, 'lixo')).status, 400)
     // Um código de login não vale como sessão.
-    const uso = await app.request('/eu/perfil', { headers: { Authorization: `Bearer ${codigo}` } })
+    const uso = await app.request('/kymera/eu/perfil', { headers: { Authorization: `Bearer ${codigo}` } })
     assert.equal(uso.status, 401)
+  })
+})
+
+describe('saúde', () => {
+  it('avisa quando falta a chave da Steam', async () => {
+    assert.equal((await criar().app.request('/kymera/saude')).status, 200)
+    const { app, pedidos } = criar({ chaveSteam: '' })
+    assert.equal((await app.request('/kymera/saude')).status, 503)
+    const token = new Selo(SEGREDO).criar('sessao', { steamId: STEAM_ID }, 60)
+    const headers = { Authorization: `Bearer ${token}` }
+    assert.equal((await app.request('/kymera/eu/perfil', { headers })).status, 502)
+    assert.equal(pedidos.length, 0)
   })
 })
 
 describe('conta', () => {
   it('exige sessão', async () => {
     const { app, pedidos } = criar()
-    assert.equal((await app.request('/eu/jogos')).status, 401)
-    assert.equal((await app.request('/eu/jogos', { headers: { Authorization: 'Bearer a.b' } })).status, 401)
+    assert.equal((await app.request('/kymera/eu/jogos')).status, 401)
+    assert.equal((await app.request('/kymera/eu/jogos', { headers: { Authorization: 'Bearer a.b' } })).status, 401)
     assert.equal(pedidos.length, 0)
   })
 
@@ -152,8 +167,8 @@ describe('conta', () => {
     const { app, pedidos } = criar()
     const headers = await entrar(app)
     pedidos.length = 0
-    await app.request('/eu/jogos', { headers })
-    const resposta = await app.request('/eu/jogos', { headers })
+    await app.request('/kymera/eu/jogos', { headers })
+    const resposta = await app.request('/kymera/eu/jogos', { headers })
     assert.deepEqual(await resposta.json(), {
       jogos: [
         { appId: '100', nome: 'Farol', minutosJogados: 150, ultimaVez: '2026-01-02T03:04:05.000Z' },
@@ -165,7 +180,7 @@ describe('conta', () => {
 
   it('diferencia conta privada de conta sem jogos', async () => {
     const { app } = criar({ privado: true })
-    const resposta = await app.request('/eu/jogos', { headers: await entrar(app) })
+    const resposta = await app.request('/kymera/eu/jogos', { headers: await entrar(app) })
     assert.deepEqual(await resposta.json(), { jogos: null })
   })
 
@@ -173,7 +188,7 @@ describe('conta', () => {
     const registro = t.mock.method(console, 'error', () => {})
     const { app } = criar({ fora: true })
     const token = new Selo(SEGREDO).criar('sessao', { steamId: STEAM_ID }, 60)
-    const resposta = await app.request('/eu/jogos', { headers: { Authorization: `Bearer ${token}` } })
+    const resposta = await app.request('/kymera/eu/jogos', { headers: { Authorization: `Bearer ${token}` } })
     assert.equal(resposta.status, 502)
     const visto = (await resposta.text()) + JSON.stringify(registro.mock.calls.map((c) => c.arguments))
     assert.ok(!visto.includes('chave-secreta'))

@@ -44,6 +44,6 @@ Sem login, as horas são da última conta que entrou na Steam neste computador. 
 
 ### Login
 
-"Entrar com a Steam", no perfil, acrescenta os jogos da conta que não estão instalados. Ele passa pelo [servidor do Kymera](../servidor/README.md), e só aparece quando há um endereço configurado em `SERVIDOR` ou na variável `KYMERA_SERVIDOR`. A sessão fica em `conta.json`, cifrada com o cofre de senhas do sistema; se o sistema não tiver um, só as permissões do arquivo a protegem. Com a conta ligada, o aplicativo também baixa da Steam o avatar e as capas que faltam.
+"Entrar com a Steam", no perfil, acrescenta os jogos da conta que não estão instalados. Ele passa pelo [servidor do Kymera](../servidor/README.md), que fica em `SERVIDOR`, em `src/main/jogos-ipc.ts`. A variável `KYMERA_SERVIDOR` troca o endereço ou, vazia, esconde o login. A sessão fica em `conta.json`, cifrada com o cofre de senhas do sistema; se o sistema não tiver um, só as permissões do arquivo a protegem. Com a conta ligada, o aplicativo também baixa da Steam o avatar e as capas que faltam.
 
 Se os detalhes de jogos da conta forem privados na Steam, só os jogos instalados aparecem. Conquistas ainda não são importadas.

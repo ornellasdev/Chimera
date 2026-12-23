@@ -6,8 +6,7 @@ import { dirname } from 'node:path'
 import type { ContaNaTela, Resultado } from '../compartilhado/api'
 
 const PRAZO_LOGIN_MS = 10 * 60_000
-/** O servidor grátis dorme sem uso e leva cerca de um minuto para acordar. */
-const ESPERA_SERVIDOR_MS = 90_000
+const ESPERA_SERVIDOR_MS = 40_000
 
 export interface JogoDaConta {
   appId: string
@@ -37,7 +36,7 @@ export interface Cofre {
 
 interface Opcoes {
   arquivo: string
-  /** Endereço do servidor do Kymera, ou vazio se ainda não houver um. */
+  /** Endereço do servidor do Kymera, sem barra no fim, ou vazio para esconder o login. */
   servidor: string
   cofre: Cofre
   abrirNavegador(endereco: string): Promise<void>
@@ -160,13 +159,13 @@ export class Conta {
     let resposta: Response
     let corpo: unknown
     try {
-      resposta = await fetch(new URL(caminho, this.opcoes.servidor), {
+      resposta = await fetch(this.opcoes.servidor + caminho, {
         ...opcoes,
         signal: AbortSignal.timeout(ESPERA_SERVIDOR_MS)
       })
       corpo = await resposta.json()
     } catch {
-      throw new ErroConta('O servidor do Kymera não respondeu. Tente de novo em um minuto.')
+      throw new ErroConta('O servidor do Kymera não respondeu. Tente de novo em alguns minutos.')
     }
     if (resposta.ok) return corpo as T
     const erro = (corpo as { erro?: unknown } | null)?.erro
@@ -223,7 +222,7 @@ export class Conta {
         })
         local.on('error', rejeitar)
         local.listen(0, '127.0.0.1', () => {
-          const endereco = new URL('/entrar', this.opcoes.servidor)
+          const endereco = new URL(`${this.opcoes.servidor}/entrar`)
           endereco.searchParams.set('porta', String((local!.address() as AddressInfo).port))
           endereco.searchParams.set('desafio', desafio)
           this.opcoes

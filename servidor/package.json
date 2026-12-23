@@ -1,6 +1,6 @@
 {
   "name": "kymera-servidor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Servidor do Kymera",
@@ -9,17 +9,14 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "dev": "node --env-file=.env --watch src/index.ts",
-    "start": "node src/index.ts",
-    "tipos": "tsc",
-    "teste": "node --test \"testes/*.test.ts\""
-  },
-  "dependencies": {
-    "@hono/node-server": "^2.1.13",
-    "hono": "^5.0.5"
+    "tipos": "tsc && deno check supabase/functions/kymera/index.ts",
+    "teste": "node --test \"testes/*.test.ts\"",
+    "teste:deno": "deno test --allow-env --allow-read --config supabase/functions/kymera/deno.json testes"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "deno": "^2.9.10",
+    "hono": "5.0.4",
     "typescript": "^7.1.2"
   }
 }
