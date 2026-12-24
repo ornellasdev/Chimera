@@ -43,8 +43,8 @@ jobs:
     if: needs.conferir.outputs.nova == 'sim'
     uses: ./.github/workflows/android.yml
     secrets:
-      KYMERA_CHAVE_BASE64: ${{ secrets.KYMERA_CHAVE_BASE64 }}
-      KYMERA_CHAVE_SENHA: ${{ secrets.KYMERA_CHAVE_SENHA }}
+      KYMERA_KEY_BASE64: ${{ secrets.KYMERA_KEY_BASE64 }}
+      KYMERA_KEY_SENHA: ${{ secrets.KYMERA_KEY_SENHA }}
 
   publicar:
     needs: [conferir, pacote, android]

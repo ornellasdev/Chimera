@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import type { JogoNaTela } from '../src/compartilhado/api'
 import { escolherJogos, jogadosRecentemente, maisJogados, pertoDeCompletar } from '../src/renderer/src/jogos'
 import { atividades, maisRaras, vitrine, type ConquistaComJogo } from '../src/renderer/src/colecao'
-import { calcularNivel } from '../src/renderer/src/nivel'
+import { calcularNivel, faixaDoNivel, FAIXAS, type Faixa } from '../src/renderer/src/nivel'
 
 const jogo = (nome: string, mudanca: Partial<JogoNaTela> = {}): JogoNaTela => ({
   id: nome,
@@ -52,10 +52,23 @@ it('calcula o nível pelas conquistas, pelos jogos completos e pelas horas', () 
   expect(calcularNivel([])).toEqual({ numero: 1, feito: 0, meta: 100 })
   // 32 conquistas, a platina delas e 2 horas dão 3.200 + 3.200 + 100 XP.
   const completo = [jogo('A', { segundosJogados: 2 * 3600, conquistas: { feitas: 32, total: 32 } })]
-  expect(calcularNivel(completo)).toEqual({ numero: 11, feito: 1000, meta: 1100 })
+  expect(calcularNivel(completo)).toEqual({ numero: 31, feito: 20, meta: 340 })
   // Sem a última conquista não há bônus: 3.100 XP.
   const quase = [jogo('B', { conquistas: { feitas: 31, total: 32 } })]
-  expect(calcularNivel(quase)).toEqual({ numero: 8, feito: 300, meta: 800 })
+  expect(calcularNivel(quase)).toEqual({ numero: 19, feito: 76, meta: 244 })
+  // 4.087.950 XP.
+  expect(calcularNivel([jogo('C', { segundosJogados: 81_759 * 3600 })])).toEqual({ numero: 1000, feito: 42, meta: 8092 })
+})
+
+it('muda a cor e a borda a cada 10 níveis', () => {
+  const faixas = [1, 9, 10, 99, 100, 199, 200, 999, 1000, 2500].map((n) => FAIXAS.indexOf(faixaDoNivel(n)))
+  expect(faixas).toEqual([0, 0, 1, 9, 10, 19, 20, 99, 100, 100])
+  expect(new Set(FAIXAS.map((f) => JSON.stringify(f))).size).toBe(101)
+  const forma = ({ cores: _, ...resto }: Faixa) => JSON.stringify(resto)
+  for (let i = 1; i < FAIXAS.length; i++) {
+    expect(forma(FAIXAS[i]!)).not.toBe(forma(FAIXAS[i - 1]!))
+    expect(FAIXAS[i]!.cores).not.toEqual(FAIXAS[i - 1]!.cores)
+  }
 })
 
 const conquista = (nome: string, de: JogoNaTela, raridade: number | null, dia = '2026-01-02'): ConquistaComJogo => ({
