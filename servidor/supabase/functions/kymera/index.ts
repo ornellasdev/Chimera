@@ -4,6 +4,7 @@ import { criarDespertador } from './despertador.ts'
 import { criarGoogleDrive } from './drive.ts'
 import { criarCarteiro } from './email.ts'
 import { criarEpic, criarGoogle, type Chaves } from './provedores.ts'
+import { criarPrecos } from './precos.ts'
 import { lerRele } from './rele.ts'
 import { criarServidor } from './servidor.ts'
 
@@ -21,6 +22,7 @@ function chaves(nome: string): Chaves | null {
 }
 const google = chaves('GOOGLE')
 const epic = chaves('EPIC')
+const chaveDosPrecos = Deno.env.get('ITAD_KEY')
 const chaveEmail = Deno.env.get('RESEND_KEY')
 
 /** Chave que o próprio Supabase cria e guarda. Trocá-la no painel desconecta todo mundo. */
@@ -47,7 +49,8 @@ const app = criarServidor({
     : null,
   // A conta de serviço é secreta. O outro é o google-services.json, que vai dentro de qualquer aplicativo.
   despertador: criarDespertador(Deno.env.get('FIREBASE_ACCOUNT'), Deno.env.get('FIREBASE_APP')),
-  rele: lerRele((nome) => Deno.env.get(nome))
+  rele: lerRele((nome) => Deno.env.get(nome)),
+  precos: chaveDosPrecos ? criarPrecos(chaveDosPrecos) : null
 })
 
 Deno.serve((pedido) => app.fetch(pedido))
