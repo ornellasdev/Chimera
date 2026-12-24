@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AtualizacaoNaTela, InfoApp } from '../../../compartilhado/api'
+import { Dialogo } from '../componentes/Dialogo'
 
 const NOMES = { windows: 'Windows', linux: 'Linux', outro: 'Outro' } as const
 
@@ -18,10 +19,13 @@ interface Props {
   atualizacao: AtualizacaoNaTela
   abrirAtualizacao: () => void
   abrirNovidades: () => void
+  conectada: boolean
   aoFalhar: (erro: string) => void
 }
 
-export function Configuracoes({ atualizacao, abrirAtualizacao, abrirNovidades, aoFalhar }: Props) {
+export function Configuracoes(props: Props) {
+  const { atualizacao, abrirAtualizacao, abrirNovidades, conectada, aoFalhar } = props
+  const [apagando, setApagando] = useState(false)
   const [info, setInfo] = useState<InfoApp | null>(null)
 
   useEffect(() => {
@@ -71,6 +75,34 @@ export function Configuracoes({ atualizacao, abrirAtualizacao, abrirNovidades, a
           Novidades desta versão
         </button>
       </div>
+      {conectada && (
+        <>
+          <h2>Amigos</h2>
+          <p className="nota">
+            O servidor do Kymera guarda seu número, nome e foto da Steam, sua lista de amigos, se você
+            está online e o jogo aberto. Só amigos que você aceitou veem sua situação e o jogo.
+          </p>
+          <div className="botoes">
+            <button type="button" className="secundario" onClick={() => setApagando(true)}>
+              Apagar meus dados
+            </button>
+          </div>
+        </>
+      )}
+      {apagando && (
+        <Dialogo
+          titulo="Apagar meus dados?"
+          confirmar="Apagar e sair"
+          perigo
+          aoConfirmar={() => window.kymera.apagarDadosDeAmigos()}
+          aoFechar={() => setApagando(false)}
+        >
+          <p>
+            Seus amigos, pedidos e código são apagados do servidor, e você sai da conta. Não dá para
+            desfazer. Os jogos e as horas deste computador continuam aqui.
+          </p>
+        </Dialogo>
+      )}
       {info?.linux && (
         <>
           <h2>Jogos no Linux</h2>

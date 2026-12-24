@@ -5,9 +5,11 @@ import { pathToFileURL } from 'node:url'
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   net,
+  powerMonitor,
   protocol,
   safeStorage,
   shell,
@@ -16,6 +18,7 @@ import {
 import {
   CANAIS,
   PROTOCOLO_CAPA,
+  type AmigosNaTela,
   type ConquistaFeita,
   type ContaNaTela,
   type ExecutavelEscolhido,
@@ -24,6 +27,7 @@ import {
   type ResultadoConquistas,
   type SobreOJogo
 } from '../compartilhado/api'
+import { Amigos, type JogoAberto } from './amigos'
 import { Biblioteca } from './biblioteca'
 import { Colecao } from './colecao'
 import { limparAmbiente, montarComando, sugerirNome, type Comando } from './comando'
@@ -40,9 +44,15 @@ import {
   type JogoSteam,
   type JogoSteamNaLista
 } from './steam'
+import { lerJogoAbertoNaSteam } from './steam-aberto'
 import { vigiarPasta } from './vigia'
 
 const INTERVALO_CONTAGEM_MS = 60_000
+const INTERVALO_STEAM_MS = 20_000
+/** Tempo sem mexer no computador até aparecer como ausente. */
+const AUSENTE_SEGUNDOS = 10 * 60
+/** O máximo que o Kymera espera pelo servidor ao fechar. */
+const ESPERA_AO_FECHAR_MS = 1500
 const PREFIXO_STEAM = 'steam:'
 const IMAGENS_STEAM = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 
@@ -93,8 +103,13 @@ function iniciarProcesso({ programa, argumentos, pasta, literal, ambiente }: Com
   return processo
 }
 
-/** Devolve uma função que diz se há um jogo aberto. */
-export function registrarJogos(): () => boolean {
+interface Jogos {
+  algumAberto(): boolean
+  /** Avisa os amigos de que o Kymera vai fechar. Demora pouco mesmo sem internet. */
+  despedir(): Promise<void>
+}
+
+export function registrarJogos(): Jogos {
   const biblioteca = new Biblioteca(join(app.getPath('userData'), 'biblioteca.json'))
   /** Só entram na biblioteca arquivos que a pessoa escolheu na janela do sistema. */
   const escolhidos = new Set<string>()
@@ -102,6 +117,8 @@ export function registrarJogos(): () => boolean {
   const lojaSteam = new LojaSteam((url, opcoes) => net.fetch(url, opcoes))
   let raizSteam: string | null = null
   let instalados: JogoSteam[] = []
+  /** Jogo que a Steam está rodando neste computador. */
+  let abertoNaSteam: string | null = null
   let jogosDasLojas: JogoLoja[] = []
 
   const conta = new Conta({
@@ -111,8 +128,25 @@ export function registrarJogos(): () => boolean {
     abrirNavegador: (endereco) => shell.openExternal(endereco),
     aoMudar: () => {
       enviar(CANAIS.contaMudou, conta.naTela())
+      amigos.ligar(conta.conectada)
       avisar()
     }
+  })
+
+  const jogoAberto = (): JogoAberto | null => {
+    const id = sessoes.atual ?? (abertoNaSteam && PREFIXO_STEAM + abertoNaSteam)
+    // O jogo oculto da biblioteca também não aparece para os amigos.
+    const jogo = listar().find((j) => j.id === id)
+    return jogo ? { nome: jogo.nome, appId: jogo.origem === 'steam' ? abertoNaSteam : null } : null
+  }
+
+  const amigos = new Amigos({
+    arquivo: join(app.getPath('userData'), 'amigos.json'),
+    pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
+    jogoAberto,
+    longe: () => powerMonitor.getSystemIdleTime() >= AUSENTE_SEGUNDOS,
+    emUso: () => BrowserWindow.getFocusedWindow() !== null,
+    aoMudar: () => enviar(CANAIS.amigosMudaram, amigos.naTela())
   })
 
   const colecao = new Colecao({
@@ -166,7 +200,7 @@ export function registrarJogos(): () => boolean {
           segundosJogados: j.segundosJogados,
           ultimaVez: maisRecente(j.ultimaVez, abertos[j.appId] ?? null),
           adicionadoEm: '',
-          rodando: false,
+          rodando: j.appId === abertoNaSteam,
           instalado: j.instalado,
           // Sem conta, nada é buscado na internet.
           capa: j.capa || conta.conectada ? `${PROTOCOLO_CAPA}://steam/${j.appId}` : null,
@@ -254,7 +288,10 @@ export function registrarJogos(): () => boolean {
   const avisar = () => enviar(CANAIS.jogosMudaram, listar())
   const sessoes = new Sessoes({
     registrar: (id, segundos, quando) => biblioteca.registrarTempo(id, segundos, quando),
-    aoMudar: avisar
+    aoMudar: () => {
+      avisar()
+      amigos.jogoMudou()
+    }
   })
   if (biblioteca.lojas.ativa) void atualizarLojas().then((mudou) => mudou && avisar())
 
@@ -342,6 +379,7 @@ export function registrarJogos(): () => boolean {
 
   // Quem volta para o Kymera pode ter instalado, removido ou jogado algo nas lojas.
   app.on('browser-window-focus', () => {
+    amigos.voltou()
     if (biblioteca.lojas.ativa) void atualizarLojas().then((mudou) => mudou && avisar())
     if (!biblioteca.steam.ativa) return
     const antes = JSON.stringify(instalados)
@@ -393,21 +431,57 @@ export function registrarJogos(): () => boolean {
     return resultado
   })
   ipcMain.handle(CANAIS.cancelarEntrada, () => conta.cancelar())
-  ipcMain.handle(CANAIS.sair, () => {
+  const sair = () => {
     conta.sair()
     colecao.apagar()
+  }
+  ipcMain.handle(CANAIS.sair, () => {
+    // O pedido já leva a sessão, então a saída não precisa esperar.
+    void amigos.despedir()
+    sair()
   })
+
+  ipcMain.handle(CANAIS.verAmigos, (): AmigosNaTela => amigos.naTela())
+  ipcMain.handle(CANAIS.adicionarAmigo, (_, codigo: unknown) => amigos.adicionar(String(codigo)))
+  ipcMain.handle(CANAIS.aceitarAmigo, (_, id: unknown) => amigos.aceitar(String(id)))
+  ipcMain.handle(CANAIS.desfazerAmigo, (_, id: unknown) => amigos.desfazer(String(id)))
+  ipcMain.handle(CANAIS.copiarCodigo, () => clipboard.writeText(amigos.naTela().codigo))
+  ipcMain.handle(CANAIS.trocarCodigo, () => amigos.trocarCodigo())
+  ipcMain.handle(CANAIS.mudarModo, (_, modo: unknown) => amigos.mudarModo(modo))
+  ipcMain.handle(CANAIS.apagarDadosDeAmigos, async (): Promise<Resultado> => {
+    const apagado = await amigos.apagar()
+    if (apagado.ok) sair()
+    return apagado
+  })
+
   ipcMain.handle(CANAIS.verColecao, verColecao)
   void conta
     .carregar()
     .then(() => conta.atualizar())
     .then(atualizarConquistas)
 
+  /** Capa ou arte na loja da Steam. */
+  const buscarNaLoja = async (appId: string, arte: boolean): Promise<Response | null> => {
+    const naLoja = await lojaSteam.item(appId).catch(() => null)
+    const arquivo = arte ? 'library_hero.jpg' : 'library_600x900.jpg'
+    // O endereço fixo serve aos jogos que saíram da loja. Nos mais novos, ele falta ou está vencido.
+    const endereco = (arte ? naLoja?.arte : naLoja?.capa) ?? `${IMAGENS_STEAM}/${appId}/${arquivo}`
+    return net.fetch(endereco).catch(() => null)
+  }
+
   protocol.handle(PROTOCOLO_CAPA, async (pedido) => {
     const { hostname, pathname } = new URL(pedido.url)
     const ausente = new Response(null, { status: 404 })
     if (hostname === 'conta') {
       return conta.avatar?.startsWith('https://') ? net.fetch(conta.avatar) : ausente
+    }
+    if (hostname === 'amigo') {
+      const foto = amigos.avatar(pathname.split('/')[1] ?? '')
+      return foto?.startsWith('https://') ? net.fetch(foto).catch(() => ausente) : ausente
+    }
+    if (hostname === 'jogo-de-amigo') {
+      const appId = pathname.slice(1)
+      return (amigos.algumJoga(appId) && (await buscarNaLoja(appId, false))) || ausente
     }
     if (hostname === 'conquista') {
       const [appId, posicao] = pathname.slice(1).split('/')
@@ -424,15 +498,28 @@ export function registrarJogos(): () => boolean {
     const local = arte ? jogo?.arte : jogo?.capa
     if (local) return net.fetch(pathToFileURL(local).href)
     if (!jogo || !conta.conectada) return ausente
-    const naLoja = await lojaSteam.item(jogo.appId).catch(() => null)
-    const arquivo = arte ? 'library_hero.jpg' : 'library_600x900.jpg'
-    // O endereço fixo serve aos jogos que saíram da loja. Nos mais novos, ele falta ou está vencido.
-    const endereco =
-      (arte ? naLoja?.arte : naLoja?.capa) ?? `${IMAGENS_STEAM}/${jogo.appId}/${arquivo}`
-    return net.fetch(endereco).catch(() => ausente)
+    return (await buscarNaLoja(jogo.appId, arte)) ?? ausente
   })
 
   setInterval(() => sessoes.contarTodas(), INTERVALO_CONTAGEM_MS)
   app.on('before-quit', () => sessoes.contarTodas())
-  return () => sessoes.algumaAberta
+
+  const verSteam = async () => {
+    const appId = biblioteca.steam.ativa ? await lerJogoAbertoNaSteam() : null
+    if (appId === abertoNaSteam) return
+    abertoNaSteam = appId
+    avisar()
+    amigos.jogoMudou()
+  }
+  void verSteam()
+  setInterval(() => void verSteam(), INTERVALO_STEAM_MS)
+
+  return {
+    algumAberto: () => sessoes.algumaAberta,
+    despedir: () =>
+      Promise.race([
+        amigos.despedir(),
+        new Promise<void>((pronto) => setTimeout(pronto, ESPERA_AO_FECHAR_MS))
+      ])
+  }
 }

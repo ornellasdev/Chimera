@@ -6,7 +6,7 @@ const TEXTOS: Record<'social' | 'saves', { icone: LucideIcon; nome: string; titu
     icone: MessagesSquare,
     nome: 'Social',
     titulo: 'Os servidores ainda não abriram',
-    texto: 'Conversas, servidores e salas de voz vão ficar aqui. Os amigos chegam primeiro.'
+    texto: 'Conversas, servidores e salas de voz vão ficar aqui. Seus amigos já estão na coluna ao lado.'
   },
   saves: {
     icone: Save,

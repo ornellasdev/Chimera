@@ -1,10 +1,16 @@
-import type { JogoNaTela } from '../../compartilhado/api'
+import type { JogoNaTela, Modo } from '../../compartilhado/api'
 
 /** Lojas de onde vêm os jogos. Os adicionados pela pessoa não têm uma. */
 export const NOMES_DAS_LOJAS: Partial<Record<JogoNaTela['origem'], string>> = {
   steam: 'Steam',
   epic: 'Epic',
   gog: 'GOG'
+}
+
+export const NOMES_DOS_MODOS: Record<Modo, string> = {
+  visivel: 'Aparecer online',
+  'sem-jogo': 'Online, sem mostrar o jogo',
+  invisivel: 'Ficar invisível'
 }
 
 export function formatarTempo(segundos: number): string {

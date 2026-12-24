@@ -11,9 +11,10 @@
   "scripts": {
     "tipos": "tsc && deno check supabase/functions/kymera/index.ts",
     "teste": "node --test \"testes/*.test.ts\"",
-    "teste:deno": "deno test --allow-env --allow-read --config supabase/functions/kymera/deno.json testes"
+    "teste:deno": "deno test --allow-env --allow-read --config testes/deno.json testes"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@types/node": "^22.20.8",
     "deno": "^2.9.10",
     "hono": "5.0.4",

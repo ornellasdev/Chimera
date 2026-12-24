@@ -52,6 +52,8 @@ interface Opcoes {
   aoMudar(): void
 }
 
+export type Resposta<T> = { ok: true; dados: T } | { ok: false; erro: string }
+
 class ErroConta extends Error {
   constructor(
     mensagem: string,
@@ -207,6 +209,23 @@ export class Conta {
       )
       return { ok: true, conquistas: conquistas.map((c) => ({ ...c, raridade: null })) }
     } catch (erro) {
+      return this.falhar(erro)
+    }
+  }
+
+  /** Pede algo ao servidor em nome da pessoa. O caminho é o que vem depois de `/eu`. */
+  async pedirComSessao<T>(metodo: string, caminho: string, corpo?: unknown): Promise<Resposta<T>> {
+    const token = this.guardado?.token
+    if (!token) return { ok: false, erro: 'Entre com a Steam para ter amigos.' }
+    try {
+      const dados = await this.pedir<T>(`/eu${caminho}`, {
+        method: metodo,
+        headers: { Authorization: `Bearer ${token}` },
+        ...(corpo !== undefined && { body: JSON.stringify(corpo) })
+      })
+      return { ok: true, dados }
+    } catch (erro) {
+      if (erro instanceof ErroConta && erro.sessaoVencida && this.guardado?.token === token) this.sair()
       return this.falhar(erro)
     }
   }
