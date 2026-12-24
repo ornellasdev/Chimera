@@ -5,7 +5,6 @@ import { dirname, join, parse } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
   app,
-  BrowserWindow,
   clipboard,
   dialog,
   ipcMain,
@@ -42,6 +41,7 @@ import {
   type ResultadoLogin,
   type SobreOJogo
 } from '../compartilhado/api'
+import { ACOES_DO_OVERLAY } from '../compartilhado/overlay'
 import { procurarProgramas } from './achados'
 import { Administracao } from './administracao'
 import { Amigos, type JogoAberto } from './amigos'
@@ -61,6 +61,11 @@ import { Catalogo, type JogoInstalado } from './saves/lugares'
 import { Saves } from './saves/saves'
 import { Servidores } from './servidores'
 import { Voz } from './voz'
+import { enviarAPrincipal as enviar, janelaPrincipal } from './janela-principal'
+import { Medidor } from './overlay/desempenho'
+import { Janelas } from './overlay/janelas'
+import { Overlay } from './overlay/overlay'
+import { JanelasDeFora } from './overlay/processo'
 import { Sessoes } from './sessoes'
 import {
   encontrarSteam,
@@ -158,6 +163,8 @@ function iniciarProcesso({ programa, argumentos, pasta, literal, ambiente }: Com
 
 interface Jogos {
   algumAberto(): boolean
+  /** O que aparece por cima do jogo. */
+  overlay: Overlay
   /** Avisa os amigos de que o Kymera vai fechar. Demora pouco mesmo sem internet. */
   despedir(): Promise<void>
 }
@@ -204,7 +211,7 @@ export function registrarJogos(): Jogos {
     pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
     jogoAberto,
     longe: () => powerMonitor.getSystemIdleTime() >= AUSENTE_SEGUNDOS,
-    emUso: () => BrowserWindow.getFocusedWindow() !== null,
+    emUso: () => janelaPrincipal()?.isFocused() ?? false,
     aoMudar: () => enviar(CANAIS.amigosMudaram, amigos.naTela())
   })
 
@@ -220,11 +227,11 @@ export function registrarJogos(): Jogos {
     aoMudar: (lista) => enviar(CANAIS.conversasMudaram, lista),
     aoReceber: ({ amigo, nome, ultima }) => {
       // Quem está com o Kymera na frente vê a contagem na própria tela.
-      if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
+      if (janelaPrincipal()?.isFocused() || !Notification.isSupported()) return
       aviso?.close()
       aviso = new Notification({ title: nome, body: ultima.texto.slice(0, LETRAS_NO_AVISO) })
       aviso.on('click', () => {
-        const [janela] = BrowserWindow.getAllWindows()
+        const janela = janelaPrincipal()
         if (janela?.isMinimized()) janela.restore()
         janela?.focus()
         enviar(CANAIS.abrirConversa, amigo)
@@ -316,7 +323,7 @@ export function registrarJogos(): Jogos {
     enderecoDoDrive: process.env.KYMERA_DRIVE || undefined,
     buscar: (url, opcoes) => fetch(url, opcoes),
     escolherPasta: async () => {
-      const [janela] = BrowserWindow.getAllWindows()
+      const janela = janelaPrincipal()
       if (!janela) return null
       const { filePaths } = await dialog.showOpenDialog(janela, {
         title: 'Escolher a pasta do save',
@@ -493,12 +500,41 @@ export function registrarJogos(): Jogos {
     return eAvisar(biblioteca.registrarTempo(id, 0, new Date()))
   }
 
-  const enviar = (canal: string, dados: unknown) => {
-    for (const janela of BrowserWindow.getAllWindows()) {
-      if (!janela.isDestroyed()) janela.webContents.send(canal, dados)
+  // No Wayland, só o XWayland deixa uma janela ficar por cima das outras.
+  const wayland = process.platform === 'linux' && Boolean(process.env.WAYLAND_DISPLAY)
+  const medidor = new Medidor((desempenho) => overlay.medir(desempenho))
+  const overlay: Overlay = new Overlay({
+    arquivo: join(app.getPath('userData'), 'overlay.json'),
+    wayland,
+    indisponivel: wayland && !process.env.DISPLAY,
+    criarJanelas: (avisos, aoCair) => (wayland ? new JanelasDeFora(avisos, responderCapa, aoCair) : new Janelas(avisos)),
+    medidor,
+    aoMudar: (estado) => enviar(CANAIS.overlayMudou, estado),
+    aoMudarVez: (vez) => {
+      // Atrás do jogo, a interface ficaria lenta para contar quem está falando.
+      janelaPrincipal()?.webContents.setBackgroundThrottling(!vez.ativo)
+      enviar(CANAIS.overlayVez, vez)
+    },
+    aoPedir: (pedido) => enviar(CANAIS.overlayPediu, pedido),
+    aoSinalizar: (janela, sinal) => enviar(CANAIS.overlaySinalizou, { janela, sinal }),
+    mostrarKymera: () => {
+      const janela = janelaPrincipal()
+      if (janela?.isMinimized()) janela.restore()
+      janela?.show()
+      janela?.focus()
     }
+  })
+  ipcMain.handle(CANAIS.overlay, (_, pedida: unknown, ...dados: unknown[]) => {
+    const acao = ACOES_DO_OVERLAY.find((a) => a === pedida)
+    if (!acao) throw new Error('Ação desconhecida.')
+    return (overlay[acao] as (...dados: unknown[]) => unknown).apply(overlay, dados)
+  })
+
+  const avisar = () => {
+    const jogos = listar()
+    enviar(CANAIS.jogosMudaram, jogos)
+    overlay.jogoMudou(jogos.find((j) => j.rodando)?.id ?? null)
   }
-  const avisar = () => enviar(CANAIS.jogosMudaram, listar())
   const sessoes = new Sessoes({
     registrar: (id, segundos, quando) => biblioteca.registrarTempo(id, segundos, quando),
     aoMudar: () => {
@@ -521,7 +557,7 @@ export function registrarJogos(): Jogos {
     propriedade: 'openFile' | 'openDirectory' = 'openFile',
     filters: FileFilter[] = []
   ): Promise<string | null> => {
-    const [janela] = BrowserWindow.getAllWindows()
+    const janela = janelaPrincipal()
     if (!janela) return null
     const { filePaths } = await dialog.showOpenDialog(janela, { title, properties: [propriedade], filters })
     return filePaths[0] ?? null
@@ -597,10 +633,10 @@ export function registrarJogos(): Jogos {
     procurarJogo: procurarNaPasta,
     aoMudar: (lista) => enviar(CANAIS.downloadsMudaram, lista),
     aoTerminar: (nome) => {
-      if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
+      if (janelaPrincipal()?.isFocused() || !Notification.isSupported()) return
       avisoDoDownload = new Notification({ title: 'Download concluído', body: nome })
       avisoDoDownload.on('click', () => {
-        const [janela] = BrowserWindow.getAllWindows()
+        const janela = janelaPrincipal()
         if (janela?.isMinimized()) janela.restore()
         janela?.focus()
       })
@@ -841,8 +877,8 @@ export function registrarJogos(): Jogos {
     return atual?.ok ? atual : net.fetch(icone).catch(() => null)
   }
 
-  protocol.handle(PROTOCOLO_CAPA, async (pedido) => {
-    const { hostname, pathname } = new URL(pedido.url)
+  const responderCapa = async (endereco: string): Promise<Response> => {
+    const { hostname, pathname } = new URL(endereco)
     const ausente = new Response(null, { status: 404 })
     if (hostname === 'conta') {
       return conta.avatar?.startsWith('https://') ? net.fetch(conta.avatar).catch(() => ausente) : ausente
@@ -875,7 +911,8 @@ export function registrarJogos(): Jogos {
     if (local) return net.fetch(pathToFileURL(local).href)
     if (!jogo || !conta.conectada) return ausente
     return (await buscarNaLoja(jogo.appId, arte)) ?? ausente
-  })
+  }
+  protocol.handle(PROTOCOLO_CAPA, (pedido) => responderCapa(pedido.url))
 
   setInterval(() => sessoes.contarTodas(), INTERVALO_CONTAGEM_MS)
   app.on('before-quit', () => sessoes.contarTodas())
@@ -893,6 +930,7 @@ export function registrarJogos(): Jogos {
 
   return {
     algumAberto: () => sessoes.algumaAberta,
+    overlay,
     despedir: () =>
       Promise.race([
         Promise.all([amigos.despedir(), voz.despedir()]).then(() => {}),

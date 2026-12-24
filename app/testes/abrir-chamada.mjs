@@ -125,6 +125,36 @@ try {
   await sala.getByLabel('Quadros por segundo do vídeo de Caio').selectOption('15')
   await esperar('o pedido chegar a quem transmite', async () => JSON.stringify(await estudio.pedir('pedida')) === '{"altura":480,"quadros":15}')
   await foto('vendo-a-tela')
+
+  // O overlay mostra a mesma chamada por cima do jogo, e os botões dele valem no Kymera.
+  await botao(pagina, 'Configurações').click()
+  await botao(pagina, 'Overlay').click()
+  await foto('ajustes-do-overlay')
+  await botao(pagina, 'Experimentar agora').click()
+  const doOverlay = (nome) => app.windows().find((j) => j.url().endsWith(`#${nome}`))
+  await esperar('o painel do overlay abrir', () => Boolean(doOverlay('painel')))
+  const overlay = doOverlay('painel')
+  overlay.setDefaultTimeout(15_000)
+  overlay.on('pageerror', (e) => erros.push(e.message))
+  await overlay.getByRole('heading', { name: 'Sala da galera' }).waitFor()
+  await esperar('a imagem chegar ao overlay', () => overlay.locator('video').evaluate((v) => v.videoWidth > 2))
+  for (const titulo of ['Ligar o microfone', 'Desligar o microfone']) {
+    await botao(overlay, 'Microfone').click()
+    await painel.getByTitle(titulo).waitFor()
+  }
+  const chatDoOverlay = overlay.getByRole('region', { name: 'Chat' })
+  await botao(chatDoOverlay, 'Fixar no jogo').click()
+  await overlay.getByLabel('Mensagem').fill('Oi, direto do jogo')
+  await overlay.getByLabel('Mensagem').press('Enter')
+  await chatDoOverlay.getByText('Oi, direto do jogo').waitFor()
+  if (capturas) await overlay.screenshot({ path: join(capturas, 'overlay.png') })
+  assert.ok(doOverlay('fixo'))
+  // Sem um jogo aberto, as janelas somem junto com o painel.
+  await botao(overlay, 'Fechar overlay').click()
+  await esperar('o overlay sumir', () => !doOverlay('painel') && !doOverlay('fixo'))
+  assert.equal(await pagina.getByRole('switch', { name: 'Chat' }).isChecked(), true)
+  await botao(lateral, 'Taverna do Farol').click()
+  await canais.getByRole('button', { name: /^Sala da galera/ }).click()
   await botao(sala, 'Parar de ver Caio').click()
   await video.waitFor({ state: 'detached' })
 

@@ -27,6 +27,7 @@ import { Saves } from './telas/Saves'
 import { Servidor, type LugarNoServidor } from './telas/Servidor'
 import { Social } from './telas/Social'
 import { TransmitirTela } from './componentes/TransmitirTela'
+import { ContarAoOverlay } from './overlay/ContarAoOverlay'
 import { ProvedorDaVoz } from './voz/contexto'
 import type { SalaAberta } from './voz/chamada'
 import { ChamadaRecebida, PainelDeVoz } from './componentes/Voz'
@@ -445,6 +446,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             abrirAtualizacao={abrirAtualizacao}
             abrirNovidades={abrirNovidades}
             conta={conta}
+            jogos={jogos ?? []}
             aoFalhar={setErro}
           />
         )}
@@ -470,6 +472,13 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
         <PainelDeVoz aoAbrir={abrirSala} />
       </div>
       <ChamadaRecebida aoAtender={conversar} />
+      <ContarAoOverlay
+        eu={{ id: 'eu', nome: conta.nome ?? 'Você', avatar: conta.avatar }}
+        jogos={jogos}
+        colecao={colecao}
+        conversas={conversas}
+        servidores={servidores}
+      />
       {/* Nas outras telas, o aviso cobriria o campo de escrever. */}
       {tela !== 'social' && tela !== 'servidores' && <Carregando />}
       {adicionando && (

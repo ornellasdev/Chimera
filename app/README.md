@@ -150,3 +150,19 @@ Ao transmitir a tela, o som do computador vai junto, sem as vozes da chamada:
 - **Linux:** `src/main/som-da-tela.ts` cria uma saída no PipeWire, liga nela o som dos outros programas e a usa como microfone. Precisa de `pactl`, `pw-dump` e `pw-link`. Sem eles, só a imagem é transmitida. No Wayland, o sistema pergunta qual tela ou janela transmitir.
 
 `node testes/abrir-chamada.mjs` faz uma chamada no aplicativo, com o aparelho de outra pessoa em uma janela escondida. Com `KYMERA_SOM_DE_VERDADE=1` e um programa tocando um tom de 440 Hz, confere também o som da tela no Linux.
+
+## Overlay
+
+O overlay é feito de duas janelas transparentes, sempre no alto. Nada entra no processo do jogo, para não ser confundido com trapaça. A janela `fixo` mostra o que está fixado e deixa os cliques passarem para o jogo. A janela `painel` abre com o atalho, `Ctrl+Shift+O` de início, e recebe o mouse e o teclado. As duas só existem enquanto um jogo está aberto ou com "Experimentar agora".
+
+- `src/main/overlay/overlay.ts` guarda os ajustes, em `overlay.json`, e decide quando as janelas existem. `avisar` mostra um cartão por cima do jogo.
+- `src/main/overlay/janelas.ts` cria as janelas e registra o atalho.
+- `src/main/overlay/processo.ts` cuida do Wayland, que não deixa um programa ficar por cima dos outros. Lá, as janelas ficam em um segundo processo do Kymera, que usa o XWayland.
+- `src/main/overlay/desempenho.ts` mede o processador e a placa de vídeo, com o `nvidia-smi` ou os arquivos da AMD no Linux. O que não dá para medir não aparece.
+- `src/renderer/src/overlay` tem as páginas. `ContarAoOverlay.tsx` conta a elas o que acontece no Kymera, e `espelho.ts` passa o vídeo da transmissão por uma conexão WebRTC dentro do computador.
+
+Limites:
+
+- **FPS:** só dá para contar por dentro do jogo ou com permissão de administrador, então não aparece.
+- **Windows:** um jogo em tela cheia exclusiva cobre o overlay. Em janela sem bordas, funciona.
+- **Wayland:** o atalho chega ao Kymera quando o jogo usa o XWayland, como quase todos os do Proton. Para um jogo que usa o Wayland direto, crie nas configurações do sistema um atalho para `kymera --overlay`, que abre e fecha o painel.

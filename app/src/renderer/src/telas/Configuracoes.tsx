@@ -1,9 +1,11 @@
+import { Layers, Settings } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { AtualizacaoNaTela, ContaNaTela, InfoApp } from '../../../compartilhado/api'
+import type { AtualizacaoNaTela, ContaNaTela, InfoApp, JogoNaTela } from '../../../compartilhado/api'
 import { SOBRE_O_ALPHA } from '../componentes/Alpha'
 import { Aparelhos } from '../componentes/Aparelhos'
 import { MinhaConta } from '../componentes/MinhaConta'
 import { EXPLICACAO_DO_IP, useIpOculto } from '../voz/ip'
+import { AjustesDoOverlay } from './AjustesDoOverlay'
 
 const NOMES = { windows: 'Windows', linux: 'Linux', outro: 'Outro' } as const
 
@@ -18,15 +20,38 @@ export const SITUACAO: Record<AtualizacaoNaTela['estado'], string> = {
   instalando: 'Instalando…'
 }
 
+const PARTES = [
+  { id: 'geral', nome: 'Geral', icone: Settings },
+  { id: 'overlay', nome: 'Overlay', icone: Layers }
+] as const
+
 interface Props {
   atualizacao: AtualizacaoNaTela
   abrirAtualizacao: () => void
   abrirNovidades: () => void
   conta: ContaNaTela | null
+  jogos: JogoNaTela[]
   aoFalhar: (erro: string) => void
 }
 
 export function Configuracoes(props: Props) {
+  const [parte, setParte] = useState<(typeof PARTES)[number]['id']>('geral')
+  return (
+    <div className="configuracoes">
+      <nav aria-label="Partes das configurações">
+        {PARTES.map(({ id, nome, icone: Icone }) => (
+          <button key={id} type="button" aria-current={parte === id ? 'true' : undefined} onClick={() => setParte(id)}>
+            <Icone aria-hidden size={22} />
+            {nome}
+          </button>
+        ))}
+      </nav>
+      <div>{parte === 'geral' ? <Geral {...props} /> : <AjustesDoOverlay jogos={props.jogos} aoFalhar={props.aoFalhar} />}</div>
+    </div>
+  )
+}
+
+function Geral(props: Props) {
   const { atualizacao, abrirAtualizacao, abrirNovidades, conta, aoFalhar } = props
   const [info, setInfo] = useState<InfoApp | null>(null)
 

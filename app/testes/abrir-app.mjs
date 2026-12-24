@@ -130,11 +130,21 @@ try {
   await pagina.keyboard.press('Escape')
   await pagina.getByRole('dialog').waitFor({ state: 'hidden' })
 
+  const esperarOverlay = async (aberto) => {
+    const mudou = () => app.windows().some((j) => j.url().endsWith('#fixo')) === aberto
+    for (let i = 0; i < 25 && !mudou(); i++) await new Promise((pronto) => setTimeout(pronto, 100))
+    assert.ok(mudou(), aberto ? 'o overlay não abriu com o jogo' : 'o overlay ficou depois do jogo')
+  }
   await botao(pagina, 'Jogar Jogo de Teste').click()
-  if (!windows) await botao(pagina, 'Jogo de Teste está aberto').waitFor()
+  if (!windows) {
+    await botao(pagina, 'Jogo de Teste está aberto').waitFor()
+    // O overlay só existe enquanto o jogo está aberto.
+    await esperarOverlay(true)
+  }
   await pagina.getByText('Jogado hoje').waitFor()
   await foto('jogando')
   await botao(pagina, 'Jogar Jogo de Teste').waitFor()
+  await esperarOverlay(false)
 
   await abrirPagina(pagina, 'Jogo de Teste')
   await botao(pagina, 'Renomear Jogo de Teste').click()
