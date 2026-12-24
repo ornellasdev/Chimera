@@ -28,6 +28,7 @@ import { Conversa } from './telas/Conversa'
 import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
 import { Perfil } from './telas/Perfil'
+import { Saves } from './telas/Saves'
 import { TransmitirTela } from './TransmitirTela'
 import { Servidor, Servidores } from './telas/Servidores'
 
@@ -57,7 +58,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
   const colecao = useColecao(jogos)
   const conversas = useConversas()
   const servidores = useServidores()
-  const { lugar, voltar, irPara, abrirJogo, abrirConversa, abrirServidor, abrirConfiguracoes } = useNavegacao()
+  const { lugar, voltar, irPara, abrirJogo, abrirConversa, abrirServidor, abrirConfiguracoes, abrirSaves } = useNavegacao()
   const [nomeAdiado, setNomeAdiado] = useState(false)
   const atualizacao = useAtualizacao()
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
@@ -175,6 +176,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
             colecao={colecao}
             abrirConfiguracoes={abrirConfiguracoes}
             abrirConquistas={() => irPara('conquistas')}
+            abrirSaves={abrirSaves}
           />
         )}
       </main>
@@ -197,6 +199,11 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
             aoVoltar={voltar}
             aoFalhar={setErro}
           />
+        </main>
+      )}
+      {aberto?.tipo === 'saves' && (
+        <main>
+          <Saves motor={motor} jogos={jogos} aoVoltar={voltar} aoFalhar={setErro} />
         </main>
       )}
       {aberto?.tipo === 'configuracoes' && (

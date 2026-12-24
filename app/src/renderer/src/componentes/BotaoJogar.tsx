@@ -1,5 +1,9 @@
 import { Download, Play } from 'lucide-react'
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { JogoNaTela } from '../../../compartilhado/api'
+import { copiasDeFora, useSaves } from '../useSaves'
+import { EscolherSave } from './DialogosDosSaves'
 
 interface Props {
   jogo: JogoNaTela
@@ -7,6 +11,9 @@ interface Props {
 }
 
 export function BotaoJogar({ jogo, aoFalhar }: Props) {
+  const saves = useSaves()
+  const [perguntando, setPerguntando] = useState(false)
+  const save = saves?.jogos.find((s) => s.jogo === jogo.id)
   const abrir = async () => {
     const resultado = await window.kymera.abrirJogo(jogo.id)
     if (!resultado.ok) aoFalhar(`${jogo.nome}: ${resultado.erro}`)
@@ -25,15 +32,30 @@ export function BotaoJogar({ jogo, aoFalhar }: Props) {
     )
   }
   return (
-    <button
-      type="button"
-      className="principal"
-      disabled={jogo.rodando}
-      aria-label={jogo.rodando ? `${jogo.nome} está aberto` : `Jogar ${jogo.nome}`}
-      onClick={abrir}
-    >
-      <Play aria-hidden size={16} fill="currentColor" />
-      {jogo.rodando ? 'Jogando' : 'Jogar'}
-    </button>
+    <>
+      <button
+        type="button"
+        className="principal"
+        disabled={jogo.rodando}
+        aria-label={jogo.rodando ? `${jogo.nome} está aberto` : `Jogar ${jogo.nome}`}
+        // Jogar com o save antigo criaria dois caminhos diferentes para o mesmo jogo.
+        onClick={() => (save && copiasDeFora(save).length > 0 ? setPerguntando(true) : void abrir())}
+      >
+        <Play aria-hidden size={16} fill="currentColor" />
+        {jogo.rodando ? 'Jogando' : 'Jogar'}
+      </button>
+      {perguntando &&
+        save &&
+        // Fora do cartão, para não herdar o tamanho nem as cores dele.
+        createPortal(
+          <EscolherSave
+            save={save}
+            daSteam={jogo.origem === 'steam'}
+            aoJogar={abrir}
+            aoFechar={() => setPerguntando(false)}
+          />,
+          document.body
+        )}
+    </>
   )
 }

@@ -1,0 +1,224 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
+
+/** Um jogo de `dados/lugares-dos-saves.json`, feito por `scripts/lugares-dos-saves.py`. */
+export interface DadosDoJogo {
+  nome: string
+  steam?: number[]
+  gog?: number[]
+  /** Outros nomes da pasta de instalação. */
+  pastas?: string[]
+  /**
+   * Cada um tem o sistema (`w`, `l` ou `*`), a loja (`s`, `g`, `e` ou `*`) e o caminho, como em
+   * `w*<winAppData>/StardewValley/Saves`.
+   */
+  lugares?: string[]
+  /** Parte do save fica no registro do Windows. */
+  registro?: boolean
+}
+
+/** Jogo instalado neste computador, com o que ajuda a achar os saves. */
+export interface JogoInstalado {
+  id: string
+  origem: 'manual' | 'steam' | 'epic' | 'gog'
+  nome: string
+  /** Pasta de instalação ou, nos adicionados à mão, a do executável. */
+  pasta: string | null
+  /** Windows simulado em que o jogo roda no Linux. */
+  prefixo: string | null
+}
+
+/** Pasta em que há saves. O nome da raiz é o mesmo em todos os computadores, e o caminho dela não. */
+export interface Lugar {
+  raiz: string
+  caminho: string
+  /** Cada parte pode ter `*`, `?` e `<storeUserId>`. Vazio quer dizer a raiz inteira. */
+  partes: string[]
+  /** No Windows, e no que roda pelo Wine, maiúsculas e minúsculas são iguais. */
+  semCaixa: boolean
+}
+
+/** Pasta que a pessoa escolheu. */
+export const RAIZ_ESCOLHIDA = 'pasta'
+const PASTAS_COMUNS = new Set(['bin', 'binaries', 'win64', 'win32', 'x64', 'x86', 'game', 'games', 'jogos'])
+const LETRA_DA_LOJA = { steam: 's', gog: 'g', epic: 'e', manual: '*' } as const
+
+export const simplificar = (nome: string) =>
+  nome
+    .normalize('NFD')
+    .replace(/[\p{Diacritic}™®©]/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '')
+
+/** Sabe onde os jogos guardam os saves. A lista só é lida quando alguém pergunta. */
+export class Catalogo {
+  private indice: Map<string, DadosDoJogo> | null = null
+
+  constructor(private readonly arquivo: string) {}
+
+  buscar(jogo: JogoInstalado): DadosDoJogo | null {
+    const indice = (this.indice ??= this.ler())
+    const [loja, numero] = jogo.id.split(':')
+    const daLoja = (loja === 'steam' || loja === 'gog') && indice.get(`${loja}:${numero}`)
+    if (daLoja) return daLoja
+    // Na Steam, o número é certeza: um nome igual seria de outro jogo.
+    if (loja === 'steam') return null
+    const peloNome = indice.get(`nome:${simplificar(jogo.nome)}`)
+    if (peloNome || !jogo.pasta) return peloNome ?? null
+    for (const pasta of acima(jogo.pasta)) {
+      const achado = indice.get(`nome:${simplificar(basename(pasta))}`)
+      if (achado) return achado
+    }
+    return null
+  }
+
+  /** Chave de hoje de uma cópia antiga: a lista pode ter mudado o número principal de um jogo. */
+  chaveAtual(chave: string): string {
+    const [origem, numero] = chave.split(':')
+    const loja = origem === 'steam' || origem === 'gog' ? origem : 'manual'
+    const dados = (this.indice ??= this.ler()).get(chave)
+    return dados ? chaveDoJogo({ id: chave, origem: loja, nome: numero ?? chave, pasta: null, prefixo: null }, dados) : chave
+  }
+
+  private ler(): Map<string, DadosDoJogo> {
+    const indice = new Map<string, DadosDoJogo>()
+    const repetidos = new Set<string>()
+    for (const jogo of JSON.parse(readFileSync(this.arquivo, 'utf8')) as DadosDoJogo[]) {
+      for (const n of jogo.steam ?? []) indice.set(`steam:${n}`, jogo)
+      for (const n of jogo.gog ?? []) indice.set(`gog:${n}`, jogo)
+      for (const nome of new Set([jogo.nome, ...(jogo.pastas ?? [])].map(simplificar))) {
+        const chave = `nome:${nome}`
+        if (!nome) continue
+        if (indice.has(chave)) repetidos.add(chave)
+        indice.set(chave, jogo)
+      }
+    }
+    // Entre dois jogos com o mesmo nome, não dá para saber qual é.
+    for (const chave of repetidos) indice.delete(chave)
+    return indice
+  }
+}
+
+/** A pasta e as que ficam logo acima, sem as que qualquer jogo pode ter. */
+const acima = (pasta: string): string[] =>
+  [pasta, dirname(pasta), dirname(dirname(pasta)), dirname(dirname(dirname(pasta)))].filter(
+    (p) => p !== dirname(p) && !PASTAS_COMUNS.has(basename(p).toLowerCase())
+  )
+
+/** O mesmo jogo tem a mesma chave em qualquer computador e loja. */
+export function chaveDoJogo(jogo: JogoInstalado, dados: DadosDoJogo | null): string {
+  if (dados?.steam) return `steam:${dados.steam[0]}`
+  if (dados?.gog) return `gog:${dados.gog[0]}`
+  if (jogo.origem === 'steam' || jogo.origem === 'gog') return jogo.id
+  return `nome:${simplificar(dados?.nome ?? jogo.nome) || jogo.id}`
+}
+
+/** Pastas do sistema em que os jogos guardam saves. */
+export interface Sistema {
+  plataforma: NodeJS.Platform
+  casa: string
+  usuario: string
+  /** Só no Windows. A pessoa pode ter mudado de lugar. */
+  documentos: string
+  ambiente: NodeJS.ProcessEnv
+}
+
+const primeira = (...pastas: string[]) => pastas.find((p) => existsSync(p)) ?? pastas[0]!
+
+function raizesDoWindows({ casa, documentos, ambiente }: Sistema): Record<string, string> {
+  return {
+    winHome: casa,
+    winDocuments: documentos,
+    winAppData: ambiente.APPDATA || join(casa, 'AppData/Roaming'),
+    winLocalAppData: ambiente.LOCALAPPDATA || join(casa, 'AppData/Local'),
+    winLocalAppDataLow: join(casa, 'AppData/LocalLow'),
+    winPublic: ambiente.PUBLIC || 'C:\\Users\\Public',
+    winProgramData: ambiente.PROGRAMDATA || 'C:\\ProgramData'
+  }
+}
+
+/** As mesmas pastas dentro do Proton ou do Wine, ou `null` se o jogo ainda não rodou nele. */
+function raizesDoPrefixo(prefixo: string, usuario: string): Record<string, string> | null {
+  const disco = [join(prefixo, 'pfx/drive_c'), join(prefixo, 'drive_c')].find((p) => existsSync(p))
+  if (!disco) return null
+  // O Proton usa sempre o mesmo nome, e o Wine, o da pessoa.
+  const casa = primeira(join(disco, 'users/steamuser'), join(disco, 'users', usuario))
+  return {
+    winHome: casa,
+    winDocuments: primeira(join(casa, 'Documents'), join(casa, 'My Documents')),
+    winAppData: primeira(join(casa, 'AppData/Roaming'), join(casa, 'Application Data')),
+    winLocalAppData: primeira(join(casa, 'AppData/Local'), join(casa, 'Local Settings/Application Data')),
+    winLocalAppDataLow: join(casa, 'AppData/LocalLow'),
+    winPublic: join(disco, 'users/Public'),
+    winProgramData: join(disco, 'ProgramData')
+  }
+}
+
+const raizesDoLinux = ({ casa, ambiente }: Sistema): Record<string, string> => ({
+  home: casa,
+  xdgConfig: ambiente.XDG_CONFIG_HOME || join(casa, '.config'),
+  xdgData: ambiente.XDG_DATA_HOME || join(casa, '.local/share')
+})
+
+/** A lista às vezes escreve estas pastas a partir da pessoa. Com um nome só, o save não entra duas vezes. */
+const DENTRO_DA_CASA: [string, string][] = [
+  ['appdata/locallow/', 'winLocalAppDataLow'],
+  ['appdata/local/', 'winLocalAppData'],
+  ['appdata/roaming/', 'winAppData'],
+  ['documents/', 'winDocuments'],
+  ['my documents/', 'winDocuments']
+]
+
+function separar(modelo: string, windows: boolean): { raiz: string; resto: string } {
+  const fim = modelo.indexOf('>')
+  const raiz = modelo.slice(1, fim)
+  const resto = modelo.slice(fim + 2)
+  if (raiz !== 'home' || !windows) return { raiz, resto }
+  const [inicio, nome] = DENTRO_DA_CASA.find(([p]) => resto.toLowerCase().startsWith(p)) ?? []
+  return inicio ? { raiz: nome!, resto: resto.slice(inicio.length) } : { raiz: 'winHome', resto }
+}
+
+/** Onde procurar os saves de um jogo neste computador. */
+export function lugaresDoJogo(
+  jogo: JogoInstalado,
+  dados: DadosDoJogo | null,
+  sistema: Sistema,
+  raizDaSteam: string | null
+): Lugar[] {
+  if (!dados?.lugares) return []
+  const windows = sistema.plataforma === 'win32'
+  const comuns: Record<string, string | null> = {
+    base: pastaDeInstalacao(jogo, dados),
+    root: jogo.origem === 'steam' ? raizDaSteam : null
+  }
+  const doPrefixo = !windows && jogo.prefixo ? raizesDoPrefixo(jogo.prefixo, sistema.usuario) : null
+  const ambientes = [
+    ...(windows ? [{ sistema: 'w', raizes: raizesDoWindows(sistema) }] : []),
+    ...(doPrefixo ? [{ sistema: 'w', raizes: doPrefixo }] : []),
+    ...(windows ? [] : [{ sistema: 'l', raizes: raizesDoLinux(sistema) }])
+  ]
+  const lugares = new Map<string, Lugar>()
+  for (const ambiente of ambientes) {
+    const raizes: Record<string, string | null> = { ...comuns, ...ambiente.raizes }
+    for (const texto of dados.lugares) {
+      const [doSistema, loja] = texto
+      if (doSistema !== '*' && doSistema !== ambiente.sistema) continue
+      // Em um jogo adicionado à mão, não dá para saber a loja.
+      if (loja !== '*' && jogo.origem !== 'manual' && loja !== LETRA_DA_LOJA[jogo.origem]) continue
+      const { raiz, resto } = separar(texto.slice(2), ambiente.sistema === 'w')
+      const caminho = raizes[raiz]
+      if (!caminho) continue
+      const [, numero = ''] = jogo.id.split(':')
+      const partes = resto.split('/').map((p) => p.replaceAll('<storeGameId>', numero))
+      lugares.set(`${raiz}/${partes.join('/')}`, { raiz, caminho, partes, semCaixa: ambiente.sistema === 'w' })
+    }
+  }
+  return [...lugares.values()]
+}
+
+/** Nos jogos adicionados à mão, o executável pode estar em uma pasta de dentro. */
+function pastaDeInstalacao({ origem, pasta }: JogoInstalado, { nome, pastas = [] }: DadosDoJogo): string | null {
+  if (origem !== 'manual' || !pasta) return pasta
+  const nomes = new Set([nome, ...pastas].map(simplificar))
+  return acima(pasta).find((p) => nomes.has(simplificar(basename(p)))) ?? pasta
+}

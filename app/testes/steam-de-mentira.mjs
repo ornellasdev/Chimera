@@ -10,7 +10,8 @@ const CONTA = 12345678
 const STEAM_ID = (76561197960265728n + BigInt(CONTA)).toString()
 
 const manifesto = (appId, nome, estado = 4) =>
-  `"AppState"\n{\n\t"appid"\t\t"${appId}"\n\t"name"\t\t"${nome}"\n\t"StateFlags"\t\t"${estado}"\n}\n`
+  `"AppState"\n{\n\t"appid"\t\t"${appId}"\n\t"name"\t\t"${nome}"\n\t"StateFlags"\t\t"${estado}"\n` +
+  `\t"installdir"\t\t"Jogo ${appId}"\n}\n`
 
 /** Cria em `pasta` os arquivos que a Steam deixa no computador. */
 export function criarSteam(pasta) {

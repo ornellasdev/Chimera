@@ -10,6 +10,8 @@ interface Opcoes {
   /** Grava o tempo jogado desde a última contagem. */
   registrar: (id: string, segundos: number, quando: Date) => Resultado
   aoMudar: () => void
+  /** O jogo fechou. */
+  aoTerminar?: (id: string) => void
   relogio?: () => number
 }
 
@@ -53,6 +55,7 @@ export class Sessoes {
     this.contar(id)
     this.abertas.delete(id)
     this.opcoes.aoMudar()
+    this.opcoes.aoTerminar?.(id)
   }
 
   abrir(id: string, iniciar: () => ChildProcess): Promise<Resultado> {

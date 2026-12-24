@@ -50,9 +50,20 @@ describe('Steam', () => {
         segundosJogados: 9000,
         ultimaVez: '2026-01-02T03:04:05.000Z',
         capa: join(raiz, 'appcache/librarycache/100/a1b2c3/library_600x900.jpg'),
-        arte: join(raiz, 'appcache/librarycache/100/d4e5f6/library_hero.jpg')
+        arte: join(raiz, 'appcache/librarycache/100/d4e5f6/library_hero.jpg'),
+        pasta: join(raiz, 'steamapps/common/Jogo 100'),
+        prefixo: join(raiz, 'steamapps/compatdata/100')
       },
-      { appId: '200', nome: 'Dunas "II"', segundosJogados: 0, ultimaVez: null, capa: null, arte: null }
+      {
+        appId: '200',
+        nome: 'Dunas "II"',
+        segundosJogados: 0,
+        ultimaVez: null,
+        capa: null,
+        arte: null,
+        pasta: join(pasta, 'Disco 2/steamapps/common/Jogo 200'),
+        prefixo: join(pasta, 'Disco 2/steamapps/compatdata/200')
+      }
     ])
   })
 

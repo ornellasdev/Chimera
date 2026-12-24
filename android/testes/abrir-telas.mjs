@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
+import { criarDrive } from '../../app/testes/drive-de-mentira.mjs'
 import { criarEstudio } from '../../app/testes/estudio-de-mentira.mjs'
 import { criarServidores } from '../../app/testes/servidores-de-mentira.mjs'
 
@@ -77,8 +78,8 @@ async function responder(url, metodo, corpo) {
     perfil = { ...perfil, ...resto, ...(foto && { avatar: `data:image/jpeg;base64,${foto}`, fotoEscolhida: true }) }
     return { ok: true }
   }
-  if (pathname.endsWith('/eu/perfil')) return { steamId: '1', nome: 'Ana', avatar: null, logins: [{ provedor: 'steam', rotulo: 'Ana' }, { provedor: 'email', rotulo: 'ana@exemplo.com' }], ...perfil }
-  if (pathname.endsWith('/entrar/opcoes')) return { provedores: ['steam', 'google', 'epic', 'email'] }
+  if (pathname.endsWith('/eu/perfil')) return { id: 'ana', steamId: '1', nome: 'Ana', avatar: null, logins: [{ provedor: 'steam', rotulo: 'Ana' }, { provedor: 'email', rotulo: 'ana@exemplo.com' }], ...perfil }
+  if (pathname.endsWith('/entrar/opcoes')) return { provedores: ['steam', 'google', 'epic', 'email'], drive: true }
   if (pathname.endsWith('/eu/amigos')) {
     const pessoa = (nome, i) => ({ id: String(i), nome, avatar: null })
     return {
@@ -93,6 +94,7 @@ async function responder(url, metodo, corpo) {
       enviados: [pessoa('Fabi', 9)]
     }
   }
+  if (pathname.endsWith('/eu/drive')) return { acesso: 'acesso-certo', segundos: 3600, renovacao: 'x' }
   if (pathname.endsWith('/eu/jogos')) return { jogos: JOGOS }
   if (pathname.endsWith('/eu/conquistas')) {
     await contagens
@@ -116,6 +118,10 @@ async function responder(url, metodo, corpo) {
     }
   }
 }
+
+/** Cópias de dois jogos, feitas por dois computadores. */
+const drive = await criarDrive()
+const copias = [['100', 'Farol', 'PC da sala'], ['100', 'Farol', 'notebook-da-ana-com-nome-comprido'], ['999', 'Vale do Fim do Mundo', 'PC da sala']]
 
 mkdirSync('capturas', { recursive: true })
 const site = await preview({ preview: { port: 0 }, logLevel: 'error' })
@@ -141,8 +147,18 @@ try {
     const erros = []
     pagina.on('pageerror', (e) => erros.push(String(e)))
     pagina.on('console', (m) => m.type() === 'error' && erros.push(m.text()))
-    await pagina.route(/steamstatic|steampowered|ornsoft|github/, async (rota) => {
+    await pagina.route(/steamstatic|steampowered|ornsoft|github|googleapis/, async (rota) => {
       const url = new URL(rota.request().url())
+      if (url.hostname.includes('googleapis')) {
+        const pedido = rota.request()
+        const resposta = await fetch(drive.endereco + url.pathname + url.search, {
+          method: pedido.method(),
+          headers: pedido.headers(),
+          body: pedido.postDataBuffer() ?? undefined
+        })
+        const body = Buffer.from(await resposta.arrayBuffer())
+        return rota.fulfill({ status: resposta.status, headers: Object.fromEntries(resposta.headers), body })
+      }
       const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }
       if (!url.hostname.includes('steamstatic')) {
         const pedido = rota.request()
@@ -184,6 +200,11 @@ try {
       nova: i > 1
     }))
     mensagens[3].minha = false
+    drive.arquivos.clear()
+    for (const [id, nome, pc] of copias) {
+      const appProperties = { kymera: 'save', jogo: `steam:${id}`, nome, resumo: pc, tamanho: '734003', tipo: 'automatica' }
+      drive.repetirEm(pc, { appProperties, conteudo: Buffer.from('zip') })
+    }
 
     await pagina.goto(endereco)
     await pagina.getByRole('button', { name: 'Entrar com a Steam' }).waitFor()
@@ -354,6 +375,23 @@ try {
     await pagina.getByText('Coop à noite').waitFor()
     await pagina.waitForFunction(() => document.querySelector('.foto-perfil img')?.naturalWidth === 320)
     await conferir('perfil-editado')
+    await pagina.getByRole('button', { name: 'Saves na nuvem' }).click()
+    // O Google abre em outra janela, e a pessoa volta com um código.
+    await pagina.evaluate(() => (window.open = () => null))
+    await pagina.getByRole('button', { name: 'Ligar o Google Drive' }).click()
+    await pagina.getByText('Continue no Google').waitFor()
+    await conferir('saves-ligando')
+    await pagina.evaluate(() => window.kymera.receberRetorno('br.com.ornsoft.kymera:/entrar?codigo=certo'))
+    await pagina.getByText('ana@exemplo.com').waitFor()
+    await pagina.locator('.saves summary').filter({ hasText: 'Farol' }).click()
+    await conferir('saves')
+    const quantas = drive.copias().length
+    await pagina.getByRole('button', { name: /^Apagar a cópia/ }).first().click()
+    await conferir('saves-apagar')
+    await pagina.getByRole('dialog').getByRole('button', { name: 'Apagar' }).click()
+    await pagina.getByRole('dialog').waitFor({ state: 'detached' })
+    assert.equal(drive.copias().length, quantas - 1)
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
     await pagina.getByRole('button', { name: 'Configurações' }).click()
     await pagina.getByRole('switch', { name: 'Fundo preto puro' }).click()
     assert.equal(await pagina.evaluate(() => document.documentElement.dataset.fundo), 'grafite')
@@ -388,4 +426,5 @@ try {
 } finally {
   await navegador.close()
   await site.close()
+  drive.fechar()
 }

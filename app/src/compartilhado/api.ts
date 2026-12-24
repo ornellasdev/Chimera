@@ -431,6 +431,106 @@ export const ACOES_DOS_SERVIDORES = [
   'apagarDoCanal'
 ] as const satisfies (keyof ApiDosServidores)[]
 
+/** Um backup guardado no Google Drive da pessoa. Nunca é sobrescrito: cada mudança vira uma cópia nova. */
+export interface CopiaNaTela {
+  id: string
+  /** Quando foi guardada, em ISO 8601. */
+  quando: string
+  computador: string
+  esteComputador: boolean
+  /** Soma dos arquivos, em bytes. */
+  tamanho: number
+  arquivos: number
+  /** `antes` é a cópia automática do save que uma restauração trocou. */
+  tipo: 'automatica' | 'manual' | 'antes'
+  /** Nenhuma outra cópia a substituiu. */
+  atual: boolean
+  /** O jogo deste computador guarda os saves nos mesmos lugares. */
+  serve: boolean
+}
+
+/**
+ * - `sem-save`: nenhum arquivo foi encontrado, nem aqui nem na nuvem.
+ * - `sem-copia`: há save aqui e nada na nuvem.
+ * - `mudou`: o save daqui mudou depois da última cópia.
+ * - `nova`: a nuvem tem um save mais novo, e o daqui já está guardado.
+ * - `escolher`: o jogo andou em dois computadores, e só a pessoa sabe qual vale.
+ * - `na-nuvem`: há cópias, mas nenhum save aqui.
+ */
+export type SituacaoDoSave = 'sem-save' | 'sem-copia' | 'em-dia' | 'mudou' | 'nova' | 'escolher' | 'na-nuvem'
+
+export interface SaveNaTela {
+  /** Identifica o jogo em todos os computadores. */
+  chave: string
+  nome: string
+  /** Id na biblioteca, ou `null` se o jogo não estiver neste computador. */
+  jogo: string | null
+  situacao: SituacaoDoSave
+  /** O save deste computador. */
+  local: { tamanho: number; arquivos: number; mudouEm: string } | null
+  /** Da mais nova para a mais antiga. */
+  copias: CopiaNaTela[]
+  fazendo: 'guardando' | 'restaurando' | null
+  erro: string | null
+  /** Parte do save fica no registro do Windows, que o Kymera não copia. */
+  noRegistro: boolean
+  /** Pasta que a pessoa escolheu, no lugar da que o Kymera conhece. */
+  pasta: string | null
+}
+
+export interface SavesNaTela {
+  drive: 'carregando' | 'indisponivel' | 'desligado' | 'ligando' | 'ligado'
+  /** Conta do Google em que os saves ficam. */
+  email: string | null
+  /** Bytes livres no Drive, ou `null` se ele não tiver limite ou ainda não tiver respondido. */
+  livre: number | null
+  /** Guarda sozinho quando um jogo fecha. */
+  automatico: boolean
+  atualizando: boolean
+  erro: string | null
+  jogos: SaveNaTela[]
+}
+
+export interface ApiDosSaves {
+  ver(): Promise<SavesNaTela>
+  /** Abre o navegador para a pessoa dar a permissão. */
+  ligar(): Promise<Resultado>
+  cancelar(): Promise<void>
+  /** Esquece a permissão neste aparelho. As cópias continuam no Drive. */
+  desligar(): Promise<void>
+  mudarAutomatico(ligado: boolean): Promise<void>
+  /** Olha de novo os saves daqui e as cópias da nuvem. */
+  atualizar(): Promise<Resultado>
+  guardar(chave: string): Promise<Resultado>
+  /** Guarda todos os que mudaram. Os que esperam uma escolha ficam de fora. */
+  guardarTudo(): Promise<Resultado>
+  /** Guarda o save daqui, se ele ainda não estiver na nuvem, e só então põe a cópia no lugar. */
+  restaurar(chave: string, copia: string): Promise<Resultado>
+  /** Fica com o save deste computador. O da nuvem continua no histórico. */
+  manter(chave: string): Promise<Resultado>
+  /** Manda uma cópia para a lixeira do Drive. */
+  apagar(copia: string): Promise<Resultado>
+  /** Abre a janela do sistema. */
+  escolherPasta(chave: string): Promise<Resultado>
+  esquecerPasta(chave: string): Promise<Resultado>
+}
+
+export const ACOES_DOS_SAVES = [
+  'ver',
+  'ligar',
+  'cancelar',
+  'desligar',
+  'mudarAutomatico',
+  'atualizar',
+  'guardar',
+  'guardarTudo',
+  'restaurar',
+  'manter',
+  'apagar',
+  'escolherPasta',
+  'esquecerPasta'
+] as const satisfies (keyof ApiDosSaves)[]
+
 /** Tudo o que a interface pode pedir ao processo principal. */
 export interface ApiKymera {
   infoApp(): Promise<InfoApp>
@@ -507,6 +607,8 @@ export interface ApiKymera {
   aoMudarVoz(avisar: (estado: EstadoDaVoz) => void): () => void
   aoAvisarVoz(avisar: (aviso: AvisoDaVoz) => void): () => void
   copiarTexto(texto: string): Promise<void>
+  saves: ApiDosSaves
+  aoMudarSaves(avisar: (saves: SavesNaTela) => void): () => void
   /** Só no computador: a pessoa clicou no aviso de uma mensagem. */
   aoAbrirConversa(avisar: (amigo: string) => void): () => void
   verAtualizacao(): Promise<AtualizacaoNaTela>
@@ -573,6 +675,8 @@ export const CANAIS = {
   vozMudou: 'voz:mudou',
   vozAvisou: 'voz:avisou',
   copiarTexto: 'app:copiar',
+  saves: 'saves:pedir',
+  savesMudaram: 'saves:mudaram',
   verAtualizacao: 'atualizacao:ver',
   procurarAtualizacao: 'atualizacao:procurar',
   baixarAtualizacao: 'atualizacao:baixar',

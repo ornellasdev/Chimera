@@ -1,4 +1,4 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
@@ -7,6 +7,7 @@ import type { Banco } from './banco.ts'
 import { Contas, type NomeDoProvedor, type Variaveis } from './contas.ts'
 import { rotasDeConversas, type Campainha } from './conversas.ts'
 import type { Despertador } from './despertador.ts'
+import { criarDrive, type GoogleDrive } from './drive.ts'
 import type { Carteiro } from './email.ts'
 import { Memoria } from './memoria.ts'
 import type { Provedor } from './provedores.ts'
@@ -46,6 +47,8 @@ export interface Configuracao {
   /** Só entram os que têm as chaves configuradas. */
   provedores?: Partial<Record<NomeDoProvedor, Provedor>>
   carteiro?: Carteiro | null
+  /** Sem ele, os saves não vão para a nuvem. */
+  drive?: GoogleDrive | null
   /** Sem ela, as mensagens novas só aparecem quando o aplicativo busca. */
   campainha?: Campainha | null
   /** Sem ele, o celular só sabe das mensagens com o aplicativo aberto. */
@@ -74,6 +77,7 @@ export function criarServidor({
   banco,
   provedores = {},
   carteiro = null,
+  drive = null,
   campainha = null,
   despertador = null,
   rele = null,
@@ -136,32 +140,43 @@ export function criarServidor({
    * só vira sessão com o verificador, que nunca sai do aplicativo (o mesmo princípio do PKCE).
    * O Android manda `app=android` no lugar da porta e recebe o código por um endereço só dele.
    */
-  app.get('/entrar', (c) => {
+  /** Para onde a resposta volta, e o hash do verificador. `null` se o pedido não veio do aplicativo. */
+  const lerPedido = (c: Context): { app: string; desafio: string } | { porta: string; desafio: string } | null => {
     const porta = c.req.query('porta') ?? ''
     const desafio = c.req.query('desafio') ?? ''
+    if (!/^[\w-]{43}$/.test(desafio)) return null
+    if (c.req.query('app') === 'android') return { app: 'android', desafio }
+    const portaValida = /^\d{4,5}$/.test(porta) && Number(porta) >= 1024 && Number(porta) <= 65535
+    return portaValida ? { porta, desafio } : null
+  }
+
+  app.get('/entrar', (c) => {
+    const pedido = lerPedido(c)
     // As versões até a 0.15.0 não dizem o provedor.
     const nome = (c.req.query('provedor') ?? 'steam') as NomeDoProvedor
     const provedor = Object.hasOwn(provedores, nome) ? provedores[nome] : undefined
-    const portaValida = /^\d{4,5}$/.test(porta) && Number(porta) >= 1024 && Number(porta) <= 65535
-    const android = c.req.query('app') === 'android'
-    if (!(android || portaValida) || !/^[\w-]{43}$/.test(desafio) || (nome !== 'steam' && !provedor)) {
-      return c.text('Abra o login pelo aplicativo Kymera.', 400)
-    }
-    const estado = selo.criar(
-      'estado',
-      { ...(android ? { app: 'android' } : { porta }), desafio, provedor: nome },
-      VALIDADE_ESTADO
-    )
+    if (!pedido || (nome !== 'steam' && !provedor)) return c.text('Abra o login pelo aplicativo Kymera.', 400)
+    const estado = selo.criar('estado', { ...pedido, provedor: nome }, VALIDADE_ESTADO)
     if (provedor) return c.redirect(provedor.endereco(volta.href, estado))
     const destino = new URL(volta)
     destino.searchParams.set('estado', estado)
     return c.redirect(enderecoDeLogin(destino.href))
   })
 
-  /** Formas de entrar que este servidor aceita agora. */
+  /** Formas de entrar que este servidor aceita agora, e se ele guarda os saves no Google Drive. */
   app.get('/entrar/opcoes', (c) =>
-    c.json({ provedores: ['steam', ...Object.keys(provedores), ...(carteiro ? ['email'] : [])] })
+    c.json({
+      provedores: ['steam', ...Object.keys(provedores), ...(carteiro ? ['email'] : [])],
+      drive: drive !== null
+    })
   )
+
+  /** Pede ao Google acesso aos saves. Não é um login: só serve a quem já entrou na conta do Kymera. */
+  app.get('/drive/ligar', (c) => {
+    const pedido = lerPedido(c)
+    if (!drive || !pedido) return c.text('Ligue o Google Drive pelo aplicativo Kymera.', 400)
+    return c.redirect(drive.endereco(volta.href, selo.criar('estado', { ...pedido, para: 'drive' }, VALIDADE_ESTADO)))
+  })
 
   app.get('/entrar/volta', async (c) => {
     const parametros = new URL(c.req.url).searchParams
@@ -174,6 +189,11 @@ export function criarServidor({
     const provedor = provedores[nome]
     if (parametros.get('openid.mode') === 'cancel' || parametros.get('error') === 'access_denied') {
       return c.redirect(enderecoDoAplicativo(estado, { erro: 'cancelado' }))
+    }
+    if (estado.para === 'drive') {
+      // O código do Google só vale com o segredo do Kymera, e o aplicativo o troca já com a sessão.
+      const dados = { codigo: parametros.get('code') ?? '', desafio: estado.desafio! }
+      return c.redirect(enderecoDoAplicativo(estado, { codigo: selo.criar('drive', dados, VALIDADE_ESTADO) }))
     }
 
     let identidade
@@ -236,6 +256,7 @@ export function criarServidor({
   app.route('/eu', rotasDeConversas(banco, segredo, campainha, despertador))
   app.route('/eu', rotasDeServidores(banco, segredo, campainha, voz))
   app.route('/eu', voz.rotas)
+  if (drive) app.route('/eu', criarDrive({ google: drive, selo, segredo, volta: volta.href }))
 
   /** `jogos` é `null` quando os detalhes de jogos da conta são privados, e vazio para quem não ligou a Steam. */
   app.get('/eu/jogos', async (c) => {

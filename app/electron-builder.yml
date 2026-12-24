@@ -22,6 +22,8 @@ extraFiles:
     to: licencas/aplicativo.md
   - from: out/renderer/licencas.md
     to: licencas/interface.md
+  - from: dados/LICENCA-ludusavi-manifest.txt
+    to: licencas/lugares-dos-saves.txt
 linux:
   syncDesktopName: true
   target: [AppImage, pacman]

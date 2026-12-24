@@ -34,7 +34,7 @@ Para configurar a chave da Steam:
 
 Uma forma de entrar só aparece no aplicativo quando as chaves dela estão salvas. No Google e na Epic, o endereço de retorno é `https://kymera.ornsoft.com.br/api/entrar/volta`:
 
-- **Google:** crie um cliente OAuth do tipo "Aplicativo da Web" em <https://console.cloud.google.com/auth/clients>. O Kymera pede só `openid` e `profile`.
+- **Google:** crie um cliente OAuth do tipo "Aplicativo da Web" em <https://console.cloud.google.com/auth/clients>. Para entrar, o Kymera pede só `openid` e `profile`. Para os [saves](#saves), ative a [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) e adicione o escopo `drive.file` em "Acesso a dados". Enquanto o aplicativo estiver em modo de teste, só entram os e-mails cadastrados, e a permissão do Drive vence em 7 dias.
 - **Epic Games:** crie um aplicativo em <https://dev.epicgames.com/portal>, com a permissão `basic_profile`. Até a Epic aprovar a marca, só entra quem é da organização que criou o aplicativo.
 - **E-mail:** cadastre o domínio `kymera.ornsoft.com.br` em <https://resend.com/domains>. O plano grátis envia 100 e-mails por dia, e o servidor para em 95.
 - **GOG:** não oferece login para aplicativos de fora. O [OpenID dela](https://docs.gog.com/sdk-openid/) é só para jogos publicados na loja.
@@ -65,6 +65,16 @@ As sessões das versões até a 0.15.0 só dizem o SteamID. Elas continuam valen
 ## Perfil
 
 `PUT /eu/perfil` muda nome, descrição (até 190 letras), jogo da capa e foto, e só o que vier no pedido. A foto é um JPEG de até 80 KB, que os aplicativos recortam e reduzem para 320 por 320 pixels antes de enviar. Ela fica no próprio banco, uma por conta, e `/foto/<id>` a entrega a quem tiver o endereço, que não dá para adivinhar e muda a cada foto. Os aparelhos a guardam por até um dia. Quem não enviou uma foto usa a da Steam.
+
+## Saves
+
+Os saves ficam no Google Drive de cada pessoa e nunca passam por aqui. O servidor só cuida da permissão, porque o segredo do Google não pode ir dentro do aplicativo:
+
+1. O aplicativo abre `/drive/ligar`, com um desafio como o do login, e a pessoa deixa o Kymera criar arquivos no Drive (`drive.file`).
+2. `POST /eu/drive` troca o código por uma chave de acesso de cerca de uma hora e pela renovação.
+3. `POST /eu/drive/renovar` dá outra chave quando a primeira vence. Se a pessoa tiver tirado a permissão, a resposta é 409.
+
+A renovação sai daqui cifrada e só volta a valer com a sessão da mesma conta. O banco não guarda nada disso. `/entrar/opcoes` diz em `drive` se este servidor tem as chaves do Google.
 
 ## Amigos
 

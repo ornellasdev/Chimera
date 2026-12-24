@@ -95,6 +95,26 @@ Os jogos da Steam são percebidos no Linux pelo processo `reaper SteamLaunch` e 
 
 `src/main/conversas.ts` serve ao computador e ao celular. Ele ouve o canal de avisos do servidor e busca a lista de conversas quando algo muda. As mensagens não ficam guardadas no computador. Com o Kymera em segundo plano, uma mensagem nova aparece como notificação do sistema.
 
+## Saves
+
+A aba Saves guarda os saves no Google Drive da própria pessoa, na pasta "Saves do Kymera". A permissão é a `drive.file`, então o Kymera só enxerga os arquivos que ele criou. Os arquivos vão direto do computador para o Google; o [servidor](../servidor/README.md#saves) só cuida da permissão.
+
+O código fica em `src/main/saves`:
+
+- `lugares.ts` diz onde cada jogo guarda os saves no Windows, no Linux e dentro do Proton ou do Wine. A lista, `dados/lugares-dos-saves.json`, vem do [Ludusavi Manifest](https://github.com/mtkennerly/ludusavi-manifest) (MIT), feito com os dados da [PCGamingWiki](https://www.pcgamingwiki.com). `scripts/lugares-dos-saves.py` a atualiza. Para um jogo fora dela, a pessoa escolhe a pasta.
+- `arquivos.ts` lê, empacota e troca os arquivos.
+- `copias.ts` compara o save daqui com os da nuvem, e `drive.ts` fala com o Google. Os dois servem também ao celular.
+- `saves.ts` junta tudo: guarda quando um jogo fecha, e ao abrir o Kymera termina o que ficou pendente.
+
+Nenhum save é trocado sem uma cópia:
+
+- Cada backup é um `.zip` novo, que nunca é alterado. Ficam as 20 cópias automáticas mais novas de cada jogo, além das feitas à mão e das que ainda valem. As outras vão para a lixeira do Drive.
+- Antes de restaurar, o save do computador vai para a nuvem. Se ele não puder ir, nada é trocado. O save anterior também fica em `saves-anteriores`, na pasta de dados do Kymera, até a próxima restauração do mesmo jogo.
+- Cada cópia diz até que hora conhecia a nuvem. Se o jogo andou em dois computadores, as duas cópias ficam como atuais e a pessoa escolhe.
+- O backup é conferido por inteiro antes de o primeiro arquivo ser gravado, e só entra nos lugares que o próprio jogo usa. Se a troca falhar no meio, o save anterior volta.
+
+Ficam de fora os saves no registro do Windows, as pastas com mais de 200 MB ou 5 mil arquivos e a troca entre a versão de Linux e a de Windows do mesmo jogo, quando elas usam pastas diferentes. Para testes, `KYMERA_DRIVE` troca o endereço do Google Drive.
+
 ## Servidores e chamadas
 
 `src/main/servidores.ts` e `src/main/voz.ts` falam com o servidor e servem ao computador e ao celular. A chamada em si é WebRTC e fica na interface, em `src/renderer/src/voz`: `chamada.ts` cuida da sala, e `ligacao.ts`, da conexão com cada pessoa dela. A chamada continua ao trocar de tela e volta sozinha depois de uma queda de internet.

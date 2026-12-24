@@ -1,6 +1,7 @@
 import { criarBanco } from './banco.ts'
 import { criarCampainha } from './conversas.ts'
 import { criarDespertador } from './despertador.ts'
+import { criarGoogleDrive } from './drive.ts'
 import { criarCarteiro } from './email.ts'
 import { criarEpic, criarGoogle, type Chaves } from './provedores.ts'
 import { lerRele } from './rele.ts'
@@ -37,6 +38,7 @@ const app = criarServidor({
     ...(google && { google: criarGoogle(google) }),
     ...(epic && { epic: criarEpic({ ...epic, implantacao: Deno.env.get('EPIC_DEPLOYMENT_ID') }) })
   },
+  drive: google && criarGoogleDrive(google),
   carteiro: chaveEmail
     ? criarCarteiro(chaveEmail, Deno.env.get('EMAIL_REMETENTE') || 'Kymera <entrar@kymera.ornsoft.com.br>')
     : null,
