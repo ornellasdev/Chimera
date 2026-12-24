@@ -1,0 +1,52 @@
+import { BrowserWindow, Notification } from 'electron'
+import type { PartidaNaTela } from '../compartilhado/api'
+import { formatarQuando } from '../compartilhado/partida'
+
+interface AvisoDePartida {
+  /** Um aviso novo com o mesmo id toma o lugar do antigo. */
+  id: string
+  titulo: string
+  texto: string
+  /** A pessoa clicou no aviso. */
+  aoAbrir(): void
+}
+
+const descrever = ({ nome, jogo, quando }: PartidaNaTela) => `${nome} · ${jogo.nome} · ${formatarQuando(quando)}`
+
+export const avisoDoConvite = (de: string, partida: PartidaNaTela): Omit<AvisoDePartida, 'aoAbrir'> => ({
+  id: `convite ${partida.codigo}`,
+  titulo: `${de} chamou você para jogar`,
+  texto: descrever(partida)
+})
+
+export const avisoDoLembrete = (partida: PartidaNaTela): Omit<AvisoDePartida, 'aoAbrir'> => ({
+  id: `lembrete ${partida.codigo}`,
+  titulo: 'Sua partida já vai começar',
+  texto: descrever(partida)
+})
+
+/** Sem guardar os avisos, o Electron pode descartá-los antes do clique. */
+const abertos = new Map<string, Notification>()
+
+/** Único ponto por onde saem os convites e os lembretes de partida. */
+export function avisarPartida({ id, titulo, texto, aoAbrir }: AvisoDePartida): void {
+  if (!Notification.isSupported()) return
+  abertos.get(id)?.close()
+  // No Linux, só um aviso urgente aparece por cima de um jogo em tela cheia.
+  const aviso = new Notification({ title: titulo, body: texto, urgency: 'critical' })
+  abertos.set(id, aviso)
+  aviso.on('close', () => abertos.get(id) === aviso && abertos.delete(id))
+  aviso.on('click', () => {
+    const [janela] = BrowserWindow.getAllWindows()
+    if (janela?.isMinimized()) janela.restore()
+    janela?.focus()
+    aoAbrir()
+  })
+  aviso.show()
+}
+
+/** Ao sair da conta, os avisos dela somem. */
+export function fecharAvisosDePartida(): void {
+  for (const aviso of abertos.values()) aviso.close()
+  abertos.clear()
+}

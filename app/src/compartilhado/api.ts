@@ -531,6 +531,90 @@ export const ACOES_DA_ADMINISTRACAO = [
   'apagarServidor'
 ] as const satisfies (keyof ApiDaAdministracao)[]
 
+/** Um jogo com as imagens da loja, quando ele tem um número na Steam. */
+export interface JogoDaPartida {
+  nome: string
+  appId: string | null
+  capa: string | null
+  arte: string | null
+}
+
+export interface PartidaNaTela {
+  codigo: string
+  nome: string
+  jogo: JogoDaPartida
+  /** Data em ISO 8601. */
+  quando: string
+  vagas: number
+  /** Quem vai recebe um aviso 10 minutos antes. */
+  lembrar: boolean
+  /** Id do servidor em que ela foi publicada, ou `null` se foi só para os convidados. */
+  servidor: string | null
+  /** A própria pessoa criou. */
+  minha: boolean
+  /** Nome de quem criou. */
+  dono: string
+  /** A própria pessoa vai. */
+  vai: boolean
+  voz: { canal: number; nome: string } | null
+  /** Quem vai, na ordem em que respondeu. */
+  pessoas: PessoaNaTela[]
+}
+
+export const VAGAS = { minimo: 2, maximo: 20 } as const
+export const LETRAS_DA_PARTIDA = 60
+
+export interface NovaPartida {
+  nome: string
+  jogo: { nome: string; appId: string | null }
+  quando: string
+  vagas: number
+  /** Canal de texto que recebe o convite, ou `null` para mandar só aos convidados. */
+  canal: number | null
+  voz: number | null
+  lembrar: boolean
+  /** Ids de amigos. Cada um recebe o convite na conversa. */
+  convidados: string[]
+}
+
+/** Quem pode ver os jogos que tem em comum com a pessoa. */
+export type QuemVeOsJogos = 'amigos' | 'servidores'
+
+export interface PartilhaNaTela {
+  /** `null` para quem não compartilha, que é como todos começam. */
+  com: QuemVeOsJogos | null
+  /** Os jogos deste aparelho. */
+  jogos: { nome: string; oculto: boolean }[]
+}
+
+/** Partidas marcadas e jogos em comum. O computador e o celular usam a mesma implementação. */
+export interface ApiDasPartidas {
+  /** As que ainda vão acontecer e as que começaram há pouco, para as quais a pessoa vai ou foi convidada. */
+  listar(): Promise<PartidaNaTela[]>
+  ver(codigo: string): Promise<ResultadoCom<{ partida: PartidaNaTela }>>
+  criar(partida: NovaPartida): Promise<ResultadoCom<{ codigo: string }>>
+  /** Diz que vai ou desiste. */
+  responder(codigo: string, vai: boolean): Promise<ResultadoCom<{ partida: PartidaNaTela }>>
+  /** Só quem criou. */
+  cancelar(codigo: string): Promise<Resultado>
+  verPartilha(): Promise<ResultadoCom<{ partilha: PartilhaNaTela }>>
+  /** Com `null`, para de compartilhar e apaga a lista do servidor. */
+  compartilhar(com: QuemVeOsJogos | null, ocultos: string[]): Promise<Resultado>
+  /** `faltam` são as pessoas que não compartilham com quem pede, e ficam de fora da conta. */
+  emComum(pessoas: string[]): Promise<ResultadoCom<{ faltam: string[]; jogos: JogoDaPartida[] }>>
+}
+
+export const ACOES_DAS_PARTIDAS = [
+  'listar',
+  'ver',
+  'criar',
+  'responder',
+  'cancelar',
+  'verPartilha',
+  'compartilhar',
+  'emComum'
+] as const satisfies (keyof ApiDasPartidas)[]
+
 /** Um backup guardado no Google Drive da pessoa. Nunca é sobrescrito: cada mudança vira uma cópia nova. */
 export interface CopiaNaTela {
   id: string
@@ -704,6 +788,14 @@ export interface ApiKymera {
   pegarConvite(): Promise<string | null>
   /** Avisa que há um convite para pegar. */
   aoReceberConvite(avisar: () => void): () => void
+  partidas: ApiDasPartidas
+  /** Avisa quando a lista de partidas da pessoa muda. */
+  aoMudarPartidas(avisar: (partidas: PartidaNaTela[]) => void): () => void
+  /** Avisa qual partida mudou, mesmo fora da lista, para os cartões abertos. */
+  aoMudarPartida(avisar: (codigo: string) => void): () => void
+  /** O código da partida que a pessoa abriu por um link ou um aviso, uma vez só. */
+  pegarPartida(): Promise<string | null>
+  aoReceberPartida(avisar: () => void): () => void
   /** Avisa qual canal recebeu ou perdeu mensagens. */
   aoMudarCanal(avisar: (canal: number) => void): () => void
   voz: ApiDaVoz
@@ -777,6 +869,11 @@ export const CANAIS = {
   canalMudou: 'servidores:canal-mudou',
   pegarConvite: 'servidores:pegar-convite',
   conviteChegou: 'servidores:convite-chegou',
+  partidas: 'partidas:pedir',
+  partidasMudaram: 'partidas:mudaram',
+  partidaMudou: 'partidas:mudou',
+  pegarPartida: 'partidas:pegar',
+  partidaChegou: 'partidas:chegou',
   voz: 'voz:pedir',
   tela: 'tela:pedir',
   vozMudou: 'voz:mudou',

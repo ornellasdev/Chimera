@@ -20,6 +20,7 @@ import {
 import {
   ACOES_DA_VOZ,
   ACOES_DA_ADMINISTRACAO,
+  ACOES_DAS_PARTIDAS,
   ACOES_DOS_SAVES,
   ACOES_DOS_SERVIDORES,
   CANAIS,
@@ -31,15 +32,18 @@ import {
   type ContaNaTela,
   type ExecutavelEscolhido,
   type JogoNaTela,
+  type PartidaNaTela,
   type Provedor,
   type Resultado,
   type ResultadoConquistas,
   type ResultadoLogin,
   type SobreOJogo
 } from '../compartilhado/api'
+import { partidasNoTexto } from '../compartilhado/partida'
 import { Administracao } from './administracao'
 import { Amigos, type JogoAberto } from './amigos'
 import { arquivoDaConta } from './arquivo-da-conta'
+import { avisarPartida, avisoDoConvite, avisoDoLembrete, fecharAvisosDePartida } from './avisos-de-partida'
 import { Conversas } from './conversas'
 import { Biblioteca } from './biblioteca'
 import { Colecao } from './colecao'
@@ -50,6 +54,7 @@ import { enderecoDoIcone, LojaSteam } from './loja-steam'
 import { lerJogosDasLojas, type JogoEpic, type JogoLoja } from './lojas'
 import { Catalogo, type JogoInstalado } from './saves/lugares'
 import { Saves } from './saves/saves'
+import { Partidas } from './partidas'
 import { Servidores } from './servidores'
 import { Voz } from './voz'
 import { Sessoes } from './sessoes'
@@ -127,6 +132,8 @@ function iniciarProcesso({ programa, argumentos, pasta, literal, ambiente }: Com
 
 interface Jogos {
   algumAberto(): boolean
+  /** Abre a partida de um link, agora ou quando a pessoa entrar na conta. */
+  abrirPartida(codigo: string): void
   /** Avisa os amigos de que o Kymera vai fechar. Demora pouco mesmo sem internet. */
   despedir(): Promise<void>
 }
@@ -155,6 +162,7 @@ export function registrarJogos(): Jogos {
       amigos.ligar(conta.conectada)
       conversas.ligar(conta.conectada)
       servidores.ligar(conta.conectada)
+      partidas.ligar(conta.conectada)
       void saves.usarConta().then(comecarSaves)
       avisar()
     }
@@ -183,12 +191,22 @@ export function registrarJogos(): Jogos {
     aoOuvir: (aviso) => {
       servidores.ouvir(aviso)
       voz.ouvirAviso(aviso)
+      partidas.ouvir(aviso)
     },
-    aoConectar: () => servidores.conectou(),
+    aoConectar: () => {
+      servidores.conectou()
+      partidas.conectou()
+    },
     aoMudar: (lista) => enviar(CANAIS.conversasMudaram, lista),
-    aoReceber: ({ amigo, nome, ultima }) => {
+    aoReceber: async ({ amigo, nome, ultima }) => {
       // Quem está com o Kymera na frente vê a contagem na própria tela.
       if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
+      const [codigo] = partidasNoTexto(ultima.texto)
+      const convite = codigo ? await partidas.ver(codigo) : null
+      // Um convite cancelado enquanto chegava vira uma mensagem comum.
+      if (convite?.ok) {
+        return avisarPartida({ ...avisoDoConvite(nome, convite.partida), aoAbrir: () => abrirPartida(convite.partida.codigo) })
+      }
       aviso?.close()
       aviso = new Notification({ title: nome, body: ultima.texto.slice(0, LETRAS_NO_AVISO) })
       aviso.on('click', () => {
@@ -222,6 +240,29 @@ export function registrarJogos(): Jogos {
     voz,
     foto
   })
+
+  /** Os jogos das partidas e dos jogos em comum podem não estar na biblioteca da pessoa. */
+  const jogosDePartidas = new Set<string>()
+  const partidas = new Partidas({
+    pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
+    aoMudar: (lista) => enviar(CANAIS.partidasMudaram, lista),
+    aoMudarPartida: (codigo) => enviar(CANAIS.partidaMudou, codigo),
+    jogos: () =>
+      listar().map(({ id, origem, nome }) => ({ nome, appId: origem === 'steam' ? id.slice(PREFIXO_STEAM.length) : null })),
+    imagens: (appId) => {
+      jogosDePartidas.add(appId)
+      return { capa: `${PROTOCOLO_CAPA}://capa-de-partida/${appId}`, arte: `${PROTOCOLO_CAPA}://arte-de-partida/${appId}` }
+    },
+    foto,
+    aoLembrar: (partida: PartidaNaTela) =>
+      avisarPartida({ ...avisoDoLembrete(partida), aoAbrir: () => abrirPartida(partida.codigo) })
+  })
+  /** A partida que a pessoa quer ver. Espera a interface pedir, porque ela pode ainda não ter aberto. */
+  let partidaAberta: string | null = null
+  const abrirPartida = (codigo: string) => {
+    partidaAberta = codigo
+    enviar(CANAIS.partidaChegou, null)
+  }
 
   const administracao = new Administracao({
     pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
@@ -466,7 +507,10 @@ export function registrarJogos(): Jogos {
       if (!janela.isDestroyed()) janela.webContents.send(canal, dados)
     }
   }
-  const avisar = () => enviar(CANAIS.jogosMudaram, listar())
+  const avisar = () => {
+    enviar(CANAIS.jogosMudaram, listar())
+    partidas.jogosMudaram()
+  }
   const sessoes = new Sessoes({
     registrar: (id, segundos, quando) => biblioteca.registrarTempo(id, segundos, quando),
     aoMudar: () => {
@@ -651,6 +695,7 @@ export function registrarJogos(): Jogos {
   ipcMain.handle(CANAIS.cancelarEntrada, () => conta.cancelar())
   const sair = () => {
     aviso?.close()
+    fecharAvisosDePartida()
     conta.sair()
     pararBusca()
     colecao.apagar()
@@ -686,6 +731,16 @@ export function registrarJogos(): Jogos {
     const acao = ACOES_DA_ADMINISTRACAO.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
     return (administracao[acao] as (...dados: unknown[]) => unknown).apply(administracao, dados)
+  })
+  ipcMain.handle(CANAIS.partidas, (_, pedida: unknown, ...dados: unknown[]) => {
+    const acao = ACOES_DAS_PARTIDAS.find((a) => a === pedida)
+    if (!acao) throw new Error('Ação desconhecida.')
+    return (partidas[acao] as (...dados: unknown[]) => unknown).apply(partidas, dados)
+  })
+  ipcMain.handle(CANAIS.pegarPartida, () => {
+    const codigo = partidaAberta
+    partidaAberta = null
+    return codigo
   })
   ipcMain.handle(CANAIS.voz, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DA_VOZ.find((a) => a === pedida)
@@ -746,6 +801,10 @@ export function registrarJogos(): Jogos {
       const appId = pathname.slice(1)
       return (amigos.algumJoga(appId) && (await buscarNaLoja(appId, false))) || ausente
     }
+    if (hostname === 'capa-de-partida' || hostname === 'arte-de-partida') {
+      const appId = pathname.slice(1)
+      return (jogosDePartidas.has(appId) && (await buscarNaLoja(appId, hostname === 'arte-de-partida'))) || ausente
+    }
     if (hostname === 'conquista') {
       const [appId = '', posicao] = pathname.slice(1).split('/')
       const icone = appId === icones.appId ? icones.enderecos[Number(posicao)] : null
@@ -780,6 +839,7 @@ export function registrarJogos(): Jogos {
 
   return {
     algumAberto: () => sessoes.algumaAberta,
+    abrirPartida,
     despedir: () =>
       Promise.race([
         Promise.all([amigos.despedir(), voz.despedir()]).then(() => {}),

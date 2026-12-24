@@ -115,6 +115,7 @@ export function criarServidor({
   const limites: Record<string, typeof limite> = {
     [`${PREFIXO}/eu/voz/sinal`]: limiteDaVoz,
     [`${PREFIXO}/eu/perfil`]: limiteDoPerfil,
+    [`${PREFIXO}/eu/partilha`]: limiteDosJogos,
     [`${PREFIXO}/eu/partilha/jogos`]: limiteDosJogos
   }
   app.use((c, next) => (limites[c.req.path] ?? limite)(c, next))

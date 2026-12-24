@@ -174,7 +174,10 @@ export function rotasDePartidas(banco: Banco, segredo: string, campainha: Campai
   app.put('/partilha', async (c) => {
     const corpo: any = await c.req.json().catch(() => null)
     if (![null, 'amigos', 'servidores'].includes(corpo?.com)) return c.json({ erro: 'Opção inválida.' }, 400)
-    await banco('mudar_partilha', { p_eu: (await c.get('conta')()).id, p_com: corpo.com })
+    const jogos = lerJogos(corpo.com === null ? [] : corpo.jogos)
+    if (!jogos) return c.json({ erro: 'Lista de jogos inválida.' }, 400)
+    const pedido = { p_eu: (await c.get('conta')()).id, p_com: corpo.com, p_jogos: jogos, p_so_steam: corpo.soSteam === true }
+    await banco('mudar_partilha', pedido)
     return c.json({ ok: true })
   })
 

@@ -207,17 +207,6 @@ returns jsonb language sql stable set search_path = '' as $$
       where pessoa = p_eu and oculto));
 $$;
 
--- Sem `p_com`, para de compartilhar e apaga a lista do servidor.
-create function public.mudar_partilha(p_eu uuid, p_com text)
-returns void language plpgsql set search_path = '' as $$
-begin
-  if p_com is null then
-    delete from public.partilhas where pessoa = p_eu;
-  else
-    insert into public.partilhas (pessoa, com) values (p_eu, p_com) on conflict (pessoa) do update set com = excluded.com;
-  end if;
-end $$;
-
 -- Troca a lista pela de agora. O celular só conhece os jogos da Steam, e com `p_so_steam` não mexe nos outros.
 -- Sem `oculto`, um jogo continua como a pessoa o deixou. O servidor já manda cada jogo uma vez só.
 create function public.guardar_jogos(p_eu uuid, p_jogos jsonb, p_so_steam boolean)
@@ -238,6 +227,19 @@ begin
   from jsonb_to_recordset(p_jogos) as n (chave text, loja text, nome text, steam text, oculto boolean)
   on conflict (pessoa, chave, loja) do update set nome = excluded.nome, jogo_steam = excluded.jogo_steam;
   return true;
+end $$;
+
+-- Sem `p_com`, para de compartilhar e apaga a lista do servidor. A lista chega junto com a escolha, para nenhum
+-- jogo oculto aparecer entre uma coisa e outra.
+create function public.mudar_partilha(p_eu uuid, p_com text, p_jogos jsonb, p_so_steam boolean)
+returns void language plpgsql set search_path = '' as $$
+begin
+  if p_com is null then
+    delete from public.partilhas where pessoa = p_eu;
+    return;
+  end if;
+  insert into public.partilhas (pessoa, com) values (p_eu, p_com) on conflict (pessoa) do update set com = excluded.com;
+  perform public.guardar_jogos(p_eu, p_jogos, p_so_steam);
 end $$;
 
 -- Se `p_dela` escolheu mostrar os jogos em comum a esta pessoa.
@@ -303,7 +305,7 @@ revoke all on function
   public.cancelar_partida(uuid, text),
   public.sair_das_partidas(),
   public.ver_partilha(uuid),
-  public.mudar_partilha(uuid, text),
+  public.mudar_partilha(uuid, text, jsonb, boolean),
   public.guardar_jogos(uuid, jsonb, boolean),
   public.compartilha_com(uuid, uuid),
   public.jogos_em_comum(uuid, uuid[]),

@@ -47,8 +47,8 @@ function entrar(steamId: string) {
     canal: async () => (await pedir('GET', '/canal')).corpo.canal.nome as string,
     partidas: async () => (await pedir('GET', '/partidas')).corpo.partidas as any[],
     compartilhar: async (com: string | null, jogos: unknown[] = [], soSteam = false) => {
-      await pedir('PUT', '/partilha', { com })
-      return (await pedir('PUT', '/partilha/jogos', { jogos, soSteam })).corpo.ligada as boolean
+      const { status } = await pedir('PUT', '/partilha', { com, jogos, soSteam })
+      return status === 200
     },
     comuns: async (...pessoas: string[]) => (await pedir('POST', '/comuns', { pessoas })).corpo
   }
@@ -202,7 +202,7 @@ describe('partidas', () => {
     // Caio é só do mesmo servidor.
     await caio.compartilhar('amigos', [jogo('Terraria', '105600')])
     assert.deepEqual((await ana.comuns(ids.caio)).faltam, [ids.caio])
-    await caio.pedir('PUT', '/partilha', { com: 'servidores' })
+    await caio.compartilhar('servidores', [jogo('Terraria', '105600')])
     assert.deepEqual(await ana.comuns(ids.bia, ids.caio), { faltam: [], jogos: [{ nome: 'Terraria', appId: '105600' }] })
     // Duda não conhece ninguém.
     await duda.compartilhar('servidores', [jogo('Terraria', '105600')])
