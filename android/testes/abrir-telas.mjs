@@ -133,7 +133,8 @@ try {
       if (!url.hostname.includes('steamstatic')) {
         const pedido = rota.request()
         if (pedido.method() === 'OPTIONS') return rota.fulfill({ headers: { ...headers, 'Access-Control-Allow-Methods': '*' } })
-        return rota.fulfill({ json: await responder(url, pedido.method(), pedido.postDataJSON()), headers })
+        const json = await responder(url, pedido.method(), pedido.postDataJSON())
+        return rota.fulfill({ json, status: json?.erro ? 400 : 200, headers })
       }
       const id = Number(/(\d+)\/\w+\.svg/.exec(url.pathname)[1])
       const corpo = url.pathname.endsWith('capa.svg') ? capa(id, 300, 450) : capa(id, 960, 310)
@@ -248,6 +249,13 @@ try {
 
     // Uma chamada: entrar na sala, ver a tela do Caio e continuar nela em outra parte do aplicativo.
     await pagina.getByRole('button', { name: /^Sala da galera/ }).click()
+    await pagina.getByRole('button', { name: 'Entrar na sala' }).click()
+    // O IP começa oculto, e aqui não há nenhum servidor no meio.
+    await pagina.getByRole('alert').getByText('não consegue ocultar o seu IP').waitFor()
+    await conferir('sem-ocultar-ip')
+    assert.match(erros.pop(), /status of 400/)
+    await pagina.evaluate(() => localStorage.setItem('ocultar-ip', 'nao'))
+    await pagina.getByRole('button', { name: 'Fechar aviso' }).click()
     await pagina.getByRole('button', { name: 'Entrar na sala' }).click()
     await pagina.getByText('Voz conectada').waitFor()
     await pagina.locator('.presentes .falando').filter({ hasText: 'Caio' }).waitFor()

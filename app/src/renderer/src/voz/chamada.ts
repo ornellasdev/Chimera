@@ -292,8 +292,8 @@ export class Chamada {
   private avisarFalha(pessoa: string, motivo: 'rele' | 'rede'): void {
     const nome = this.estado.pessoas.find((p) => p.id === pessoa)?.nome ?? 'essa pessoa'
     this.opcoes.aoFalhar(
-      motivo === 'rele'
-        ? 'O servidor que oculta o seu IP não respondeu, então a chamada não conectou. O seu IP não foi mostrado.'
+      motivo === 'rele' || this.entrada?.oculto
+        ? `O servidor que oculta o seu IP não conectou você com ${nome}. O Kymera continua tentando. Se não adiantar, dá para desligar “Ocultar meu IP” nas Configurações.`
         : `A internet de um dos lados não deixou você se conectar com ${nome}. O Kymera continua tentando.`
     )
   }

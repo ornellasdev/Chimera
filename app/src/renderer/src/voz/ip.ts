@@ -2,13 +2,15 @@ import { useGuardado } from '../useGuardado'
 
 const CHAVE = 'ocultar-ip'
 
-/** A escolha deste aparelho. Sem ela, a chamada vai direto, e os outros podem ver o IP. */
-export const ipOculto = () => localStorage.getItem(CHAVE) === 'sim'
+const oculto = (escolha: string | null) => escolha !== 'nao'
+
+/** A escolha deste aparelho. O IP só aparece para os outros se a pessoa desligar a opção. */
+export const ipOculto = () => oculto(localStorage.getItem(CHAVE))
 
 export const EXPLICACAO_DO_IP =
-  'A chamada passa por um servidor no meio, então demora um pouco mais. Se ele falhar, ela não conecta. Vale a partir da próxima chamada.'
+  'A chamada passa por um servidor no meio, então demora um pouco mais. Se ele falhar, ela não conecta. Sem isto, quem estiver na chamada pode ver o seu IP. Vale a partir da próxima.'
 
 export function useIpOculto(): [boolean, (ocultar: boolean) => void] {
   const [valor, guardar] = useGuardado(CHAVE)
-  return [valor === 'sim', (ocultar) => guardar(ocultar ? 'sim' : null)]
+  return [oculto(valor), (ocultar) => guardar(ocultar ? null : 'nao')]
 }

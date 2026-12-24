@@ -4,6 +4,8 @@ import { ajustarOpus, ocultarIp, OPUS_DA_VOZ, OPUS_DO_SOM, TAXAS } from './sdp'
 const STUN = { urls: 'stun:stun.cloudflare.com:3478' }
 /** Até aqui se espera pelos caminhos de rede. O servidor no meio pode estar longe. */
 const ESPERA_CAMINHOS_MS = { direta: 2_500, oculta: 6_000 }
+/** Com o IP oculto, um caminho basta. Os outros têm só mais este tempo para aparecer. */
+const FOLGA_DO_RELE_MS = 500
 /** Entre a oferta e a conexão pronta. */
 const ESPERA_CONEXAO_MS = 10_000
 /** Uma queda curta de internet volta sozinha. */
@@ -193,7 +195,7 @@ export class Ligacao {
     const { sdp = '', type } = sinal === 'oferta' ? await pc.createOffer() : await pc.createAnswer()
     await pc.setLocalDescription({ type, sdp: ajustarOpus(sdp, OPUS) })
     const { oculto } = this.opcoes
-    await esperarCaminhos(pc, oculto ? ESPERA_CAMINHOS_MS.oculta : ESPERA_CAMINHOS_MS.direta)
+    await esperarCaminhos(pc, oculto)
     if (conexao !== this.conexao) return
     const pronta = oculto ? ocultarIp(pc.localDescription!.sdp) : pc.localDescription!.sdp
     if (pronta === null) throw new SemRele()
@@ -257,10 +259,11 @@ async function limitar(envio: RTCRtpSender, limite: Pick<RTCRtpEncodingParameter
   await envio.setParameters(parametros).catch((erro) => console.error('Limite de envio:', erro))
 }
 
-function esperarCaminhos(pc: RTCPeerConnection, prazo: number): Promise<void> {
+function esperarCaminhos(pc: RTCPeerConnection, oculto: boolean): Promise<void> {
   if (pc.iceGatheringState === 'complete') return Promise.resolve()
   return new Promise((pronto) => {
-    setTimeout(pronto, prazo)
+    setTimeout(pronto, oculto ? ESPERA_CAMINHOS_MS.oculta : ESPERA_CAMINHOS_MS.direta)
+    if (oculto) pc.addEventListener('icecandidate', ({ candidate }) => candidate && setTimeout(pronto, FOLGA_DO_RELE_MS))
     pc.addEventListener('icegatheringstatechange', () => pc.iceGatheringState === 'complete' && pronto())
   })
 }
