@@ -56,10 +56,13 @@ export function VideoAoVivo({ pessoa, nome }: { pessoa: string; nome: string }) 
 }
 
 const MEDIDAS = [
+  { nome: 'FPS', campo: 'fps', unidade: '' },
   { nome: 'GPU', campo: 'gpu', unidade: '%' },
   { nome: 'CPU', campo: 'cpu', unidade: '%' },
   { nome: 'Placa de vídeo', campo: 'temperatura', unidade: ' °C' }
 ] as const
+
+const TITULOS: Partial<Record<keyof Desempenho, string>> = { fps: 'Quadros por segundo', temperatura: 'Temperatura da placa de vídeo' }
 
 /** Só o que o computador informa. */
 export function Medidas({ desempenho }: { desempenho: Desempenho }) {
@@ -68,7 +71,7 @@ export function Medidas({ desempenho }: { desempenho: Desempenho }) {
       {MEDIDAS.map(
         ({ nome, campo, unidade }) =>
           desempenho[campo] !== null && (
-            <li key={campo} title={campo === 'temperatura' ? 'Temperatura da placa de vídeo' : `Uso de ${nome}`}>
+            <li key={campo} title={TITULOS[campo] ?? `Uso de ${nome}`}>
               {campo !== 'temperatura' && `${nome} `}
               <strong>
                 {desempenho[campo]}

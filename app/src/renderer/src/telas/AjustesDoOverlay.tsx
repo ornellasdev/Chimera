@@ -1,4 +1,4 @@
-import { Activity, Check, MessageSquareText, MonitorPlay, Move, ShieldCheck, Trophy, Users, type LucideIcon } from 'lucide-react'
+import { Activity, Check, Gauge, MessageSquareText, MonitorPlay, Move, ShieldCheck, Trophy, Users, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { JogoNaTela } from '../../../compartilhado/api'
 import {
@@ -107,6 +107,7 @@ export function AjustesDoOverlay({ jogos, aoFalhar }: Props) {
             <input type="range" min={OPACIDADE_MINIMA} max={1} step={0.05} value={ajustes.opacidade} onChange={(e) => ajustar({ opacidade: Number(e.target.value) })} />
             <output>{Math.round(ajustes.opacidade * 100)}%</output>
           </label>
+          {overlay.fps && <Fps fps={overlay.fps} ligado={ajustes.fps} steam={!doJogo || doJogo.startsWith('steam:')} aoMudar={(fps) => ajustar({ fps })} />}
         </section>
         <section aria-labelledby="fixados-no-jogo">
           <h2 id="fixados-no-jogo">Fixados no jogo</h2>
@@ -134,7 +135,7 @@ export function AjustesDoOverlay({ jogos, aoFalhar }: Props) {
         </section>
       </div>
       <p className="nota">
-        O overlay é uma janela por cima do jogo e não mexe nele.
+        O overlay é uma janela por cima do jogo e não mexe nele{overlay.fps && ', a não ser com os FPS ligados'}.
         {navigator.userAgent.includes('Windows') &&
           ' Ele não aparece sobre jogos em tela cheia exclusiva: escolha “janela sem bordas” nas opções do jogo.'}
         {overlay.wayland &&
@@ -158,6 +159,37 @@ export function AjustesDoOverlay({ jogos, aoFalhar }: Props) {
 
 function Chave({ nome, ligada, aoMudar }: { nome: string; ligada: boolean; aoMudar: (ligada: boolean) => void }) {
   return <input type="checkbox" role="switch" className="chave" aria-label={nome} checked={ligada} onChange={(e) => aoMudar(e.target.checked)} />
+}
+
+function Fps({ fps, ligado, steam, aoMudar }: { fps: NonNullable<OverlayNaTela['fps']>; ligado: boolean; steam: boolean; aoMudar: (ligado: boolean) => void }) {
+  const [copiado, setCopiado] = useState(false)
+  const copiar = async () => {
+    await window.kymera.copiarTexto(fps.opcoesDaSteam)
+    setCopiado(true)
+  }
+  return (
+    <>
+      <h2>FPS</h2>
+      <div className="linha">
+        <Gauge aria-hidden size={22} />
+        <span>Contar os FPS com o MangoHud</span>
+        <Chave nome="Contar os FPS com o MangoHud" ligada={ligado} aoMudar={aoMudar} />
+      </div>
+      {!fps.instalado && <p className="nota">O MangoHud não está neste computador. Instale o pacote “mangohud” do seu sistema.</p>}
+      <p className="nota">
+        O MangoHud entra no jogo para contar os quadros. Em jogos online com anti-trapaça, isso pode bloquear a sua conta. Para ligar em um jogo só, escolha-o em “Perfil do jogo”. A mudança vale na próxima vez que o jogo abrir.
+      </p>
+      {ligado && steam && (
+        <div className="opcoes-da-steam">
+          <p>Nos jogos da Steam, cole isto em Propriedades, Geral, Opções de inicialização:</p>
+          <code>{fps.opcoesDaSteam}</code>
+          <button type="button" className="secundario" onClick={() => void copiar()}>
+            {copiado ? 'Copiado' : 'Copiar'}
+          </button>
+        </div>
+      )}
+    </>
+  )
 }
 
 function Atalho({ atalho, aoMudar }: { atalho: string; aoMudar: (atalho: string) => void }) {

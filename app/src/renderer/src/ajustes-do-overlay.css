@@ -237,3 +237,21 @@
   width: 30%;
   aspect-ratio: 16 / 9;
 }
+
+.opcoes-da-steam {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.opcoes-da-steam p {
+  margin: 0;
+}
+
+.opcoes-da-steam code {
+  padding: 10px 12px;
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

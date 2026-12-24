@@ -12,6 +12,7 @@ export interface Ferramentas {
   proton: string | null
   /** O `game-performance` do CachyOS, que liga o perfil de desempenho enquanto o jogo está aberto. */
   desempenho: boolean
+  mangohud: boolean
 }
 
 const { basename, delimiter, dirname, join } = posix
@@ -61,7 +62,8 @@ export function procurarFerramentas(
     wine: existe('wine'),
     proton: ambiente.PROTONPATH || encontrarProton(pastasProton),
     // Sem um destes, o game-performance termina com erro e não abre o jogo.
-    desempenho: existe('game-performance') && (existe('powerprofilesctl') || existe('tlpctl'))
+    desempenho: existe('game-performance') && (existe('powerprofilesctl') || existe('tlpctl')),
+    mangohud: existe('mangohud')
   }
 }
 
@@ -104,13 +106,23 @@ function comandoDeWindows(executavel: string, ferramentas: Ferramentas): Comando
   }
 }
 
-export function montarComandoLinux(executavel: string, ferramentas: Ferramentas): Comando {
-  const comando = ehDeWindows(executavel)
+/** Com a configuração do MangoHud, o jogo abre com ele. */
+export function montarComandoLinux(executavel: string, ferramentas: Ferramentas, mangohud: string | null = null): Comando {
+  let comando = ehDeWindows(executavel)
     ? comandoDeWindows(executavel, ferramentas)
     : montarComando(executavel, 'linux')
   // Sem o Wine, o comando precisa falhar direto, para a pessoa ver o aviso certo.
   const falta = comando.programa === 'wine' && !ferramentas.wine
-  if (!ferramentas.desempenho || falta) return comando
+  if (falta) return comando
+  if (mangohud && ferramentas.mangohud) {
+    comando = {
+      ...comando,
+      programa: 'mangohud',
+      argumentos: [comando.programa, ...comando.argumentos],
+      ambiente: { ...comando.ambiente, MANGOHUD_CONFIGFILE: mangohud }
+    }
+  }
+  if (!ferramentas.desempenho) return comando
   return {
     ...comando,
     programa: 'game-performance',

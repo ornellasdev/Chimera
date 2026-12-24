@@ -17,6 +17,8 @@ export interface AjustesDoOverlay {
   opacidade: number
   /** As mensagens fixadas mostram só quem escreveu. */
   ocultarMensagens: boolean
+  /** O jogo abre com o MangoHud, que conta os quadros por dentro dele. Só no Linux. */
+  fps: boolean
 }
 
 export interface ConfigDoOverlay {
@@ -38,6 +40,8 @@ export interface OverlayNaTela {
   wayland: boolean
   /** O sistema não tem como mostrar uma janela por cima dos jogos. */
   indisponivel: boolean
+  /** Só o Linux conta os FPS. */
+  fps: { instalado: boolean; opcoesDaSteam: string } | null
 }
 
 export interface PessoaNoOverlay extends PessoaNaTela {
@@ -98,6 +102,7 @@ export const CENA_VAZIA: CenaDoOverlay = {
 
 /** O que não dá para medir fica nulo e não aparece. */
 export interface Desempenho {
+  fps: number | null
   /** Uso do processador, de 0 a 100. */
   cpu: number | null
   gpu: number | null
@@ -186,7 +191,8 @@ export const AJUSTES_PADRAO: AjustesDoOverlay = {
     conquistas: { x: 0, y: 0.5 }
   },
   opacidade: 0.8,
-  ocultarMensagens: true
+  ocultarMensagens: true,
+  fps: false
 }
 
 export const ATALHO_PADRAO = 'Control+Shift+O'
@@ -212,7 +218,7 @@ export function lerTeclas(e: Pick<KeyboardEvent, 'ctrlKey' | 'altKey' | 'shiftKe
 }
 
 export function lerAjustes(dados: unknown, padrao = AJUSTES_PADRAO): AjustesDoOverlay {
-  const { fixadas, lugares, opacidade, ocultarMensagens } = objeto(dados)
+  const { fixadas, lugares, opacidade, ocultarMensagens, fps } = objeto(dados)
   return {
     fixadas: porPeca((p) => sim(objeto(fixadas)[p], padrao.fixadas[p])),
     lugares: porPeca((p) => {
@@ -220,7 +226,8 @@ export function lerAjustes(dados: unknown, padrao = AJUSTES_PADRAO): AjustesDoOv
       return { x: entre(x, 0, 1, padrao.lugares[p].x), y: entre(y, 0, 1, padrao.lugares[p].y) }
     }),
     opacidade: entre(opacidade, OPACIDADE_MINIMA, 1, padrao.opacidade),
-    ocultarMensagens: sim(ocultarMensagens, padrao.ocultarMensagens)
+    ocultarMensagens: sim(ocultarMensagens, padrao.ocultarMensagens),
+    fps: sim(fps, padrao.fps)
   }
 }
 

@@ -9,9 +9,9 @@ import {
   type Ferramentas
 } from '../src/main/linux'
 
-const NADA: Ferramentas = { umu: false, wine: false, proton: null, desempenho: false }
+const NADA: Ferramentas = { umu: false, wine: false, proton: null, desempenho: false, mangohud: false }
 const PROTON = '/usr/share/steam/compatibilitytools.d/proton-cachyos-slr'
-const CACHYOS: Ferramentas = { umu: true, wine: true, proton: PROTON, desempenho: true }
+const CACHYOS: Ferramentas = { umu: true, wine: true, proton: PROTON, desempenho: true, mangohud: false }
 
 const novaPasta = () =>
   mkdtempSync(join(tmpdir().replaceAll('\\', '/'), 'kymera-linux-'))
@@ -76,6 +76,17 @@ describe('montarComandoLinux', () => {
 describe.skipIf(process.platform === 'win32')('procurarFerramentas', () => {
   it('não encontra nada em um sistema vazio', () => {
     expect(procurarFerramentas({ PATH: novaPasta() }, [novaPasta()])).toEqual(NADA)
+  })
+
+  it('abre com o MangoHud só quando a pessoa pediu e ele existe', () => {
+    const com = { ...CACHYOS, mangohud: true }
+    expect(montarComandoLinux('/jogos/a.sh', com).argumentos).toEqual(['/jogos/a.sh'])
+    expect(montarComandoLinux('/jogos/a.sh', CACHYOS, '/c.conf').argumentos).toEqual(['/jogos/a.sh'])
+    const comando = montarComandoLinux('/jogos/a.exe', com, '/c.conf')
+    expect([comando.programa, ...comando.argumentos]).toEqual(['game-performance', 'mangohud', 'umu-run', '/jogos/a.exe'])
+    expect(comando.ambiente).toEqual({ PROTONPATH: PROTON, MANGOHUD_CONFIGFILE: '/c.conf' })
+    // Sem o Wine, o comando ainda falha direto, para a pessoa ver o aviso certo.
+    expect(montarComandoLinux('/jogos/a.exe', { ...NADA, mangohud: true }, '/c.conf').programa).toBe('wine')
   })
 
   it('só liga o modo de desempenho se ele puder funcionar', () => {
