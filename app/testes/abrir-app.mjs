@@ -724,7 +724,32 @@ try {
   await botao(pagina.getByRole('complementary', { name: 'Mensagens fixadas' }), 'Fechar').click()
   await membros.waitFor()
   await botao(geral, 'Silenciar canal').click()
-  await pagina.getByRole('navigation', { name: 'Taverna do Farol' }).getByLabel('Silenciado').waitFor()
+  const daTaverna = pagina.getByRole('navigation', { name: 'Taverna do Farol' })
+  await daTaverna.getByLabel('Silenciado').waitFor()
+  // Quem conta que o canal mudou é o Supabase, que não existe aqui.
+  const avisarQueMudou = () =>
+    app.evaluate(({ BrowserWindow }) => {
+      const [janela] = BrowserWindow.getAllWindows()
+      for (let canal = 1; canal < 100; canal++) janela.webContents.send('servidores:canal-mudou', canal)
+    })
+  // A partida marcada no canal vai como mensagem e entra nos eventos do servidor.
+  await botao(geral, 'Criar partida').click()
+  await criar.getByLabel('Jogo', { exact: true }).fill('Farol')
+  await criar.getByLabel('Nome da partida').fill('Farol na Taverna')
+  await botao(criar, 'Publicar convite').click()
+  await botao(marcada, 'Fechar').click()
+  await avisarQueMudou()
+  await geral.getByRole('article', { name: 'Partida Farol na Taverna' }).waitFor()
+  await foto('partida-no-canal')
+  await botao(daTaverna, 'Eventos').click()
+  const eventos = pagina.getByRole('region', { name: 'Eventos' })
+  await eventos.getByRole('article', { name: 'Partida Farol na Taverna' }).waitFor()
+  assert.equal(await eventos.getByRole('article').count(), 1, 'só entram as partidas deste servidor')
+  await foto('eventos')
+  await botao(daTaverna, 'Jogos em comum').click()
+  await comum.getByLabel('Comparar com mais alguém').selectOption({ label: 'Bia' })
+  await comum.getByText('2 de 2 possuem').waitFor()
+  await daTaverna.getByRole('button', { name: /^geral/ }).click()
 
   await botao(lateral, 'Adicionar servidor').click()
   await pagina.getByLabel('Nome do servidor').fill('Galera')
@@ -776,11 +801,7 @@ try {
   await geral.getByRole('textbox', { name: 'Mensagem em geral' }).fill('Leiam as regras.')
   await pagina.keyboard.press('Enter')
   await geral.locator('[data-mensagem]').getByText('Leiam as regras.').waitFor()
-  // Quem conta que o canal mudou é o Supabase, que não existe aqui.
-  await app.evaluate(({ BrowserWindow }) => {
-    const [janela] = BrowserWindow.getAllWindows()
-    for (let canal = 1; canal < 100; canal++) janela.webContents.send('servidores:canal-mudou', canal)
-  })
+  await avisarQueMudou()
   await geral.locator('[data-mensagem]').getByText('Leiam as regras.').hover()
   await botao(geral, 'Fixar mensagem').click()
   await geral.getByLabel('Fixada', { exact: true }).waitFor()

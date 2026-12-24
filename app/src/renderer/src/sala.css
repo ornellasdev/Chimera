@@ -932,3 +932,20 @@ input[type='range']:focus-visible {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Com o celular deitado, três pessoas cabem em uma linha, e quatro também. */
+@container palco (min-width: 560.02px) and (max-height: 280px) {
+  .quadros:is([data-quantos='3'], [data-quantos='4']) {
+    --colunas: 3;
+    --linhas: 1;
+  }
+
+  .quadros[data-quantos='4'] {
+    --colunas: 4;
+  }
+
+  .quadros[data-quantos='3'] > :last-child {
+    grid-column: auto;
+    width: 100%;
+  }
+}

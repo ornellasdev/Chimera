@@ -315,6 +315,10 @@
   font-size: 0.875rem;
 }
 
+.mensagem .cartao-da-partida {
+  margin-top: 6px;
+}
+
 .cartao-do-convite {
   display: grid;
   gap: 12px;
@@ -535,7 +539,10 @@ dialog .resumo-do-convite {
 }
 
 .conversa textarea::placeholder {
+  overflow: hidden;
   color: var(--texto-suave);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .enviar {
@@ -801,7 +808,7 @@ header.capa-do-servidor > h1 {
   border-bottom: 0;
 }
 
-.membros strong:has(svg) {
+.membros li strong:has(svg) {
   display: flex;
   align-items: center;
   gap: 6px;

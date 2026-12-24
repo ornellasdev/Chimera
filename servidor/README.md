@@ -104,6 +104,8 @@ O banco guarda, de cada conta: nome, foto, descrição, jogo da capa, formas de 
 
 Só amigos aceitos trocam mensagens, com até 2.000 letras cada e 60 por minuto por pessoa. O banco guarda o texto, quem enviou, a hora e a última mensagem que cada um leu. O texto não é cifrado de ponta a ponta. Quem escreveu pode apagar, e a mensagem some para os dois. Desfazer a amizade esconde a conversa, e apagar uma das contas apaga a conversa inteira. Ao juntar contas, as conversas vêm junto.
 
+Nas conversas e nos canais, cada pessoa pode pôr até 20 emojis diferentes em uma mensagem, e quem lê a mensagem vê quem reagiu.
+
 O aviso de mensagem nova sai pelo [Supabase Realtime](https://supabase.com/docs/guides/realtime/broadcast), sem nenhum conteúdo: os aplicativos ouvem um canal próprio, com nome secreto, e buscam o resto aqui. `GET /eu/canal` diz o nome e a chave pública. Se o aviso falhar, a mensagem aparece na próxima busca. O plano grátis aceita 200 aplicativos ligados ao mesmo tempo e 100 avisos por segundo. Quem passar disso recebe as mensagens com até um minuto de atraso.
 
 Com o aplicativo fechado, o celular é acordado pelo [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging), também sem conteúdo. Isso só liga com estes dois segredos no Supabase, do mesmo projeto do Firebase:
@@ -125,11 +127,19 @@ Um convite é um código de oito letras e números, que também vira um link par
 
 Antes de aceitar, a pessoa vê o nome, o símbolo e quantas pessoas há no servidor. Remover alguém cancela todos os convites.
 
+Toda sala de voz também tem um chat, com as mesmas regras dos canais de texto. Quem está no servidor pode:
+
+- **Buscar:** `GET /eu/canais/:id/busca?texto=` acha as mensagens de um canal, sem diferenciar acentos nem maiúsculas.
+- **Fixar:** só o dono e os moderadores, até 50 mensagens por canal. Todos veem as fixadas.
+- **Silenciar:** só para si. As mensagens continuam chegando, sem contar como novas.
+
+`GET /eu/servidores/:id/membros` mostra o papel, a situação e o jogo de cada membro, pelas mesmas regras dos amigos: quem está invisível aparece offline, e quem esconde o jogo não o mostra.
+
 Os avisos na hora usam um canal secreto por servidor. Quando alguém sai ou é removido, o nome desse canal muda, para a pessoa não ouvir mais nada.
 
 ## Chamadas
 
-A voz e a tela vão direto de um aparelho ao outro, por WebRTC, sem passar por este servidor. Ele confere quem pode entrar em cada sala, guarda só quem está nela agora e entrega a cada pessoa a descrição da conexão das outras, que não fica guardada. Cabem 8 pessoas por sala. Quem fica 150 segundos sem dar sinal sai dela.
+A voz e a tela vão direto de um aparelho ao outro, por WebRTC, sem passar por este servidor. Ele confere quem pode entrar em cada sala, guarda só quem está nela agora e entrega a cada pessoa a descrição da conexão das outras, que não fica guardada. Quem entra vê se cada pessoa está com o microfone, a câmera ou a tela ligados. Cabem 8 pessoas por sala. Quem fica 150 segundos sem dar sinal sai dela.
 
 Em uma conexão direta, quem está na sala consegue ver o IP das outras pessoas. Por isso os aplicativos já vêm com **Ocultar meu IP** ligado, e cada pessoa pode desligar. Com a opção, a chamada só passa por um servidor TURN, e os outros veem o endereço dele. Se ele falhar ou não estiver configurado, a chamada não conecta. O TURN também ajuda quem está em uma rede que não deixa ligar direto. Ele precisa de três segredos:
 

@@ -44,7 +44,9 @@ export function criarPartidas(ana, mandar, idDaBia = 'bia') {
     if (area !== 'partidas') return undefined
     if (!codigo && metodo === 'GET') return { partidas: partidas.map(naTela) }
     if (!codigo) {
-      const nova = { ...base, ...corpo, codigo: `NOVA${1000 + partidas.length}`, voz: null, dono: eu, pessoas: [eu] }
+      // O único canal que recebe partidas nos testes é da Taverna.
+      const servidor = corpo.canal === null ? null : 'taverna'
+      const nova = { ...base, ...corpo, codigo: `NOVA${1000 + partidas.length}`, servidor, voz: null, dono: eu, pessoas: [eu] }
       await mandar(`Bora jogar ${nova.jogo.nome}? ${nova.nome}: https://kymera.ornsoft.com.br/partida/${nova.codigo}`, corpo)
       partidas.push(nova)
       return { codigo: nova.codigo }

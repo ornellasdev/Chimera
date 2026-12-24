@@ -148,7 +148,9 @@ Ficam de fora os saves no registro do Windows, as pastas com mais de 200 MB ou 5
 
 `src/main/servidores.ts` e `src/main/voz.ts` falam com o servidor e servem ao computador e ao celular. A chamada em si é WebRTC e fica na interface, em `src/renderer/src/voz`: `chamada.ts` cuida da sala, e `ligacao.ts`, da conexão com cada pessoa dela. A chamada continua ao trocar de tela e volta sozinha depois de uma queda de internet.
 
-A câmera usa o mesmo caminho da tela, então as duas vão uma por vez, e versões antigas também a recebem. `src/renderer/src/voz/aparelhos.ts` guarda o microfone, a saída de som e a câmera escolhidos em cada aparelho. No Android, o navegador interno só deixa escolher o microfone, e o som sai pelo mesmo lugar.
+A câmera e a tela têm caminhos próprios na conexão, então vão ao mesmo tempo. As versões até a 0.28.0 não conhecem o da câmera: com elas, a voz e a tela funcionam, e a câmera não aparece. `src/renderer/src/voz/aparelhos.ts` guarda o microfone, a saída de som e a câmera escolhidos em cada aparelho. No Android, o navegador interno só deixa escolher o microfone, e o som sai pelo mesmo lugar.
+
+A sala tem três modos, em `vistas.ts`: a Sala mostra as pessoas, o Destaque, uma transmissão grande, e o Multiview, todas. Só chega o que está na tela, e no Multiview as transmissões pequenas vêm com menos pontos. Só uma toca o som por vez, até a pessoa ligar o de outra. O volume da voz e da transmissão de cada pessoa fica guardado no aparelho.
 
 A qualidade da tela tem dois limites, e vale o menor: o de quem transmite, guardado no aparelho, e o que cada pessoa que assiste pede. O pedido vai pela própria conexão, e as versões até a 0.22.0 o ignoram. Cada pessoa recebe uma cópia da imagem, e todas juntas usam até 12 Mbps. `qualidade.ts` faz essas contas e mede, a cada segundo, o que está passando.
 

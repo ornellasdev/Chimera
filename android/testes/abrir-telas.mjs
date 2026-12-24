@@ -395,6 +395,14 @@ try {
     await pagina.getByRole('complementary', { name: 'Mensagens fixadas' }).waitFor({ state: 'detached' })
     await pagina.getByRole('button', { name: 'Voltar' }).click()
     await conferir('canais')
+    await pagina.getByRole('button', { name: 'Eventos' }).click()
+    await pagina.getByText('Nenhuma partida marcada').waitFor()
+    await conferir('eventos')
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await pagina.getByRole('button', { name: 'Jogos em comum' }).click()
+    await pagina.getByRole('heading', { name: 'Jogos em comum' }).first().waitFor()
+    await conferir('jogos-do-servidor')
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
 
     // Uma chamada: entrar na sala, ver a tela do Caio e continuar nela em outra parte do aplicativo.
     await pagina.getByRole('button', { name: /^Sala da galera/ }).click()
