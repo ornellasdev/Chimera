@@ -149,6 +149,10 @@ try {
   avisar(5)
   await dormir(2_000)
   assert.ok(!mensagem(), 'repetiu uma mensagem já mostrada')
+  // Evita iniciar o processo do app a frio dentro da instrumentação, cujo prazo é curto.
+  abrir(PACOTE, '.MainActivity')
+  await ate('a tela de entrada', () => naTela(`return document.body.innerText.includes('Entrar com a Steam')`))
+  adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
   avisar(6)
   await ate('a segunda notificação', mensagem)
   abrir(PACOTE, '.MainActivity')
