@@ -1,7 +1,5 @@
-# 0.15.0
+# 0.16.0
 
-- Os amigos chegaram: passe o seu código ou digite o de alguém para enviar um pedido.
-- A coluna da direita mostra quem está online, quem está ausente e o jogo que cada um está jogando.
-- Só quem você aceitou vê sua situação. No menu da conta, dá para esconder o jogo ou ficar invisível.
-- O Kymera percebe quando um jogo da Steam está aberto, mesmo se ele foi aberto pela Steam.
-- Em Configurações, dá para apagar tudo o que o servidor guarda sobre você.
+- A cor e a borda do nível mudam a cada 10 níveis: são 101 faixas, até o nível 1000.
+- A sua faixa aparece no selo do nível, na barra de XP e em volta da sua foto, no perfil e no topo.
+- Subir de nível ficou mais suave: cada nível pede só 8 XP a mais que o anterior.
