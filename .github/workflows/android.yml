@@ -52,6 +52,8 @@ jobs:
         run: |
           trap 'rm -f "$KYMERA_CHAVE"' EXIT
           base64 -d <<< "$KYMERA_CHAVE_BASE64" > "$KYMERA_CHAVE"
+          # Copiar a senha de um arquivo costuma trazer junto a quebra de linha do fim.
+          KYMERA_CHAVE_SENHA=$(tr -d '[:space:]' <<< "$KYMERA_CHAVE_SENHA")
           echo "Arquivo da chave: $(stat -c %s "$KYMERA_CHAVE") bytes"
           # O keytool escreve os erros na saída comum.
           keytool -exportcert -keystore "$KYMERA_CHAVE" -storepass:env KYMERA_CHAVE_SENHA -alias kymera > "$RUNNER_TEMP/certificado" ||
@@ -77,6 +79,8 @@ jobs:
         run: |
           trap 'rm -f "$KYMERA_CHAVE"' EXIT
           base64 -d <<< "$KYMERA_CHAVE_BASE64" > "$KYMERA_CHAVE"
+          # Copiar a senha de um arquivo costuma trazer junto a quebra de linha do fim.
+          KYMERA_CHAVE_SENHA=$(tr -d '[:space:]' <<< "$KYMERA_CHAVE_SENHA")
           (cd nativo && ./gradlew assembleRelease)
           mkdir pacote
           apk="pacote/Kymera-Launcher-$(jq -r .version ../app/package.json).apk"
