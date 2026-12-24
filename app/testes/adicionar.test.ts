@@ -31,15 +31,24 @@ it('acha o programa do jogo e deixa de lado os que só o acompanham', async () =
   expect(achados.slice(1).map((a) => a.caminho).sort()).toEqual([crash, outro].sort())
 })
 
-it('reconhece programas do Linux sem extensão e dá o nome da pasta aos genéricos', async () => {
+it('reconhece programas do Linux sem extensão', async () => {
   const jogo = escrever('Órbita/game', ELF)
   escrever('Órbita/LEIAME')
   escrever('Órbita/libsom.so', ELF)
-  const { achados } = await procurarProgramas(join(pasta, 'Órbita'), 'linux')
-  expect(achados).toEqual([{ caminho: jogo, nomeSugerido: 'Órbita' }])
-  expect((await procurarProgramas(join(pasta, 'Órbita'), 'win32')).achados).toEqual([])
+  const achar = async (caminho: string, plataforma: NodeJS.Platform) =>
+    (await procurarProgramas(caminho, plataforma)).achados.map((a) => a.caminho)
+  expect(await achar(join(pasta, 'Órbita'), 'linux')).toEqual([jogo])
+  expect(await achar(join(pasta, 'Órbita'), 'win32')).toEqual([])
   // Um torrent pode ter um arquivo só.
-  expect((await procurarProgramas(jogo, 'linux')).achados).toEqual([{ caminho: jogo, nomeSugerido: 'game' }])
+  expect(await achar(jogo, 'linux')).toEqual([jogo])
+})
+
+it('dá o nome da pasta aos programas de nome genérico', async () => {
+  // Os nomes vêm de caminhos reais, então a plataforma é a do computador que roda o teste.
+  const jogo = escrever('Órbita/game.exe')
+  const { achados } = await procurarProgramas(join(pasta, 'Órbita'), process.platform)
+  expect(achados).toEqual([{ caminho: jogo, nomeSugerido: 'Órbita' }])
+  expect((await procurarProgramas(jogo, process.platform)).achados).toEqual([{ caminho: jogo, nomeSugerido: 'game' }])
 })
 
 it('monta o comando de cada emulador', () => {
