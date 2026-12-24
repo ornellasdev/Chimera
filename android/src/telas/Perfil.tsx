@@ -1,7 +1,8 @@
-import { Clock, Gamepad2, Gem, Hexagon, Pencil, Settings, Trophy, type LucideIcon } from 'lucide-react'
-import { useState } from 'react'
+import { Clock, Gamepad2, Gem, Pencil, Settings, Trophy, type LucideIcon } from 'lucide-react'
+import { useState, type CSSProperties } from 'react'
 import type { ContaNaTela, JogoNaTela } from '@app/compartilhado/api'
 import { vitrine, type ConquistaComJogo } from '@app/renderer/src/colecao'
+import { BordaNivel } from '@app/renderer/src/componentes/BordaNivel'
 import { ListaVitrine } from '@app/renderer/src/componentes/Conquistas'
 import { EditarPerfil } from '@app/renderer/src/componentes/EditarPerfil'
 import { Arte } from '@app/renderer/src/componentes/Imagens'
@@ -9,7 +10,7 @@ import { ListaAtividade } from '@app/renderer/src/componentes/ListaAtividade'
 import { Progresso } from '@app/renderer/src/componentes/Progresso'
 import { iniciais } from '@app/renderer/src/formato'
 import { estaCompleto, maisJogados } from '@app/renderer/src/jogos'
-import { calcularNivel, REGRA_DO_NIVEL } from '@app/renderer/src/nivel'
+import { calcularNivel, coresDaFaixa, faixaDoNivel, raioInterno, REGRA_DO_NIVEL, type Nivel } from '@app/renderer/src/nivel'
 import { useGuardado } from '@app/renderer/src/useGuardado'
 import { Fileira } from '../Cartao'
 
@@ -29,6 +30,8 @@ export function Perfil(props: Props) {
   const [editando, setEditando] = useState(false)
   const [fundo, setFundo] = useGuardado('perfil-fundo')
   const jogados = maisJogados(jogos)
+  const nivel = calcularNivel(jogos)
+  const faixa = faixaDoNivel(nivel.numero)
   const capa = jogos.find((j) => j.id === fundo) ?? jogados[0]
   return (
     <div className="perfil">
@@ -44,10 +47,16 @@ export function Perfil(props: Props) {
             <Settings aria-hidden size={22} />
           </button>
         </div>
-        <Foto key={avatar} nome={nome} endereco={avatar} />
+        <span
+          className="foto-perfil"
+          style={{ ...coresDaFaixa(faixa), '--folga': 1 / raioInterno(faixa) } as CSSProperties}
+        >
+          <BordaNivel faixa={faixa} traco={1.6} />
+          <Foto key={avatar} nome={nome} endereco={avatar} />
+        </span>
         <h1>{nome}</h1>
       </header>
-      <Numeros jogos={jogos} />
+      <Numeros jogos={jogos} nivel={nivel} />
       {conta.jogosPrivados && (
         <p className="nota">
           A Steam não mostrou os jogos da sua conta. Na Steam, abra Editar perfil, Privacidade, e deixe
@@ -88,8 +97,9 @@ function Foto({ nome, endereco }: { nome: string; endereco: string | null }) {
   )
 }
 
-function Numeros({ jogos }: { jogos: JogoNaTela[] }) {
-  const { numero, feito, meta } = calcularNivel(jogos)
+function Numeros({ jogos, nivel }: { jogos: JogoNaTela[]; nivel: Nivel }) {
+  const { numero, feito, meta } = nivel
+  const faixa = faixaDoNivel(numero)
   const horas = Math.floor(jogos.reduce((soma, j) => soma + j.segundosJogados, 0) / 3600)
   const conquistas = jogos.reduce((soma, j) => soma + (j.conquistas?.feitas ?? 0), 0)
   const platinas = jogos.filter(estaCompleto).length
@@ -101,10 +111,10 @@ function Numeros({ jogos }: { jogos: JogoNaTela[] }) {
   ]
   return (
     <ul className="numeros">
-      <li className="nivel">
-        <span className="hexagono" aria-hidden>
-          <Hexagon strokeWidth={1.5} />
-          <b>{numero}</b>
+      <li className="nivel" style={coresDaFaixa(faixa)}>
+        <span className="selo-nivel" aria-hidden>
+          <BordaNivel faixa={faixa} traco={4} />
+          <b className={numero > 99 ? 'longo' : undefined}>{numero}</b>
         </span>
         <div>
           <p>
