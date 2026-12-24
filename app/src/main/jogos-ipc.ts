@@ -38,7 +38,7 @@ import {
   type SobreOJogo
 } from '../compartilhado/api'
 import { Administracao } from './administracao'
-import { Amigos, type JogoAberto } from './amigos'
+import { Amigos, capaDoAmigo, type JogoAberto } from './amigos'
 import { arquivoDaConta } from './arquivo-da-conta'
 import { Conversas } from './conversas'
 import { Biblioteca } from './biblioteca'
@@ -220,7 +220,8 @@ export function registrarJogos(): Jogos {
     aoMudarCanal: (canal) => enviar(CANAIS.canalMudou, canal),
     seguir: (canais) => conversas.seguir(canais),
     voz,
-    foto
+    foto,
+    capa: capaDoAmigo
   })
 
   const administracao = new Administracao({
@@ -677,6 +678,9 @@ export function registrarJogos(): Jogos {
   )
   ipcMain.handle(CANAIS.marcarLida, (_, amigo: unknown, ate: unknown) => conversas.marcarLida(String(amigo), Number(ate)))
   ipcMain.handle(CANAIS.apagarMensagem, (_, id: unknown) => conversas.apagar(Number(id)))
+  ipcMain.handle(CANAIS.reagirNaConversa, (_, id: unknown, emoji: unknown, por: unknown) =>
+    conversas.reagir(Number(id), String(emoji), por === true)
+  )
   ipcMain.handle(CANAIS.servidores, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DOS_SERVIDORES.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
@@ -744,7 +748,7 @@ export function registrarJogos(): Jogos {
     }
     if (hostname === 'jogo-de-amigo') {
       const appId = pathname.slice(1)
-      return (amigos.algumJoga(appId) && (await buscarNaLoja(appId, false))) || ausente
+      return ((amigos.algumJoga(appId) || servidores.algumJoga(appId)) && (await buscarNaLoja(appId, false))) || ausente
     }
     if (hostname === 'conquista') {
       const [appId = '', posicao] = pathname.slice(1).split('/')

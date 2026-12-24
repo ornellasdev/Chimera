@@ -137,6 +137,11 @@ export class Conversas {
     return resposta.ok ? { ok: true } : resposta
   }
 
+  async reagir(id: number, emoji: string, por: boolean): Promise<Resultado> {
+    const resposta = await this.mudar('PUT', `/mensagens/${id}/reacao`, { emoji, por })
+    return resposta.ok ? { ok: true } : resposta
+  }
+
   private async mudar<T>(metodo: string, caminho: string, corpo?: unknown): Promise<Resposta<T>> {
     const resposta = await this.opcoes.pedir<T>(metodo, caminho, corpo)
     // Com o canal aberto, o próprio servidor avisa.

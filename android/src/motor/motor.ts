@@ -95,6 +95,7 @@ export type ApiDoCelular = Pick<
   | 'enviarMensagem'
   | 'marcarLida'
   | 'apagarMensagem'
+  | 'reagirNaConversa'
   | 'servidores'
   | 'administracao'
   | 'aoMudarServidores'
@@ -345,7 +346,8 @@ export class Motor implements ApiDoCelular {
       pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
       aoMudar: (servidores) => this.servidoresMudaram.enviar(servidores),
       aoMudarCanal: (canal) => this.canalMudou.enviar(canal),
-      seguir: (canais) => this.conversas.seguir(canais)
+      seguir: (canais) => this.conversas.seguir(canais),
+      capa: capaNaSteam
     })
     this.administracao = new Administracao({
       pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo)
@@ -739,7 +741,7 @@ export class Motor implements ApiDoCelular {
         if (!item) return
         const { appId } = parte[n]!
         novas[appId] = {
-          capa: item.capa ?? `${IMAGENS_STEAM}/${appId}/library_600x900.jpg`,
+          capa: item.capa ?? capaNaSteam(appId),
           arte: item.arte ?? `${IMAGENS_STEAM}/${appId}/library_hero.jpg`,
           quando: Date.now()
         }
@@ -929,7 +931,7 @@ export class Motor implements ApiDoCelular {
           jogo && !this.amigosFalharam
             ? {
                 nome: jogo.nome,
-                capa: jogo.appId && `${IMAGENS_STEAM}/${jogo.appId}/library_600x900.jpg`,
+                capa: jogo.appId && capaNaSteam(jogo.appId),
                 ...(jogo.noCelular && { noCelular: true })
               }
             : null
@@ -959,6 +961,10 @@ export class Motor implements ApiDoCelular {
 
   apagarMensagem(id: number): Promise<Resultado> {
     return this.conversas.apagar(id)
+  }
+
+  reagirNaConversa(mensagem: number, emoji: string, por: boolean): Promise<Resultado> {
+    return this.conversas.reagir(mensagem, emoji, por)
   }
 
   /** `null` se o servidor ainda não tiver como avisar. */

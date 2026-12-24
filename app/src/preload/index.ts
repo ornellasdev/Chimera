@@ -90,6 +90,7 @@ const api: ApiKymera = {
   enviarMensagem: (amigo, texto, chave) => ipcRenderer.invoke(CANAIS.enviarMensagem, amigo, texto, chave),
   marcarLida: (amigo, ate) => ipcRenderer.invoke(CANAIS.marcarLida, amigo, ate),
   apagarMensagem: (id) => ipcRenderer.invoke(CANAIS.apagarMensagem, id),
+  reagirNaConversa: (mensagem, emoji, por) => ipcRenderer.invoke(CANAIS.reagirNaConversa, mensagem, emoji, por),
   servidores,
   aoMudarServidores: (avisar) => ouvir(CANAIS.servidoresMudaram, avisar),
   pegarConvite: () => ipcRenderer.invoke(CANAIS.pegarConvite),

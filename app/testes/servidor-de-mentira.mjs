@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { criarAdministracao } from './administracao-de-mentira.mjs'
-import { criarServidores } from './servidores-de-mentira.mjs'
+import { criarServidores, reagir } from './servidores-de-mentira.mjs'
 
 const STEAM_ID = '76561197972611406'
 const JOGOS = [
@@ -74,8 +74,8 @@ export async function criarServidor() {
   const lista = criarAmigos()
   /** Conversa com a Bia, que mandou a última mensagem. */
   let mensagens = [
-    { id: 1, minha: true, texto: 'Você viu o final do farol?', em: '2026-02-01T12:00:00.000Z' },
-    { id: 2, minha: false, texto: 'Vi! Valeu cada hora.', em: '2026-02-01T12:01:00.000Z' }
+    { id: 1, minha: true, texto: 'Você viu o final do farol?', em: '2026-02-01T12:00:00.000Z', reacoes: [] },
+    { id: 2, minha: false, texto: 'Vi! Valeu cada hora.', em: '2026-02-01T12:01:00.000Z', reacoes: [] }
   ]
   let lida = 1
   const servidores = criarServidores('ana')
@@ -172,11 +172,15 @@ export async function criarServidor() {
       if (pedido.method === 'GET') return json({ mensagens })
       const { texto } = JSON.parse(corpo)
       if (texto === 'falhe') return json({ erro: 'Não deu.' }, 400)
-      mensagens.push({ id: mensagens.at(-1).id + 1, minha: true, texto, em: new Date().toISOString() })
+      mensagens.push({ id: mensagens.at(-1).id + 1, minha: true, texto, em: new Date().toISOString(), reacoes: [] })
       return json({ id: mensagens.at(-1).id })
     }
     if (url.pathname.startsWith(`${PREFIXO}/eu/conversas/`)) return json({ mensagens: [] })
     if (url.pathname.startsWith(`${PREFIXO}/eu/mensagens/`)) {
+      if (pedido.method === 'PUT') {
+        reagir(mensagens.find((m) => url.pathname.endsWith(`/${m.id}/reacao`)), JSON.parse(corpo))
+        return json({ ok: true })
+      }
       mensagens = mensagens.filter((m) => !url.pathname.endsWith(`/${m.id}`))
       return json({ ok: true })
     }
@@ -184,7 +188,7 @@ export async function criarServidor() {
       pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), url.searchParams.get('busca'), corpo && JSON.parse(corpo)
     )
     if (daAdministracao) return json(daAdministracao)
-    const dosServidores = await servidores(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo))
+    const dosServidores = await servidores(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo), url.searchParams.get('texto'))
     if (dosServidores) return json(dosServidores, dosServidores.erro ? 400 : 200)
     if (url.pathname === `${PREFIXO}/eu/presenca`) {
       presencas.push(JSON.parse(corpo))

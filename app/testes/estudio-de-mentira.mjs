@@ -17,12 +17,9 @@ export async function janelaEscondida(app) {
 }
 
 function preparar() {
-  let pc
-  let canal
-  /** A última trilha de som que chegou. */
-  let ultima
-  /** A última qualidade que a outra pessoa pediu. */
-  let pedida = null
+  /** A conexão com quem usa o aplicativo, por pessoa da sala. */
+  const pessoas = new Map()
+  const caio = () => pessoas.values().next().value
   const som = () => {
     const contexto = new AudioContext()
     const tom = contexto.createOscillator()
@@ -33,63 +30,89 @@ function preparar() {
     void contexto.resume()
     return saida.stream.getAudioTracks()[0]
   }
-  const imagem = () => {
+  /** Uma paisagem com o sol andando. A cor diz de quem é. */
+  const imagem = (cor) => {
     const quadro = Object.assign(document.createElement('canvas'), { width: 640, height: 360 })
     const pincel = quadro.getContext('2d')
+    const ceu = pincel.createLinearGradient(0, 0, 0, 260)
+    ceu.addColorStop(0, '#241b4b')
+    ceu.addColorStop(1, cor)
     let vez = 0
     setInterval(() => {
-      pincel.fillStyle = vez++ % 2 ? '#7bf3bb' : '#a58bff'
+      pincel.fillStyle = ceu
       pincel.fillRect(0, 0, 640, 360)
+      pincel.fillStyle = '#ffe3a1'
+      pincel.beginPath()
+      pincel.arc((vez++ * 4) % 640, 190, 34, 0, 7)
+      pincel.fill()
+      pincel.fillStyle = '#12241f'
+      pincel.fillRect(0, 240, 640, 120)
     }, 100)
     return quadro.captureStream(10).getVideoTracks()[0]
   }
   window.estudio = {
-    /** Responde a quem chama, com a voz de um tom, e pede a tela dele. */
-    async oferta({ sdp }) {
-      pc?.close()
-      pc = new RTCPeerConnection()
-      canal = pc.createDataChannel('kymera', { negotiated: true, id: 0 })
+    /** Responde a quem chama. O primeiro a ser chamado fala um tom e pede a tela e a câmera. */
+    async oferta({ sdp, de }) {
+      pessoas.get(de)?.pc.close()
+      const primeiro = pessoas.size === 0 || caio() === pessoas.get(de)
+      const pc = new RTCPeerConnection()
+      const canal = pc.createDataChannel('kymera', { negotiated: true, id: 0 })
+      const pessoa = { pc, canal, ultima: null, pedida: null }
+      pessoas.set(de, pessoa)
       // O navegador só decodifica o que alguém usa.
       pc.ontrack = ({ track }) => {
-        if (track.kind === 'audio') ultima = track
+        if (track.kind === 'audio') pessoa.ultima = track
         const saida = document.createElement(track.kind)
         saida.srcObject = new MediaStream([track])
         void saida.play()
       }
       await pc.setRemoteDescription({ type: 'offer', sdp })
-      const [voz, tela] = pc.getTransceivers().map((faixa) => Object.assign(faixa, { direction: 'sendrecv' }))
-      await voz.sender.replaceTrack(som())
-      canal.onopen = () => canal.send('{"ver":true}')
+      const [voz, tela, , camera] = pc.getTransceivers().map((faixa) => Object.assign(faixa, { direction: 'sendrecv' }))
+      if (primeiro) await voz.sender.replaceTrack(som())
+      canal.onopen = () => {
+        if (!primeiro) return
+        canal.send('{"camera":{"altura":null,"quadros":null}}')
+        canal.send('{"ver":true}')
+      }
       canal.onmessage = ({ data }) => {
-        const { ver, qualidade } = JSON.parse(data)
-        if (qualidade) pedida = qualidade
-        if (ver !== undefined) void tela.sender.replaceTrack(ver ? imagem() : null)
+        const pedido = JSON.parse(data)
+        if (pedido.qualidade) pessoa.pedida = pedido.qualidade
+        if ('camera' in pedido) void camera.sender.replaceTrack(pedido.camera ? imagem('#8a5bd6') : null)
+        if ('ver' in pedido) void tela.sender.replaceTrack(pedido.ver ? imagem(primeiro ? '#e08a4a' : '#3f9fd8') : null)
       }
       await pc.setLocalDescription()
       while (pc.iceGatheringState !== 'complete') await new Promise((pronto) => setTimeout(pronto, 20))
       return pc.localDescription.sdp
     },
-    /** Quanto som e quantos quadros chegaram de quem usa o aplicativo. */
+    /** Quanto som chegou de quem usa o aplicativo, e as imagens da tela e da câmera. */
     async recebido() {
+      const { pc } = caio() ?? {}
       const dados = [...((await pc?.getStats()) ?? new Map()).values()].filter((d) => d.type === 'inbound-rtp')
-      const somar = (campo) => dados.reduce((total, d) => total + (d[campo] ?? 0), 0)
-      const altura = Math.max(0, ...dados.map((d) => Math.min(d.frameWidth ?? 0, d.frameHeight ?? 0)))
-      return { som: somar('totalAudioEnergy'), quadros: somar('framesDecoded'), altura, fps: somar('framesPerSecond') }
+      const daFaixa = (qual) => dados.find((d) => d.mid === pc.getTransceivers()[qual].mid) ?? {}
+      const somar = (lista, campo) => lista.reduce((total, d) => total + (d[campo] ?? 0), 0)
+      const tela = pc ? daFaixa(1) : {}
+      return {
+        som: somar(dados, 'totalAudioEnergy'),
+        quadros: tela.framesDecoded ?? 0,
+        altura: Math.min(tela.frameWidth ?? 0, tela.frameHeight ?? 0),
+        fps: tela.framesPerSecond ?? 0,
+        daCamera: pc ? (daFaixa(3).framesDecoded ?? 0) : 0
+      }
     },
     async pedida() {
-      return pedida
+      return caio().pedida
     },
     /** Pede a tela com outra qualidade, como quem assiste. */
     async pedirQualidade(qualidade) {
-      canal.send(JSON.stringify({ qualidade }))
-      canal.send('{"ver":true}')
+      caio().canal.send(JSON.stringify({ qualidade }))
+      caio().canal.send('{"ver":true}')
     },
     /** O volume de um tom na última trilha de som, em decibéis. */
     async ultimoSom({ tom }) {
       const contexto = new AudioContext()
       const medidor = contexto.createAnalyser()
       medidor.fftSize = 8192
-      contexto.createMediaStreamSource(new MediaStream([ultima])).connect(medidor)
+      contexto.createMediaStreamSource(new MediaStream([caio().ultima])).connect(medidor)
       await new Promise((pronto) => setTimeout(pronto, 600))
       const volumes = new Float32Array(medidor.frequencyBinCount)
       medidor.getFloatFrequencyData(volumes)

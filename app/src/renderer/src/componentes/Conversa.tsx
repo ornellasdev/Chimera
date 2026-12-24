@@ -1,11 +1,24 @@
-import { SendHorizontal, Trash2 } from 'lucide-react'
-import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { LETRAS_POR_MENSAGEM, type MensagemNaTela } from '../../../compartilhado/api'
+import { Crown, Pin, PinOff, SendHorizontal, Smile, SmilePlus, Trash2 } from 'lucide-react'
+import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { LETRAS_POR_MENSAGEM, type MensagemNaTela, type Papel, type Resultado, type SituacaoNaTela } from '../../../compartilhado/api'
 import { convitesNoTexto } from '../../../compartilhado/convite'
-import { formatarDia, formatarHora, receberAntigas, receberNovas, separar, type Historico, type Lugar } from '../mensagens'
+import {
+  corDoNome,
+  formatarDia,
+  formatarHora,
+  mudarReacao,
+  receberAntigas,
+  receberNovas,
+  separar,
+  type Historico,
+  type Lugar
+} from '../mensagens'
+import { usePessoa } from '../useConta'
 import { CartaoDoConvite } from './Convites'
 import { Dialogo } from './Dialogo'
+import { EscolherEmoji } from './EscolherEmoji'
 import { Foto } from './ListaAmigos'
+import { Menu } from './Menu'
 
 /** Mensagem que ainda não chegou ao servidor. */
 interface Pendente {
@@ -16,25 +29,43 @@ interface Pendente {
 
 /** Cada convite é uma consulta ao servidor. */
 const CONVITES_POR_MENSAGEM = 3
+/** Até onde voltar no histórico para achar uma mensagem fixada ou buscada: mil mensagens. */
+const PAGINAS_ATE_A_MENSAGEM = 20
 
 /** O que a pessoa escreveu e não enviou, em cada lugar. */
 const rascunhos = new Map<string, string>()
 
+/** O que se sabe agora de quem escreveu. */
+export interface QuemEscreveu {
+  estado?: SituacaoNaTela['estado']
+  papel?: Papel
+}
+
 interface Props {
   lugar: Lugar
   novas: number
+  /** Mostra a situação de cada pessoa ao lado da mensagem, e a coroa de quem é dono. */
+  quem?: (id: string) => QuemEscreveu | undefined
+  /** Leva a esta mensagem. Um objeto novo leva de novo. */
+  alvo?: { id: number } | null
+  /** Botões ao lado do campo de escrever. */
+  acoes?: ReactNode
   aoFalhar: (erro: string) => void
 }
 
 /** Mensagens e o campo de escrever. Quem usa troca a `key` ao trocar de lugar. */
-export function Conversa({ lugar, novas, aoFalhar }: Props) {
+export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
+  const eu = usePessoa()
   const [historico, setHistorico] = useState<Historico | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [pendentes, setPendentes] = useState<Pendente[]>([])
   const [texto, setTexto] = useState(rascunhos.get(lugar.id) ?? '')
   const [subindo, setSubindo] = useState(false)
   const [apagando, setApagando] = useState<MensagemNaTela | null>(null)
+  /** Mensagem a que a pessoa acabou de ir. */
+  const [achada, setAchada] = useState<number | null>(null)
   const lista = useRef<HTMLDivElement>(null)
+  const campo = useRef<HTMLTextAreaElement>(null)
   const pedido = useRef(0)
   /** O lugar é montado de novo a cada desenho, mas leva sempre às mesmas mensagens. */
   const aqui = useRef(lugar)
@@ -78,7 +109,16 @@ export function Conversa({ lugar, novas, aoFalhar }: Props) {
     setPendentes((p) => p.filter((x) => x.chave !== chave))
     setHistorico((h) => {
       if (!h || h.mensagens.some((m) => m.id === resultado.id)) return h
-      const nova = { id: resultado.id, minha: true, texto, em: new Date().toISOString() }
+      const anterior = h.mensagens.at(-1)
+      const nova = {
+        id: resultado.id,
+        minha: true,
+        texto,
+        em: new Date().toISOString(),
+        // Dá para reagir e fixar logo, onde as outras também deixam.
+        ...(anterior?.reacoes && { reacoes: [] }),
+        ...(anterior?.fixada !== undefined && { fixada: false })
+      }
       return { ...h, mensagens: [...h.mensagens, nova] }
     })
   }
@@ -101,18 +141,63 @@ export function Conversa({ lugar, novas, aoFalhar }: Props) {
     evento.preventDefault()
     enviar()
   }
+  /** O emoji entra onde a pessoa estava escrevendo. */
+  const porEmoji = (emoji: string) => {
+    const { selectionStart, selectionEnd } = campo.current!
+    const novo = texto.slice(0, selectionStart) + emoji + texto.slice(selectionEnd)
+    if (novo.length > LETRAS_POR_MENSAGEM) return
+    escrever(novo)
+    campo.current!.focus()
+    requestAnimationFrame(() => campo.current?.setSelectionRange(selectionStart + emoji.length, selectionStart + emoji.length))
+  }
 
-  const verAntigas = async () => {
+  const verAntigas = useCallback(async (antes: number) => {
+    const resultado = await aqui.current.ler(antes)
+    if (resultado.ok) setHistorico((h) => h && receberAntigas(h, resultado.mensagens))
+    return resultado
+  }, [])
+  const subir = async () => {
     const primeira = historico?.mensagens[0]
     if (!primeira) return
     setSubindo(true)
-    const resultado = await lugar.ler(primeira.id)
+    const resultado = await verAntigas(primeira.id)
     setSubindo(false)
-    if (!resultado.ok) return aoFalhar(resultado.erro)
-    setHistorico((h) => h && receberAntigas(h, resultado.mensagens))
+    if (!resultado.ok) aoFalhar(resultado.erro)
+  }
+
+  const primeira = historico?.mensagens[0]?.id
+  const tentativas = useRef(0)
+  useEffect(() => void (tentativas.current = 0), [alvo])
+  useEffect(() => {
+    if (!alvo || !historico) return
+    const linha = lista.current?.querySelector(`[data-mensagem="${alvo.id}"]`)
+    if (linha) {
+      linha.scrollIntoView({ block: 'center' })
+      setAchada(alvo.id)
+      const prazo = setTimeout(() => setAchada(null), 2_000)
+      return () => clearTimeout(prazo)
+    }
+    if (primeira === undefined || primeira < alvo.id || !historico.temAntigas) return aoFalhar('Essa mensagem não existe mais.')
+    if (tentativas.current++ >= PAGINAS_ATE_A_MENSAGEM) return aoFalhar('Essa mensagem está muito longe. Suba pela conversa para achá-la.')
+    void verAntigas(primeira).then((r) => r.ok || aoFalhar(r.erro))
+    // Só interessa o pedido e cada página que chega.
+  }, [alvo, primeira, historico === null])
+
+  const fazer = async (acao: Promise<Resultado>) => {
+    const resultado = await acao
+    if (resultado.ok) return
+    aoFalhar(resultado.erro)
+    // O que mudou na tela antes da resposta volta ao que o servidor sabe.
+    void carregar()
+  }
+  const reagir = (m: MensagemNaTela, emoji: string) => {
+    const por = !m.reacoes?.find((r) => r.emoji === emoji)?.minha
+    setHistorico((h) => h && { ...h, mensagens: h.mensagens.map((x) => (x.id === m.id ? { ...x, reacoes: mudarReacao(x.reacoes ?? [], emoji, por, eu.nome) } : x)) })
+    void fazer(lugar.reagir(m.id, emoji, por))
   }
 
   const mensagens = historico?.mensagens ?? []
+  const ultimaMinha = mensagens.at(-1)?.minha === true
   return (
     <div className="conversa">
       {/* Virada, a lista já nasce no fim e não pula quando chegam mensagens antigas. */}
@@ -120,7 +205,7 @@ export function Conversa({ lugar, novas, aoFalhar }: Props) {
         <ol>
           {historico?.temAntigas && (
             <li className="meio">
-              <button type="button" className="secundario" disabled={subindo} onClick={verAntigas}>
+              <button type="button" className="secundario" disabled={subindo} onClick={() => void subir()}>
                 Ver mensagens anteriores
               </button>
             </li>
@@ -135,49 +220,111 @@ export function Conversa({ lugar, novas, aoFalhar }: Props) {
           )}
           {mensagens.map((m, i) => {
             const { novoDia, novoBloco } = separar(mensagens[i - 1], m)
-            const apagavel = m.minha || lugar.apagaTodas
-            // Nos canais, cada bloco começa com a foto e o nome de quem escreveu.
-            const autor = m.minha ? undefined : m.autor
+            const autor = m.minha ? { ...eu, ...m.autor } : (m.autor ?? lugar.outro)
+            const { estado, papel } = quem?.(autor.id) ?? {}
             return (
               <Fragment key={m.id}>
-                {novoDia && <li className="meio">{formatarDia(m.em)}</li>}
-                <li className={`${m.minha ? 'minha' : 'dele'}${novoBloco ? ' bloco' : ''}`} tabIndex={apagavel ? 0 : undefined}>
-                  {autor && (novoBloco ? <Foto key={autor.avatar} pessoa={autor} /> : <span className="foto" />)}
-                  {apagavel && (
-                    <button type="button" className="icone" aria-label="Apagar mensagem" title="Apagar" onClick={() => setApagando(m)}>
-                      <Trash2 aria-hidden size={18} />
-                    </button>
-                  )}
-                  <p>
-                    <span className="so-leitor">{m.minha ? 'Você' : (autor?.nome ?? lugar.nome)}: </span>
-                    {autor && novoBloco && <strong aria-hidden>{autor.nome}</strong>}
-                    {m.texto}
-                    <time dateTime={m.em}>{formatarHora(m.em)}</time>
-                  </p>
-                </li>
-                {convitesNoTexto(m.texto).slice(0, CONVITES_POR_MENSAGEM).map((codigo) => (
-                  <li key={codigo} className={m.minha ? 'minha' : 'dele'}>
-                    {autor && <span className="foto" />}
-                    <CartaoDoConvite codigo={codigo} aoFalhar={aoFalhar} />
+                {novoDia && (
+                  <li className="dia">
+                    <span>{formatarDia(m.em)}</span>
                   </li>
-                ))}
+                )}
+                <li
+                  data-mensagem={m.id}
+                  className={`mensagem${novoBloco ? ' bloco' : ''}${m.id === achada ? ' achada' : ''}`}
+                  tabIndex={0}
+                >
+                  {novoBloco ? (
+                    <Foto key={autor.avatar} pessoa={autor} estado={estado} />
+                  ) : (
+                    <time dateTime={m.em}>{formatarHora(m.em)}</time>
+                  )}
+                  <div>
+                    {novoBloco && (
+                      <p className="autor">
+                        <strong style={{ color: m.minha ? undefined : corDoNome(autor.id) }}>{autor.nome}</strong>
+                        {papel === 'dono' && <Crown role="img" aria-label="Dono do servidor" size={16} />}
+                        <time dateTime={m.em}>{formatarHora(m.em)}</time>
+                      </p>
+                    )}
+                    <p className="texto">
+                      {!novoBloco && <span className="so-leitor">{autor.nome}: </span>}
+                      {m.texto}
+                      {m.fixada && <Pin role="img" aria-label="Fixada" size={14} />}
+                    </p>
+                    {convitesNoTexto(m.texto).slice(0, CONVITES_POR_MENSAGEM).map((codigo) => (
+                      <CartaoDoConvite key={codigo} codigo={codigo} aoFalhar={aoFalhar} />
+                    ))}
+                    {m.reacoes && m.reacoes.length > 0 && (
+                      <div className="reacoes">
+                        {m.reacoes.map((r) => (
+                          <button
+                            key={r.emoji}
+                            type="button"
+                            aria-pressed={r.minha}
+                            aria-label={`${r.emoji} ${r.quantas}`}
+                            title={descreverReacao(r)}
+                            onClick={() => reagir(m, r.emoji)}
+                          >
+                            <span>{r.emoji}</span>
+                            {r.quantas}
+                          </button>
+                        ))}
+                        <Menu nome="Adicionar reação" solto classe="mais-reacao" icone={<SmilePlus aria-hidden size={18} />}>
+                          <EscolherEmoji aoEscolher={(emoji) => reagir(m, emoji)} />
+                        </Menu>
+                      </div>
+                    )}
+                  </div>
+                  <div className="acoes-da-mensagem">
+                    {m.reacoes && (
+                      <Menu nome="Reagir" solto icone={<SmilePlus aria-hidden size={18} />}>
+                        <EscolherEmoji aoEscolher={(emoji) => reagir(m, emoji)} />
+                      </Menu>
+                    )}
+                    {lugar.fixar && m.fixada !== undefined && (
+                      <button
+                        type="button"
+                        className="icone"
+                        aria-label={m.fixada ? 'Soltar mensagem' : 'Fixar mensagem'}
+                        title={m.fixada ? 'Soltar' : 'Fixar'}
+                        onClick={() => void fazer(lugar.fixar!(m.id, !m.fixada))}
+                      >
+                        {m.fixada ? <PinOff aria-hidden size={18} /> : <Pin aria-hidden size={18} />}
+                      </button>
+                    )}
+                    {(m.minha || lugar.apagaTodas) && (
+                      <button type="button" className="icone" aria-label="Apagar mensagem" title="Apagar" onClick={() => setApagando(m)}>
+                        <Trash2 aria-hidden size={18} />
+                      </button>
+                    )}
+                  </div>
+                </li>
               </Fragment>
             )
           })}
-          {pendentes.map((p) => (
-            <li key={p.chave} className="minha bloco pendente">
-              <p>{p.texto}</p>
-              {p.erro && (
-                <div className="falha" role="alert">
-                  <span>{p.erro}</span>
-                  <button type="button" onClick={() => void mandar(p)}>
-                    Tentar de novo
-                  </button>
-                  <button type="button" onClick={() => setPendentes((l) => l.filter((x) => x.chave !== p.chave))}>
-                    Descartar
-                  </button>
-                </div>
-              )}
+          {pendentes.map((p, i) => (
+            <li key={p.chave} className={`mensagem pendente${i === 0 && !ultimaMinha ? ' bloco' : ''}`}>
+              {i === 0 && !ultimaMinha ? <Foto pessoa={eu} /> : <span />}
+              <div>
+                {i === 0 && !ultimaMinha && (
+                  <p className="autor">
+                    <strong>{eu.nome}</strong>
+                  </p>
+                )}
+                <p className="texto">{p.texto}</p>
+                {p.erro && (
+                  <div className="falha" role="alert">
+                    <span>{p.erro}</span>
+                    <button type="button" onClick={() => void mandar(p)}>
+                      Tentar de novo
+                    </button>
+                    <button type="button" onClick={() => setPendentes((l) => l.filter((x) => x.chave !== p.chave))}>
+                      Descartar
+                    </button>
+                  </div>
+                )}
+              </div>
             </li>
           ))}
           {erro && (
@@ -192,14 +339,19 @@ export function Conversa({ lugar, novas, aoFalhar }: Props) {
       </div>
       <form onSubmit={enviar}>
         <textarea
+          ref={campo}
           rows={1}
           value={texto}
           maxLength={LETRAS_POR_MENSAGEM}
-          placeholder="Escreva uma mensagem"
+          placeholder={lugar.convite}
           aria-label={lugar.campo}
           onChange={(e) => escrever(e.target.value)}
           onKeyDown={aoTeclar}
         />
+        {acoes}
+        <Menu nome="Emojis" paraCima icone={<Smile aria-hidden size={24} />}>
+          <EscolherEmoji aoEscolher={porEmoji} />
+        </Menu>
         {/* Sem tirar o foco do campo, o teclado do celular continua aberto. */}
         <button
           type="submit"
@@ -208,7 +360,7 @@ export function Conversa({ lugar, novas, aoFalhar }: Props) {
           disabled={!texto.trim()}
           onPointerDown={(e) => e.preventDefault()}
         >
-          <SendHorizontal aria-hidden size={22} />
+          <SendHorizontal aria-hidden size={20} />
         </button>
       </form>
       {apagando && (
@@ -224,4 +376,9 @@ export function Conversa({ lugar, novas, aoFalhar }: Props) {
       )}
     </div>
   )
+}
+
+function descreverReacao({ nomes, quantas }: { nomes: string[]; quantas: number }): string {
+  const resto = quantas - nomes.length
+  return resto > 0 ? `${nomes.join(', ')} e mais ${resto}` : nomes.join(', ')
 }

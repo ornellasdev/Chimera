@@ -13,6 +13,10 @@ interface Voz extends EstadoDaVoz {
   ligando: string | null
   /** Abre a escolha do que transmitir. */
   escolherTela(): void
+  /** De quem é a transmissão na janelinha que fica por cima dos outros programas. */
+  janelinha: string | null
+  /** Abre a janelinha, ou a fecha. Falta onde o sistema não tem uma. */
+  alternarJanelinha?: (pessoa: string) => void
   atender(amigo: string, nome: string): void
   recusar(amigo: string): void
 }
@@ -76,6 +80,7 @@ export function ProvedorDaVoz({ aoFalhar, aoMudarSala, Transmitir, escolhas = DO
         pessoas.some((p) => p.id === amigo) && !pessoas.some((p) => p.eu) && recusadas[amigo] !== entradaDo(amigo)
     )?.amigo ?? null
 
+  const janela = useJanelinha(estado, aoFalhar)
   const valor: Voz = {
     ...voz,
     chamada,
@@ -84,6 +89,7 @@ export function ProvedorDaVoz({ aoFalhar, aoMudarSala, Transmitir, escolhas = DO
     // Quem está entrando ainda não aparece na lista.
     ligando: ligando !== null && chamada.estaEm({ amigo: ligando }) ? null : ligando,
     escolherTela: () => setEscolhendo(true),
+    ...janela,
     atender: (amigo, nome) => void chamada.entrar({ onde: { amigo }, nome }),
     recusar: (amigo) => {
       silenciar(amigo)
@@ -96,6 +102,43 @@ export function ProvedorDaVoz({ aoFalhar, aoMudarSala, Transmitir, escolhas = DO
       {escolhendo && estado.situacao === 'conectada' && <Transmitir aoFechar={() => setEscolhendo(false)} aoFalhar={aoFalhar} />}
     </Contexto>
   )
+}
+
+/** Uma transmissão em uma janela pequena, que continua à vista fora do Kymera e nas outras telas dele. */
+function useJanelinha({ telas }: EstadoDaChamada, aoFalhar: (erro: string) => void) {
+  const [janelinha, setJanelinha] = useState<string | null>(null)
+  const video = useRef<HTMLVideoElement | null>(null)
+  const imagem = janelinha === null ? null : (telas.get(janelinha) ?? null)
+  useEffect(() => {
+    if (janelinha === null) return
+    if (imagem) {
+      if (video.current && video.current.srcObject !== imagem) video.current.srcObject = imagem
+    } else if (document.pictureInPictureElement) void document.exitPictureInPicture()
+  }, [janelinha, imagem])
+  if (!document.pictureInPictureEnabled) return { janelinha }
+  const alternar = async (pessoa: string) => {
+    if (document.pictureInPictureElement) await document.exitPictureInPicture()
+    if (janelinha === pessoa) return
+    const novo = document.createElement('video')
+    novo.muted = true
+    novo.srcObject = telas.get(pessoa) ?? null
+    novo.addEventListener('leavepictureinpicture', () => {
+      setJanelinha((aberta) => (video.current === novo ? null : aberta))
+      novo.srcObject = null
+    })
+    await novo.play()
+    await novo.requestPictureInPicture()
+    video.current = novo
+    setJanelinha(pessoa)
+  }
+  return {
+    janelinha,
+    alternarJanelinha: (pessoa: string) =>
+      void alternar(pessoa).catch((erro) => {
+        console.error('Janela por cima:', erro)
+        aoFalhar('Não foi possível abrir a janela por cima dos outros programas.')
+      })
+  }
 }
 
 export function useVoz(): Voz {

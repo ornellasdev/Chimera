@@ -7,7 +7,9 @@ import { MenuDoAmigo } from '../componentes/MenuDoAmigo'
 import { PerfilDoAmigo } from '../componentes/PerfilDoAmigo'
 import { conversaCom } from '../mensagens'
 import { Vazio } from '../componentes/Vazio'
-import { BotaoLigar, ChamadaComAmigo, ChatComAmigo } from '../componentes/Voz'
+import { BotaoLigar } from '../componentes/Voz'
+import { Sala } from '../componentes/Sala'
+import { useVoz } from '../voz/contexto'
 
 interface Props {
   /** `null` para quem não entrou na conta. */
@@ -22,6 +24,7 @@ interface Props {
 
 export function Social({ amigos, conversas, aberta, aoAbrir, abrirPerfil, aoFalhar }: Props) {
   const [vendo, setVendo] = useState(false)
+  const { chamada, chamadas } = useVoz()
   if (!amigos) {
     return (
       <Vazio icone={MessagesSquare} titulo="Converse com seus amigos" texto="Entre na sua conta para mandar mensagens.">
@@ -56,8 +59,14 @@ export function Social({ amigos, conversas, aberta, aoAbrir, abrirPerfil, aoFalh
     })
     .sort((a, b) => a.lugar - b.lugar)
   const atual = linhas.find(({ amigo }) => amigo.id === aberta)
+  const amigo = atual?.amigo
+  const novas = atual?.conversa?.novas ?? 0
+  const conversa = amigo && (
+    <Conversa key={amigo.id} lugar={conversaCom(amigo)} novas={novas} quem={(id) => (id === amigo.id ? amigo : undefined)} aoFalhar={aoFalhar} />
+  )
+  const naChamada = amigo !== undefined && chamada.estaEm({ amigo: amigo.id })
   return (
-    <div className="social">
+    <div className={naChamada ? 'social em-chamada' : 'social'}>
       <nav aria-label="Conversas">
         <h1>Conversas</h1>
         <ul>
@@ -78,25 +87,34 @@ export function Social({ amigos, conversas, aberta, aoAbrir, abrirPerfil, aoFalh
           ))}
         </ul>
       </nav>
-      {atual ? (
-        <section aria-label={atual.amigo.nome}>
-          <header>
-            <button type="button" className="abrir-perfil" title="Ver perfil" onClick={() => setVendo(true)}>
-              <Foto key={atual.amigo.avatar} pessoa={atual.amigo} estado={atual.amigo.estado} />
-              <div>
-                <h2>{atual.amigo.nome}</h2>
-                <p>{descreverAmigo(atual.amigo)}</p>
-              </div>
-            </button>
-            <BotaoLigar amigo={atual.amigo} />
-            <MenuDoAmigo key={atual.amigo.id} amigo={atual.amigo} aoConversar={() => {}} />
-          </header>
-          <ChamadaComAmigo amigo={atual.amigo} />
-          <ChatComAmigo amigo={atual.amigo}>
-            <Conversa key={atual.amigo.id} lugar={conversaCom(atual.amigo)} novas={atual.conversa?.novas ?? 0} aoFalhar={aoFalhar} />
-          </ChatComAmigo>
-          {vendo && <PerfilDoAmigo amigo={atual.amigo} aoFechar={() => setVendo(false)} />}
-        </section>
+      {amigo ? (
+        naChamada ? (
+          <Sala
+            sala={{ onde: { amigo: amigo.id }, nome: amigo.nome }}
+            pessoas={chamadas.find((c) => c.amigo === amigo.id)?.pessoas ?? []}
+            jogoDe={(id) => (id === amigo.id ? amigo.jogo?.nome : undefined)}
+            antes={<Foto key={amigo.avatar} pessoa={amigo} estado={amigo.estado} />}
+            opcoes={<MenuDoAmigo key={amigo.id} amigo={amigo} aoConversar={() => {}} />}
+            chat={conversa}
+            novas={novas}
+          />
+        ) : (
+          <section aria-label={amigo.nome}>
+            <header>
+              <button type="button" className="abrir-perfil" title="Ver perfil" onClick={() => setVendo(true)}>
+                <Foto key={amigo.avatar} pessoa={amigo} estado={amigo.estado} />
+                <div>
+                  <h2>{amigo.nome}</h2>
+                  <p>{descreverAmigo(amigo)}</p>
+                </div>
+              </button>
+              <BotaoLigar amigo={amigo} />
+              <MenuDoAmigo key={amigo.id} amigo={amigo} aoConversar={() => {}} />
+            </header>
+            {conversa}
+            {vendo && <PerfilDoAmigo amigo={amigo} aoFechar={() => setVendo(false)} />}
+          </section>
+        )
       ) : (
         <Vazio icone={MessagesSquare} titulo="Escolha um amigo" texto="As mensagens aparecem aqui." />
       )}

@@ -32,7 +32,7 @@ import { ChamadaRecebida, PainelDeVoz } from './componentes/Voz'
 import { Perfil, type AbaDoPerfil } from './telas/Perfil'
 import { useAmigos } from './useAmigos'
 import { useAtualizacao } from './useAtualizacao'
-import { useConta } from './useConta'
+import { ContextoDaPessoa, pessoaDaConta, useConta } from './useConta'
 import { useConversas } from './useConversas'
 import { useGuardado } from './useGuardado'
 import { useJogos } from './useJogos'
@@ -233,6 +233,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   return (
     <ContextoDosSaves value={saves}>
     <ContextoDosServidores value={{ servidores, abrirServidor }}>
+    <ContextoDaPessoa value={pessoaDaConta(conta)}>
     <ProvedorDaVoz aoFalhar={setErro} Transmitir={TransmitirTela}>
     <div className={amigosFechados ? 'app sem-amigos' : 'app'}>
       <header className="barra">
@@ -248,7 +249,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             <button
               key={aba.id}
               type="button"
-              aria-current={tela === aba.id ? 'page' : undefined}
+              aria-current={tela === aba.id || (tela === 'servidores' && aba.id === 'social') ? 'page' : undefined}
               onClick={() => irPara(aba.id)}
             >
               {aba.nome}
@@ -410,6 +411,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             lugar={servidor ? lugares[servidor] : undefined}
             aoAbrir={(lugar) => servidor && setLugares((l) => ({ ...l, [servidor]: lugar }))}
             aoAdicionar={adicionarServidor}
+            abrirSala={abrirSala}
             abrirPerfil={() => abrirPerfil()}
             aoFalhar={setErro}
           />
@@ -489,6 +491,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
       )}
     </div>
     </ProvedorDaVoz>
+    </ContextoDaPessoa>
     </ContextoDosServidores>
     </ContextoDosSaves>
   )

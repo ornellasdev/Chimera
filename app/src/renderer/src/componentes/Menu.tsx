@@ -12,11 +12,17 @@ interface Props {
   naLinha?: boolean
   /** Esconde o botão, onde o botão direito basta. */
   semBotao?: boolean
+  /** O desenho do botão, quando ele não é só um ícone. */
+  classe?: string
+  /** Abre por cima do botão, no pé da tela. */
+  paraCima?: boolean
+  /** Fica por cima de tudo, para uma lista que rola não cortar o quadro. */
+  solto?: boolean
   children: ReactNode
 }
 
 /** Botão que abre um quadro embaixo dele. Escolher algo ou clicar fora fecha. */
-export function Menu({ nome, icone, aviso = false, naLinha = false, semBotao = false, children }: Props) {
+export function Menu({ nome, icone, aviso = false, naLinha = false, semBotao = false, classe = 'icone', paraCima = false, solto = false, children }: Props) {
   const [aberto, setAberto] = useState(false)
   /** Onde o botão direito foi usado. Nulo com o quadro embaixo do botão. */
   const [ponto, setPonto] = useState<{ x: number; y: number } | null>(null)
@@ -68,16 +74,17 @@ export function Menu({ nome, icone, aviso = false, naLinha = false, semBotao = f
   }, [aberto])
 
   return (
-    <div className="menu" ref={caixa}>
+    <div className={paraCima ? 'menu para-cima' : 'menu'} ref={caixa}>
       {!semBotao && (
         <button
           type="button"
-          className="icone"
+          className={classe}
           aria-label={nome}
           title={nome}
           aria-expanded={aberto}
-          onClick={() => {
-            setPonto(null)
+          onClick={(e) => {
+            const { left, bottom } = e.currentTarget.getBoundingClientRect()
+            setPonto(solto ? { x: left, y: bottom + MARGEM } : null)
             setAberto(!aberto)
           }}
         >

@@ -1,6 +1,9 @@
 import {
+  BellOff,
   Bird,
   Cat,
+  ChevronDown,
+  Crown,
   Dog,
   Ellipsis,
   Fish,
@@ -9,15 +12,19 @@ import {
   Ghost,
   Hash,
   Mountain,
+  Plus,
   Rabbit,
+  Search,
   Skull,
+  Smartphone,
   Swords,
+  UserPlus,
   Users,
   Volume2,
   Zap,
   type LucideIcon
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
   CORES,
   LETRAS_POR_NOME,
@@ -31,9 +38,10 @@ import {
   type ServidorNaTela,
   type Simbolo
 } from '../../../compartilhado/api'
+import { contar, normalizar } from '../formato'
 import { DialogoConvites } from './Convites'
 import { Dialogo } from './Dialogo'
-import { Foto, Novas } from './ListaAmigos'
+import { CapaPequena, descreverAmigo, Foto, Novas } from './ListaAmigos'
 import { useVoz } from '../voz/contexto'
 import { Menu } from './Menu'
 import { PessoasNaSala } from './Voz'
@@ -60,7 +68,6 @@ const NOMES_DAS_CORES: Record<Cor, string> = {
   vermelho: 'Vermelho',
   verde: 'Verde'
 }
-const PAPEIS: Record<Papel, string> = { dono: 'Dono', moderador: 'Moderador', membro: 'Membro' }
 
 const acoes = () => window.kymera.servidores
 
@@ -74,7 +81,20 @@ export function SimboloDoServidor({ servidor }: { servidor: Pick<CaraDoServidor,
   )
 }
 
-export const novasDoServidor = ({ canais }: ServidorNaTela) => canais.reduce((soma, c) => soma + c.novas, 0)
+/** O topo da lista de canais, com o desenho e a cor do servidor. */
+export function CapaDoServidor({ servidor, children }: { servidor: ServidorNaTela; children: ReactNode }) {
+  const Icone = DESENHOS[servidor.simbolo]?.icone ?? Gamepad2
+  return (
+    <header className={`capa-do-servidor ${servidor.cor}`}>
+      <Icone aria-hidden size={150} strokeWidth={1.2} />
+      <h1>{servidor.nome}</h1>
+      {children}
+    </header>
+  )
+}
+
+/** Os canais silenciados não contam. */
+export const novasDoServidor = ({ canais }: ServidorNaTela) => canais.reduce((soma, c) => soma + (c.silenciado ? 0 : c.novas), 0)
 
 export const canaisDeTexto = ({ canais }: ServidorNaTela) => canais.filter((c) => c.tipo === 'texto')
 
@@ -142,14 +162,15 @@ interface PropsCanal {
   servidor: ServidorNaTela
   /** Sem ele, o diálogo cria um canal. */
   canal?: CanalNaTela
+  tipoNovo?: CanalNaTela['tipo']
   aoCriar?: (id: number) => void
   aoFechar: () => void
 }
 
-function DialogoCanal({ servidor, canal, aoCriar, aoFechar }: PropsCanal) {
+function DialogoCanal({ servidor, canal, tipoNovo = 'texto', aoCriar, aoFechar }: PropsCanal) {
   const { disponivel } = useVoz()
   const [nome, setNome] = useState(canal?.nome ?? '')
-  const [tipo, setTipo] = useState<CanalNaTela['tipo']>('texto')
+  const [tipo, setTipo] = useState<CanalNaTela['tipo']>(tipoNovo)
   const confirmar = async (): Promise<Resultado> => {
     if (canal) return acoes().renomearCanal(canal.id, nome)
     const resultado = await acoes().criarCanal(servidor.id, tipo, nome)
@@ -192,7 +213,7 @@ export function OpcoesDoServidor({ servidor, aoCriarCanal }: { servidor: Servido
   const dono = servidor.papel === 'dono'
   return (
     <>
-      <Menu nome={`Opções de ${servidor.nome}`} icone={<Ellipsis aria-hidden size={20} />}>
+      <Menu nome={`Opções de ${servidor.nome}`} icone={<ChevronDown aria-hidden size={22} />}>
         {servidor.papel !== 'membro' && (
           <button type="button" onClick={() => setAberto('convite')}>
             Convidar pessoas
@@ -229,7 +250,7 @@ export function OpcoesDoServidor({ servidor, aoCriarCanal }: { servidor: Servido
           aoFechar={fechar}
         >
           <p>Os canais e todas as mensagens somem para todos, e não dá para desfazer.</p>
-          <p>Para sair sem apagar, passe o servidor para outra pessoa em Pessoas.</p>
+          <p>Para sair sem apagar, passe o servidor para outra pessoa na lista de membros.</p>
         </Dialogo>
       )}
       {aberto === 'sair' && (
@@ -273,7 +294,7 @@ export function OpcoesDoCanal({ servidor, canal }: { servidor: ServidorNaTela; c
         >
           <p>
             {canal.tipo === 'voz'
-              ? 'Quem estiver na sala sai da chamada.'
+              ? 'Quem estiver na sala sai da chamada, e as mensagens dela somem para todos.'
               : 'Todas as mensagens dele somem para todos, e não dá para desfazer.'}
           </p>
         </Dialogo>
@@ -284,103 +305,209 @@ export function OpcoesDoCanal({ servidor, canal }: { servidor: ServidorNaTela; c
 
 interface PropsCanais {
   servidor: ServidorNaTela
-  aberto?: number | 'pessoas'
-  aoAbrir: (lugar: number | 'pessoas') => void
+  /** Id do canal aberto. */
+  aberto?: number
+  aoAbrir: (canal: number) => void
+  /** Onde não há uma coluna para os membros, eles abrem por aqui. */
+  abrirMembros?: () => void
 }
 
-/** Os canais do servidor e a lista de pessoas. */
-export function CanaisDoServidor({ servidor, aberto, aoAbrir }: PropsCanais) {
-  const { chamada, disponivel } = useVoz()
-  // As salas só aparecem quando dá para conversar nelas.
-  const canais = servidor.canais.filter((c) => c.tipo === 'texto' || disponivel)
+/** Os canais do servidor, os de texto e depois os de voz, com quem está em cada sala. */
+export function CanaisDoServidor({ servidor, aberto, aoAbrir, abrirMembros }: PropsCanais) {
+  const { disponivel } = useVoz()
+  const comuns = { servidor, aberto, aoAbrir }
   return (
     <>
-      <ul className="canais" aria-label="Canais">
-        {canais.map((canal) => (
-          <li key={canal.id}>
-            <button type="button" aria-current={canal.id === aberto ? 'true' : undefined} onClick={() => aoAbrir(canal.id)}>
-              {canal.tipo === 'voz' ? <Volume2 aria-hidden size={20} /> : <Hash aria-hidden size={20} />}
-              <span>{canal.nome}</span>
-              <Novas quantas={canal.novas} />
+      {abrirMembros && (
+        <ul className="canais">
+          <li>
+            <button type="button" onClick={abrirMembros}>
+              <Users aria-hidden size={20} />
+              <span>Membros</span>
             </button>
-            <PessoasNaSala
-              pessoas={(chamada.estaEm({ canal: canal.id }) && chamada.estado.pessoas.length > 0 ? chamada.estado.pessoas : canal.pessoas) ?? []}
-            />
           </li>
-        ))}
-        <li>
-          <button type="button" aria-current={aberto === 'pessoas' ? 'true' : undefined} onClick={() => aoAbrir('pessoas')}>
-            <Users aria-hidden size={20} />
-            <span>Pessoas</span>
-          </button>
-        </li>
-      </ul>
-      {canais.length === 0 && <p className="sem-canais">Este servidor ainda não tem canais.</p>}
+        </ul>
+      )}
+      <GrupoDeCanais {...comuns} tipo="texto" titulo="Canais de texto" />
+      {/* As salas só aparecem quando dá para conversar nelas. */}
+      {disponivel && <GrupoDeCanais {...comuns} tipo="voz" titulo="Canais de voz" />}
     </>
   )
 }
 
-/** Quem está no servidor, com o que cada papel pode fazer com cada pessoa. */
-export function PessoasDoServidor({ servidor, aoFalhar }: { servidor: ServidorNaTela; aoFalhar: (erro: string) => void }) {
-  const [membros, setMembros] = useState<MembroNaTela[] | null>(null)
-  const [erro, setErro] = useState<string | null>(null)
-  const [aberto, setAberto] = useState<{ acao: 'remover' | 'passar'; membro: MembroNaTela } | null>(null)
+function GrupoDeCanais({ servidor, aberto, aoAbrir, tipo, titulo }: PropsCanais & { tipo: CanalNaTela['tipo']; titulo: string }) {
+  const { chamada, estado } = useVoz()
+  const [criando, setCriando] = useState(false)
+  const canais = servidor.canais.filter((c) => c.tipo === tipo)
+  const dono = servidor.papel === 'dono'
+  if (canais.length === 0 && !dono) return null
+  const Icone = tipo === 'voz' ? Volume2 : Hash
+  return (
+    <section className="grupo-de-canais" aria-label={titulo}>
+      <header>
+        <h2>{titulo}</h2>
+        {dono && (
+          <button type="button" className="icone" aria-label={`Criar canal de ${tipo}`} title={`Criar canal de ${tipo}`} onClick={() => setCriando(true)}>
+            <Plus aria-hidden size={20} />
+          </button>
+        )}
+      </header>
+      <ul className="canais">
+        {canais.map((canal) => (
+          <li key={canal.id}>
+            <button
+              type="button"
+              className={canal.silenciado ? 'silenciado' : undefined}
+              aria-current={canal.id === aberto ? 'true' : undefined}
+              onClick={() => aoAbrir(canal.id)}
+            >
+              <Icone aria-hidden size={20} />
+              <span>{canal.nome}</span>
+              {canal.silenciado ? <BellOff role="img" aria-label="Silenciado" size={16} /> : <Novas quantas={canal.novas} />}
+            </button>
+            {tipo === 'voz' && (
+              <PessoasNaSala
+                pessoas={(chamada.estaEm({ canal: canal.id }) && estado.pessoas.length > 0 ? estado.pessoas : canal.pessoas) ?? []}
+                aoVer={
+                  chamada.estaEm({ canal: canal.id })
+                    ? (pessoa) => {
+                        chamada.verComo('destaque', pessoa)
+                        aoAbrir(canal.id)
+                      }
+                    : undefined
+                }
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+      {criando && <DialogoCanal servidor={servidor} tipoNovo={tipo} aoCriar={aoAbrir} aoFechar={() => setCriando(false)} />}
+    </section>
+  )
+}
 
+const BUSCAR_MEMBROS_MS = 120_000
+
+/** Os membros do servidor, com o que cada um faz agora. */
+export function useMembros(servidor: ServidorNaTela | null | undefined): { membros: MembroNaTela[] | null; erro: string | null } {
+  const [lido, setLido] = useState<{ de: string; membros: MembroNaTela[] | null; erro: string | null } | null>(null)
+  const id = servidor?.id
   useEffect(() => {
+    if (!id) return
     let atual = true
-    void acoes()
-      .verMembros(servidor.id)
-      .then((resultado) => {
-        if (!atual) return
-        setErro(resultado.ok ? null : resultado.erro)
-        if (resultado.ok) setMembros(resultado.membros)
-      })
+    const buscar = async () => {
+      if (document.visibilityState !== 'visible') return
+      const resultado = await acoes().verMembros(id)
+      if (!atual) return
+      setLido((antes) =>
+        resultado.ok
+          ? { de: id, membros: resultado.membros, erro: null }
+          : { de: id, membros: antes?.de === id ? antes.membros : null, erro: resultado.erro }
+      )
+    }
+    void buscar()
+    const relogio = setInterval(() => void buscar(), BUSCAR_MEMBROS_MS)
+    document.addEventListener('visibilitychange', buscar)
     return () => {
       atual = false
+      clearInterval(relogio)
+      document.removeEventListener('visibilitychange', buscar)
     }
-  }, [servidor.id, servidor.vez])
+  }, [id, servidor?.vez])
+  return lido && lido.de === id ? lido : { membros: null, erro: null }
+}
+
+interface PropsMembros {
+  servidor: ServidorNaTela
+  membros: MembroNaTela[] | null
+  erro: string | null
+  aoFalhar: (erro: string) => void
+}
+
+/** Quem está no servidor, por papel e situação, com o que a pessoa pode fazer com cada um. */
+export function MembrosDoServidor({ servidor, membros, erro, aoFalhar }: PropsMembros) {
+  const [busca, setBusca] = useState('')
+  const [aberto, setAberto] = useState<{ acao: 'remover' | 'passar'; membro: MembroNaTela } | null>(null)
 
   const mudarPapel = async (membro: MembroNaTela, papel: Papel) => {
     const resultado = await acoes().mudarPapel(servidor.id, membro.id, papel)
     if (!resultado.ok) aoFalhar(resultado.erro)
   }
-  if (!membros) return <p role={erro ? 'alert' : 'status'}>{erro ?? 'Buscando as pessoas…'}</p>
+  if (!membros) return <p role={erro ? 'alert' : 'status'}>{erro ?? 'Buscando os membros…'}</p>
+
+  const termo = normalizar(busca.trim())
+  const achados = membros.filter((m) => normalizar(m.nome).includes(termo))
+  const comuns = achados.filter((m) => m.papel === 'membro')
+  // Um servidor do Kymera mais antigo não conta quem está online.
+  const semSituacao = membros.every((m) => m.estado === undefined)
+  const offline = semSituacao ? [] : comuns.filter((m) => m.estado === 'offline')
+  const presentes = comuns.filter((m) => !offline.includes(m))
 
   const dono = servidor.papel === 'dono'
   const podeRemover = (m: MembroNaTela) => !m.eu && (dono || (servidor.papel === 'moderador' && m.papel === 'membro'))
+  const linha = (m: MembroNaTela) => (
+    <li key={m.id} className={m.estado}>
+      <Foto key={m.avatar} pessoa={m} estado={m.estado} />
+      <div>
+        <strong title={m.nome}>
+          {m.nome}
+          {m.eu && ' (você)'}
+          {m.papel === 'dono' && <Crown role="img" aria-label="Dono do servidor" size={16} />}
+        </strong>
+        {m.estado && (
+          <p title={m.jogo?.nome}>
+            {m.jogo && (m.jogo.noCelular ? <Smartphone aria-hidden size={16} /> : <Gamepad2 aria-hidden size={16} />)}
+            <span>{m.jogo?.nome ?? descreverAmigo({ estado: m.estado, jogo: null })}</span>
+          </p>
+        )}
+      </div>
+      {m.jogo?.capa && <CapaPequena key={m.jogo.capa} endereco={m.jogo.capa} />}
+      {podeRemover(m) && (
+        <Menu nome={`Opções de ${m.nome}`} icone={<Ellipsis aria-hidden size={20} />}>
+          {dono && (
+            <>
+              <button type="button" onClick={() => void mudarPapel(m, m.papel === 'membro' ? 'moderador' : 'membro')}>
+                {m.papel === 'membro' ? 'Tornar moderador' : 'Tirar de moderador'}
+              </button>
+              <button type="button" onClick={() => setAberto({ acao: 'passar', membro: m })}>
+                Passar o servidor
+              </button>
+            </>
+          )}
+          <button type="button" onClick={() => setAberto({ acao: 'remover', membro: m })}>
+            Remover do servidor
+          </button>
+        </Menu>
+      )}
+    </li>
+  )
+  const grupo = (nome: string, deste: MembroNaTela[]) =>
+    deste.length > 0 && (
+      <section aria-label={nome}>
+        <h3>{nome}</h3>
+        <ul>{deste.map(linha)}</ul>
+      </section>
+    )
   return (
-    <div className="lista-amigos pessoas">
-      <ul>
-        {membros.map((m) => (
-          <li key={m.id}>
-            <Foto key={m.avatar} pessoa={m} />
-            <div>
-              <strong title={m.nome}>{m.nome}</strong>
-              <p>
-                {PAPEIS[m.papel]}
-                {m.eu && ' (você)'}
-              </p>
-            </div>
-            {podeRemover(m) && (
-              <Menu nome={`Opções de ${m.nome}`} icone={<Ellipsis aria-hidden size={20} />}>
-                {dono && (
-                  <>
-                    <button type="button" onClick={() => void mudarPapel(m, m.papel === 'membro' ? 'moderador' : 'membro')}>
-                      {m.papel === 'membro' ? 'Tornar moderador' : 'Tirar de moderador'}
-                    </button>
-                    <button type="button" onClick={() => setAberto({ acao: 'passar', membro: m })}>
-                      Passar o servidor
-                    </button>
-                  </>
-                )}
-                <button type="button" onClick={() => setAberto({ acao: 'remover', membro: m })}>
-                  Remover do servidor
-                </button>
-              </Menu>
-            )}
-          </li>
-        ))}
-      </ul>
+    <div className="lista-amigos membros">
+      <label className="busca">
+        <Search aria-hidden size={18} />
+        <input type="search" placeholder="Buscar membros" aria-label="Buscar membros" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      </label>
+      {grupo('Administração', achados.filter((m) => m.papel === 'dono'))}
+      {grupo('Moderação', achados.filter((m) => m.papel === 'moderador'))}
+      {grupo(semSituacao ? 'Membros' : 'Online', presentes)}
+      {offline.length > 0 && (
+        <details open={termo !== '' || undefined}>
+          <summary>
+            Offline
+            <span className="so-leitor">, {contar(offline.length, 'pessoa', 'pessoas')}</span>
+            <ChevronDown aria-hidden size={20} />
+          </summary>
+          <ul>{offline.map(linha)}</ul>
+        </details>
+      )}
+      {achados.length === 0 && <p>Ninguém com esse nome.</p>}
       {aberto?.acao === 'remover' && (
         <Dialogo
           titulo={`Remover ${aberto.membro.nome}?`}
@@ -404,5 +531,19 @@ export function PessoasDoServidor({ servidor, aoFalhar }: { servidor: ServidorNa
         </Dialogo>
       )}
     </div>
+  )
+}
+
+/** Convidar, para quem pode. */
+export function BotaoConvidar({ servidor }: { servidor: ServidorNaTela }) {
+  const [aberto, setAberto] = useState(false)
+  if (servidor.papel === 'membro') return null
+  return (
+    <>
+      <button type="button" className="icone" aria-label="Convidar pessoas" title="Convidar pessoas" onClick={() => setAberto(true)}>
+        <UserPlus aria-hidden size={22} />
+      </button>
+      {aberto && <DialogoConvites servidor={servidor} aoFechar={() => setAberto(false)} />}
+    </>
   )
 }

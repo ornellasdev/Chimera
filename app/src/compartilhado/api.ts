@@ -160,10 +160,14 @@ export interface PessoaNaTela {
   avatar: string | null
 }
 
-export interface AmigoNaTela extends PessoaNaTela {
-  descricao: string
+/** O que alguém faz agora, para quem pode ver. */
+export interface SituacaoNaTela {
   estado: 'online' | 'ausente' | 'offline'
   jogo: { nome: string; capa: string | null; noCelular?: boolean } | null
+}
+
+export interface AmigoNaTela extends PessoaNaTela, SituacaoNaTela {
+  descricao: string
 }
 
 export interface AmigosNaTela {
@@ -187,6 +191,19 @@ export interface MensagemNaTela {
   em: string
   /** Só nos canais dos servidores. Com um amigo, quem não é a pessoa é ele. */
   autor?: PessoaNaTela
+  /** Falta nos servidores mais antigos. */
+  reacoes?: ReacaoNaTela[]
+  /** Só nos canais dos servidores. */
+  fixada?: boolean
+}
+
+export interface ReacaoNaTela {
+  emoji: string
+  quantas: number
+  /** A própria pessoa reagiu com ela. */
+  minha: boolean
+  /** Os primeiros a reagir. */
+  nomes: string[]
 }
 
 /** Conversa com um amigo, para a lista. */
@@ -242,6 +259,8 @@ export interface CanalNaTela {
   nome: string
   /** Mensagens que a pessoa ainda não leu, até 100. */
   novas: number
+  /** A pessoa não quer saber das mensagens novas deste canal. */
+  silenciado?: boolean
   /** Id da última mensagem, ou zero. */
   ultima: number
   /** Quem está na sala, nos canais de voz. */
@@ -257,7 +276,8 @@ export interface ServidorNaTela extends CaraDoServidor {
   vez: number
 }
 
-export interface MembroNaTela extends PessoaNaTela {
+/** A situação falta nos servidores mais antigos. */
+export interface MembroNaTela extends PessoaNaTela, Partial<SituacaoNaTela> {
   papel: Papel
   /** Verdadeiro na linha da própria pessoa. */
   eu: boolean
@@ -348,6 +368,16 @@ export interface ApiDosServidores {
   enviarNoCanal(canal: number, texto: string, chave: string): Promise<ResultadoEnvio>
   marcarCanalLido(canal: number, ate: number): Promise<Resultado>
   apagarDoCanal(canal: number, mensagem: number): Promise<Resultado>
+  /** Põe ou tira a própria reação. */
+  reagirNoCanal(canal: number, mensagem: number, emoji: string, por: boolean): Promise<Resultado>
+  /** O dono e os moderadores fixam uma mensagem para todos, ou a soltam. */
+  fixarNoCanal(canal: number, mensagem: number, fixada: boolean): Promise<Resultado>
+  /** Da que foi fixada por último para a primeira. */
+  verFixadas(canal: number): Promise<ResultadoMensagens>
+  /** As 50 mais novas com o texto, da mais nova para a mais antiga. */
+  buscarNoCanal(canal: number, texto: string): Promise<ResultadoMensagens>
+  /** Vale só para a própria pessoa. */
+  silenciarCanal(canal: number, silenciado: boolean): Promise<Resultado>
 }
 
 export interface PessoaNaVoz extends PessoaNaTela {
@@ -356,6 +386,8 @@ export interface PessoaNaVoz extends PessoaNaTela {
   surdo: boolean
   /** Está transmitindo a tela. */
   tela: boolean
+  /** Está com a câmera ligada. Falta em quem usa um Kymera até a 0.24.0, que não mostra a câmera à parte. */
+  camera?: boolean | null
   /** Muda a cada entrada na sala. */
   entrou: number
 }
@@ -416,10 +448,10 @@ export interface ApiDaVoz {
   /** Com `oculto`, o servidor recusa se não tiver como esconder o IP. */
   entrar(
     sala: Sala,
-    como: Aparelhagem & { oculto: boolean }
+    como: Aparelhagem & { oculto: boolean; camera: boolean }
   ): Promise<ResultadoDaVoz<{ bilhete: string; rele: Rele | null } & SalaAgora>>
   /** Sinal de vida. Sem ele por dois minutos e meio, a pessoa sai da sala. */
-  manter(bilhete: string, agora: Aparelhagem & { tela: boolean }): Promise<ResultadoDaVoz<SalaAgora>>
+  manter(bilhete: string, agora: Aparelhagem & { tela: boolean; camera: boolean }): Promise<ResultadoDaVoz<SalaAgora>>
   sair(bilhete: string): Promise<void>
   recusar(amigo: string): Promise<Resultado>
   /** Entrega a descrição da conexão a uma pessoa da sala, se a entrada dela ainda for a mesma. */
@@ -471,7 +503,12 @@ export const ACOES_DOS_SERVIDORES = [
   'lerCanal',
   'enviarNoCanal',
   'marcarCanalLido',
-  'apagarDoCanal'
+  'apagarDoCanal',
+  'reagirNoCanal',
+  'fixarNoCanal',
+  'verFixadas',
+  'buscarNoCanal',
+  'silenciarCanal'
 ] as const satisfies (keyof ApiDosServidores)[]
 
 export interface ResumoDaPlataforma {
@@ -698,6 +735,8 @@ export interface ApiKymera {
   marcarLida(amigo: string, ate: number): Promise<Resultado>
   /** Apaga para os dois. */
   apagarMensagem(id: number): Promise<Resultado>
+  /** Põe ou tira a própria reação em uma mensagem de um amigo. */
+  reagirNaConversa(mensagem: number, emoji: string, por: boolean): Promise<Resultado>
   servidores: ApiDosServidores
   aoMudarServidores(avisar: (servidores: ServidorNaTela[]) => void): () => void
   /** O código do link de convite que abriu o Kymera, uma vez só. */
@@ -771,6 +810,7 @@ export const CANAIS = {
   enviarMensagem: 'conversas:enviar',
   marcarLida: 'conversas:lida',
   apagarMensagem: 'conversas:apagar',
+  reagirNaConversa: 'conversas:reagir',
   abrirConversa: 'conversas:abrir',
   servidores: 'servidores:pedir',
   servidoresMudaram: 'servidores:mudaram',

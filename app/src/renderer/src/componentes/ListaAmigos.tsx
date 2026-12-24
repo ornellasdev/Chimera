@@ -1,6 +1,6 @@
 import { Check, ChevronDown, Gamepad2, Search, Smartphone, UserPlus, Users, WifiOff, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import type { AmigoNaTela, AmigosNaTela, ConversaNaTela, PessoaNaTela, Resultado } from '../../../compartilhado/api'
+import type { AmigoNaTela, AmigosNaTela, ConversaNaTela, PessoaNaTela, Resultado, SituacaoNaTela } from '../../../compartilhado/api'
 import { contar, iniciais, normalizar } from '../formato'
 import { AdicionarAmigo } from './AdicionarAmigo'
 import { MenuDoAmigo } from './MenuDoAmigo'
@@ -186,7 +186,7 @@ export function Novas({ quantas }: { quantas: number }) {
 }
 
 /** O que o amigo faz agora: o jogo ou a situação. */
-export const descreverAmigo = ({ jogo, estado }: AmigoNaTela) =>
+export const descreverAmigo = ({ jogo, estado }: SituacaoNaTela) =>
   jogo ? `Jogando ${jogo.nome}${jogo.noCelular ? ' no celular' : ''}` : ESTADOS[estado]
 
 function Amigo({ amigo, novas, aoConversar }: { amigo: AmigoNaTela; novas: number; aoConversar: () => void }) {
@@ -212,7 +212,7 @@ function Amigo({ amigo, novas, aoConversar }: { amigo: AmigoNaTela; novas: numbe
   )
 }
 
-function CapaPequena({ endereco }: { endereco: string }) {
+export function CapaPequena({ endereco }: { endereco: string }) {
   const [falhou, setFalhou] = useState(false)
   if (falhou) return null
   return <img className="jogo-aberto" src={endereco} alt="" onError={() => setFalhou(true)} />

@@ -1,0 +1,931 @@
+/* A sala de voz por dentro, no PC e no celular. */
+
+.sala-aberta {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.sala-aberta > * {
+  grid-column: 1;
+}
+
+.sala-aberta > header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  min-width: 0;
+  padding: 12px 18px;
+  container: alto-da-sala / inline-size;
+}
+
+.sala-aberta > header h2 {
+  overflow: hidden;
+  font-size: 1.4375rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sala-aberta > header svg {
+  flex: none;
+}
+
+.folga {
+  flex: 1;
+}
+
+/* Sem espaço para tudo em uma linha, a escolha ganha a própria. */
+@container alto-da-sala (max-width: 640px) {
+  .modos-da-sala {
+    flex: 1 0 100%;
+    order: 1;
+  }
+
+  .modos-da-sala button {
+    flex: 1;
+  }
+}
+
+.quantos,
+.duracao {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--texto-suave);
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.duracao {
+  padding-left: 14px;
+  border-left: 1px solid var(--linha);
+}
+
+.modos-da-sala {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--linha);
+  border-radius: 13px;
+}
+
+.modos-da-sala button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 90px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 2px solid transparent;
+  border-radius: 9px;
+  color: #d5d9e0;
+  font-weight: 550;
+}
+
+.modos-da-sala button:hover {
+  background: var(--elevada);
+}
+
+.modos-da-sala [aria-pressed='true'],
+.modos-da-sala [aria-pressed='true']:hover {
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+  font-weight: 650;
+}
+
+/* No Multiview, a escolha tem os desenhos, e a cor cheia fica para a transmissão grande. */
+.sala-aberta:not(.modo-multiview) .modos-da-sala svg {
+  display: none;
+}
+
+.modo-multiview .modos-da-sala [aria-pressed='true'] {
+  border-color: var(--destaque);
+  background: rgb(123 243 187 / 0.12);
+  color: var(--destaque);
+}
+
+.abrir-chat {
+  position: relative;
+  flex: none;
+}
+
+.abrir-chat .novas {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+}
+
+.palco {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+  padding: 6px 18px;
+  container: palco / size;
+  overflow-y: auto;
+}
+
+.palco > p {
+  color: var(--texto-suave);
+  text-align: center;
+}
+
+.palco:fullscreen {
+  padding: 14px;
+  background: var(--fundo);
+}
+
+/* As pessoas */
+
+.quadros {
+  --colunas: 2;
+  --linhas: 1;
+  display: grid;
+  flex: 1;
+  grid-template: repeat(var(--linhas), minmax(130px, 1fr)) / repeat(var(--colunas), minmax(0, 1fr));
+  gap: 10px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.quadros[data-quantos='1'] {
+  --colunas: 1;
+}
+
+.quadros:is([data-quantos='3'], [data-quantos='4'], [data-quantos='5'], [data-quantos='6']) {
+  --linhas: 2;
+}
+
+.quadros:is([data-quantos='5'], [data-quantos='6'], [data-quantos='7'], [data-quantos='8'], [data-quantos='9']) {
+  --colunas: 3;
+}
+
+.quadros:is([data-quantos='7'], [data-quantos='8'], [data-quantos='9']) {
+  --linhas: 3;
+}
+
+.quadro-da-pessoa {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--superficie);
+}
+
+.quadros[data-quantos='1'] > * {
+  max-height: 56.25cqw;
+}
+
+.quadros[data-quantos='2'] > * {
+  max-height: 38cqw;
+}
+
+.quadros[data-quantos='3'] > :last-child {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc(50% - 5px);
+}
+
+/* Por cima da imagem, sem mudar o tamanho dela. */
+.quadro-da-pessoa.falando::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--destaque);
+  border-radius: 13px;
+  pointer-events: none;
+}
+
+.quadro-da-pessoa > video,
+.quadro-da-pessoa > .fundo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.quadro-da-pessoa > video.inteira {
+  background: #000;
+  object-fit: contain;
+}
+
+/* A própria foto, bem desfocada, pinta o fundo. */
+.quadro-da-pessoa > .fundo {
+  scale: 1.4;
+  filter: blur(34px) brightness(0.42);
+}
+
+.quadro-da-pessoa > .foto,
+.quadro-da-pessoa > .foto .avatar {
+  --foto: clamp(46px, min(var(--da-largura, 15cqw), 56cqh / var(--linhas)), 164px);
+  width: var(--foto);
+  height: var(--foto);
+  font-size: calc(var(--foto) * 0.32);
+}
+
+.quadro-da-pessoa > .foto .avatar {
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.55);
+}
+
+.quadro-da-pessoa > p {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: calc(100% - 20px);
+  padding: 6px 13px;
+  border-radius: 10px;
+  background: rgb(12 14 19 / 0.78);
+  font-weight: 550;
+}
+
+.quadro-da-pessoa > p > svg {
+  flex: none;
+}
+
+.quadro-da-pessoa > p > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quadro-da-pessoa > p > [role='status'] {
+  color: var(--texto-suave);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.quadro-da-pessoa > .ao-vivo {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.ondas {
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 3px;
+  height: 18px;
+}
+
+.ondas i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--destaque);
+  transform-origin: bottom;
+  animation: onda 0.9s ease-in-out infinite alternate;
+}
+
+.ondas i:nth-child(1) {
+  scale: 1 0.45;
+}
+
+.ondas i:nth-child(2) {
+  animation-delay: -0.5s;
+  scale: 1 0.75;
+}
+
+.ondas i:nth-child(3) {
+  animation-delay: -0.25s;
+}
+
+.ondas i:nth-child(4) {
+  animation-delay: -0.7s;
+  scale: 1 0.9;
+}
+
+@keyframes onda {
+  from {
+    transform: scaleY(1);
+  }
+
+  to {
+    transform: scaleY(0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ondas i {
+    animation: none;
+  }
+}
+
+.ao-vivo {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: #d9303c;
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+button.ao-vivo:hover {
+  background: #c12631;
+}
+
+.ver-transmissoes {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  color: var(--destaque);
+  font-weight: 550;
+}
+
+.ver-transmissoes:hover {
+  background: var(--elevada);
+}
+
+.palco > .menu {
+  align-self: center;
+}
+
+.palco > .menu > .quadro {
+  right: 50%;
+  translate: 50%;
+}
+
+.menu.para-cima > .quadro:not(.no-ponto) {
+  top: auto;
+  bottom: calc(100% + 10px);
+}
+
+/* As transmissões */
+
+.transmissao {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  border-radius: 14px;
+  background: #000;
+  container: transmissao / inline-size;
+}
+
+.transmissao > video {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: inherit;
+  object-fit: contain;
+}
+
+.transmissao > p {
+  place-self: center;
+  padding: 16px;
+  color: var(--texto-suave);
+  text-align: center;
+}
+
+.transmissao > figcaption,
+.pe-do-video {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 16px;
+}
+
+.transmissao > figcaption {
+  position: absolute;
+  inset: 0 0 auto;
+  border-radius: 14px 14px 0 0;
+  background: linear-gradient(rgb(0 0 0 / 0.72), transparent);
+}
+
+.pe-do-video {
+  position: absolute;
+  inset: auto 0 0;
+  border-radius: 0 0 14px 14px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.72));
+}
+
+.transmissao .icone {
+  flex: none;
+  color: var(--texto);
+}
+
+.transmissao .icone:is(:hover, [aria-expanded='true'], [aria-pressed='true']) {
+  background: rgb(255 255 255 / 0.16);
+}
+
+.transmissao .icone[aria-pressed='true'] {
+  color: var(--destaque);
+}
+
+.transmissao figcaption .foto,
+.transmissao figcaption .foto .avatar {
+  width: 48px;
+  height: 48px;
+}
+
+.transmissao figcaption strong,
+.transmissao .jogo {
+  overflow: hidden;
+  font-size: 1.125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transmissao .jogo::before {
+  content: '·';
+  margin-right: 12px;
+}
+
+.selo-da-qualidade {
+  flex: none;
+  padding: 4px 12px;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: 10px;
+  background: rgb(12 14 19 / 0.6);
+  font-variant-numeric: tabular-nums;
+}
+
+.quem-ve {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+}
+
+.quem-ve > span {
+  color: #ffc46b;
+}
+
+.volume {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* A parte cheia da linha é o fundo, com o tamanho do valor. */
+input[type='range'] {
+  flex: 1;
+  width: 176px;
+  min-width: 60px;
+  height: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: linear-gradient(var(--destaque), var(--destaque)) no-repeat rgb(255 255 255 / 0.28);
+  appearance: none;
+  cursor: pointer;
+}
+
+input[type='range']::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  appearance: none;
+}
+
+input[type='range']:focus-visible {
+  outline-offset: 10px;
+}
+
+.volume output,
+.volumes output {
+  min-width: 5ch;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ajuste-da-qualidade {
+  display: grid;
+  gap: 12px;
+  width: max-content;
+  max-width: 276px;
+}
+
+.ajuste-da-qualidade ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ajuste-da-qualidade li {
+  color: var(--texto-suave);
+}
+
+.ajuste-da-qualidade li span {
+  display: block;
+  color: var(--texto);
+}
+
+/* A transmissão grande do Multiview tem os controles embaixo dela, e não por cima. */
+.transmissao.grande {
+  grid-template-rows: minmax(0, 1fr) auto;
+  border: 3px solid var(--destaque);
+}
+
+.transmissao.grande > video {
+  border-radius: 11px 11px 0 0;
+}
+
+.transmissao.grande > figcaption {
+  border-radius: 11px 11px 0 0;
+}
+
+.transmissao.grande > .pe-do-video {
+  position: static;
+  grid-row: 2;
+  padding: 8px 16px;
+  border-radius: 0 0 11px 11px;
+  background: var(--superficie);
+}
+
+.multiview,
+.outras {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* A altura vai só até onde os vídeos, de 16 por 9, a enchem. */
+.multiview {
+  flex: 1;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  max-height: calc(56.25cqw + 58px);
+  margin-block: auto;
+}
+
+.multiview:has(.outras) {
+  max-height: 47.5cqw;
+}
+
+.multiview.com-grande:has(.outras) {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+}
+
+.multiview.com-grande:has([data-quantos='1']) {
+  max-height: calc(33cqw + 58px);
+}
+
+.multiview.com-grande:has([data-quantos='3']) {
+  max-height: 71cqw;
+}
+
+.outras {
+  grid-auto-rows: minmax(90px, 1fr);
+}
+
+.multiview:not(.com-grande) > .outras:not([data-quantos='1']),
+.com-grande > .outras:not([data-quantos='1'], [data-quantos='2'], [data-quantos='3']) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.multiview:not(.com-grande):has([data-quantos='1']),
+.multiview:not(.com-grande):has(:is([data-quantos='3'], [data-quantos='4'])) {
+  max-height: 57cqw;
+}
+
+.multiview:not(.com-grande):has([data-quantos='2']) {
+  max-height: 28.2cqw;
+}
+
+.multiview:not(.com-grande) > .outras:not([data-quantos='1'], [data-quantos='2'], [data-quantos='3'], [data-quantos='4']) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.transmissao.pequena {
+  border: 1px solid var(--linha);
+}
+
+.transmissao.pequena > :is(figcaption, .pe-do-video) {
+  padding: 10px 12px;
+}
+
+.transmissao.pequena > .pe-do-video {
+  background: none;
+}
+
+.transmissao.pequena .pe-do-video .icone {
+  background: rgb(12 14 19 / 0.6);
+}
+
+.transmissao.pequena figcaption .foto,
+.transmissao.pequena figcaption .foto .avatar {
+  width: 40px;
+  height: 40px;
+}
+
+/* Em um quadro estreito, ficam o nome, o selo e os botões. */
+@container transmissao (max-width: 480px) {
+  .transmissao .jogo {
+    display: none;
+  }
+
+  .transmissao figcaption,
+  .pe-do-video {
+    gap: 8px;
+  }
+}
+
+@container transmissao (max-width: 300px) {
+  .transmissao figcaption > :is(.foto, .ao-vivo) {
+    display: none;
+  }
+
+  .transmissao figcaption strong {
+    font-size: 0.9375rem;
+  }
+}
+
+.transmissao:fullscreen {
+  border: 0;
+  border-radius: 0;
+}
+
+.transmissao:fullscreen > * {
+  border-radius: 0;
+}
+
+.transmissao:fullscreen > :is(figcaption, .pe-do-video) {
+  transition: opacity 0.2s;
+}
+
+.transmissao.parado:fullscreen {
+  cursor: none;
+}
+
+.transmissao.parado:fullscreen > :is(figcaption, .pe-do-video):not(:has([aria-expanded='true'], :focus-visible)) {
+  opacity: 0;
+}
+
+/* Os controles da chamada */
+
+.controles {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-self: center;
+  gap: 14px;
+  margin: 12px 0 20px;
+  padding: 9px 22px;
+  border: 1px solid var(--linha);
+  border-radius: 36px;
+  background: var(--superficie);
+}
+
+.controles > [role='status'] {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  padding: 4px 14px;
+  border-radius: 10px;
+  background: var(--fundo);
+  color: var(--texto-suave);
+  white-space: nowrap;
+  translate: -50%;
+}
+
+.controles .icone {
+  width: 50px;
+  height: 46px;
+  border-radius: 14px;
+  color: var(--texto);
+}
+
+.controles .icone:is(:hover:enabled, [aria-expanded='true']) {
+  background: var(--elevada);
+}
+
+.controles .icone[aria-pressed='false'] {
+  color: #ff5c67;
+}
+
+.controles .icone.transmitindo {
+  background: rgb(123 243 187 / 0.16);
+  color: var(--destaque);
+}
+
+.microfone {
+  display: flex;
+  align-items: center;
+  padding-right: 14px;
+  border-right: 1px solid var(--linha);
+}
+
+.microfone > .menu > .icone {
+  width: 30px;
+}
+
+/* O fone deitado, no gancho. */
+.desligar svg {
+  rotate: 135deg;
+}
+
+.controles .icone.desligar svg {
+  fill: currentColor;
+}
+
+.controles .icone.desligar,
+.controles .icone.desligar:hover {
+  width: 70px;
+  margin-left: 6px;
+  border-radius: 18px;
+  background: #e5303d;
+  color: #fff;
+}
+
+.modo-multiview .controles {
+  gap: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.modo-multiview .controles .icone {
+  width: 62px;
+  height: 62px;
+  border: 1px solid #4a505c;
+  border-radius: 50%;
+}
+
+.modo-multiview .controles .icone.desligar {
+  margin-left: 0;
+  border-color: transparent;
+}
+
+/* Os aparelhos se trocam na Sala. Aqui, cada botão é um círculo. */
+.modo-multiview .microfone {
+  padding: 0;
+  border: 0;
+}
+
+.modo-multiview .microfone > .menu {
+  display: none;
+}
+
+.controles .menu > .quadro {
+  right: 50%;
+  max-width: min(340px, 92vw);
+  translate: 50%;
+}
+
+.controles .aparelhos {
+  width: 290px;
+  margin: 0;
+}
+
+.controles .aparelho .campo {
+  flex-basis: 100%;
+}
+
+.volumes {
+  display: grid;
+  gap: 14px;
+  width: 270px;
+}
+
+.volumes > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.volumes > div > span {
+  flex-basis: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entrar-na-sala {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  padding: 12px 18px 22px;
+  color: var(--texto-suave);
+  text-align: center;
+}
+
+.entrar-na-sala .principal {
+  min-height: 48px;
+  padding: 0 26px;
+  border-radius: 24px;
+}
+
+/* O chat da sala */
+
+.chat-da-sala {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 14px 18px;
+  border-left: 1px solid var(--linha);
+}
+
+.chat-da-sala > header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  border-bottom: 1px solid var(--linha);
+}
+
+.chat-da-sala > header h2 {
+  flex: 1;
+  font-size: 1.3125rem;
+}
+
+.chat-da-sala .mensagem {
+  padding-inline: 4px;
+}
+
+@container palco (max-width: 560px) {
+  .quadros {
+    --colunas: 2;
+  }
+
+  .quadros:is([data-quantos='1'], [data-quantos='2']) {
+    --colunas: 1;
+  }
+
+  .quadros[data-quantos='2'] {
+    --linhas: 2;
+  }
+
+  .quadros:is([data-quantos='5'], [data-quantos='6']) {
+    --linhas: 3;
+  }
+
+  .quadros:is([data-quantos='7'], [data-quantos='8'], [data-quantos='9']) {
+    --linhas: 4;
+  }
+
+  .quadros:is([data-quantos='1'], [data-quantos='2']) > * {
+    max-height: 100cqw;
+  }
+
+  .quadro-da-pessoa {
+    --da-largura: 26cqw;
+  }
+
+  /* Em pé, a grande fica em cima e as outras embaixo, e a tela rola se faltar espaço. */
+  .palco > .multiview {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    max-height: none;
+  }
+
+  .multiview .transmissao {
+    flex: none;
+  }
+
+  .multiview .transmissao > :is(video, [role='status']) {
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+
+  .palco > .multiview > .outras {
+    grid-auto-rows: auto;
+  }
+
+  .palco > .multiview:not(.com-grande) > .outras:is([data-quantos='2'], [data-quantos='3']) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .palco > .com-grande > .outras:not([data-quantos='1']),
+  .palco > .multiview:not(.com-grande) > .outras:not([data-quantos='1'], [data-quantos='2'], [data-quantos='3']) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
