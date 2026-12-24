@@ -1,0 +1,97 @@
+/* O que mostra que algo está chegando, no computador e no celular. */
+
+.roda {
+  animation: rodar 0.9s linear infinite;
+}
+
+@keyframes rodar {
+  to {
+    rotate: 1turn;
+  }
+}
+
+.carregando {
+  position: fixed;
+  bottom: 24px;
+  left: 104px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 340px;
+  padding: 14px 18px;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  background: var(--elevada);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  /* O que chega rápido não pisca na tela. */
+  animation: aparecer 0.25s ease-out 0.6s both;
+}
+
+.carregando > svg {
+  flex: none;
+  color: var(--destaque);
+}
+
+.carregando > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.carregando p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 10px;
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+}
+
+.carregando p span {
+  color: var(--texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.carregando .progresso > span,
+.nivel:has(.roda) .progresso > span {
+  background: var(--destaque);
+  transition: width 0.4s ease-out;
+}
+
+.nivel .roda {
+  color: var(--destaque);
+}
+
+.vazio > .lucide-loader-circle {
+  color: var(--destaque);
+  animation: rodar 0.9s linear infinite;
+}
+
+.entrada .abrindo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.entrada .abrindo svg {
+  flex: none;
+  color: var(--destaque);
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .roda,
+  .vazio > .lucide-loader-circle {
+    animation-duration: 4s;
+  }
+
+  .carregando {
+    animation-name: none;
+  }
+}

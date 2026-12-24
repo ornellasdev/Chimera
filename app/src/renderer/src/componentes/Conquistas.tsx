@@ -1,7 +1,8 @@
-import { Gem, Trophy } from 'lucide-react'
+import { Gem, LoaderCircle, Trophy } from 'lucide-react'
 import { useState } from 'react'
 import { maisNovas, maisRaras, type ConquistaComJogo } from '../colecao'
 import { formatarRaridade } from '../formato'
+import { useCarregamento } from '../useCarregamento'
 import { Vazio } from './Vazio'
 
 const POR_VEZ = 50
@@ -53,6 +54,16 @@ export function ListaVitrine({ conquistas, aoAbrir }: Props) {
 export function TodasAsConquistas({ conquistas, aoAbrir }: Props) {
   const [ordem, setOrdem] = useState<'raras' | 'novas'>('raras')
   const [quantas, setQuantas] = useState(POR_VEZ)
+  const carregamento = useCarregamento()
+  if (conquistas.length === 0 && carregamento) {
+    return (
+      <Vazio
+        icone={LoaderCircle}
+        titulo="Carregando suas conquistas"
+        texto="As primeiras aparecem em alguns segundos."
+      />
+    )
+  }
   if (conquistas.length === 0) {
     return (
       <Vazio

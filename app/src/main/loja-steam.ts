@@ -3,6 +3,7 @@ import type { SobreOJogo } from '../compartilhado/api'
 const API = 'https://api.steampowered.com/IStoreBrowseService/GetItems/v1/'
 const CONQUISTAS = 'https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/'
 const IMAGENS = 'https://shared.akamai.steamstatic.com/store_item_assets/'
+const ICONES = 'https://shared.akamai.steamstatic.com/community_assets/images/apps'
 const ESPERA_MS = 15_000
 /** As conquistas só aparecem depois da raridade, então ela não pode demorar. */
 const ESPERA_DA_RARIDADE_MS = 5_000
@@ -43,6 +44,14 @@ function lerItem(item: any): ItemDaLoja {
         }
       : null
   }
+}
+
+/**
+ * Endereço atual do ícone de uma conquista. A Steam ainda informa o antigo, onde faltam os dos jogos
+ * novos, como GOALS.
+ */
+export function enderecoDoIcone(appId: string, icone: string): string {
+  return `${ICONES}/${appId}/${icone.split('/').pop()}`
 }
 
 interface Pedido {

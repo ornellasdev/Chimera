@@ -1,7 +1,7 @@
-# 0.20.0
+# 0.20.1
 
-- O Kymera ganhou uma tela de login só dele. Sem entrar na conta, nenhum jogo, amigo ou menu aparece, no computador e no celular.
-- Cada conta tem a própria biblioteca neste computador. Quem entra depois de você não vê os seus jogos, e tudo volta quando você entra de novo.
-- Nas Configurações, escolha e teste o microfone, a saída de som e a câmera. A troca vale até no meio de uma chamada.
-- Agora dá para ligar a câmera nas chamadas. Ela e a tela vão uma por vez, e quem está na sala escolhe assistir.
-- No celular, o microfone e o som da chamada usam sempre o mesmo aparelho, então a escolha é uma só.
+- Depois de entrar, o Kymera mostra que está abrindo a sua biblioteca e quantos jogos faltam para as conquistas terminarem de chegar.
+- O nível não fica mais subindo sozinho: ele aparece de uma vez, quando todas as conquistas já foram contadas.
+- As conquistas chegam bem mais rápido no primeiro acesso, porque vários jogos são consultados ao mesmo tempo.
+- Voltaram as imagens de conquistas que faltavam, como as de GOALS.
+- Tudo isso também vale para o Kymera no celular.

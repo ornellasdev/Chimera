@@ -1,3 +1,4 @@
+import { LoaderCircle } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Resultado } from '../../../compartilhado/api'
 
@@ -72,6 +73,7 @@ export function Dialogo({
             </button>
           )}
           <button type="submit" className={perigo ? 'perigo' : 'principal'} disabled={enviando || ocupado}>
+            {enviando && <LoaderCircle aria-hidden size={18} className="roda" />}
             {confirmar}
           </button>
         </div>

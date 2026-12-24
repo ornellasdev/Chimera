@@ -20,6 +20,8 @@ const LISTA: ResultadoConquistas = {
   ]
 }
 
+const VINTE = Array.from({ length: 20 }, (_, i) => ({ appId: String(i + 1), feitas: 1 }))
+
 function criar(listar = vi.fn(async (_: string): Promise<ResultadoConquistas> => LISTA)) {
   const raridades = vi.fn(async () => new Map([['Luz', 8.2]]))
   const arquivo = join(pasta, 'conquistas.json')
@@ -52,10 +54,11 @@ it('tenta a raridade de novo quando a Steam não responde', async () => {
 it('não espera a Steam em cada jogo quando ela não responde', async () => {
   const { colecao, listar, raridades } = criar()
   raridades.mockRejectedValue(new Error('fora do ar'))
-  await colecao.sincronizar(['1', '2', '3', '4', '5'].map((appId) => ({ appId, feitas: 1 })))
-  expect(raridades).toHaveBeenCalledTimes(3)
-  expect(listar).toHaveBeenCalledTimes(5)
-  expect(colecao.doJogo('5')).toHaveLength(1)
+  await colecao.sincronizar(VINTE)
+  // Os primeiros já estavam a caminho.
+  expect(raridades.mock.calls.length).toBeLessThan(10)
+  expect(listar).toHaveBeenCalledTimes(20)
+  expect(colecao.doJogo('20')).toHaveLength(1)
 })
 
 it('mostra o primeiro jogo sem esperar os outros', async () => {
@@ -70,8 +73,28 @@ it('mostra o primeiro jogo sem esperar os outros', async () => {
 
 it('para depois de três falhas seguidas', async () => {
   const { colecao, listar } = criar(vi.fn(async () => ({ ok: false as const, erro: 'x' })))
-  await colecao.sincronizar(['1', '2', '3', '4'].map((appId) => ({ appId, feitas: 1 })))
-  expect(listar).toHaveBeenCalledTimes(3)
+  await colecao.sincronizar(VINTE)
+  expect(listar.mock.calls.length).toBeLessThan(10)
+})
+
+it('busca alguns jogos ao mesmo tempo e conta o andamento', async () => {
+  let abertos = 0
+  let maximo = 0
+  const { colecao } = criar(
+    vi.fn(async () => {
+      maximo = Math.max(maximo, ++abertos)
+      await new Promise((pronto) => setTimeout(pronto, 2))
+      abertos--
+      return LISTA
+    })
+  )
+  const andamento: number[] = []
+  await colecao.sincronizar(VINTE, (feitos, total) => {
+    andamento.push(feitos)
+    expect(total).toBe(20)
+  })
+  expect(maximo).toBe(6)
+  expect(andamento).toEqual(Array.from({ length: 21 }, (_, i) => i))
 })
 
 it('sair apaga tudo e descarta a busca em andamento', async () => {
