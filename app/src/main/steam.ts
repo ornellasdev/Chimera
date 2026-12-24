@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import type { JogoDaConta } from './conta'
 import { blocoVdf, lerVdf, textoVdf, type Vdf } from './vdf'
 
@@ -14,6 +14,10 @@ export interface JogoSteam {
   capa: string | null
   /** Arquivo da arte larga neste computador. */
   arte: string | null
+  /** Pasta em que o jogo está instalado. */
+  pasta: string | null
+  /** Onde o Proton guarda o Windows simulado do jogo, exista ela ou não. */
+  prefixo: string | null
 }
 
 export interface JogoSteamNaLista extends JogoSteam {
@@ -81,7 +85,8 @@ function pastasDeJogos(raiz: string): string[] {
   return [...reais]
 }
 
-function ultimaConta(raiz: string): string | undefined {
+/** SteamID de quem usou a Steam por último neste computador. */
+export function ultimaConta(raiz: string): string | undefined {
   const contas = blocoVdf(lerArquivoVdf(join(raiz, 'config/loginusers.vdf')), 'users') ?? {}
   return Object.entries(contas).find(
     ([, conta]) => typeof conta === 'object' && textoVdf(conta, 'MostRecent') === '1'
@@ -130,6 +135,7 @@ export function lerJogosSteam(raiz: string, steamId?: string): JogoSteam[] {
       if (!(inteiro(textoVdf(app, 'StateFlags')) & INSTALADO)) continue
 
       const meuUso = blocoVdf(uso, appId)
+      const instalacao = textoVdf(app, 'installdir')
       const ultima = inteiro(textoVdf(meuUso, 'LastPlayed'))
       jogos.set(appId, {
         appId,
@@ -137,7 +143,9 @@ export function lerJogosSteam(raiz: string, steamId?: string): JogoSteam[] {
         segundosJogados: inteiro(textoVdf(meuUso, 'Playtime')) * 60,
         ultimaVez: ultima ? new Date(ultima * 1000).toISOString() : null,
         capa: encontrarImagem(raiz, appId, CAPAS),
-        arte: encontrarImagem(raiz, appId, ARTES)
+        arte: encontrarImagem(raiz, appId, ARTES),
+        pasta: instalacao && basename(instalacao) === instalacao ? join(pasta, 'common', instalacao) : null,
+        prefixo: join(pasta, 'compatdata', appId)
       })
     }
   }
@@ -159,6 +167,8 @@ export function juntarJogosSteam(instalados: JogoSteam[], daConta: JogoDaConta[]
       ultimaVez: maisRecente(local?.ultimaVez ?? null, ultimaVez),
       capa: local?.capa ?? null,
       arte: local?.arte ?? null,
+      pasta: local?.pasta ?? null,
+      prefixo: local?.prefixo ?? null,
       instalado: local !== undefined
     })
   }

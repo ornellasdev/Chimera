@@ -182,11 +182,12 @@ describe('formas de entrar', () => {
 
   it('mostra só os logins configurados', async () => {
     assert.deepEqual((await pedir('GET', '/entrar/opcoes')).corpo, {
-      provedores: ['steam', 'google', 'epic', 'email']
+      provedores: ['steam', 'google', 'epic', 'email'],
+      drive: false
     })
     const semChaves = criarServidor({ chaveSteam: 'x', segredo: SEGREDO, enderecoPublico: 'https://k.e/api', banco })
     const opcoes = await semChaves.request('/kymera/entrar/opcoes')
-    assert.deepEqual(await opcoes.json(), { provedores: ['steam'] })
+    assert.deepEqual(await opcoes.json(), { provedores: ['steam'], drive: false })
     for (const provedor of ['google', 'gog', 'email', 'constructor']) {
       const ida = await semChaves.request(`/kymera/entrar?porta=50000&desafio=${DESAFIO}&provedor=${provedor}`)
       assert.equal(ida.status, 400, provedor)

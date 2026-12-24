@@ -118,6 +118,21 @@ export function montarComandoLinux(executavel: string, ferramentas: Ferramentas)
   }
 }
 
+/** Pasta do Windows simulado em que um programa de Windows abre, exista ela ou não. */
+export function prefixoDoJogo(
+  executavel: string,
+  ferramentas: Ferramentas,
+  ambiente: NodeJS.ProcessEnv,
+  casa = homedir()
+): string | null {
+  if (!ehDeWindows(executavel)) return null
+  const comando = comandoDeWindows(executavel, ferramentas)
+  const escolhido = comando.ambiente?.WINEPREFIX ?? ambiente.WINEPREFIX
+  if (escolhido) return escolhido
+  // Sem uma pasta escolhida, cada um usa a sua: https://github.com/Open-Wine-Components/umu-launcher
+  return comando.programa === 'umu-run' ? join(casa, 'Games/umu', ambiente.GAMEID || 'umu-default') : join(casa, '.wine')
+}
+
 export function descreverFerramentas(ferramentas: Ferramentas): NonNullable<InfoApp['linux']> {
   const { proton, wine, desempenho } = ferramentas
   const comUmu = proton ? basename(proton) : 'Proton (umu-launcher)'

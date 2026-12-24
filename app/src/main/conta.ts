@@ -82,6 +82,14 @@ interface Opcoes {
   aoMudar(): void
 }
 
+/** Chave que abre o Drive da pessoa por cerca de uma hora, e a que pede outra. */
+export interface AcessoAoDrive {
+  acesso: string
+  segundos: number
+  /** Cifrada pelo servidor, que só a aceita da mesma conta. */
+  renovacao: string
+}
+
 export type Resposta<T> = { ok: true; dados: T } | { ok: false; erro: string; /** Só se o servidor respondeu. */ status?: number }
 
 class ErroConta extends Error {
@@ -116,6 +124,8 @@ export class Conta {
   /** `null` até o servidor responder. */
   private provedores: Provedor[] | null = null
   private buscandoProvedores = false
+  /** O servidor sabe pedir acesso ao Google Drive. `null` até ele responder. */
+  temDrive: boolean | null = null
   /** E-mail que recebeu o último código. */
   private email: string | null = null
   /** Login de outra conta, que espera a pessoa decidir se junta as duas. */
@@ -189,7 +199,8 @@ export class Conta {
     if (this.provedores || this.buscandoProvedores || !this.opcoes.servidor) return
     this.buscandoProvedores = true
     try {
-      const { provedores } = await this.pedir<{ provedores: string[] }>('/entrar/opcoes', {})
+      const { provedores, drive } = await this.pedir<{ provedores: string[]; drive?: boolean }>('/entrar/opcoes', {})
+      this.temDrive = drive === true
       this.provedores = PROVEDORES.filter((p) => provedores.includes(p))
       this.opcoes.aoMudar()
     } catch (erro) {
@@ -206,8 +217,27 @@ export class Conta {
     const { verificador, desafio } = criarDesafio()
     try {
       // Sem resposta, a pessoa cancelou.
-      await this.esperarNavegador(provedor, desafio, (codigo) => this.concluir({ codigo, verificador }))
+      await this.esperarNavegador('/entrar', { provedor, desafio }, (codigo) => this.concluir({ codigo, verificador }))
       return { ok: true }
+    } catch (erro) {
+      return this.falhar(erro)
+    }
+  }
+
+  /**
+   * Abre o Google para a pessoa deixar o Kymera guardar os saves no Drive dela. Devolve `null` se ela
+   * cancelar.
+   */
+  async ligarDrive(): Promise<Resposta<AcessoAoDrive | null>> {
+    this.cancelarLogin?.()
+    const { verificador, desafio } = criarDesafio()
+    try {
+      const dados = await this.esperarNavegador('/drive/ligar', { desafio }, async (codigo) => {
+        const resposta = await this.pedirComSessao<AcessoAoDrive>('POST', '/drive', { codigo, verificador })
+        if (!resposta.ok) throw new ErroConta(resposta.erro)
+        return resposta.dados
+      })
+      return { ok: true, dados }
     } catch (erro) {
       return this.falhar(erro)
     }
@@ -472,8 +502,8 @@ export class Conta {
    * pessoa cancelar.
    */
   private async esperarNavegador<T>(
-    provedor: Provedor,
-    desafio: string,
+    caminho: string,
+    parametros: Record<string, string>,
     aoReceber: (codigo: string) => Promise<T>
   ): Promise<T | null> {
     let local: Server | undefined
@@ -519,12 +549,9 @@ export class Conta {
         })
         local.on('error', rejeitar)
         local.listen(0, '127.0.0.1', () => {
-          const endereco = new URL(`${this.opcoes.servidor}/entrar`)
-          endereco.searchParams.set('provedor', provedor)
-          endereco.searchParams.set('porta', String((local!.address() as AddressInfo).port))
-          endereco.searchParams.set('desafio', desafio)
+          const porta = String((local!.address() as AddressInfo).port)
           this.opcoes
-            .abrirNavegador(endereco.href)
+            .abrirNavegador(`${this.opcoes.servidor}${caminho}?${new URLSearchParams({ ...parametros, porta })}`)
             .catch(() => rejeitar(new ErroConta('Não foi possível abrir o navegador.')))
         })
       })

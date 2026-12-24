@@ -18,9 +18,9 @@ import logo from './logo-pequena.svg'
 import { Biblioteca, type Vista } from './telas/Biblioteca'
 import { Configuracoes } from './telas/Configuracoes'
 import { Conquistas } from './telas/Conquistas'
-import { EmBreve } from './telas/EmBreve'
 import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
+import { Saves } from './telas/Saves'
 import { Servidor, type LugarNoServidor } from './telas/Servidor'
 import { Social } from './telas/Social'
 import { TransmitirTela } from './componentes/TransmitirTela'
@@ -35,6 +35,7 @@ import { useConversas } from './useConversas'
 import { useGuardado } from './useGuardado'
 import { useJogos } from './useJogos'
 import { useServidores } from './useServidores'
+import { copiasDeFora, ContextoDosSaves, useSavesDoComputador } from './useSaves'
 
 const ABAS = [
   { id: 'inicio', nome: 'Início' },
@@ -143,6 +144,8 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   /** Amigo da conversa aberta em Social. */
   const [conversa, setConversa] = useState<string | null>(null)
   const servidores = useServidores()
+  const saves = useSavesDoComputador()
+  const savesEsperando = saves?.jogos.filter((s) => copiasDeFora(s).length > 0).length ?? 0
   /** Id do servidor aberto. */
   const [servidor, setServidor] = useState<string | null>(null)
   /** O que está aberto em cada servidor, para a pessoa voltar ao mesmo canal. */
@@ -220,6 +223,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   }, [])
 
   return (
+    <ContextoDosSaves value={saves}>
     <ProvedorDaVoz aoFalhar={setErro} Transmitir={TransmitirTela}>
     <div className={amigosFechados ? 'app sem-amigos' : 'app'}>
       <header className="barra">
@@ -238,6 +242,12 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
               onClick={() => irPara(aba.id)}
             >
               {aba.nome}
+              {aba.id === 'saves' && savesEsperando > 0 && (
+                <span className="novas" title="Saves mais novos na nuvem">
+                  {savesEsperando}
+                  <span className="so-leitor"> {savesEsperando === 1 ? 'save para escolher' : 'saves para escolher'}</span>
+                </span>
+              )}
             </button>
           ))}
         </nav>
@@ -391,7 +401,15 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             aoFalhar={setErro}
           />
         )}
-        {tela === 'saves' && <EmBreve area="saves" />}
+        {tela === 'saves' && (
+          <Saves
+            saves={conta.nome != null ? saves : null}
+            jogos={jogos ?? []}
+            entrou={conta.nome != null}
+            abrirPerfil={() => abrirPerfil()}
+            aoFalhar={setErro}
+          />
+        )}
         {tela === 'configuracoes' && atualizacao && (
           <Configuracoes
             atualizacao={atualizacao}
@@ -445,5 +463,6 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
       )}
     </div>
     </ProvedorDaVoz>
+    </ContextoDosSaves>
   )
 }

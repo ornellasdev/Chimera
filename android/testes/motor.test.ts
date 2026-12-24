@@ -4,6 +4,7 @@ import type { Celular } from '../src/motor/celular'
 import type { Guarda } from '../src/motor/guarda'
 import { criarMotorDeAtualizacao, maisNova } from '../src/motor/atualizacao'
 import { Motor } from '../src/motor/motor'
+import { criarDrive } from '../../app/testes/drive-de-mentira.mjs'
 
 const SERVIDOR = 'https://servidor.exemplo/api'
 const RETORNO = 'br.com.ornsoft.kymera:/entrar'
@@ -46,7 +47,7 @@ function criarCelular() {
   const paginas: URL[] = []
   const falhas: string[] = []
   const pedidos: string[] = []
-  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1', deOutraConta: false, versao: '0.17.0', semRaridade: false, sessao: 'sessao-certa', juntar: 0, perfil: {} }
+  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1', deOutraConta: false, versao: '0.17.0', semRaridade: false, sessao: 'sessao-certa', juntar: 0, driveVencido: false, drive: '', perfil: {} }
 
   const responder = (url: URL, opcoes?: RequestInit): unknown => {
     if (url.hostname === 'api.steampowered.com') {
@@ -78,8 +79,16 @@ function criarCelular() {
       if (estado.deOutraConta && !juntar) return Response.json({ erro: 'É de outra conta.', juntar: true }, { status: 409 })
       return { token: (estado.sessao = 'sessao-nova') }
     }
+    if (caminho === '/eu/drive') {
+      const { codigo } = JSON.parse(String(opcoes?.body))
+      return codigo === 'certo' ? { acesso: 'acesso-certo', segundos: 3600, renovacao: 'renovacao-certa' } : null
+    }
+    if (caminho === '/eu/drive/renovar') {
+      if (estado.driveVencido) return Response.json({ erro: 'Ligue o Google Drive de novo.' }, { status: 409 })
+      return { acesso: 'acesso-certo', segundos: 3600 }
+    }
     if (caminho === '/eu/logins/google') return { token: (estado.sessao = 'sessao-sem-google') }
-    if (caminho === '/entrar/opcoes') return { provedores: ['steam', 'email', 'outro'] }
+    if (caminho === '/entrar/opcoes') return { provedores: ['steam', 'email', 'outro'], drive: true }
     if (caminho === '/email') return { ok: true }
     if (caminho === '/email/conferir') {
       const { email, numero, desafio } = JSON.parse(String(opcoes?.body))
@@ -160,6 +169,9 @@ function criarCelular() {
       buscar: async (endereco, opcoes) => {
         if (estado.semInternet) throw new TypeError('sem rede')
         const url = new URL(endereco)
+        if (url.hostname === 'www.googleapis.com' || endereco.startsWith(estado.drive || 'x')) {
+          return fetch(estado.drive + url.pathname + url.search, opcoes)
+        }
         pedidos.push(url.pathname + (url.hostname === 'api.steampowered.com' ? '' : url.search))
         const protegido = url.pathname.startsWith('/api/eu/')
         const headers = opcoes?.headers as Record<string, string> | undefined
@@ -513,5 +525,82 @@ describe('versões', () => {
     expect(await motor.verNovidades()).toEqual({ versao: '0.18.0', itens: ['Agora no celular.'], anteriores: [{ versao: '0.1.0', itens: ['A primeira.'] }], mostrar: true })
     await motor.novidadesVistas()
     expect((await motor.verNovidades()).mostrar).toBe(false)
+  })
+})
+
+describe('saves', () => {
+  let drive: Awaited<ReturnType<typeof criarDrive>>
+  beforeEach(async () => {
+    drive = await criarDrive()
+    aparelho.estado.drive = drive.endereco
+    return () => drive.fechar()
+  })
+  /** Uma cópia feita por um computador. */
+  const guardada = {
+    id: '',
+    name: 'Farol.zip',
+    trashed: false,
+    conteudo: Buffer.from('zip'),
+    appProperties: { kymera: 'save', jogo: 'steam:10', nome: 'Farol', resumo: 'a', tamanho: '2048', arquivos: '1', tipo: 'automatica', raizes: 'winAppData' }
+  }
+  const ligar = async (motor: Motor) => {
+    await motor.buscarProvedores()
+    expect(await motor.saves.ligar()).toEqual({ ok: true })
+    expect(aparelho.paginas.at(-1)!.pathname).toBe('/api/drive/ligar')
+    expect((await motor.saves.ver()).drive).toBe('ligando')
+    await motor.receberRetorno(`${RETORNO}?codigo=certo`)
+  }
+
+  it('mostra e apaga as cópias dos computadores, e continua ligado ao reabrir', async () => {
+    drive.repetirEm('PC da sala', guardada)
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    await ligar(motor)
+    const saves = await motor.saves.ver()
+    expect(saves).toMatchObject({
+      drive: 'ligado',
+      email: 'ana@exemplo.com',
+      jogos: [{ chave: 'steam:10', nome: 'Farol', copias: [{ computador: 'PC da sala', tamanho: 2048, serve: false }] }]
+    })
+    expect(aparelho.falhas).toEqual([])
+    // A permissão do Drive não entra em uma conta nova nem vira um login.
+    expect((await motor.verConta()).nome).toBe('Ana')
+
+    const outra = aparelho.abrir()
+    await outra.verConta()
+    expect(await outra.saves.atualizar()).toEqual({ ok: true })
+    const [copia] = (await outra.saves.ver()).jogos[0]!.copias
+    expect(await outra.saves.apagar(copia!.id)).toEqual({ ok: true })
+    expect((await outra.saves.ver()).jogos).toEqual([])
+    expect(drive.copias()).toHaveLength(0)
+  })
+
+  it('separa as contas, e apagar a conta esquece a permissão', async () => {
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    await ligar(motor)
+    await motor.sair()
+    expect((await motor.saves.ver()).drive).toBe('desligado')
+    expect((await motor.saves.ligar()).ok).toBe(false)
+    await entrar(motor)
+    expect((await motor.saves.ver()).drive).toBe('ligado')
+    await motor.saves.desligar()
+    expect([...aparelho.disco.keys()].filter((c) => c.startsWith('drive-'))).toEqual([])
+  })
+
+  it('avisa quando a permissão venceu ou quando a pessoa desiste', async () => {
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    await motor.buscarProvedores()
+    await motor.saves.ligar()
+    motor.paginaFechada()
+    expect((await motor.saves.ver()).drive).toBe('desligado')
+    await ligar(motor)
+    aparelho.estado.driveVencido = true
+    const outra = aparelho.abrir()
+    await outra.verConta()
+    await outra.buscarProvedores()
+    expect((await outra.saves.atualizar()).ok).toBe(false)
+    expect(await outra.saves.ver()).toMatchObject({ drive: 'desligado', erro: 'Ligue o Google Drive de novo.' })
   })
 })

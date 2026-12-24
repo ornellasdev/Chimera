@@ -34,7 +34,7 @@ async function pedir(buscar: typeof fetch, url: string, opcoes: RequestInit): Pr
   return resposta.json()
 }
 
-function montarEndereco(base: string, id: string, volta: string, estado: string, escopo: string): string {
+export function montarEndereco(base: string, id: string, volta: string, estado: string, escopo: string): string {
   const parametros = new URLSearchParams({
     client_id: id,
     redirect_uri: volta,

@@ -1,9 +1,10 @@
 // Abre o aplicativo de verdade e usa as telas. Uso: node testes/abrir-app.mjs [executável] [pasta das capturas]
 import assert from 'node:assert/strict'
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron } from 'playwright-core'
+import { criarDrive } from './drive-de-mentira.mjs'
 import { criarEpic, criarGog } from './lojas-de-mentira.mjs'
 import { criarServidor } from './servidor-de-mentira.mjs'
 import { criarSteam } from './steam-de-mentira.mjs'
@@ -24,12 +25,14 @@ else {
 
 const steam = criarSteam(pasta)
 const servidor = await criarServidor()
+const drive = await criarDrive()
 const env = {
   ...process.env,
   KYMERA_PASTA_STEAM: join(pasta, 'sem-steam'),
   KYMERA_PASTA_EPIC: join(pasta, 'sem-epic'),
   KYMERA_REGISTRO_GOG: join(pasta, 'sem-gog.reg'),
   KYMERA_SERVIDOR: '',
+  KYMERA_DRIVE: drive.endereco,
   KYMERA_ATUALIZACOES: ''
 }
 
@@ -478,6 +481,52 @@ try {
   await pagina.getByRole('button', { name: /^Instalados/ }).click()
   await pagina.getByRole('heading', { name: 'Maré' }).waitFor({ state: 'hidden' })
 
+  // Saves: a pessoa liga o Drive, guarda, e depois recebe o save de outro computador antes de jogar.
+  const pastaDoSave = join(pasta, 'saves do farol')
+  const save = join(pastaDoSave, 'um.sav')
+  mkdirSync(pastaDoSave)
+  writeFileSync(save, 'primeira noite')
+  await app.evaluate(({ dialog }, caminho) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [caminho] })
+  }, pastaDoSave)
+  await botao(pagina, 'Saves').click()
+  await foto('saves-desligado')
+  await botao(pagina, 'Ligar o Google Drive').click()
+  await titulo(pagina, 'Saves')
+  await pagina.getByText('Google Drive de ana@exemplo.com').waitFor()
+  await pagina.getByText('2 jogos sem save encontrado').click()
+  await botao(pagina, 'Escolher pasta de Farol').click()
+  const daqui = pagina.getByRole('region', { name: 'Neste computador' })
+  await daqui.getByText('Ainda sem cópia na nuvem').waitFor()
+  await botao(daqui, 'Guardar Farol').click()
+  await daqui.getByText(/^Guardado hoje/).waitFor()
+  writeFileSync(save, 'segunda noite')
+  await botao(pagina, 'Atualizar').click()
+  await botao(pagina, 'Guardar 1 save').click()
+  await daqui.getByText(/^Guardado hoje/).waitFor()
+  await botao(pagina, 'Histórico de Farol').click()
+  await foto('saves')
+  assert.equal(drive.copias().length, 2)
+
+  drive.repetirEm('Notebook', drive.copias()[0])
+  await botao(pagina, 'Atualizar').click()
+  await pagina.getByText('Há um save de Notebook').waitFor()
+  await foto('saves-novo')
+  await botao(pagina, 'Biblioteca').click()
+  await botao(pagina, 'Jogar Farol').click()
+  await pagina.getByRole('radio', { name: 'Notebook' }).waitFor()
+  await foto('saves-escolher')
+  await botao(pagina, 'Usar e jogar').click()
+  await pagina.getByRole('dialog').waitFor({ state: 'hidden' })
+  assert.equal(readFileSync(save, 'utf8'), 'primeira noite')
+  assert.equal(await app.evaluate(() => globalThis.enderecoAberto), 'steam://rungameid/100')
+  await pagina.getByRole('button', { name: 'Saves', exact: true }).click()
+  await botao(pagina, 'Histórico de Farol').click()
+  await pagina.getByRole('button', { name: /^Apagar a cópia/ }).last().click()
+  await botao(pagina.getByRole('dialog'), 'Apagar').click()
+  await pagina.getByRole('dialog').waitFor({ state: 'hidden' })
+  assert.equal(drive.copias().length, 2)
+
   // Fechar a janela avisa os amigos antes de o aplicativo terminar.
   const terminou = app.waitForEvent('close')
   await pagina.close({ runBeforeUnload: false })
@@ -573,5 +622,6 @@ try {
 } finally {
   await app.close()
   servidor.fechar()
+  drive.fechar()
   rmSync(pasta, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 }
