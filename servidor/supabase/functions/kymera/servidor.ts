@@ -107,8 +107,13 @@ export function criarServidor({
     return c.json({ erro: 'O servidor falhou.' }, 500)
   })
 
-  /** Diz também se a chave da Steam já foi configurada, sem mostrá-la. */
-  app.get('/saude', (c) => c.json({ ok: chaveSteam !== '' }, chaveSteam ? 200 : 503))
+  /** Diz também quais chaves já foram configuradas, sem mostrá-las. */
+  app.get('/saude', (c) =>
+    c.json(
+      { ok: chaveSteam !== '', firebase: despertador !== null, voz: estudio !== null },
+      chaveSteam ? 200 : 503
+    )
+  )
 
   /*
    * Login. O aplicativo abre /entrar no navegador e espera em 127.0.0.1:porta. O código que volta

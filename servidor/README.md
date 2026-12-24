@@ -30,7 +30,7 @@ Para configurar a chave da Steam:
 
 1. Crie a chave em <https://steamcommunity.com/dev/apikey>, com o domínio `kymera.ornsoft.com.br`.
 2. Salve em [Edge Functions > Secrets](https://supabase.com/dashboard/project/olozgyqhgdthybrihfnj/functions/secrets), com o nome `STEAM_KEY`.
-3. Abra [`/saude`](https://kymera.ornsoft.com.br/api/saude). A resposta é `{"ok":true}` com a chave salva e `{"ok":false}` sem ela.
+3. Abra [`/saude`](https://kymera.ornsoft.com.br/api/saude). A resposta tem `"ok":true` com a chave salva e `"ok":false` sem ela.
 
 Uma forma de entrar só aparece no aplicativo quando as chaves dela estão salvas. No Google e na Epic, o endereço de retorno é `https://kymera.ornsoft.com.br/api/entrar/volta`:
 
@@ -79,12 +79,14 @@ O aviso de mensagem nova sai pelo [Supabase Realtime](https://supabase.com/docs/
 
 Com o aplicativo fechado, o celular é acordado pelo [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging), também sem conteúdo. Isso só liga com estes dois segredos no Supabase, do mesmo projeto do Firebase:
 
-- `FIREBASE_CONTA`: a chave privada da conta de serviço, em JSON. É secreta.
+- `FIREBASE_ACCOUNT`: a chave privada da conta de serviço, em JSON. É secreta.
 - `FIREBASE_APP`: o conteúdo do `google-services.json` do pacote `br.com.ornsoft.kymera`. É público, porque iria dentro do aplicativo.
+
+A resposta de `/saude` tem `"firebase":true` quando os dois estão certos.
 
 ## Servidores
 
-Cada pessoa entra em um servidor com um convite, que o dono ou um moderador cria, troca ou desliga. Não há busca pública. O dono muda e apaga o servidor e escolhe os moderadores. Os moderadores cuidam dos canais, dos convites e das pessoas, e apagam mensagens de qualquer um.
+Cada pessoa entra em um servidor com um convite, que o dono ou um moderador cria, troca ou desliga. Não há busca pública. O dono muda e apaga o servidor, cuida dos canais e escolhe os moderadores. Os moderadores cuidam dos convites e das pessoas, e apagam mensagens de qualquer um.
 
 Os avisos na hora usam um canal secreto por servidor. Quando alguém sai ou é removido, o nome desse canal muda, para a pessoa não ouvir mais nada.
 
@@ -97,6 +99,8 @@ A Cloudflare dá 1.000 GB por mês e cobra o que passar disso, sem oferecer uma 
 - `VOZ_APLICATIVO` e `VOZ_SEGREDO`: o identificador e o segredo de um aplicativo SFU, criado em **Realtime** no painel da Cloudflare.
 - `CLOUDFLARE_CONTA`: o identificador da conta.
 - `CLOUDFLARE_LEITURA`: um token só com a permissão **Account Analytics: Read**, para consultar o gasto.
+
+A resposta de `/saude` tem `"voz":true` quando os quatro estão salvos.
 
 ## Banco
 

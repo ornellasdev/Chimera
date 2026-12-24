@@ -62,7 +62,7 @@ export function criarDespertador(
     if (conta.project_id !== aplicativo.projeto || !conta.private_key) throw new Error()
   } catch {
     // O erro original poderia levar um pedaço da chave para o registro.
-    console.error('Firebase: FIREBASE_CONTA ou FIREBASE_APP não têm o formato esperado.')
+    console.error('Firebase: FIREBASE_ACCOUNT ou FIREBASE_APP não têm o formato esperado.')
     return null
   }
 
