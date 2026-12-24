@@ -189,17 +189,19 @@ try {
   await ate('a tela cheia', () => naTela('await document.body.requestFullscreen(); return document.fullscreenElement === document.body'))
   adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
   await ate('o fim da tela cheia', () => naTela('return document.fullscreenElement === null'))
-  // O Kymera encolhe para uma janela por cima dos outros aplicativos.
-  const pequena = () => adb('shell', 'dumpsys', 'activity', 'activities').includes('pinned')
+  // O Kymera encolhe para uma janela por cima dos outros aplicativos. O sistema avisa a saída dela antes de terminar
+  // a troca, e o relatório ainda guarda a configuração antiga, por isso vale o modo da tarefa, e com espera.
+  const pequena = () => adb('shell', 'dumpsys', 'activity', 'activities').includes(' mode=pinned')
   assert.ok(!pequena(), 'já havia uma janela pequena')
   await naTela(`
     window.fechou = false
+    window.larguraInteira = innerWidth
     await Capacitor.Plugins.Celular.addListener('janelinhaFechou', () => (window.fechou = true))
     await Capacitor.Plugins.Celular.abrirJanelinha({ largura: 1280, altura: 720 })`)
-  await ate('a janela pequena', pequena)
+  await ate('a janela pequena', async () => pequena() && (await naTela('return innerWidth < larguraInteira')))
   abrir(PACOTE, '.MainActivity')
-  await ate('o Kymera inteiro de novo', () => naTela('return window.fechou'))
-  assert.ok(!pequena(), 'a janela pequena continuou')
+  await ate('o aviso da saída da janela pequena', () => naTela('return window.fechou'))
+  await ate('o Kymera inteiro de novo', async () => !pequena() && (await naTela('return innerWidth === larguraInteira')))
   console.log('tela cheia e janela pequena: certo')
 
   // O mesmo APK serve de atualização, porque tem a mesma assinatura.
