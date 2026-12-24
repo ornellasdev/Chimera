@@ -13,6 +13,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import type { DownloadNaTela, JogoNaTela } from '../../../compartilhado/api'
 import { CartaoJogo } from '../componentes/CartaoJogo'
 import { AdicionarJogo } from '../componentes/AdicionarJogo'
+import { ForaDaBiblioteca, type JogoDeFora } from '../componentes/jogo/ForaDaBiblioteca'
 import { IconeLoja } from '../componentes/Loja'
 import { Vazio } from '../componentes/Vazio'
 import { contar } from '../formato'
@@ -47,10 +48,20 @@ interface Props {
   vista: Vista
   aoMudarVista: (mudanca: Partial<Vista>) => void
   aoAbrir: (id: string) => void
+  aoAbrirDaLoja: (jogo: JogoDeFora) => void
   aoFalhar: (erro: string) => void
 }
 
-export function Biblioteca({ jogos, downloads, abrirDownloads, vista, aoMudarVista, aoAbrir, aoFalhar }: Props) {
+export function Biblioteca({
+  jogos,
+  downloads,
+  abrirDownloads,
+  vista,
+  aoMudarVista,
+  aoAbrir,
+  aoAbrirDaLoja,
+  aoFalhar
+}: Props) {
   const { busca, filtro, ordem } = vista
   const [adicionando, setAdicionando] = useState(false)
   const visiveis = useMemo(
@@ -154,6 +165,7 @@ export function Biblioteca({ jogos, downloads, abrirDownloads, vista, aoMudarVis
           </section>
         </div>
       )}
+      <ForaDaBiblioteca busca={busca} jogos={jogos} aoAbrir={aoAbrirDaLoja} />
       {adicionando && (
         <AdicionarJogo jogos={jogos} aoBaixar={abrirDownloads} aoFechar={() => setAdicionando(false)} />
       )}

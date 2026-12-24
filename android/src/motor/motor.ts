@@ -33,6 +33,7 @@ import type { Resposta } from '@app/main/conta'
 import { Conversas } from '@app/main/conversas'
 import { enderecoDoIcone, LojaSteam } from '@app/main/loja-steam'
 import { Partidas } from '@app/main/partidas'
+import { Pagina } from '@app/main/pagina'
 import { Servidores } from '@app/main/servidores'
 import { Voz } from '@app/main/voz'
 import type { Celular, JogoAbertoNoCelular, JogoDaPlayStore } from './celular'
@@ -72,7 +73,6 @@ export type ApiDoCelular = Pick<
   | 'aoMudarColecao'
   | 'verCarregamento'
   | 'aoMudarCarregamento'
-  | 'verSobre'
   | 'verConta'
   | 'aoMudarConta'
   | 'entrar'
@@ -104,6 +104,7 @@ export type ApiDoCelular = Pick<
   | 'aoMudarPartida'
   | 'pegarPartida'
   | 'aoReceberPartida'
+  | 'pagina'
   | 'aoMudarServidores'
   | 'pegarConvite'
   | 'aoReceberConvite'
@@ -258,6 +259,7 @@ export class Motor implements ApiDoCelular {
   readonly servidores: Servidores
   readonly administracao: Administracao
   readonly partidas: Partidas
+  readonly pagina: Pagina
   readonly saves: Saves
   readonly voz: Voz
   /** Durante uma chamada, os avisos continuam chegando em segundo plano. */
@@ -392,6 +394,16 @@ export class Motor implements ApiDoCelular {
           arte: item?.arte ?? `${IMAGENS_STEAM}/${appId}/library_hero.jpg`
         }
       }
+    })
+    this.pagina = new Pagina({
+      loja: this.loja,
+      pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
+      achar: (id) => {
+        const jogo = this.jogosNaTela().find((j) => j.id === id)
+        return jogo ? { nome: jogo.nome, appId: this.appId(id) } : null
+      },
+      // As páginas da Steam abrem no aplicativo dela, se a pessoa o tiver.
+      abrir: (endereco) => opcoes.celular.abrirFora({ endereco })
     })
     this.saves = new Saves({
       guarda: opcoes.guarda,
@@ -706,13 +718,6 @@ export class Motor implements ApiDoCelular {
     } catch {
       return { ok: false, erro: 'Não foi possível abrir a Steam.' }
     }
-  }
-
-  async verSobre(id: string) {
-    return this.loja.item(this.appId(id)).then(
-      (item) => item.sobre,
-      () => null
-    )
   }
 
   // Conquistas

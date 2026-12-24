@@ -1,0 +1,748 @@
+/* Página do jogo, no computador e no celular. */
+
+[role='switch'] {
+  position: relative;
+  flex: none;
+  width: 52px;
+  min-height: 0;
+  height: 30px;
+  padding: 0;
+  border-radius: 15px;
+  background: #4a505c;
+  appearance: none;
+  transition: background 0.15s;
+}
+
+[role='switch']::before {
+  content: '';
+  position: absolute;
+  inset: 4px auto auto 4px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #fff;
+  transition: translate 0.15s;
+}
+
+[role='switch']:checked {
+  background: #1f9d68;
+}
+
+[role='switch']:checked::before {
+  translate: 22px;
+}
+
+.com-chave {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.abas-do-jogo {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.abas-do-jogo button {
+  flex: none;
+}
+
+.conteudo-da-aba {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.conteudo-da-aba .nota {
+  margin-top: 12px;
+}
+
+.conteudo-da-aba .secao {
+  width: 100%;
+}
+
+/* Visão geral */
+
+.visao-geral {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  align-items: start;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.visao-geral > div {
+  display: grid;
+  gap: 16px;
+}
+
+.quadro-do-jogo {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px 22px;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--superficie);
+}
+
+.quadro-do-jogo > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.quadro-do-jogo h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.3125rem;
+  font-weight: 650;
+}
+
+.quadro-do-jogo h3 {
+  margin-bottom: 6px;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.quadro-do-jogo .nota {
+  margin: 0;
+}
+
+.quadro-do-jogo > footer {
+  padding-top: 14px;
+  border-top: 1px solid var(--linha);
+}
+
+.quadro-do-jogo > footer:empty {
+  display: none;
+}
+
+.mais {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.sobre-o-jogo > p {
+  white-space: pre-line;
+  color: #d5d9e0;
+  user-select: text;
+}
+
+.generos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.generos li {
+  padding: 3px 12px;
+  border: 1px solid #3a404b;
+  border-radius: 20px;
+  background: var(--elevada);
+  font-size: 0.875rem;
+}
+
+.sobre-o-jogo dl {
+  display: grid;
+  gap: 6px;
+  user-select: text;
+}
+
+.sobre-o-jogo dl div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+}
+
+.sobre-o-jogo dt {
+  color: var(--texto-suave);
+}
+
+.sobre-o-jogo dd {
+  overflow-wrap: anywhere;
+}
+
+/* Quantos recomendam */
+
+.recomendam {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  color: var(--destaque);
+}
+
+.recomendam p {
+  color: var(--texto);
+}
+
+.recomendam p > * {
+  display: block;
+}
+
+.recomendam p > span {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.barra-de-notas {
+  flex: 1 1 160px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #ff8278;
+}
+
+.barra-de-notas > span {
+  display: block;
+  height: 100%;
+  background: var(--destaque);
+}
+
+/* Preços */
+
+.preco {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.preco strong {
+  font-size: 1.1875rem;
+  white-space: nowrap;
+}
+
+.preco s,
+.preco.sem-preco {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.desconto {
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: rgb(123 243 187 / 0.16);
+  color: var(--destaque);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.selo {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 6px;
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.melhor .preco strong {
+  color: var(--destaque);
+}
+
+.lojas-do-jogo {
+  display: grid;
+  gap: 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.lojas-do-jogo button {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  width: 100%;
+  min-height: 72px;
+  padding: 10px 16px;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  text-align: left;
+}
+
+.lojas-do-jogo button:hover {
+  border-color: var(--texto-suave);
+}
+
+.lojas-do-jogo button.melhor {
+  border-color: var(--destaque);
+  background: rgb(123 243 187 / 0.12);
+}
+
+.lojas-do-jogo button > span:nth-of-type(1) {
+  flex: 1 0 90px;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.lojas-do-jogo button > span:nth-of-type(1) strong {
+  display: block;
+  color: var(--texto);
+  font-size: 1.0625rem;
+}
+
+.titulo-da-aba {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-top: 22px;
+}
+
+.titulo-da-aba h2 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.titulo-da-aba p {
+  color: var(--texto-suave);
+}
+
+.titulo-da-aba > button {
+  margin-left: auto;
+}
+
+.criar-alerta {
+  color: var(--destaque);
+}
+
+.titulo-da-aba .criar-alerta {
+  border: 1px solid var(--destaque);
+}
+
+.tabela-de-lojas {
+  margin-top: 18px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--superficie);
+  list-style: none;
+}
+
+.tabela-de-lojas li {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 4fr) 150px;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 13px 20px;
+}
+
+.tabela-de-lojas.edicoes li {
+  grid-template-columns: minmax(0, 5fr) minmax(0, 3fr) minmax(0, 4fr);
+}
+
+.tabela-de-lojas li + li {
+  border-top: 1px solid var(--linha);
+}
+
+.tabela-de-lojas li.melhor {
+  background: rgb(123 243 187 / 0.12);
+}
+
+.tabela-de-lojas .loja {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  min-width: 0;
+  font-size: 1.0625rem;
+}
+
+.tabela-de-lojas .plataforma {
+  color: #d5d9e0;
+}
+
+.tabela-de-lojas .preco {
+  justify-content: flex-start;
+}
+
+.elo {
+  color: var(--destaque);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Análises */
+
+.fontes {
+  display: flex;
+  gap: 8px;
+  margin: 18px 0 16px;
+}
+
+.fontes button {
+  padding: 7px 16px;
+  border: 1px solid var(--linha);
+  border-radius: 20px;
+  font-weight: 600;
+}
+
+.fontes button[aria-pressed='true'] {
+  border-color: transparent;
+  background: rgb(123 243 187 / 0.16);
+  color: var(--destaque);
+}
+
+.fontes span {
+  margin-left: 4px;
+  color: var(--texto-suave);
+  font-weight: 500;
+}
+
+.conteudo-da-aba > .recomendam strong {
+  color: var(--destaque);
+  font-size: 1.625rem;
+  line-height: 1.2;
+}
+
+.filtros-das-analises {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.filtros-das-analises .com-chave {
+  margin-left: auto;
+}
+
+.analises {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.analises:empty {
+  display: none;
+}
+
+.analises > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 10px;
+  padding: 16px 20px;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--superficie);
+}
+
+.analises header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  width: 100%;
+}
+
+.analises .avatar {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+
+.analises header p {
+  flex: 1;
+  min-width: 130px;
+}
+
+.analises header p > * {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.analises header p > span {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.veredito {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--destaque);
+  font-weight: 650;
+}
+
+.veredito.nao {
+  color: #ff9187;
+}
+
+.texto-da-analise {
+  max-width: 80ch;
+  user-select: text;
+}
+
+.texto-da-analise p {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.analises footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.uteis {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--texto-suave);
+}
+
+button.uteis {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--linha);
+  border-radius: 18px;
+}
+
+button.uteis:hover {
+  border-color: var(--texto-suave);
+}
+
+button.uteis[aria-pressed='true'] {
+  border-color: transparent;
+  background: rgb(123 243 187 / 0.16);
+  color: var(--destaque);
+}
+
+.voto {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.voto button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 6px;
+  border: 1px solid #3a404b;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.voto [aria-pressed='true'] {
+  border-color: var(--destaque);
+  background: rgb(123 243 187 / 0.14);
+  color: var(--destaque);
+}
+
+.voto .nao[aria-pressed='true'] {
+  border-color: #ff9187;
+  background: rgb(255 145 135 / 0.14);
+  color: #ff9187;
+}
+
+.campo textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  background: var(--fundo);
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+/* Mídia */
+
+.grade-de-midia,
+.grade-de-mods {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+  margin-top: 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.grade-de-mods {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.grade-de-midia button,
+.grade-de-mods button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+}
+
+.quadro-de-midia {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--elevada);
+  color: var(--texto-suave);
+}
+
+.grade-de-mods .quadro-de-midia {
+  aspect-ratio: 1;
+}
+
+.quadro-de-midia img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.quadro-de-midia img + svg {
+  position: absolute;
+  color: #fff;
+  filter: drop-shadow(0 1px 6px rgb(0 0 0 / 0.8));
+}
+
+.grade-de-mods strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.grade-de-mods button > span:last-child {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+dialog.janela-de-midia {
+  width: min(1280px, 96vw);
+  max-width: none;
+  max-height: 94vh;
+  margin: auto;
+  padding: 12px 16px 16px;
+}
+
+.janela-de-midia header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.janela-de-midia :is(video, img) {
+  display: block;
+  width: 100%;
+  max-height: calc(94vh - 130px);
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  background: #000;
+  object-fit: contain;
+}
+
+.passar {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+/* Mods */
+
+.mods-incluidos {
+  margin-top: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.mods-incluidos li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--linha);
+}
+
+.mods-incluidos p {
+  flex: 1;
+  min-width: 0;
+}
+
+.mods-incluidos p > * {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.mods-incluidos p > span {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.destino-do-mod {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.destino-do-mod ul {
+  padding: 0;
+  list-style: none;
+}
+
+.conteudo-da-aba .busca {
+  max-width: 420px;
+  margin-top: 14px;
+}
+
+.fora-da-biblioteca {
+  margin-top: 36px;
+}
+
+.fora-da-biblioteca .nota {
+  margin: 2px 0 14px;
+}
+
+/* Com pouca largura, a loja e a plataforma ficam em uma linha e o preço com o botão na outra. */
+@media (max-width: 760px) {
+  .tabela-de-lojas li,
+  .tabela-de-lojas.edicoes li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 14px 16px;
+  }
+
+  .tabela-de-lojas .plataforma {
+    text-align: right;
+  }
+
+  .tabela-de-lojas.edicoes .plataforma:empty {
+    display: none;
+  }
+
+  .filtros-das-analises .com-chave {
+    margin-left: 0;
+  }
+}
+
+.lojas-do-jogo .preco {
+  margin-left: auto;
+}

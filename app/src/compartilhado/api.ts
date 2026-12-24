@@ -824,6 +824,233 @@ export const ACOES_DOS_SAVES = [
   'esquecerPasta'
 ] as const satisfies (keyof ApiDosSaves)[]
 
+export interface PrecoNaTela {
+  centavos: number
+  /** Sem o desconto. */
+  cheio: number
+  /** De 0 a 100. */
+  desconto: number
+}
+
+/** Uma das formas de comprar o jogo na Steam, em reais. */
+export interface EdicaoNaTela {
+  nome: string
+  preco: PrecoNaTela
+  /** Quando o desconto acaba, em ISO 8601. */
+  ate: string | null
+}
+
+export interface CapturaNaTela {
+  miniatura: string
+  inteira: string
+  /** A Steam marca como imagem para adultos. */
+  adulta: boolean
+}
+
+export interface TrailerNaTela {
+  nome: string
+  imagem: string | null
+  /** Endereço em HLS. */
+  video: string
+}
+
+/** O que a loja da Steam mostra de um jogo, esteja ele na biblioteca ou não. */
+export interface PaginaNaTela {
+  /** Número do jogo na loja da Steam. */
+  appId: string
+  nome: string
+  capa: string | null
+  arte: string | null
+  sobre: SobreOJogo | null
+  generos: string[]
+  gratis: boolean
+  /** A primeira é a comum. Vazia se o jogo não estiver à venda no Brasil. */
+  edicoes: EdicaoNaTela[]
+  /** Todas as análises da Steam, em qualquer idioma. */
+  notaDaSteam: { total: number; positivas: number } | null
+  capturas: CapturaNaTela[]
+  trailers: TrailerNaTela[]
+}
+
+/** Jogo achado na loja da Steam. */
+export interface JogoDaLoja {
+  appId: string
+  nome: string
+  capa: string | null
+  preco: PrecoNaTela | null
+  gratis: boolean
+}
+
+/** Preço de uma loja que não é a Steam. */
+export interface OfertaNaTela extends PrecoNaTela {
+  loja: string
+  /** Código da moeda. Nem toda loja vende em reais. */
+  moeda: string
+  /** Onde a chave é ativada, quando a loja diz. */
+  ativa: string | null
+  endereco: string
+}
+
+export const LETRAS_NA_ANALISE = 2000
+
+export interface AnaliseNaTela {
+  id: string
+  autor: PessoaNaTela | null
+  minha: boolean
+  recomenda: boolean
+  texto: string
+  spoiler: boolean
+  segundos: number | null
+  /** Data em ISO 8601. */
+  em: string
+  /** Quantas pessoas acharam útil. */
+  uteis: number
+  /** A própria pessoa achou útil. */
+  util: boolean
+}
+
+export interface AnalisesNaTela {
+  /** Contam todas, sem olhar o filtro. */
+  total: number
+  recomendam: number
+  minha: AnaliseNaTela | null
+  /** Sem a da própria pessoa, até 20 por vez. */
+  analises: AnaliseNaTela[]
+}
+
+export interface FiltroDasAnalises {
+  ordem: 'uteis' | 'novas'
+  /** `null` mostra as duas. */
+  recomenda: boolean | null
+}
+
+export interface AnaliseEscrita {
+  recomenda: boolean
+  texto: string
+  spoiler: boolean
+  segundos: number | null
+}
+
+export interface ModNaTela {
+  id: string
+  nome: string
+  resumo: string
+  imagem: string | null
+  inscritos: number
+}
+
+export interface AlertaNaTela {
+  appId: string
+  nome: string
+  /** Preço que a pessoa espera. */
+  centavos: number
+  /** Preço de agora na Steam, ou `null` se ela não disser. */
+  preco: PrecoNaTela | null
+  /** O preço chegou aonde a pessoa queria. */
+  chegou: boolean
+}
+
+/** Lugares fora do Kymera que a página do jogo abre. */
+export type LugarFora =
+  | { tipo: 'steam'; appId: string }
+  | { tipo: 'oficina'; appId: string }
+  | { tipo: 'mod'; id: string }
+  /** Só vale um endereço que `outrasLojas` tenha devolvido. */
+  | { tipo: 'oferta'; endereco: string }
+  | { tipo: 'xbox' | 'playstation'; nome: string }
+  | { tipo: 'nexus' | 'isthereanydeal' }
+
+/** A página de um jogo. O computador e o celular usam a mesma implementação. */
+export interface ApiDaPagina {
+  /** Recebe o id da biblioteca. A página é `null` se a loja da Steam não tiver o jogo. */
+  ver(jogo: string): Promise<ResultadoCom<{ pagina: PaginaNaTela | null }>>
+  /** O mesmo, para um jogo que não está na biblioteca. */
+  verDaLoja(appId: string): Promise<ResultadoCom<{ pagina: PaginaNaTela | null }>>
+  buscar(texto: string): Promise<ResultadoCom<{ jogos: JogoDaLoja[] }>>
+  /** `null` enquanto o servidor não tiver de onde tirar esses preços. */
+  outrasLojas(appId: string): Promise<ResultadoCom<{ ofertas: OfertaNaTela[] | null }>>
+  analises(appId: string, filtro: FiltroDasAnalises, pular: number): Promise<ResultadoCom<AnalisesNaTela>>
+  /** Em português. `proxima` pede as seguintes, ou é `null` no fim. */
+  analisesDaSteam(
+    appId: string,
+    filtro: FiltroDasAnalises,
+    proxima?: string
+  ): Promise<ResultadoCom<{ analises: AnaliseNaTela[]; proxima: string | null }>>
+  /** Cada pessoa tem uma por jogo. Escrever de novo muda a que existe. */
+  escreverAnalise(appId: string, analise: AnaliseEscrita): Promise<Resultado>
+  apagarAnalise(id: string): Promise<Resultado>
+  votar(id: string, util: boolean): Promise<Resultado>
+  /** Mods da Oficina da Steam, 24 por página. */
+  mods(appId: string, busca: string, pagina: number): Promise<ResultadoCom<{ total: number; mods: ModNaTela[] }>>
+  verAlertas(): Promise<ResultadoCom<{ alertas: AlertaNaTela[] }>>
+  criarAlerta(appId: string, centavos: number): Promise<Resultado>
+  apagarAlerta(appId: string): Promise<Resultado>
+  abrirFora(lugar: LugarFora): Promise<Resultado>
+}
+
+export const ACOES_DA_PAGINA = [
+  'ver',
+  'verDaLoja',
+  'buscar',
+  'outrasLojas',
+  'analises',
+  'analisesDaSteam',
+  'escreverAnalise',
+  'apagarAnalise',
+  'votar',
+  'mods',
+  'verAlertas',
+  'criarAlerta',
+  'apagarAlerta',
+  'abrirFora'
+] as const satisfies (keyof ApiDaPagina)[]
+
+/** Mod que a pessoa pôs em um jogo deste computador. */
+export interface ModIncluido {
+  id: string
+  nome: string
+  /** Data em ISO 8601. */
+  quando: string
+  ligado: boolean
+  arquivos: number
+}
+
+/** O que vai acontecer se a pessoa confirmar. Nada foi gravado ainda. */
+export interface ModEscolhido {
+  nome: string
+  arquivos: number
+  tamanho: number
+  /** Pasta do jogo em que os arquivos entram. */
+  destino: string
+  /** Quantos arquivos do jogo serão trocados. */
+  troca: number
+  /** Os primeiros arquivos, a partir da pasta do jogo. */
+  exemplos: string[]
+}
+
+/** Só no computador, porque mexe na pasta do jogo. */
+export interface ApiDosMods {
+  ver(jogo: string): Promise<{ instalado: boolean; mods: ModIncluido[] }>
+  /** Abre a janela do sistema. O mod é `null` se a pessoa desistir. */
+  escolher(jogo: string, tipo: 'zip' | 'pasta'): Promise<ResultadoCom<{ mod: ModEscolhido | null }>>
+  /** Troca a pasta em que o mod escolhido entra. */
+  escolherDestino(): Promise<ResultadoCom<{ mod: ModEscolhido | null }>>
+  /** Põe no jogo o mod escolhido por último. */
+  incluir(nome: string): Promise<Resultado>
+  /** Desligar devolve os arquivos do jogo e guarda os do mod. */
+  ligar(jogo: string, mod: string, ligado: boolean): Promise<Resultado>
+  remover(jogo: string, mod: string): Promise<Resultado>
+}
+
+export const ACOES_DOS_MODS = [
+  'ver',
+  'escolher',
+  'escolherDestino',
+  'incluir',
+  'ligar',
+  'remover'
+] as const satisfies (keyof ApiDosMods)[]
+
 /** Tudo o que a interface pode pedir ao processo principal. */
 export interface ApiKymera {
   infoApp(): Promise<InfoApp>
@@ -856,8 +1083,6 @@ export interface ApiKymera {
   /** `null` quando não há nada chegando. */
   verCarregamento(): Promise<Carregamento | null>
   aoMudarCarregamento(avisar: (carregamento: Carregamento | null) => void): () => void
-  /** `null` se a loja não tiver o jogo ou não responder, e para quem não entrou com a Steam. */
-  verSobre(id: string): Promise<SobreOJogo | null>
   verConta(): Promise<ContaNaTela>
   /**
    * Abre o navegador. Termina quando a pessoa entra, cancela ou demora demais. Quem já está em uma
@@ -927,6 +1152,9 @@ export interface ApiKymera {
   aoSinalizarOverlay(avisar: (dados: { janela: JanelaDoOverlay; sinal: SinalDoVideo }) => void): () => void
   copiarTexto(texto: string): Promise<void>
   administracao: ApiDaAdministracao
+  pagina: ApiDaPagina
+  /** Falta no celular. */
+  mods?: ApiDosMods
   saves: ApiDosSaves
   aoMudarSaves(avisar: (saves: SavesNaTela) => void): () => void
   downloads: ApiDosDownloads
@@ -962,7 +1190,8 @@ export const CANAIS = {
   importarJogos: 'jogos:importar',
   jogosMudaram: 'jogos:mudaram',
   verConquistas: 'conta:conquistas',
-  verSobre: 'jogos:sobre',
+  pagina: 'pagina:pedir',
+  mods: 'mods:pedir',
   verColecao: 'colecao:ver',
   colecaoMudou: 'colecao:mudou',
   verCarregamento: 'carregamento:ver',

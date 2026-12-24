@@ -20,7 +20,9 @@ import {
   ACOES_DA_VOZ,
   ACOES_DA_ADMINISTRACAO,
   ACOES_DAS_PARTIDAS,
+  ACOES_DA_PAGINA,
   ACOES_DOS_DOWNLOADS,
+  ACOES_DOS_MODS,
   ACOES_DOS_SAVES,
   ACOES_DOS_SERVIDORES,
   CANAIS,
@@ -40,8 +42,7 @@ import {
   type Provedor,
   type Resultado,
   type ResultadoConquistas,
-  type ResultadoLogin,
-  type SobreOJogo
+  type ResultadoLogin
 } from '../compartilhado/api'
 import { ACOES_DO_OVERLAY } from '../compartilhado/overlay'
 import { partidasNoTexto } from '../compartilhado/partida'
@@ -61,6 +62,8 @@ import { comRom, descreverEmulador, procurarEmuladores } from './emuladores'
 import { ehDeWindows, montarComandoLinux, prefixoDoJogo, procurarFerramentas } from './linux'
 import { enderecoDoIcone, LojaSteam } from './loja-steam'
 import { lerJogosDasLojas, type JogoEpic, type JogoLoja } from './lojas'
+import { Mods } from './mods/mods'
+import { Pagina } from './pagina'
 import { Catalogo, type JogoInstalado } from './saves/lugares'
 import { Saves } from './saves/saves'
 import { Partidas } from './partidas'
@@ -95,6 +98,9 @@ const ESPERA_AO_FECHAR_MS = 1500
 const LETRAS_NO_AVISO = 200
 const ESPERA_DOS_SAVES_MS = 10_000
 const PREFIXO_STEAM = 'steam:'
+/** As capturas, os vídeos e as capas dos mods. A interface não pode pedir mais nada por aqui. */
+const VIDEOS_STEAM = 'https://video.akamai.steamstatic.com/store_trailers/'
+const IMAGENS_DA_LOJA = /^https:\/\/([a-z0-9-]+\.)*(steamstatic\.com|images\.steamusercontent\.com)\//
 const IMAGENS_STEAM = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 
 /** Servidor do Kymera. Com a variável vazia, o login não aparece. */
@@ -375,7 +381,7 @@ export function registrarJogos(): Jogos {
     jogos: instaladosAqui,
     raizDaSteam: () => raizSteam,
     steamId: () => conta.steamId ?? (raizSteam && ultimaConta(raizSteam)) ?? null,
-    rodando: async (id) => sessoes.rodando(id) || id === PREFIXO_STEAM + (await lerJogoAbertoNaSteam()),
+    rodando: (id) => rodandoAgora(id),
     conta,
     enderecoDoDrive: process.env.KYMERA_DRIVE || undefined,
     buscar: (url, opcoes) => fetch(url, opcoes),
@@ -398,6 +404,48 @@ export function registrarJogos(): Jogos {
     // O Kymera acabou de abrir, e as listas das lojas ainda estão chegando.
     if (conta.id) setTimeout(() => void saves.comecar(), ESPERA_DOS_SAVES_MS)
   }
+
+  const rodandoAgora = async (id: string) =>
+    sessoes.rodando(id) || id === PREFIXO_STEAM + (await lerJogoAbertoNaSteam())
+
+  const pagina = new Pagina({
+    loja: lojaSteam,
+    pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
+    achar: (id) => {
+      const jogo = listar().find((j) => j.id === id)
+      return jogo ? { nome: jogo.nome, appId: buscarSteam(id)?.appId ?? null } : null
+    },
+    abrir: (endereco) => shell.openExternal(endereco),
+    noProgramaDaSteam: () => raizSteam !== null,
+    midia: (endereco) =>
+      endereco.startsWith(VIDEOS_STEAM)
+        ? `${PROTOCOLO_CAPA}://video/${endereco.slice(VIDEOS_STEAM.length)}`
+        : `${PROTOCOLO_CAPA}://loja/${encodeURIComponent(endereco)}`,
+    foto
+  })
+
+  const mods = new Mods({
+    dados: app.getPath('userData'),
+    // Em um jogo de emulador, a pasta seria a do emulador, que vale para todos os jogos dele.
+    pastaDoJogo: (id) => instaladosAqui().find((j) => j.id === id && j.origem !== 'emulador')?.pasta ?? null,
+    rodando: rodandoAgora,
+    escolherZip: async () => {
+      const janela = janelaPrincipal()
+      if (!janela) return null
+      const { filePaths } = await dialog.showOpenDialog(janela, {
+        title: 'Escolher o .zip do mod',
+        properties: ['openFile'],
+        filters: [{ name: 'Arquivos .zip', extensions: ['zip'] }]
+      })
+      return filePaths[0] ?? null
+    },
+    escolherPasta: async (title, defaultPath) => {
+      const janela = janelaPrincipal()
+      if (!janela) return null
+      const { filePaths } = await dialog.showOpenDialog(janela, { title, defaultPath, properties: ['openDirectory'] })
+      return filePaths[0] ?? null
+    }
+  })
 
   const verColecao = (): ConquistaFeita[] =>
     (conta.conectada ? jogosSteam() : []).flatMap(({ appId }) =>
@@ -794,14 +842,17 @@ export function registrarJogos(): Jogos {
     }
   })
 
-  ipcMain.handle(CANAIS.verSobre, async (_, id: unknown): Promise<SobreOJogo | null> => {
-    const jogo = buscarSteam(String(id))
+  ipcMain.handle(CANAIS.pagina, (_, pedida: unknown, ...dados: unknown[]) => {
+    const acao = ACOES_DA_PAGINA.find((a) => a === pedida)
+    if (!acao) throw new Error('Ação desconhecida.')
     // Sem conta, nada é buscado na internet.
-    if (!jogo || !conta.conectada) return null
-    return lojaSteam.item(jogo.appId).then(
-      (item) => item.sobre,
-      () => null
-    )
+    if (!conta.conectada) return { ok: false, erro: 'Entre na sua conta para ver a página do jogo.' }
+    return (pagina[acao] as (...dados: unknown[]) => unknown).apply(pagina, dados)
+  })
+  ipcMain.handle(CANAIS.mods, (_, pedida: unknown, ...dados: unknown[]) => {
+    const acao = ACOES_DOS_MODS.find((a) => a === pedida)
+    if (!acao) throw new Error('Ação desconhecida.')
+    return (mods[acao] as (...dados: unknown[]) => unknown).apply(mods, dados)
   })
 
   /** Lê a conta salva. Enquanto isso, não dá para saber se é preciso entrar. */
@@ -942,7 +993,7 @@ export function registrarJogos(): Jogos {
     return atual?.ok ? atual : net.fetch(icone).catch(() => null)
   }
 
-  const responderCapa = async (endereco: string): Promise<Response> => {
+  const responderCapa = async (endereco: string, trecho: string | null = null): Promise<Response> => {
     const { hostname, pathname } = new URL(endereco)
     const ausente = new Response(null, { status: 404 })
     if (hostname === 'conta') {
@@ -955,6 +1006,15 @@ export function registrarJogos(): Jogos {
     if (hostname === 'membro') {
       const foto = fotos.get(pathname.split('/')[1] ?? '')
       return foto?.startsWith('https://') ? net.fetch(foto).catch(() => ausente) : ausente
+    }
+    if (hostname === 'loja' && conta.conectada) {
+      const endereco = decodeURIComponent(pathname.slice(1))
+      return IMAGENS_DA_LOJA.test(endereco) ? net.fetch(endereco).catch(() => ausente) : ausente
+    }
+    if (hostname === 'video' && conta.conectada) {
+      // O vídeo é pedido em pedaços, para dar para pular partes.
+      const headers = trecho ? { range: trecho } : undefined
+      return net.fetch(VIDEOS_STEAM + pathname.slice(1), { headers }).catch(() => ausente)
     }
     if (hostname === 'jogo-de-amigo') {
       const appId = pathname.slice(1)
@@ -981,7 +1041,7 @@ export function registrarJogos(): Jogos {
     if (!jogo || !conta.conectada) return ausente
     return (await buscarNaLoja(jogo.appId, arte)) ?? ausente
   }
-  protocol.handle(PROTOCOLO_CAPA, (pedido) => responderCapa(pedido.url))
+  protocol.handle(PROTOCOLO_CAPA, (pedido) => responderCapa(pedido.url, pedido.headers.get('range')))
 
   setInterval(() => sessoes.contarTodas(), INTERVALO_CONTAGEM_MS)
   app.on('before-quit', () => sessoes.contarTodas())

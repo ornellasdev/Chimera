@@ -24,7 +24,7 @@ const lerArgumentos = (argumentos: string[], ler = convitesNoTexto) =>
   argumentos.filter((a) => a.toLowerCase().startsWith('kymera://')).flatMap((a) => ler(a))[0] ?? null
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: PROTOCOLO_CAPA, privileges: { standard: true, secure: true } }
+  { scheme: PROTOCOLO_CAPA, privileges: { standard: true, secure: true, stream: true } }
 ])
 
 function criarJanela(aoFecharJanela: () => void): void {

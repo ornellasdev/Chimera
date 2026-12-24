@@ -1,5 +1,9 @@
+import { BellRing } from 'lucide-react'
 import type { JogoNaTela } from '@app/compartilhado/api'
 import { SeloAlpha } from '@app/renderer/src/componentes/Alpha'
+import type { JogoDeFora } from '@app/renderer/src/componentes/jogo/ForaDaBiblioteca'
+import { formatarPreco } from '@app/renderer/src/formato'
+import { useAlertas } from '@app/renderer/src/usePagina'
 import { Arte } from '@app/renderer/src/componentes/Imagens'
 import { DadosDoJogo } from '@app/renderer/src/telas/Inicio'
 import { jogadosRecentemente, maisJogados, pertoDeCompletar } from '@app/renderer/src/jogos'
@@ -12,18 +16,29 @@ interface Props {
   motor: Motor
   jogos: JogoNaTela[]
   aoAbrir: (id: string) => void
+  aoAbrirDaLoja: (jogo: JogoDeFora) => void
   aoFalhar: (erro: string) => void
   aoAtualizar: () => Promise<void>
   abrirBiblioteca: () => void
 }
 
-export function Inicio({ motor, jogos, aoAbrir, aoFalhar, aoAtualizar, abrirBiblioteca }: Props) {
+export function Inicio({ motor, jogos, aoAbrir, aoAbrirDaLoja, aoFalhar, aoAtualizar, abrirBiblioteca }: Props) {
   const [ultimo, ...recentes] = jogadosRecentemente(jogos)
+  const precosBons = useAlertas().alertas?.filter((a) => a.chegou) ?? []
   return (
     <>
       <Cabecalho titulo="Início" aoAtualizar={aoAtualizar}>
         <SeloAlpha />
       </Cabecalho>
+      {precosBons.map((a) => (
+        <button key={a.appId} type="button" className="preco-bom" onClick={() => aoAbrirDaLoja(a)}>
+          <BellRing aria-hidden size={22} />
+          <span>
+            <strong>{a.nome} chegou ao seu preço</strong>
+            {a.preco ? `${formatarPreco(a.preco.centavos)} na Steam` : 'Grátis na Steam'}
+          </span>
+        </button>
+      ))}
       {ultimo ? (
         <button type="button" className="destaque" onClick={() => aoAbrir(ultimo.id)}>
           <Arte key={ultimo.id} jogo={ultimo} />

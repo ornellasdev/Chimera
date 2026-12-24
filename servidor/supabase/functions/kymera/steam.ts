@@ -39,6 +39,24 @@ export interface Icones {
   secreta: boolean
 }
 
+export interface ModDaOficina {
+  id: string
+  nome: string
+  resumo: string
+  imagem: string | null
+  inscritos: number
+}
+
+export interface ModsDaOficina {
+  total: number
+  mods: ModDaOficina[]
+}
+
+const MODS_POR_PAGINA = 24
+/** Números da Steam para a ordem de `QueryFiles`: os mais populares agora e o texto procurado. */
+const EM_ALTA = '3'
+const PELO_TEXTO = '12'
+
 /** A Steam não respondeu como esperado. A mensagem nunca leva a chave. */
 export class ErroSteam extends Error {}
 
@@ -168,6 +186,37 @@ export class ApiSteam {
     return new Map(
       lista.map((c) => [c.name, { feita: c.icon || null, pendente: c.icongray || null, secreta: c.hidden === 1 }])
     )
+  }
+
+  /** Mods prontos para usar na Oficina do jogo. Os que têm conteúdo adulto ficam de fora. */
+  async mods(appId: string, busca: string, pagina: number): Promise<ModsDaOficina> {
+    const { response } = await this.#consultar('IPublishedFileService/QueryFiles/v1/', {
+      appid: appId,
+      query_type: busca ? PELO_TEXTO : EM_ALTA,
+      search_text: busca,
+      page: String(pagina),
+      numperpage: String(MODS_POR_PAGINA),
+      days: '90',
+      // Só itens que o jogo carrega, sem as coleções nem as capturas de tela.
+      filetype: '0',
+      return_short_description: '1',
+      return_previews: '0',
+      // Português do Brasil, na numeração desta consulta.
+      language: '22'
+    })
+    const lista: any[] = response?.publishedfiledetails ?? []
+    return {
+      total: response?.total ?? 0,
+      mods: lista
+        .filter((m) => m.result === 1 && m.title && !m.maybe_inappropriate_sex && !m.maybe_inappropriate_violence)
+        .map((m) => ({
+          id: String(m.publishedfileid),
+          nome: m.title,
+          resumo: String(m.short_description ?? '').trim(),
+          imagem: String(m.preview_url ?? '').startsWith('https://') ? m.preview_url : null,
+          inscritos: Number(m.subscriptions) || 0
+        }))
+    }
   }
 
   async #conquistasDaPessoa(steamId: string, appId: string): Promise<any[]> {

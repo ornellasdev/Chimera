@@ -2,6 +2,7 @@ import { Search, SearchX } from 'lucide-react'
 import { useDeferredValue, useMemo, useState } from 'react'
 import type { JogoNaTela } from '@app/compartilhado/api'
 import { Vazio } from '@app/renderer/src/componentes/Vazio'
+import { ForaDaBiblioteca, type JogoDeFora } from '@app/renderer/src/componentes/jogo/ForaDaBiblioteca'
 import { contar } from '@app/renderer/src/formato'
 import { escolherJogos, passaNoFiltro, type Filtro, type Ordem } from '@app/renderer/src/jogos'
 import { Cabecalho } from '../Cabecalho'
@@ -20,11 +21,12 @@ interface Props {
   motor: Motor
   jogos: JogoNaTela[]
   aoAbrir: (id: string) => void
+  aoAbrirDaLoja: (jogo: JogoDeFora) => void
   aoFalhar: (erro: string) => void
   aoAtualizar: () => Promise<void>
 }
 
-export function Biblioteca({ motor, jogos, aoAbrir, aoFalhar, aoAtualizar }: Props) {
+export function Biblioteca({ motor, jogos, aoAbrir, aoAbrirDaLoja, aoFalhar, aoAtualizar }: Props) {
   const [busca, setBusca] = useState('')
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const [ordem, setOrdem] = useState<Ordem>('recentes')
@@ -70,6 +72,7 @@ export function Biblioteca({ motor, jogos, aoAbrir, aoFalhar, aoAtualizar }: Pro
           ))}
         </ul>
       )}
+      <ForaDaBiblioteca busca={termo} jogos={jogos} aoAbrir={aoAbrirDaLoja} />
     </>
   )
 }

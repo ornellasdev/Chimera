@@ -1,4 +1,5 @@
 import { App as Aplicativo } from '@capacitor/app'
+import type { JogoDeFora } from '@app/renderer/src/componentes/jogo/ForaDaBiblioteca'
 import { useCallback, useEffect, useState } from 'react'
 
 export type Tela = 'inicio' | 'biblioteca' | 'conquistas' | 'servidores' | 'amigos' | 'perfil'
@@ -8,6 +9,8 @@ export interface Lugar {
   /** Página aberta por cima da tela: um jogo, uma conversa, um servidor, os saves, as configurações, a administração, as partidas ou os jogos em comum. */
   aberto:
     | { tipo: 'jogo'; id: string }
+    /** Um jogo da loja da Steam. */
+    | ({ tipo: 'jogo-de-fora' } & JogoDeFora)
     | { tipo: 'configuracoes' }
     | { tipo: 'saves' }
     | { tipo: 'administracao' }
@@ -63,6 +66,10 @@ export function useNavegacao() {
     voltar,
     irPara: (tela: Tela) => setLugar({ tela, aberto: null }),
     abrirJogo: useCallback((id: string) => setLugar((l) => ({ ...l, aberto: { tipo: 'jogo', id } })), []),
+    abrirJogoDeFora: useCallback(
+      ({ appId, nome }: JogoDeFora) => setLugar((l) => ({ ...l, aberto: { tipo: 'jogo-de-fora', appId, nome } })),
+      []
+    ),
     abrirConversa: useCallback(
       (amigo: string) => setLugar({ tela: 'amigos', aberto: { tipo: 'conversa', amigo } }),
       []

@@ -2,17 +2,21 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
   ACOES_DA_ADMINISTRACAO,
   ACOES_DAS_PARTIDAS,
+  ACOES_DA_PAGINA,
   ACOES_DA_TELA,
   ACOES_DA_VOZ,
   ACOES_DOS_DOWNLOADS,
+  ACOES_DOS_MODS,
   ACOES_DOS_SAVES,
   ACOES_DOS_SERVIDORES,
   CANAIS,
   type ApiDaAdministracao,
   type ApiDasPartidas,
+  type ApiDaPagina,
   type ApiDaTela,
   type ApiDaVoz,
   type ApiDosDownloads,
+  type ApiDosMods,
   type ApiDosSaves,
   type ApiDosServidores,
   type ApiKymera
@@ -47,6 +51,14 @@ const overlay = Object.fromEntries(
 const saves = Object.fromEntries(
   ACOES_DOS_SAVES.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.saves, acao, ...dados)])
 ) as unknown as ApiDosSaves
+
+const pagina = Object.fromEntries(
+  ACOES_DA_PAGINA.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.pagina, acao, ...dados)])
+) as unknown as ApiDaPagina
+
+const mods = Object.fromEntries(
+  ACOES_DOS_MODS.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.mods, acao, ...dados)])
+) as unknown as ApiDosMods
 
 const downloads = Object.fromEntries(
   ACOES_DOS_DOWNLOADS.map((acao) => [
@@ -88,7 +100,6 @@ const api: ApiKymera = {
   aoMudarColecao: (avisar) => ouvir(CANAIS.colecaoMudou, avisar),
   verCarregamento: () => ipcRenderer.invoke(CANAIS.verCarregamento),
   aoMudarCarregamento: (avisar) => ouvir(CANAIS.carregamentoMudou, avisar),
-  verSobre: (id) => ipcRenderer.invoke(CANAIS.verSobre, id),
   verConta: () => ipcRenderer.invoke(CANAIS.verConta),
   entrar: (provedor) => ipcRenderer.invoke(CANAIS.entrar, provedor),
   pedirCodigoEmail: (email) => ipcRenderer.invoke(CANAIS.pedirCodigoEmail, email),
@@ -136,6 +147,8 @@ const api: ApiKymera = {
   aoSinalizarOverlay: (avisar) => ouvir(CANAIS.overlaySinalizou, avisar),
   copiarTexto: (texto) => ipcRenderer.invoke(CANAIS.copiarTexto, texto),
   administracao,
+  pagina,
+  mods,
   saves,
   aoMudarSaves: (avisar) => ouvir(CANAIS.savesMudaram, avisar),
   downloads,

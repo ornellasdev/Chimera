@@ -10,7 +10,9 @@ import { rotasDeConversas, type Campainha } from './conversas.ts'
 import type { Despertador } from './despertador.ts'
 import { criarDrive, type GoogleDrive } from './drive.ts'
 import type { Carteiro } from './email.ts'
+import { rotasDeJogos } from './jogos.ts'
 import { Memoria } from './memoria.ts'
+import type { Precos } from './precos.ts'
 import type { Provedor } from './provedores.ts'
 import type { Rele } from './rele.ts'
 import { Selo } from './selo.ts'
@@ -57,6 +59,8 @@ export interface Configuracao {
   despertador?: Despertador | null
   /** Sem ele, as chamadas só vão direto de um aparelho ao outro. */
   rele?: Rele | null
+  /** Sem ele, os aplicativos só mostram os preços da Steam. */
+  precos?: Precos | null
   buscar?: typeof fetch
 }
 
@@ -83,6 +87,7 @@ export function criarServidor({
   campainha = null,
   despertador = null,
   rele = null,
+  precos = null,
   buscar = fetch
 }: Configuracao) {
   const selo = new Selo(segredo)
@@ -136,7 +141,7 @@ export function criarServidor({
   /** Diz também quais chaves já foram configuradas, sem mostrá-las. */
   app.get('/saude', (c) =>
     c.json(
-      { ok: chaveSteam !== '', firebase: despertador !== null, voz: campainha !== null, rele: rele !== null },
+      { ok: chaveSteam !== '', firebase: despertador !== null, voz: campainha !== null, rele: rele !== null, precos: precos !== null },
       chaveSteam ? 200 : 503
     )
   )
@@ -268,6 +273,7 @@ export function criarServidor({
   app.route('/eu', voz.rotas)
   app.route('/eu', rotasDePartidas(banco, segredo, campainha, despertador))
   app.route('/eu', rotasDeAdministracao(banco, segredo, campainha, voz.faxina))
+  app.route('/eu', rotasDeJogos(banco, steam, precos))
   if (drive) app.route('/eu', criarDrive({ google: drive, selo, segredo, volta: volta.href }))
 
   /** `jogos` é `null` quando os detalhes de jogos da conta são privados, e vazio para quem não ligou a Steam. */
