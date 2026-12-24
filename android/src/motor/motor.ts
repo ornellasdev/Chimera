@@ -1,0 +1,925 @@
+import {
+  PROVEDORES,
+  type AmigosNaTela,
+  type AtualizacaoNaTela,
+  type ApiKymera,
+  type LoginNaTela,
+  type PessoaNaTela,
+  type Provedor,
+  type ResultadoLogin,
+  type ConquistaFeita,
+  type ConquistaNaTela,
+  type Conquistas,
+  type ContaNaTela,
+  type JogoNaTela,
+  type NovidadesNaTela,
+  type Resultado,
+  type ResultadoConquistas
+} from '@app/compartilhado/api'
+import { Atualizacao, type Motor as MotorDeAtualizacao } from '@app/main/atualizacao'
+import { LojaSteam } from '@app/main/loja-steam'
+import type { Celular, JogoAbertoNoCelular, JogoDaPlayStore } from './celular'
+import type { Guarda } from './guarda'
+
+const PREFIXO_STEAM = 'steam:'
+/** Serve aos jogos que saíram da loja, que não respondem mais com o endereço das imagens. */
+const IMAGENS_STEAM = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
+const RETORNO = 'br.com.ornsoft.kymera:'
+const MINUTO_MS = 60_000
+/** O servidor também guarda as respostas da Steam por este tempo. */
+const VALIDADE_MS = 5 * MINUTO_MS
+const INTERVALO_DOS_AMIGOS_MS = MINUTO_MS
+const VALIDADE_LOGIN_MS = 15 * MINUTO_MS
+const INTERVALO_PROCURA_MS = 6 * 60 * MINUTO_MS
+const VALIDADE_CAPAS_MS = 7 * 24 * 60 * MINUTO_MS
+/** O máximo que o servidor aceita por pedido de conquistas. */
+const JOGOS_POR_PEDIDO = 20
+const JOGOS_POR_AVISO = 10
+/** O mesmo número que a loja da Steam responde de uma vez. */
+const CAPAS_POR_VEZ = 50
+/** Com tantas falhas seguidas, o servidor está fora do ar e a busca fica para depois. */
+const FALHAS_SEGUIDAS = 3
+
+/** O que o celular faz do que o aplicativo de computador faz. */
+export type ApiDoCelular = Pick<
+  ApiKymera,
+  | 'listarJogos'
+  | 'aoMudarJogos'
+  | 'favoritarJogo'
+  | 'abrirJogo'
+  | 'verConquistas'
+  | 'verColecao'
+  | 'aoMudarColecao'
+  | 'verSobre'
+  | 'verConta'
+  | 'aoMudarConta'
+  | 'entrar'
+  | 'pedirCodigoEmail'
+  | 'entrarComEmail'
+  | 'escolherNome'
+  | 'juntarContas'
+  | 'desligarLogin'
+  | 'cancelarEntrada'
+  | 'apagarDadosDeAmigos'
+  | 'verAmigos'
+  | 'aoMudarAmigos'
+  | 'adicionarAmigo'
+  | 'aceitarAmigo'
+  | 'desfazerAmigo'
+  | 'copiarCodigo'
+  | 'trocarCodigo'
+  | 'sair'
+  | 'verAtualizacao'
+  | 'procurarAtualizacao'
+  | 'baixarAtualizacao'
+  | 'instalarAtualizacao'
+  | 'aoMudarAtualizacao'
+  | 'verNovidades'
+  | 'novidadesVistas'
+>
+
+interface JogoDaConta {
+  appId: string
+  nome: string
+  minutosJogados: number
+  ultimaVez: string | null
+}
+
+/** Login que espera a volta do navegador. */
+interface Login {
+  verificador: string
+  quando: number
+}
+
+/** Prova de um login feito agora. */
+interface Comprovante {
+  codigo: string
+  verificador: string
+}
+
+interface DadosDaConta {
+  perfil: {
+    /** `null` para quem não ligou a Steam. */
+    steamId: string | null
+    nome: string
+    avatar: string | null
+    logins?: LoginNaTela[]
+    semNome?: boolean
+  }
+  /** `null` quando os detalhes de jogos da conta são privados na Steam. */
+  jogos: JogoDaConta[] | null
+  /** Por jogo, com o tempo de jogo da consulta. O total é zero nos que não têm conquistas. */
+  conquistas: Record<string, Conquistas & { minutosJogados: number }>
+}
+
+interface ListaDeAmigos {
+  codigo: string
+  amigos: (PessoaNaTela & {
+    estado: 'online' | 'ausente' | 'offline'
+    jogo: { nome: string; appId: string | null; noCelular?: boolean } | null
+  })[]
+  recebidos: PessoaNaTela[]
+  enviados: PessoaNaTela[]
+}
+
+/** Por jogo, com quantas conquistas havia na consulta. Se o número mudar, há novas. */
+type Colecao = Record<string, { feitas: number; lista: Omit<ConquistaFeita, 'jogo'>[] }>
+
+type Imagens = Record<string, { capa: string; arte: string; quando: number }>
+
+interface Opcoes {
+  /** Endereço do servidor do Kymera, sem barra no fim. */
+  servidor: string
+  guarda: Guarda
+  celular: Celular
+  buscar(url: string, opcoes?: RequestInit): Promise<Response>
+  /** Abre a página por cima do aplicativo, no navegador da pessoa. */
+  abrirPagina(endereco: string): Promise<void>
+  /** Falhas que não têm uma ação da pessoa esperando a resposta. */
+  aoFalhar(erro: string): void
+  /** O login feito no navegador é de outra conta da pessoa. Falta ela confirmar com `juntarContas`. */
+  aoPrecisarJuntar(): void
+  versao: string
+  /** Novidades da versão aberta. */
+  novidades: string[]
+  atualizador: MotorDeAtualizacao
+  /** Falso com o aplicativo em segundo plano, quando nada deve gastar bateria. */
+  visivel?(): boolean
+}
+
+class ErroServidor extends Error {
+  constructor(
+    mensagem: string,
+    readonly sessaoVencida = false,
+    readonly juntar = false
+  ) {
+    super(mensagem)
+  }
+}
+
+const base64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '')
+
+async function criarDesafio(): Promise<{ verificador: string; desafio: string }> {
+  const verificador = base64url(crypto.getRandomValues(new Uint8Array(32)))
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verificador))
+  return { verificador, desafio: base64url(new Uint8Array(hash)) }
+}
+
+const comCorpo = (method: string, corpo?: unknown): RequestInit =>
+  corpo === undefined
+    ? { method }
+    : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }
+
+class Avisos<T> {
+  private readonly ouvintes = new Set<(valor: T) => void>()
+  readonly ouvir = (avisar: (valor: T) => void) => {
+    this.ouvintes.add(avisar)
+    return () => void this.ouvintes.delete(avisar)
+  }
+  get alguemOuve(): boolean {
+    return this.ouvintes.size > 0
+  }
+  enviar(valor: T): void {
+    for (const avisar of this.ouvintes) avisar(valor)
+  }
+}
+
+/** Conta, biblioteca e conquistas no celular. Faz o papel do processo principal do computador. */
+export class Motor implements ApiDoCelular {
+  private readonly loja: LojaSteam
+  private sessao: string | null = null
+  private dados: DadosDaConta | null = null
+  private colecao: Colecao = {}
+  private imagens: Imagens = {}
+  private favoritos: string[] = []
+  private provedores: Provedor[] | null = null
+  /** E-mail que recebeu o último código. */
+  private email: string | null = null
+  private amigos: ListaDeAmigos | null = null
+  private amigosFalharam = false
+  private esperaDosAmigos: ReturnType<typeof setTimeout> | undefined
+  private entrando = false
+  /** Último login recusado por ser de outra conta que dá para juntar. */
+  private aJuntar: Comprovante | null = null
+  private trocandoCodigo = false
+  private atualizadoEm = 0
+  private readonly atualizacao: Atualizacao
+  private procurouEm = 0
+  private atualizando: Promise<Resultado> | null = null
+  /** Sessão que está buscando conquistas agora. */
+  private buscandoConquistas: string | null = null
+  private readonly pronto: Promise<void>
+
+  private readonly jogosMudaram = new Avisos<JogoNaTela[]>()
+  private readonly contaMudou = new Avisos<ContaNaTela>()
+  private readonly colecaoMudou = new Avisos<ConquistaFeita[]>()
+  private readonly atualizacaoMudou = new Avisos<AtualizacaoNaTela>()
+  private readonly amigosMudaram = new Avisos<AmigosNaTela>()
+  readonly aoMudarJogos = this.jogosMudaram.ouvir
+  readonly aoMudarConta = this.contaMudou.ouvir
+  readonly aoMudarColecao = this.colecaoMudou.ouvir
+  readonly aoMudarAtualizacao = this.atualizacaoMudou.ouvir
+
+  constructor(private readonly opcoes: Opcoes) {
+    this.loja = new LojaSteam((url, o) => opcoes.buscar(url, o))
+    this.atualizacao = new Atualizacao({
+      motor: opcoes.atualizador,
+      // No celular, o jogo aberto é outro aplicativo e não depende do Kymera.
+      jogoAberto: () => false,
+      aoMudar: () => this.atualizacaoMudou.enviar(this.atualizacao.naTela())
+    })
+    this.pronto = this.carregar().catch((erro) => console.error('Dados guardados:', erro))
+  }
+
+  // Conta
+
+  async verConta(): Promise<ContaNaTela> {
+    await this.pronto
+    return this.contaNaTela()
+  }
+
+  /** Foto na Steam, ou `null`. */
+  get avatar(): string | null {
+    return this.dados?.perfil.avatar ?? null
+  }
+
+  /** Pergunta ao servidor como dá para entrar. Sem resposta, vale só a Steam. */
+  async buscarProvedores(): Promise<void> {
+    await this.pronto
+    if (this.provedores) return
+    try {
+      const { provedores } = await this.pedir<{ provedores: string[] }>('/entrar/opcoes', null)
+      this.provedores = PROVEDORES.filter((p) => provedores.includes(p))
+      this.contaMudou.enviar(this.contaNaTela())
+    } catch (erro) {
+      console.error('Formas de entrar:', erro)
+    }
+  }
+
+  /** Abre o navegador para entrar, ou para ligar mais um login à conta aberta. O resto acontece em `receberRetorno`, mesmo que o Android feche o aplicativo. */
+  async entrar(provedor: Exclude<Provedor, 'email'>): Promise<ResultadoLogin> {
+    await this.pronto
+    try {
+      const { verificador, desafio } = await criarDesafio()
+      await this.opcoes.guarda.gravar('login', { verificador, quando: Date.now() } satisfies Login)
+      const parametros = new URLSearchParams({ app: 'android', provedor, desafio })
+      await this.opcoes.abrirPagina(`${this.opcoes.servidor}/entrar?${parametros}`)
+      this.mudarEntrando(true)
+      return { ok: true }
+    } catch (erro) {
+      console.error('Login:', erro)
+      return { ok: false, erro: 'Não foi possível abrir o navegador.' }
+    }
+  }
+
+  async pedirCodigoEmail(email: string): Promise<Resultado> {
+    return this.tentar(async () => {
+      await this.pedir('/email', null, comCorpo('POST', { email }))
+      this.email = email
+    })
+  }
+
+  async entrarComEmail(numero: string): Promise<ResultadoLogin> {
+    try {
+      const { verificador, desafio } = await criarDesafio()
+      const corpo = { email: this.email, numero, desafio }
+      const { codigo } = await this.pedir<{ codigo: string }>('/email/conferir', null, comCorpo('POST', corpo))
+      await this.concluir({ codigo, verificador })
+      this.email = null
+      void this.completar()
+      return { ok: true }
+    } catch (erro) {
+      return this.falhar(erro)
+    }
+  }
+
+  async juntarContas(): Promise<ResultadoLogin> {
+    const comprovante = this.aJuntar
+    if (!comprovante) return { ok: false, erro: 'O login venceu. Tente de novo.' }
+    try {
+      await this.concluir(comprovante, true)
+      return { ok: true }
+    } catch (erro) {
+      return this.falhar(erro)
+    }
+  }
+
+  async desligarLogin(provedor: Provedor): Promise<Resultado> {
+    const { sessao } = this
+    if (!sessao) return { ok: false, erro: 'Entre na sua conta primeiro.' }
+    return this.tentar(async () => {
+      const { token } = await this.pedir<{ token: string }>(`/eu/logins/${provedor}`, sessao, comCorpo('DELETE'))
+      await this.trocarSessao(sessao, token)
+    })
+  }
+
+  async escolherNome(nome: string): Promise<Resultado> {
+    const resultado = await this.pedirPelaPessoa('PUT', '/nome', { nome })
+    return resultado.ok ? this.atualizar() : resultado
+  }
+
+  /** Apaga a conta do servidor e tudo o que está neste celular. */
+  async apagarDadosDeAmigos(): Promise<Resultado> {
+    const resultado = await this.pedirPelaPessoa('DELETE', '')
+    if (resultado.ok) await this.sair()
+    return resultado
+  }
+
+  async cancelarEntrada(): Promise<void> {
+    await this.opcoes.guarda.apagar('login')
+    this.mudarEntrando(false)
+  }
+
+  /** A pessoa fechou a página. O login ainda vale, caso ela termine em outra janela. */
+  paginaFechada(): void {
+    if (!this.trocandoCodigo) this.mudarEntrando(false)
+  }
+
+  /** Endereço com que o navegador devolve a pessoa ao aplicativo. */
+  async receberRetorno(endereco: string): Promise<void> {
+    // O Android pode entregar o mesmo endereço duas vezes.
+    if (!endereco.startsWith(RETORNO) || this.trocandoCodigo) return
+    this.trocandoCodigo = true
+    try {
+      await this.pronto
+      const login = await this.opcoes.guarda.ler<Login>('login')
+      if (!login) return
+      await this.opcoes.guarda.apagar('login')
+      const codigo = new URL(endereco).searchParams.get('codigo')
+      if (!codigo) return
+      this.mudarEntrando(true)
+      if (Date.now() - login.quando > VALIDADE_LOGIN_MS) {
+        throw new ErroServidor('O login demorou demais. Tente de novo.')
+      }
+      await this.concluir({ codigo, verificador: login.verificador })
+    } catch (erro) {
+      if (erro instanceof ErroServidor && erro.juntar) this.opcoes.aoPrecisarJuntar()
+      else this.opcoes.aoFalhar(this.mensagem(erro))
+    } finally {
+      this.trocandoCodigo = false
+      this.mudarEntrando(false)
+    }
+    void this.completar()
+  }
+
+  /** Entra na conta. Quem já está em uma liga o login a ela. */
+  private async concluir(comprovante: Comprovante, juntar = false): Promise<void> {
+    this.aJuntar = null
+    const { sessao } = this
+    const pedido = comCorpo('POST', { ...comprovante, ...(juntar && { juntar }) })
+    if (sessao) {
+      try {
+        const { token } = await this.pedir<{ token: string }>('/eu/logins', sessao, pedido)
+        return await this.trocarSessao(sessao, token)
+      } catch (erro) {
+        if (erro instanceof ErroServidor && erro.juntar) this.aJuntar = comprovante
+        if (erro instanceof ErroServidor && erro.sessaoVencida && this.sessao === sessao) await this.sair()
+        throw erro
+      }
+    }
+    const { token } = await this.pedir<{ token: string }>('/sessao', null, pedido)
+    const novos = await this.buscarConta(token)
+    const { steamId } = novos.perfil
+    if (steamId === null || steamId !== this.dados?.perfil.steamId) await this.esquecer()
+    await this.opcoes.celular.gravarSessao({ sessao: token })
+    this.sessao = token
+    this.receberConta(novos)
+  }
+
+  /** Os logins mudaram, e o servidor deu uma sessão nova. */
+  private async trocarSessao(antiga: string, nova: string): Promise<void> {
+    // A pessoa pode ter saído enquanto o servidor respondia.
+    if (this.sessao !== antiga) return
+    await this.opcoes.celular.gravarSessao({ sessao: nova })
+    this.sessao = nova
+    const resultado = await this.atualizarAgora()
+    if (!resultado.ok) throw new ErroServidor(resultado.erro)
+  }
+
+  async sair(): Promise<void> {
+    await this.opcoes.celular.apagarSessao()
+    await this.esquecer()
+    this.avisarTudo()
+    void this.buscarProvedores()
+  }
+
+  /** Busca de novo o perfil e os jogos. */
+  atualizar(): Promise<Resultado> {
+    this.atualizando ??= this.atualizarAgora().finally(() => (this.atualizando = null))
+    return this.atualizando
+  }
+
+  /** Chamado ao abrir o aplicativo e ao voltar para ele. */
+  async aoVoltar(): Promise<void> {
+    await this.pronto
+    if (Date.now() - this.procurouEm > INTERVALO_PROCURA_MS) void this.procurarAtualizacao()
+    if (!this.sessao) return this.buscarProvedores()
+    if (this.amigosMudaram.alguemOuve) void this.atualizarAmigos()
+    if (Date.now() - this.atualizadoEm > VALIDADE_MS) await this.atualizar()
+    else await this.completar()
+  }
+
+  private async atualizarAgora(): Promise<Resultado> {
+    await this.pronto
+    const { sessao } = this
+    if (!sessao) return { ok: true }
+    try {
+      const novos = await this.buscarConta(sessao)
+      // A pessoa pode ter saído enquanto o servidor respondia.
+      if (this.sessao !== sessao) return { ok: true }
+      // As conquistas são da conta da Steam, que pode ter mudado.
+      if (novos.perfil.steamId !== this.dados?.perfil.steamId) this.colecao = {}
+      else novos.conquistas = this.dados.conquistas
+      this.receberConta(novos)
+      void this.completar()
+      return { ok: true }
+    } catch (erro) {
+      if (erro instanceof ErroServidor && erro.sessaoVencida && this.sessao === sessao) await this.sair()
+      return { ok: false, erro: this.mensagem(erro) }
+    }
+  }
+
+  // Biblioteca
+
+  async listarJogos(): Promise<JogoNaTela[]> {
+    await this.pronto
+    return this.jogosNaTela()
+  }
+
+  async favoritarJogo(id: string, favorito: boolean): Promise<Resultado> {
+    this.favoritos = this.favoritos.filter((f) => f !== id)
+    if (favorito) this.favoritos.push(id)
+    this.salvar('favoritos', this.favoritos)
+    this.jogosMudaram.enviar(this.jogosNaTela())
+    return { ok: true }
+  }
+
+  /** Abre a página do jogo no aplicativo da Steam, ou no navegador de quem não o tem. */
+  async abrirJogo(id: string): Promise<Resultado> {
+    try {
+      await this.opcoes.celular.abrirFora({ endereco: `https://store.steampowered.com/app/${this.appId(id)}` })
+      return { ok: true }
+    } catch {
+      return { ok: false, erro: 'Não foi possível abrir a Steam.' }
+    }
+  }
+
+  async verSobre(id: string) {
+    return this.loja.item(this.appId(id)).then(
+      (item) => item.sobre,
+      () => null
+    )
+  }
+
+  // Conquistas
+
+  async verColecao(): Promise<ConquistaFeita[]> {
+    await this.pronto
+    return this.colecaoNaTela()
+  }
+
+  async verConquistas(id: string): Promise<ResultadoConquistas> {
+    const { sessao } = this
+    if (!sessao) return { ok: false, erro: 'Entre na sua conta para ver as conquistas.' }
+    try {
+      return { ok: true, conquistas: await this.listarConquistas(this.appId(id), sessao) }
+    } catch (erro) {
+      return { ok: false, erro: this.mensagem(erro) }
+    }
+  }
+
+  private async listarConquistas(appId: string, sessao: string): Promise<ConquistaNaTela[]> {
+    const [{ conquistas }, raridades] = await Promise.all([
+      this.pedir<{ conquistas: Omit<ConquistaNaTela, 'raridade'>[] }>(`/eu/conquistas/${appId}`, sessao),
+      this.loja.raridades(appId).catch(() => null)
+    ])
+    return conquistas.map((c) => ({ ...c, raridade: (c.nome !== null && raridades?.get(c.nome)) || null }))
+  }
+
+  /** Busca aos poucos o que falta: capas, contagens e cada conquista. Para em segundo plano. */
+  private async completar(): Promise<void> {
+    const { sessao } = this
+    if (!sessao || this.buscandoConquistas === sessao) return
+    this.buscandoConquistas = sessao
+    const continuar = () => this.sessao === sessao && this.visivel()
+    try {
+      await this.completarImagens(continuar)
+      await this.contarConquistas(sessao, continuar)
+      await this.completarColecao(sessao, continuar)
+    } catch (erro) {
+      // O perfil funciona sem o resto, então a falha não vira aviso.
+      console.error('Conquistas:', erro)
+    } finally {
+      if (this.buscandoConquistas === sessao) this.buscandoConquistas = null
+    }
+  }
+
+  private async completarImagens(continuar: () => boolean): Promise<void> {
+    const vencidas = this.maisJogados().filter(
+      ({ appId }) => !(Date.now() - (this.imagens[appId]?.quando ?? 0) < VALIDADE_CAPAS_MS)
+    )
+    for (let i = 0; i < vencidas.length && continuar(); i += CAPAS_POR_VEZ) {
+      const parte = vencidas.slice(i, i + CAPAS_POR_VEZ)
+      const itens = await Promise.all(parte.map(({ appId }) => this.loja.item(appId).catch(() => null)))
+      if (!continuar()) return
+      const novas = { ...this.imagens }
+      itens.forEach((item, n) => {
+        if (!item) return
+        const { appId } = parte[n]!
+        novas[appId] = {
+          capa: item.capa ?? `${IMAGENS_STEAM}/${appId}/library_600x900.jpg`,
+          arte: item.arte ?? `${IMAGENS_STEAM}/${appId}/library_hero.jpg`,
+          quando: Date.now()
+        }
+      })
+      this.imagens = novas
+      this.salvar('imagens', novas)
+      this.jogosMudaram.enviar(this.jogosNaTela())
+    }
+  }
+
+  private async contarConquistas(sessao: string, continuar: () => boolean): Promise<void> {
+    const pendentes = this.maisJogados().filter(
+      (j) => j.minutosJogados > 0 && this.dados?.conquistas[j.appId]?.minutosJogados !== j.minutosJogados
+    )
+    for (let i = 0; i < pendentes.length && continuar(); i += JOGOS_POR_PEDIDO) {
+      const parte = pendentes.slice(i, i + JOGOS_POR_PEDIDO)
+      const { conquistas } = await this.pedir<{ conquistas: Record<string, Conquistas | null> }>(
+        `/eu/conquistas?jogos=${parte.map((j) => j.appId).join(',')}`,
+        sessao
+      )
+      if (this.sessao !== sessao || !this.dados) return
+      const novas = { ...this.dados.conquistas }
+      for (const { appId, minutosJogados } of parte) {
+        // Quem ficou de fora da resposta é consultado de novo na próxima vez.
+        const doJogo = conquistas[appId]
+        if (doJogo !== undefined) {
+          novas[appId] = { minutosJogados, feitas: doJogo?.feitas ?? 0, total: doJogo?.total ?? 0 }
+        }
+      }
+      this.dados = { ...this.dados, conquistas: novas }
+      this.salvar('conta', this.dados)
+      this.jogosMudaram.enviar(this.jogosNaTela())
+    }
+  }
+
+  private async completarColecao(sessao: string, continuar: () => boolean): Promise<void> {
+    let falhas = 0
+    let novos = 0
+    const guardar = () => {
+      this.salvar('colecao', this.colecao)
+      this.colecaoMudou.enviar(this.colecaoNaTela())
+    }
+    for (const { appId } of this.maisJogados()) {
+      if (!continuar() || falhas === FALHAS_SEGUIDAS) break
+      const feitas = this.dados?.conquistas[appId]?.feitas ?? 0
+      if (feitas === 0 || this.colecao[appId]?.feitas === feitas) continue
+      try {
+        const conquistas = await this.listarConquistas(appId, sessao)
+        if (this.sessao !== sessao) return
+        const lista = conquistas.flatMap(({ nome, descricao, icone, feita, feitaEm, raridade }) =>
+          feita && nome !== null ? [{ nome, descricao, icone, feitaEm, raridade }] : []
+        )
+        this.colecao = { ...this.colecao, [appId]: { feitas, lista } }
+        falhas = 0
+        if (++novos % JOGOS_POR_AVISO === 0) guardar()
+      } catch {
+        falhas++
+      }
+    }
+    if (novos % JOGOS_POR_AVISO !== 0) guardar()
+  }
+
+  // Amigos
+
+  async verAmigos(): Promise<AmigosNaTela> {
+    await this.pronto
+    void this.atualizarAmigos()
+    return this.amigosNaTela()
+  }
+
+  /** A lista só é buscada enquanto há uma tela mostrando os amigos. */
+  readonly aoMudarAmigos = (avisar: (amigos: AmigosNaTela) => void) => {
+    const parar = this.amigosMudaram.ouvir(avisar)
+    return () => {
+      parar()
+      if (!this.amigosMudaram.alguemOuve) clearTimeout(this.esperaDosAmigos)
+    }
+  }
+
+  adicionarAmigo(codigo: string): Promise<Resultado> {
+    return this.mudarAmigos('POST', '/amigos', { codigo })
+  }
+
+  aceitarAmigo(id: string): Promise<Resultado> {
+    return this.mudarAmigos('PUT', `/amigos/${encodeURIComponent(id)}`)
+  }
+
+  desfazerAmigo(id: string): Promise<Resultado> {
+    return this.mudarAmigos('DELETE', `/amigos/${encodeURIComponent(id)}`)
+  }
+
+  trocarCodigo(): Promise<Resultado> {
+    return this.mudarAmigos('POST', '/codigo')
+  }
+
+  async copiarCodigo(): Promise<void> {
+    await navigator.clipboard.writeText(this.amigos?.codigo ?? '')
+  }
+
+  private async mudarAmigos(metodo: string, caminho: string, corpo?: unknown): Promise<Resultado> {
+    const resultado = await this.pedirPelaPessoa(metodo, caminho, corpo)
+    // Mesmo com uma recusa, a lista pode estar velha.
+    await this.atualizarAmigos()
+    return resultado
+  }
+
+  /** Só lê. Quem fala com o servidor sobre o jogo aberto é o computador ou o serviço nativo do celular. */
+  private async atualizarAmigos(): Promise<void> {
+    const { sessao } = this
+    clearTimeout(this.esperaDosAmigos)
+    if (!sessao || !this.visivel()) return
+    try {
+      const amigos = await this.pedir<ListaDeAmigos>('/eu/amigos', sessao)
+      if (this.sessao !== sessao) return
+      this.amigos = amigos
+      this.amigosFalharam = false
+    } catch (erro) {
+      if (this.sessao !== sessao) return
+      console.error('Amigos:', erro)
+      this.amigosFalharam = true
+    }
+    this.amigosMudaram.enviar(this.amigosNaTela())
+    clearTimeout(this.esperaDosAmigos)
+    if (this.amigosMudaram.alguemOuve) {
+      this.esperaDosAmigos = setTimeout(() => void this.atualizarAmigos(), INTERVALO_DOS_AMIGOS_MS)
+    }
+  }
+
+  private amigosNaTela(): AmigosNaTela {
+    const { codigo = '', amigos = [], recebidos = [], enviados = [] } = this.amigos ?? {}
+    return {
+      situacao: this.amigosFalharam ? 'sem-conexao' : this.amigos ? 'pronta' : 'carregando',
+      // O modo é escolhido em cada computador. Nenhuma tela do celular o mostra.
+      modo: 'visivel',
+      codigo,
+      amigos: amigos.map(({ estado, jogo, ...pessoa }) => ({
+        ...pessoa,
+        // Sem conexão, não dá para saber quem está online.
+        estado: this.amigosFalharam ? 'offline' : estado,
+        jogo:
+          jogo && !this.amigosFalharam
+            ? {
+                nome: jogo.nome,
+                capa: jogo.appId && `${IMAGENS_STEAM}/${jogo.appId}/library_600x900.jpg`,
+                ...(jogo.noCelular && { noCelular: true })
+              }
+            : null
+      })),
+      recebidos,
+      enviados
+    }
+  }
+
+  // Versões
+
+  async verAtualizacao(): Promise<AtualizacaoNaTela> {
+    return this.atualizacao.naTela()
+  }
+
+  procurarAtualizacao(): Promise<Resultado> {
+    this.procurouEm = Date.now()
+    return this.atualizacao.procurar()
+  }
+
+  baixarAtualizacao(): Promise<Resultado> {
+    return this.atualizacao.baixar()
+  }
+
+  instalarAtualizacao(): Promise<Resultado> {
+    return this.atualizacao.instalar()
+  }
+
+  async verNovidades(): Promise<NovidadesNaTela> {
+    const { guarda, versao, novidades } = this.opcoes
+    const vista = await guarda.ler<string>('novidades')
+    // Para quem acabou de instalar, tudo é novo: não há o que contar.
+    if (vista === null) await this.novidadesVistas()
+    return { versao, itens: novidades, mostrar: vista !== null && vista !== versao }
+  }
+
+  novidadesVistas(): Promise<void> {
+    return this.opcoes.guarda.gravar('novidades', this.opcoes.versao)
+  }
+
+  // Jogos do celular
+
+  async listarJogosDoCelular(): Promise<JogoDaPlayStore[]> {
+    const { jogos } = await this.opcoes.celular.listarJogos()
+    return jogos.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+  }
+
+  async abrirJogoDoCelular(pacote: string): Promise<Resultado> {
+    try {
+      await this.opcoes.celular.abrirJogo({ pacote })
+      return { ok: true }
+    } catch {
+      return { ok: false, erro: 'Esse jogo não está mais no celular.' }
+    }
+  }
+
+  async abrirPlayStore(): Promise<Resultado> {
+    try {
+      await this.opcoes.celular.abrirFora({ endereco: 'https://play.google.com/store/games' })
+      return { ok: true }
+    } catch {
+      return { ok: false, erro: 'Não foi possível abrir a Play Store.' }
+    }
+  }
+
+  verJogoAberto(): Promise<JogoAbertoNoCelular> {
+    return this.opcoes.celular.verJogoAberto()
+  }
+
+  pedirAcessoAoUso(): Promise<void> {
+    return this.opcoes.celular.pedirAcessoAoUso()
+  }
+
+  async mostrarJogoAberto(mostrar: boolean): Promise<void> {
+    if (mostrar) return this.opcoes.celular.ligarJogoAberto({ servidor: this.opcoes.servidor })
+    await this.opcoes.celular.desligarJogoAberto()
+    // Para o jogo sumir na hora. Sem internet, o servidor o esquece em 7 minutos.
+    await this.pedirPelaPessoa('POST', '/celular', { jogo: null })
+  }
+
+  // Dentro do motor
+
+  private visivel(): boolean {
+    return this.opcoes.visivel?.() ?? true
+  }
+
+  private pedirPelaPessoa(metodo: string, caminho: string, corpo?: unknown): Promise<Resultado> {
+    const { sessao } = this
+    if (!sessao) return Promise.resolve({ ok: false, erro: 'Entre na sua conta primeiro.' })
+    return this.tentar(() => this.pedir(`/eu${caminho}`, sessao, comCorpo(metodo, corpo)))
+  }
+
+  private async tentar(acao: () => Promise<unknown>): Promise<Resultado> {
+    try {
+      await acao()
+      return { ok: true }
+    } catch (erro) {
+      return { ok: false, erro: this.mensagem(erro) }
+    }
+  }
+
+  private async carregar(): Promise<void> {
+    const { guarda, celular } = this.opcoes
+    const { sessao } = await celular.lerSessao()
+    // Sem a sessão, o que estiver guardado é de quem já saiu.
+    if (!sessao) return
+    const [dados, colecao, imagens, favoritos] = await Promise.all([
+      guarda.ler<DadosDaConta>('conta'),
+      guarda.ler<Colecao>('colecao'),
+      guarda.ler<Imagens>('imagens'),
+      guarda.ler<string[]>('favoritos')
+    ])
+    this.sessao = sessao
+    this.dados = dados
+    this.colecao = colecao ?? {}
+    this.imagens = imagens ?? {}
+    this.favoritos = favoritos ?? []
+  }
+
+  private receberConta(dados: DadosDaConta): void {
+    this.dados = dados
+    this.atualizadoEm = Date.now()
+    this.salvar('conta', dados)
+    this.avisarTudo()
+  }
+
+  private async esquecer(): Promise<void> {
+    this.sessao = null
+    this.aJuntar = null
+    this.dados = null
+    this.colecao = {}
+    this.imagens = {}
+    this.favoritos = []
+    this.amigos = null
+    this.amigosFalharam = false
+    this.atualizadoEm = 0
+    await Promise.all(
+      ['conta', 'colecao', 'imagens', 'favoritos'].map((chave) => this.opcoes.guarda.apagar(chave))
+    )
+  }
+
+  private salvar(chave: string, valor: unknown): void {
+    this.opcoes.guarda.gravar(chave, valor).catch((erro) => console.error('Não foi possível salvar:', erro))
+  }
+
+  private avisarTudo(): void {
+    this.contaMudou.enviar(this.contaNaTela())
+    this.jogosMudaram.enviar(this.jogosNaTela())
+    this.colecaoMudou.enviar(this.colecaoNaTela())
+  }
+
+  private mudarEntrando(entrando: boolean): void {
+    if (this.entrando === entrando) return
+    this.entrando = entrando
+    this.contaMudou.enviar(this.contaNaTela())
+  }
+
+  private contaNaTela(): ContaNaTela {
+    const perfil = this.dados?.perfil
+    return {
+      disponivel: true,
+      entrando: this.entrando,
+      provedores: this.provedores ?? ['steam'],
+      logins: perfil?.logins ?? [],
+      semNome: perfil?.semNome ?? false,
+      nome: perfil?.nome ?? null,
+      temAvatar: this.avatar !== null,
+      jogosPrivados: this.dados?.jogos === null
+    }
+  }
+
+  private jogosNaTela(): JogoNaTela[] {
+    const favoritos = new Set(this.favoritos)
+    return (this.dados?.jogos ?? []).map(({ appId, nome, minutosJogados, ultimaVez }) => {
+      const id = PREFIXO_STEAM + appId
+      const contagem = this.dados?.conquistas[appId]
+      return {
+        id,
+        origem: 'steam',
+        nome,
+        segundosJogados: minutosJogados * 60,
+        ultimaVez,
+        adicionadoEm: '',
+        rodando: false,
+        instalado: false,
+        capa: this.imagens[appId]?.capa ?? null,
+        arte: this.imagens[appId]?.arte ?? null,
+        favorito: favoritos.has(id),
+        conquistas: contagem?.total ? { feitas: contagem.feitas, total: contagem.total } : null
+      }
+    })
+  }
+
+  private colecaoNaTela(): ConquistaFeita[] {
+    return Object.entries(this.colecao).flatMap(([appId, { lista }]) =>
+      lista.map((c) => ({ ...c, jogo: PREFIXO_STEAM + appId }))
+    )
+  }
+
+  private maisJogados(): JogoDaConta[] {
+    return [...(this.dados?.jogos ?? [])].sort((a, b) => b.minutosJogados - a.minutosJogados)
+  }
+
+  private appId(id: string): string {
+    return id.slice(PREFIXO_STEAM.length)
+  }
+
+  private async buscarConta(sessao: string): Promise<DadosDaConta> {
+    const [perfil, { jogos }] = await Promise.all([
+      this.pedir<DadosDaConta['perfil']>('/eu/perfil', sessao),
+      this.pedir<{ jogos: JogoDaConta[] | null }>('/eu/jogos', sessao)
+    ])
+    return { perfil, jogos, conquistas: {} }
+  }
+
+  private async pedir<T>(caminho: string, sessao: string | null, opcoes: RequestInit = {}): Promise<T> {
+    let resposta: Response
+    let corpo: unknown
+    try {
+      resposta = await this.opcoes.buscar(this.opcoes.servidor + caminho, {
+        ...opcoes,
+        headers: { ...opcoes.headers, ...(sessao && { Authorization: `Bearer ${sessao}` }) }
+      })
+      corpo = await resposta.json()
+    } catch {
+      throw new ErroServidor('Não foi possível falar com o Kymera. Confira a internet e tente de novo.')
+    }
+    if (resposta.ok) return corpo as T
+    const { erro, juntar } = (corpo ?? {}) as { erro?: unknown; juntar?: unknown }
+    throw new ErroServidor(
+      typeof erro === 'string' ? erro : 'O servidor do Kymera falhou.',
+      resposta.status === 401,
+      juntar === true
+    )
+  }
+
+  private falhar(erro: unknown): { ok: false; erro: string; juntar?: boolean } {
+    const juntar = erro instanceof ErroServidor && erro.juntar
+    return { ok: false, erro: this.mensagem(erro), ...(juntar && { juntar }) }
+  }
+
+  private mensagem(erro: unknown): string {
+    if (erro instanceof ErroServidor) return erro.message
+    console.error('Conta:', erro)
+    return 'Algo deu errado. Tente de novo.'
+  }
+}

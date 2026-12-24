@@ -1,0 +1,49 @@
+import groovy.json.JsonSlurper
+
+apply plugin: 'com.android.application'
+
+// O celular e o computador têm a mesma versão, que fica só em app/package.json. 1.2.3 vira o número 10203.
+def versao = new JsonSlurper().parse(file('../../../app/package.json')).version
+def (maior, menor, correcao) = versao.tokenize('.')*.toInteger()
+
+// A chave de assinatura fica fora do repositório. Sem ela, só o APK de teste pode ser gerado.
+def chave = System.getenv('KYMERA_CHAVE')
+
+android {
+    namespace = "br.com.ornsoft.kymera"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "br.com.ornsoft.kymera"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode maior * 10000 + menor * 100 + correcao
+        versionName versao
+    }
+    if (chave) {
+        signingConfigs {
+            release {
+                storeFile file(chave)
+                storePassword System.getenv('KYMERA_CHAVE_SENHA')
+                keyAlias 'kymera'
+                keyPassword System.getenv('KYMERA_CHAVE_SENHA')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (chave) signingConfig signingConfigs.release
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+dependencies {
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+}
+
+apply from: 'capacitor.build.gradle'

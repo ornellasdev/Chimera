@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import type { AtualizacaoNaTela, InfoApp } from '../../../compartilhado/api'
-import { Dialogo } from '../componentes/Dialogo'
+import type { AtualizacaoNaTela, ContaNaTela, InfoApp } from '../../../compartilhado/api'
+import { MinhaConta } from '../componentes/MinhaConta'
 
 const NOMES = { windows: 'Windows', linux: 'Linux', outro: 'Outro' } as const
 
-const SITUACAO: Record<AtualizacaoNaTela['estado'], string> = {
+export const SITUACAO: Record<AtualizacaoNaTela['estado'], string> = {
   indisponivel: 'Esta cópia não se atualiza sozinha.',
   parada: 'Ainda não verificado.',
   procurando: 'Procurando…',
@@ -19,13 +19,12 @@ interface Props {
   atualizacao: AtualizacaoNaTela
   abrirAtualizacao: () => void
   abrirNovidades: () => void
-  conectada: boolean
+  conta: ContaNaTela | null
   aoFalhar: (erro: string) => void
 }
 
 export function Configuracoes(props: Props) {
-  const { atualizacao, abrirAtualizacao, abrirNovidades, conectada, aoFalhar } = props
-  const [apagando, setApagando] = useState(false)
+  const { atualizacao, abrirAtualizacao, abrirNovidades, conta, aoFalhar } = props
   const [info, setInfo] = useState<InfoApp | null>(null)
 
   useEffect(() => {
@@ -75,34 +74,7 @@ export function Configuracoes(props: Props) {
           Novidades desta versão
         </button>
       </div>
-      {conectada && (
-        <>
-          <h2>Amigos</h2>
-          <p className="nota">
-            O servidor do Kymera guarda seu número, nome e foto da Steam, sua lista de amigos, se você
-            está online e o jogo aberto. Só amigos que você aceitou veem sua situação e o jogo.
-          </p>
-          <div className="botoes">
-            <button type="button" className="secundario" onClick={() => setApagando(true)}>
-              Apagar meus dados
-            </button>
-          </div>
-        </>
-      )}
-      {apagando && (
-        <Dialogo
-          titulo="Apagar meus dados?"
-          confirmar="Apagar e sair"
-          perigo
-          aoConfirmar={() => window.kymera.apagarDadosDeAmigos()}
-          aoFechar={() => setApagando(false)}
-        >
-          <p>
-            Seus amigos, pedidos e código são apagados do servidor, e você sai da conta. Não dá para
-            desfazer. Os jogos e as horas deste computador continuam aqui.
-          </p>
-        </Dialogo>
-      )}
+      {conta && conta.nome !== null && <MinhaConta conta={{ ...conta, nome: conta.nome }} aoFalhar={aoFalhar} />}
       {info?.linux && (
         <>
           <h2>Jogos no Linux</h2>

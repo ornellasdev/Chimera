@@ -51,7 +51,7 @@ export function PainelAmigos({ amigos, abrirPerfil, aoFalhar, fechado, aoAlterna
       {amigos ? (
         <ListaAmigos amigos={amigos} aoFalhar={aoFalhar} />
       ) : (
-        <Vazio icone={Users} titulo="Seus amigos ficam aqui" texto="Entre com a Steam para adicionar alguém.">
+        <Vazio icone={Users} titulo="Seus amigos ficam aqui" texto="Entre na sua conta para adicionar alguém.">
           <div className="acoes">
             <button type="button" className="secundario" onClick={abrirPerfil}>
               <LogIn aria-hidden size={18} />

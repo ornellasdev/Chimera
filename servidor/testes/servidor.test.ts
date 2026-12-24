@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { describe, it } from 'node:test'
+import type { Banco } from '../supabase/functions/kymera/banco.ts'
 import { Memoria } from '../supabase/functions/kymera/memoria.ts'
 import { Selo } from '../supabase/functions/kymera/selo.ts'
 import { criarServidor } from '../supabase/functions/kymera/servidor.ts'
@@ -74,11 +75,18 @@ function criar({ valido = true, privado = false, fora = false, chaveSteam = 'cha
       }
     })
   }) as typeof fetch
+  /** Banco de mentira com uma conta da Steam. O de verdade é testado em `contas.test.ts`. */
+  const conta = { id: 'conta', nome: 'Ana', avatar: null, nomeEscolhido: false, steamId: STEAM_ID, logins: [] }
+  let criada = false
+  const banco: Banco = async (funcao) => {
+    if (funcao === 'entrar') criada = true
+    return funcao === 'entrar' ? conta.id : criada ? conta : null
+  }
   const app = criarServidor({
     chaveSteam,
     segredo: SEGREDO,
     enderecoPublico: 'https://kymera.exemplo/functions/v1/kymera',
-    banco: () => assert.fail('estas rotas não usam o banco'),
+    banco,
     buscar
   })
   return { app, pedidos }
@@ -87,8 +95,8 @@ function criar({ valido = true, privado = false, fora = false, chaveSteam = 'cha
 type App = ReturnType<typeof criar>['app']
 
 /** Vai até a Steam e devolve o endereço de volta, com a resposta que ela daria. */
-async function irAteSteam(app: App, mudar: Record<string, string> = {}): Promise<string> {
-  const ida = await app.request(`/kymera/entrar?porta=50000&desafio=${DESAFIO}`)
+async function irAteSteam(app: App, mudar: Record<string, string> = {}, destino = 'porta=50000'): Promise<string> {
+  const ida = await app.request(`/kymera/entrar?${destino}&desafio=${DESAFIO}`)
   assert.equal(ida.status, 302)
   const steam = new URL(ida.headers.get('Location')!)
   assert.equal(steam.origin + steam.pathname, 'https://steamcommunity.com/openid/login')
@@ -132,7 +140,14 @@ describe('login', () => {
   it('leva da Steam até uma sessão que mostra o perfil', async () => {
     const { app } = criar()
     const perfil = await app.request('/kymera/eu/perfil', { headers: await entrar(app) })
-    assert.deepEqual(await perfil.json(), { steamId: STEAM_ID, nome: 'Ana', avatar: 'https://a/b.jpg' })
+    assert.deepEqual(await perfil.json(), {
+      id: 'conta',
+      steamId: STEAM_ID,
+      nome: 'Ana',
+      avatar: 'https://a/b.jpg',
+      logins: [],
+      semNome: false
+    })
   })
 
   it('recusa porta e desafio inválidos', async () => {
@@ -167,6 +182,16 @@ describe('login', () => {
     const { app } = criar()
     const volta = await app.request(await irAteSteam(app, { mode: 'cancel' }))
     assert.equal(volta.headers.get('Location'), 'http://127.0.0.1:50000/?erro=cancelado')
+  })
+
+  it('devolve a pessoa ao aplicativo do Android', async () => {
+    const { app } = criar()
+    const volta = await app.request(await irAteSteam(app, {}, 'app=android'))
+    const local = volta.headers.get('Location')!
+    assert.ok(local.startsWith('br.com.ornsoft.kymera:/entrar?codigo='))
+    assert.equal((await trocar(app, new URL(local).searchParams.get('codigo')!)).status, 200)
+    const cancelado = await app.request(await irAteSteam(app, { mode: 'cancel' }, 'app=android'))
+    assert.equal(cancelado.headers.get('Location'), 'br.com.ornsoft.kymera:/entrar?erro=cancelado')
   })
 
   it('só entrega a sessão a quem começou o login', async () => {

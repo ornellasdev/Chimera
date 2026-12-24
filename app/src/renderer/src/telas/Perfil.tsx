@@ -3,7 +3,6 @@ import {
   Clock,
   Gamepad2,
   Gem,
-  LogIn,
   Pencil,
   Trophy,
   UserPlus,
@@ -18,6 +17,7 @@ import { Avatar } from '../componentes/Avatar'
 import { BordaNivel } from '../componentes/BordaNivel'
 import { CartaoJogo } from '../componentes/CartaoJogo'
 import { ListaVitrine, TodasAsConquistas } from '../componentes/Conquistas'
+import { BotoesDeLogin, NoNavegador } from '../componentes/Entrar'
 import { EditarPerfil } from '../componentes/EditarPerfil'
 import { Fileira } from '../componentes/Fileira'
 import { Arte } from '../componentes/Imagens'
@@ -44,11 +44,6 @@ interface Props {
 
 export function Perfil(props: Props) {
   const { conta, aoFalhar } = props
-  const entrar = async () => {
-    const resultado = await window.kymera.entrar()
-    if (!resultado.ok) aoFalhar(resultado.erro)
-  }
-
   if (conta.nome !== null) return <PerfilConectado {...props} nome={conta.nome} />
   return (
     <>
@@ -56,38 +51,25 @@ export function Perfil(props: Props) {
         <h1>Perfil</h1>
       </header>
       {conta.entrando ? (
-        <Vazio
-          icone={LogIn}
-          titulo="Continue no navegador"
-          texto="Entre na Steam pela página que abriu."
-        >
-          <div className="acoes">
-            <button
-              type="button"
-              className="secundario"
-              onClick={() => void window.kymera.cancelarEntrada()}
-            >
-              Cancelar
-            </button>
-          </div>
-        </Vazio>
+        <NoNavegador />
       ) : (
         <Vazio
           icone={UserRound}
           titulo="Você ainda não entrou"
           texto={
             conta.disponivel
-              ? 'Entre com a Steam para ver seu perfil e todos os seus jogos, mesmo os não instalados.'
-              : 'O login com a Steam chega em uma próxima versão.'
+              ? 'Entre para ter seu perfil e seus amigos. Com a Steam, seus jogos e conquistas vêm junto.'
+              : 'O login chega em uma próxima versão.'
           }
         >
           {conta.disponivel && (
-            <div className="acoes">
-              <button type="button" className="principal" onClick={entrar}>
-                <LogIn aria-hidden size={18} />
-                Entrar com a Steam
-              </button>
-            </div>
+            <BotoesDeLogin
+              provedores={conta.provedores}
+              verbo="Entrar com"
+              aoTerminar={(resultado) => {
+                if (!resultado.ok) aoFalhar(resultado.erro)
+              }}
+            />
           )}
         </Vazio>
       )}
@@ -177,7 +159,11 @@ function PerfilConectado(props: Props & { nome: string }) {
             {colecao.length > 0 ? (
               <ListaVitrine conquistas={vitrine(colecao).slice(0, 3)} aoAbrir={aoAbrir} />
             ) : (
-              <p className="nota">Suas conquistas mais raras aparecem aqui assim que a Steam responder.</p>
+              <p className="nota">
+                {conta.logins.some((l) => l.provedor === 'steam')
+                  ? 'Suas conquistas mais raras aparecem aqui assim que a Steam responder.'
+                  : 'Ligue a Steam em Configurações para ver suas conquistas aqui.'}
+              </p>
             )}
           </section>
         </div>

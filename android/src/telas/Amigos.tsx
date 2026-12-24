@@ -1,0 +1,29 @@
+import { UserPlus } from 'lucide-react'
+import { useState } from 'react'
+import { AdicionarAmigo } from '@app/renderer/src/componentes/AdicionarAmigo'
+import { ListaAmigos } from '@app/renderer/src/componentes/ListaAmigos'
+import { useAmigos } from '@app/renderer/src/useAmigos'
+import { Cabecalho } from '../Cabecalho'
+
+export function Amigos({ aoFalhar }: { aoFalhar: (erro: string) => void }) {
+  const amigos = useAmigos()
+  const [adicionando, setAdicionando] = useState(false)
+  const online = amigos?.amigos.filter((a) => a.estado !== 'offline').length ?? 0
+  return (
+    <>
+      <Cabecalho titulo="Amigos" detalhe={online > 0 ? `${online} online` : undefined}>
+        <button type="button" className="icone" aria-label="Adicionar amigo" onClick={() => setAdicionando(true)}>
+          <UserPlus aria-hidden size={24} />
+        </button>
+      </Cabecalho>
+      {!amigos || amigos.situacao === 'carregando' ? (
+        <p className="nota" role="status">
+          Buscando os amigos…
+        </p>
+      ) : (
+        <ListaAmigos amigos={amigos} aoFalhar={aoFalhar} />
+      )}
+      {adicionando && <AdicionarAmigo codigo={amigos?.codigo ?? ''} aoFechar={() => setAdicionando(false)} />}
+    </>
+  )
+}

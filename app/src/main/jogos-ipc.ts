@@ -18,13 +18,16 @@ import {
 import {
   CANAIS,
   PROTOCOLO_CAPA,
+  PROVEDORES,
   type AmigosNaTela,
   type ConquistaFeita,
   type ContaNaTela,
   type ExecutavelEscolhido,
   type JogoNaTela,
+  type Provedor,
   type Resultado,
   type ResultadoConquistas,
+  type ResultadoLogin,
   type SobreOJogo
 } from '../compartilhado/api'
 import { Amigos, type JogoAberto } from './amigos'
@@ -418,18 +421,40 @@ export function registrarJogos(): Jogos {
     )
   })
 
-  ipcMain.handle(CANAIS.verConta, (): ContaNaTela => conta.naTela())
-  ipcMain.handle(CANAIS.entrar, async (): Promise<Resultado> => {
-    const resultado = await conta.entrar()
-    // A coleção pode ser de outra conta, se a sessão anterior venceu.
-    if (resultado.ok && conta.conectada) colecao.apagar()
-    void atualizarConquistas()
-    if (conta.conectada && !biblioteca.steam.ativa) {
-      atualizarSteam()
-      return eAvisar(biblioteca.ativarSteam())
-    }
-    return resultado
+  ipcMain.handle(CANAIS.verConta, (): ContaNaTela => {
+    void conta.buscarProvedores()
+    return conta.naTela()
   })
+  /** Faz algo que pode trocar a conta da Steam e deixa a biblioteca de acordo com ela. */
+  const mudarConta = async <R extends ResultadoLogin>(mudar: () => Promise<R>): Promise<R | Resultado> => {
+    const antes = conta.steamId
+    const resultado = await mudar()
+    if (conta.steamId === antes) return resultado
+    // A coleção é da conta anterior.
+    colecao.apagar()
+    if (!conta.steamId) return resultado
+    void atualizarConquistas()
+    if (biblioteca.steam.ativa) return resultado
+    atualizarSteam()
+    const ativada = eAvisar(biblioteca.ativarSteam())
+    return resultado.ok ? ativada : resultado
+  }
+  ipcMain.handle(CANAIS.entrar, async (_, pedido: unknown): Promise<ResultadoLogin> => {
+    const provedor = PROVEDORES.find((p) => p === pedido)
+    if (!provedor || provedor === 'email') return { ok: false, erro: 'Opção inválida.' }
+    return mudarConta(() => conta.entrar(provedor))
+  })
+  ipcMain.handle(CANAIS.pedirCodigoEmail, (_, email: unknown) => conta.pedirCodigoEmail(String(email)))
+  ipcMain.handle(CANAIS.entrarComEmail, (_, numero: unknown) =>
+    mudarConta(() => conta.entrarComEmail(String(numero)))
+  )
+  ipcMain.handle(CANAIS.juntarContas, () => mudarConta(() => conta.juntar()))
+  ipcMain.handle(CANAIS.desligarLogin, (_, pedido: unknown) => {
+    const provedor: Provedor | undefined = PROVEDORES.find((p) => p === pedido)
+    if (!provedor) return { ok: false, erro: 'Opção inválida.' }
+    return mudarConta(() => conta.desligarLogin(provedor))
+  })
+  ipcMain.handle(CANAIS.escolherNome, (_, nome: unknown) => conta.escolherNome(String(nome)))
   ipcMain.handle(CANAIS.cancelarEntrada, () => conta.cancelar())
   const sair = () => {
     conta.sair()

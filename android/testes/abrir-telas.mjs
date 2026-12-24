@@ -1,0 +1,203 @@
+// Abre a interface pronta (`saida/`) em tamanhos de Galaxy, com um servidor de mentira, e confere o
+// que uma pessoa faria. As imagens ficam em `capturas/`.
+import assert from 'node:assert/strict'
+import { mkdirSync } from 'node:fs'
+import { chromium } from 'playwright-core'
+import { preview } from 'vite'
+
+/** Tamanhos em pixels de CSS. O último valor é a altura do furo da câmera. */
+const APARELHOS = {
+  'galaxy-s': [360, 780, 32],
+  'galaxy-a-letra-grande': [360, 800, 28, 1.3],
+  'flip-tela-de-fora': [380, 420, 0],
+  'fold-aberto': [768, 884, 32],
+  deitado: [780, 360, 0],
+  dex: [1280, 720, 0]
+}
+const NOMES = ['Farol', 'Maré', 'Neblina', 'Orvalho', 'Pedra', 'Quilha', 'Rochedo', 'Areia', 'Âncora do Fim do Mundo']
+const JOGOS = Array.from({ length: 540 }, (_, i) => ({
+  appId: String(100 + i),
+  nome: NOMES[i] ?? `Jogo ${i + 1}`,
+  minutosJogados: i < 60 ? 9000 - i * 140 : 0,
+  ultimaVez: i < 60 ? new Date(Date.UTC(2026, 10, 30) - i * 86_400_000).toISOString() : null
+}))
+const LISTA = Array.from({ length: 12 }, (_, i) => ({
+  nome: i === 11 ? null : `Conquista ${i + 1}`,
+  descricao: i === 11 ? null : 'Passe uma noite inteira no farol sem apagar a luz.',
+  icone: null,
+  feita: i < 7,
+  feitaEm: i < 7 ? '2026-11-20T12:00:00.000Z' : null
+}))
+const capa = (id, w, h) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="hsl(${(id * 47) % 360} 60% 55%)"/><stop offset="1" stop-color="hsl(${(id * 47 + 70) % 360} 60% 22%)"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/><circle cx="${w * 0.6}" cy="${h * 0.38}" r="${h * 0.2}" fill="#fff" opacity=".25"/></svg>`
+
+/** Última versão no GitHub de mentira. */
+let publicada = 'v0.0.1'
+
+function responder(url) {
+  const { pathname, searchParams } = url
+  if (pathname.endsWith('/releases/latest')) {
+    return { tag_name: publicada, body: '- Uma novidade.', assets: [{ name: 'k.apk', browser_download_url: 'x' }] }
+  }
+  if (pathname.endsWith('/eu/perfil')) return { steamId: '1', nome: 'Ana', avatar: null, logins: [{ provedor: 'steam', rotulo: 'Ana' }, { provedor: 'email', rotulo: 'ana@exemplo.com' }] }
+  if (pathname.endsWith('/entrar/opcoes')) return { provedores: ['steam', 'google', 'epic', 'email'] }
+  if (pathname.endsWith('/eu/amigos')) {
+    const pessoa = (nome, i) => ({ id: String(i), nome, avatar: null })
+    return {
+      codigo: 'ABCD2345',
+      amigos: ['Bia', 'Caio', 'Duda'].map((nome, i) => ({
+        ...pessoa(nome, i),
+        estado: ['online', 'ausente', 'offline'][i],
+        jogo: i === 0 ? { nome: 'Farol', appId: null, noCelular: true } : null
+      })),
+      recebidos: [pessoa('Edu', 8)],
+      enviados: [pessoa('Fabi', 9)]
+    }
+  }
+  if (pathname.endsWith('/eu/jogos')) return { jogos: JOGOS }
+  if (pathname.endsWith('/eu/conquistas')) {
+    const ids = searchParams.get('jogos').split(',')
+    return { conquistas: Object.fromEntries(ids.map((id) => [id, { feitas: 7, total: id === '103' ? 7 : 12 }])) }
+  }
+  if (pathname.includes('/eu/conquistas/')) return { conquistas: LISTA }
+  if (pathname.includes('GetGameAchievements')) {
+    return { response: { achievements: LISTA.map((c, i) => ({ localized_name: c.nome, player_percent_unlocked: String(60 / (i + 1)) })) } }
+  }
+  const { ids } = JSON.parse(searchParams.get('input_json'))
+  return {
+    response: {
+      store_items: ids.map(({ appid }) => ({
+        appid,
+        success: 1,
+        assets: { asset_url_format: `${appid}/\${FILENAME}`, library_capsule: 'capa.svg', library_hero: 'arte.svg' },
+        basic_info: { short_description: 'Um farol, uma ilha e uma noite longa demais.', developers: [{ name: 'Estúdio Exemplo' }] },
+        release: { steam_release_date: 1700000000 }
+      }))
+    }
+  }
+}
+
+mkdirSync('capturas', { recursive: true })
+const site = await preview({ preview: { port: 0 }, logLevel: 'error' })
+const endereco = site.resolvedUrls.local[0]
+const navegador = await chromium.launch({ executablePath: process.env.KYMERA_NAVEGADOR })
+try {
+  for (const [nome, [width, height, topo, letra = 1]] of Object.entries(APARELHOS)) {
+    const contexto = await navegador.newContext({
+      viewport: { width, height },
+      deviceScaleFactor: Number(process.env.KYMERA_ESCALA ?? 1),
+      hasTouch: nome !== 'dex',
+      locale: 'pt-BR'
+    })
+    const pagina = await contexto.newPage()
+    const erros = []
+    pagina.on('pageerror', (e) => erros.push(String(e)))
+    pagina.on('console', (m) => m.type() === 'error' && erros.push(m.text()))
+    await pagina.route(/steamstatic|steampowered|ornsoft|github/, (rota) => {
+      const url = new URL(rota.request().url())
+      const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }
+      if (!url.hostname.includes('steamstatic')) return rota.fulfill({ json: responder(url), headers })
+      const id = Number(/(\d+)\/\w+\.svg/.exec(url.pathname)[1])
+      const corpo = url.pathname.endsWith('capa.svg') ? capa(id, 300, 450) : capa(id, 960, 310)
+      return rota.fulfill({ body: corpo, contentType: 'image/svg+xml', headers })
+    })
+    const conferir = async (tela) => {
+      await pagina.waitForTimeout(150)
+      await pagina.screenshot({ path: `capturas/${nome}-${tela}.png` })
+      const sobra = await pagina.evaluate(() => {
+        const main = document.querySelector('main:not([hidden])')
+        return main.scrollWidth - main.clientWidth
+      })
+      assert.ok(sobra <= 0, `${nome}, ${tela}: a tela passa ${sobra}px da largura`)
+      const pequenos = await pagina.evaluate(() =>
+        [...document.querySelectorAll('button')]
+          .filter((b) => b.checkVisibility() && Math.min(b.offsetWidth, b.offsetHeight) < 48)
+          .map((b) => `${b.ariaLabel ?? b.textContent} ${b.offsetWidth}x${b.offsetHeight}`)
+      )
+      assert.deepEqual(pequenos, [], `${nome}, ${tela}: botões menores que 48px`)
+    }
+
+    await pagina.goto(endereco)
+    await pagina.getByRole('button', { name: 'Entrar com a Steam' }).waitFor()
+    await pagina.getByRole('button', { name: /e-mail/ }).waitFor()
+    await conferir('entrada')
+
+    await pagina.evaluate(() => {
+      localStorage.setItem('sessao-de-teste', 'x')
+      const icone = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="9" height="9" fill="#c86"/><circle cx="4.5" cy="4.5" r="2" fill="#fff"/></svg>')}`
+      localStorage.setItem('jogos-de-teste', JSON.stringify([{ pacote: 'exemplo.jogo', nome: 'Vila', icone }]))
+    })
+    await pagina.reload()
+    // Um aparelho com a letra maior e o furo da câmera.
+    await pagina.addStyleTag({
+      content: `:root { --safe-area-inset-top: ${topo}px; --safe-area-inset-bottom: ${topo ? 16 : 0}px; font-size: ${16 * letra}px !important }`
+    })
+    const abas = pagina.getByRole('navigation', { name: 'Principal' })
+    await pagina.getByText('Jogado por último').waitFor()
+    await pagina.getByRole('region', { name: 'Perto dos 100%' }).waitFor()
+    await pagina.getByRole('button', { name: 'Jogar Vila' }).waitFor()
+    await conferir('inicio')
+
+    await abas.getByRole('button', { name: 'Biblioteca' }).click()
+    await pagina.getByText('540 jogos').waitFor()
+    await conferir('biblioteca')
+    // Voltar de um jogo devolve a pessoa ao mesmo ponto da lista.
+    const altura = () => pagina.evaluate(() => Math.round(document.querySelector('main:not([hidden])').scrollTop))
+    await pagina.evaluate(() => document.querySelector('main').scrollBy(0, 2000))
+    await pagina.waitForTimeout(150)
+    const antes = await altura()
+    assert.ok(antes > 1000)
+    await pagina.locator('.cartao > button').nth(30).evaluate((b) => b.click())
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    assert.ok(Math.abs((await altura()) - antes) < 5, `${nome}: a lista saiu do lugar`)
+    await pagina.getByRole('searchbox').fill('ancora')
+    await pagina.getByRole('button', { name: /Âncora/ }).click()
+    await pagina.getByText('Um farol, uma ilha').waitFor()
+    await pagina.getByText('Conquista 1', { exact: true }).waitFor()
+    await conferir('jogo')
+    await pagina.getByRole('button', { name: /Favoritar/ }).click()
+    await pagina.keyboard.press('Escape')
+    assert.equal(await pagina.getByRole('searchbox').inputValue(), 'ancora')
+    await pagina.getByRole('button', { name: 'Favoritos 1' }).waitFor()
+
+    await abas.getByRole('button', { name: 'Conquistas' }).click()
+    await pagina.getByRole('heading', { name: 'Suas conquistas' }).waitFor()
+    await conferir('conquistas')
+
+    await abas.getByRole('button', { name: 'Amigos' }).click()
+    await pagina.getByText('Bia').waitFor()
+    await conferir('amigos')
+    await pagina.getByRole('button', { name: 'Adicionar amigo' }).click()
+    await pagina.getByText('ABCD-2345').waitFor()
+    await conferir('adicionar')
+    await pagina.getByRole('button', { name: 'Cancelar', exact: true }).click()
+
+    await abas.getByRole('button', { name: 'Perfil' }).click()
+    await pagina.getByText(/^Nível/).waitFor()
+    await conferir('perfil')
+    await pagina.getByRole('button', { name: 'Editar perfil' }).click()
+    await conferir('editar')
+    await pagina.getByRole('button', { name: 'Cancelar' }).click()
+    await pagina.getByRole('button', { name: 'Configurações' }).click()
+    await pagina.getByRole('switch', { name: 'Fundo preto puro' }).click()
+    assert.equal(await pagina.evaluate(() => document.documentElement.dataset.fundo), 'grafite')
+    await pagina.getByRole('button', { name: 'Ligar Google' }).waitFor()
+    await conferir('configuracoes')
+    publicada = 'v99.0.0'
+    await pagina.getByRole('button', { name: 'Procurar' }).click()
+    await pagina.getByRole('dialog').getByText('Uma novidade.').waitFor()
+    await conferir('atualizacao')
+    await pagina.getByRole('button', { name: 'Depois' }).click()
+    publicada = 'v0.0.1'
+    await pagina.getByRole('button', { name: 'Sair', exact: true }).click()
+    await pagina.getByRole('dialog').getByRole('button', { name: 'Sair' }).click()
+    await pagina.getByRole('button', { name: 'Entrar com a Steam' }).waitFor()
+
+    assert.deepEqual(erros, [], `${nome}: erros na página`)
+    console.log(`${nome}: certo`)
+    await contexto.close()
+  }
+} finally {
+  await navegador.close()
+  await site.close()
+}

@@ -1,6 +1,13 @@
-import type { JogoNaTela, Modo } from '../../compartilhado/api'
+import type { Provedor, JogoNaTela, Modo } from '../../compartilhado/api'
 
 /** Lojas de onde vêm os jogos. Os adicionados pela pessoa não têm uma. */
+export const NOMES_DOS_LOGINS: Record<Provedor, string> = {
+  steam: 'Steam',
+  google: 'Google',
+  epic: 'Epic Games',
+  email: 'e-mail'
+}
+
 export const NOMES_DAS_LOJAS: Partial<Record<JogoNaTela['origem'], string>> = {
   steam: 'Steam',
   epic: 'Epic',

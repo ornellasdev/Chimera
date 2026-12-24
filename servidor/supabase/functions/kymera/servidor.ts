@@ -1,11 +1,13 @@
-import { createHash } from 'node:crypto'
 import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
 import { rotasDeAmigos } from './amigos.ts'
 import type { Banco } from './banco.ts'
+import { Contas, type NomeDoProvedor, type Variaveis } from './contas.ts'
+import type { Carteiro } from './email.ts'
 import { Memoria } from './memoria.ts'
+import type { Provedor } from './provedores.ts'
 import { Selo } from './selo.ts'
 import {
   ApiSteam,
@@ -25,7 +27,7 @@ export const PREFIXO = '/kymera'
 const MINUTO = 60
 const DIA = 24 * 60 * MINUTO
 
-const VALIDADE = { estado: 15 * MINUTO, codigo: 2 * MINUTO, sessao: 90 * DIA }
+const VALIDADE_ESTADO = 15 * MINUTO
 
 /** De 1 a 20 jogos separados por vírgula, porque cada um é uma consulta à Steam. */
 const LISTA_DE_JOGOS = /^\d{1,10}(,\d{1,10}){0,19}$/
@@ -36,13 +38,33 @@ export interface Configuracao {
   /** Endereço em que a internet vê este servidor, sem barra no fim. */
   enderecoPublico: string
   banco: Banco
+  /** Só entram os que têm as chaves configuradas. */
+  provedores?: Partial<Record<NomeDoProvedor, Provedor>>
+  carteiro?: Carteiro | null
   buscar?: typeof fetch
 }
 
 const falha = (status: 400 | 401 | 502, erro: string) =>
   new HTTPException(status, { res: Response.json({ erro }, { status }) })
 
-export function criarServidor({ chaveSteam, segredo, enderecoPublico, banco, buscar = fetch }: Configuracao) {
+/** O 127.0.0.1 não serve no Android, que congela o aplicativo enquanto a pessoa está no navegador. */
+const RETORNO_ANDROID = 'br.com.ornsoft.kymera:/entrar'
+
+/** Endereço em que o aplicativo que começou o login recebe a resposta. */
+function enderecoDoAplicativo(estado: Record<string, string>, resposta: { codigo: string } | { erro: string }): string {
+  const base = estado.app === 'android' ? RETORNO_ANDROID : `http://127.0.0.1:${estado.porta}/`
+  return `${base}?${new URLSearchParams(resposta)}`
+}
+
+export function criarServidor({
+  chaveSteam,
+  segredo,
+  enderecoPublico,
+  banco,
+  provedores = {},
+  carteiro = null,
+  buscar = fetch
+}: Configuracao) {
   const selo = new Selo(segredo)
   const steam = new ApiSteam(chaveSteam, buscar)
   const perfis = new Memoria<PerfilSteam>(5 * MINUTO * 1000)
@@ -51,9 +73,10 @@ export function criarServidor({ chaveSteam, segredo, enderecoPublico, banco, bus
   const detalhes = new Memoria<Conquista[]>(5 * MINUTO * 1000)
   const icones = new Memoria<Map<string, Icones>>(DIA * 1000)
   const perfil = (id: string) => perfis.obter(id, () => steam.perfil(id))
+  const contas = new Contas({ banco, selo, segredo, perfil, carteiro })
   const volta = new URL(`${enderecoPublico}/entrar/volta`)
 
-  const app = new Hono<{ Variables: { steamId: string } }>().basePath(PREFIXO)
+  const app = new Hono<{ Variables: Variaveis }>().basePath(PREFIXO)
   app.use(secureHeaders({ referrerPolicy: 'no-referrer' }))
   app.use(bodyLimit({ maxSize: 8 * 1024 }))
   app.use(async (c, next) => {
@@ -76,72 +99,108 @@ export function criarServidor({ chaveSteam, segredo, enderecoPublico, banco, bus
   /*
    * Login. O aplicativo abre /entrar no navegador e espera em 127.0.0.1:porta. O código que volta
    * só vira sessão com o verificador, que nunca sai do aplicativo (o mesmo princípio do PKCE).
+   * O Android manda `app=android` no lugar da porta e recebe o código por um endereço só dele.
    */
   app.get('/entrar', (c) => {
     const porta = c.req.query('porta') ?? ''
     const desafio = c.req.query('desafio') ?? ''
+    // As versões até a 0.15.0 não dizem o provedor.
+    const nome = (c.req.query('provedor') ?? 'steam') as NomeDoProvedor
+    const provedor = Object.hasOwn(provedores, nome) ? provedores[nome] : undefined
     const portaValida = /^\d{4,5}$/.test(porta) && Number(porta) >= 1024 && Number(porta) <= 65535
-    if (!portaValida || !/^[\w-]{43}$/.test(desafio)) {
+    const android = c.req.query('app') === 'android'
+    if (!(android || portaValida) || !/^[\w-]{43}$/.test(desafio) || (nome !== 'steam' && !provedor)) {
       return c.text('Abra o login pelo aplicativo Kymera.', 400)
     }
+    const estado = selo.criar(
+      'estado',
+      { ...(android ? { app: 'android' } : { porta }), desafio, provedor: nome },
+      VALIDADE_ESTADO
+    )
+    if (provedor) return c.redirect(provedor.endereco(volta.href, estado))
     const destino = new URL(volta)
-    destino.searchParams.set('estado', selo.criar('estado', { porta, desafio }, VALIDADE.estado))
+    destino.searchParams.set('estado', estado)
     return c.redirect(enderecoDeLogin(destino.href))
   })
 
+  /** Formas de entrar que este servidor aceita agora. */
+  app.get('/entrar/opcoes', (c) =>
+    c.json({ provedores: ['steam', ...Object.keys(provedores), ...(carteiro ? ['email'] : [])] })
+  )
+
   app.get('/entrar/volta', async (c) => {
     const parametros = new URL(c.req.url).searchParams
-    const texto = parametros.get('estado') ?? ''
+    // A Steam devolve o endereço inteiro, e os outros usam o `state` do OAuth.
+    const texto = parametros.get('estado') ?? parametros.get('state') ?? ''
     const estado = selo.ler('estado', texto)
     if (!estado) return c.text('Este login venceu. Volte ao Kymera e tente de novo.', 400)
 
-    const local = new URL(`http://127.0.0.1:${estado.porta}/`)
-    if (parametros.get('openid.mode') === 'cancel') {
-      local.searchParams.set('erro', 'cancelado')
-      return c.redirect(local.href)
+    const nome = estado.provedor as NomeDoProvedor
+    const provedor = provedores[nome]
+    if (parametros.get('openid.mode') === 'cancel' || parametros.get('error') === 'access_denied') {
+      return c.redirect(enderecoDoAplicativo(estado, { erro: 'cancelado' }))
     }
-    const esperada = new URL(volta)
-    esperada.searchParams.set('estado', texto)
-    const steamId = await conferirLogin(parametros, esperada.href, buscar)
-    if (!steamId) return c.text('A Steam não confirmou o login. Volte ao Kymera e tente de novo.', 400)
 
-    const codigo = selo.criar('codigo', { steamId, desafio: estado.desafio! }, VALIDADE.codigo)
-    local.searchParams.set('codigo', codigo)
-    return c.redirect(local.href)
+    let identidade
+    if (provedor) {
+      identidade = await provedor.identificar(parametros.get('code') ?? '', volta.href).catch((erro) => {
+        console.error(`${provedor.nome}:`, erro)
+        return null
+      })
+    } else if (nome === 'steam') {
+      const esperada = new URL(volta)
+      esperada.searchParams.set('estado', texto)
+      const sujeito = await conferirLogin(parametros, esperada.href, buscar)
+      identidade = sujeito && { sujeito, rotulo: null, nome: null }
+    }
+    if (!identidade) {
+      return c.text(`${provedor?.nome ?? 'Steam'}: o login não foi confirmado. Volte ao Kymera e tente de novo.`, 400)
+    }
+    const codigo = contas.criarCodigo(nome, identidade, estado.desafio!)
+    return c.redirect(enderecoDoAplicativo(estado, { codigo }))
   })
 
+  app.route('/email', contas.rotasDeEmail())
+
   app.post('/sessao', async (c) => {
-    const corpo: any = await c.req.json().catch(() => null)
-    const codigo = selo.ler('codigo', String(corpo?.codigo ?? ''))
-    const desafio = createHash('sha256').update(String(corpo?.verificador ?? '')).digest('base64url')
-    if (!codigo || codigo.desafio !== desafio) throw falha(400, 'O login venceu. Tente de novo.')
-    return c.json({ token: selo.criar('sessao', { steamId: codigo.steamId! }, VALIDADE.sessao) })
+    const login = contas.lerCodigo(await c.req.json().catch(() => null))
+    if (!login) throw falha(400, 'O login venceu. Tente de novo.')
+    return c.json({ token: contas.criarSessao(await contas.entrar(login.provedor, login.identidade)) })
   })
 
   app.use('/eu/*', async (c, next) => {
     const token = /^Bearer (\S+)$/.exec(c.req.header('Authorization') ?? '')?.[1]
     const sessao = token && selo.ler('sessao', token)
-    if (!sessao) throw falha(401, 'Entre de novo com a Steam.')
-    c.set('steamId', sessao.steamId!)
+    if (!sessao) throw falha(401, 'Entre de novo na sua conta.')
+    const conta = async () => {
+      const aberta = await contas.abrir(sessao)
+      if (!aberta) throw falha(401, 'Entre de novo na sua conta.')
+      return aberta
+    }
+    c.set('conta', conta)
+    // As sessões antigas já dizem o SteamID, sem consultar o banco.
+    c.set('steamId', async () => sessao.steamId ?? (await conta()).steamId)
     await next()
   })
 
-  app.get('/eu/perfil', async (c) => {
-    const id = c.get('steamId')
-    return c.json(await perfil(id))
-  })
+  const exigirSteam = async (steamId: () => Promise<string | null>): Promise<string> => {
+    const id = await steamId()
+    if (!id) throw falha(400, 'Ligue a Steam à sua conta para ver as conquistas.')
+    return id
+  }
 
+  app.route('/eu', contas.rotas())
   app.route('/eu', rotasDeAmigos(banco, perfil))
 
-  /** `jogos` é `null` quando os detalhes de jogos da conta são privados. */
+  /** `jogos` é `null` quando os detalhes de jogos da conta são privados, e vazio para quem não ligou a Steam. */
   app.get('/eu/jogos', async (c) => {
-    const id = c.get('steamId')
-    return c.json({ jogos: await jogos.obter(id, () => steam.jogos(id)) })
+    const id = await c.get('steamId')()
+    return c.json({ jogos: id ? await jogos.obter(id, () => steam.jogos(id)) : [] })
   })
 
   /** Conquistas de cada jogo, `null` em quem não tem. Os jogos que a Steam não respondeu ficam de fora. */
   app.get('/eu/conquistas', async (c) => {
-    const id = c.get('steamId')
+    const id = await exigirSteam(c.get('steamId'))
     const lista = c.req.query('jogos') ?? ''
     if (!LISTA_DE_JOGOS.test(lista)) throw falha(400, 'Lista de jogos inválida.')
     const pares = await Promise.all(
@@ -160,7 +219,7 @@ export function criarServidor({ chaveSteam, segredo, enderecoPublico, banco, bus
 
   /** Cada conquista de um jogo. */
   app.get('/eu/conquistas/:jogo', async (c) => {
-    const id = c.get('steamId')
+    const id = await exigirSteam(c.get('steamId'))
     const appId = c.req.param('jogo')
     if (!/^\d{1,10}$/.test(appId)) throw falha(400, 'Jogo inválido.')
     const lista = await detalhes.obter(`${id}:${appId}`, async () =>

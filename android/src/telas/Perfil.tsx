@@ -1,0 +1,132 @@
+import { Clock, Gamepad2, Gem, Hexagon, Pencil, Settings, Trophy, type LucideIcon } from 'lucide-react'
+import { useState } from 'react'
+import type { ContaNaTela, JogoNaTela } from '@app/compartilhado/api'
+import { vitrine, type ConquistaComJogo } from '@app/renderer/src/colecao'
+import { ListaVitrine } from '@app/renderer/src/componentes/Conquistas'
+import { EditarPerfil } from '@app/renderer/src/componentes/EditarPerfil'
+import { Arte } from '@app/renderer/src/componentes/Imagens'
+import { ListaAtividade } from '@app/renderer/src/componentes/ListaAtividade'
+import { Progresso } from '@app/renderer/src/componentes/Progresso'
+import { iniciais } from '@app/renderer/src/formato'
+import { estaCompleto, maisJogados } from '@app/renderer/src/jogos'
+import { calcularNivel, REGRA_DO_NIVEL } from '@app/renderer/src/nivel'
+import { useGuardado } from '@app/renderer/src/useGuardado'
+import { Fileira } from '../Cartao'
+
+interface Props {
+  conta: ContaNaTela
+  nome: string
+  avatar: string | null
+  jogos: JogoNaTela[]
+  colecao: ConquistaComJogo[]
+  aoAbrir: (id: string) => void
+  abrirConfiguracoes: () => void
+  abrirConquistas: () => void
+}
+
+export function Perfil(props: Props) {
+  const { conta, nome, avatar, jogos, colecao, aoAbrir, abrirConfiguracoes, abrirConquistas } = props
+  const [editando, setEditando] = useState(false)
+  const [fundo, setFundo] = useGuardado('perfil-fundo')
+  const jogados = maisJogados(jogos)
+  const capa = jogos.find((j) => j.id === fundo) ?? jogados[0]
+  return (
+    <div className="perfil">
+      <header>
+        {capa && <Arte key={capa.id} jogo={capa} />}
+        <div className="botoes">
+          {jogados.length > 0 && (
+            <button type="button" className="icone" aria-label="Editar perfil" onClick={() => setEditando(true)}>
+              <Pencil aria-hidden size={20} />
+            </button>
+          )}
+          <button type="button" className="icone" aria-label="Configurações" onClick={abrirConfiguracoes}>
+            <Settings aria-hidden size={22} />
+          </button>
+        </div>
+        <Foto key={avatar} nome={nome} endereco={avatar} />
+        <h1>{nome}</h1>
+      </header>
+      <Numeros jogos={jogos} />
+      {conta.jogosPrivados && (
+        <p className="nota">
+          A Steam não mostrou os jogos da sua conta. Na Steam, abra Editar perfil, Privacidade, e deixe
+          “Detalhes dos jogos” como Público. Depois, toque em Atualizar na biblioteca.
+        </p>
+      )}
+      {colecao.length > 0 && (
+        <section className="secao">
+          <header>
+            <h2>Vitrine de conquistas</h2>
+            <button type="button" className="mais" onClick={abrirConquistas}>
+              Ver todas
+            </button>
+          </header>
+          <ListaVitrine conquistas={vitrine(colecao).slice(0, 3)} aoAbrir={aoAbrir} />
+        </section>
+      )}
+      <Fileira titulo="Mais jogados" jogos={jogados} aoAbrir={aoAbrir} />
+      {jogados.length > 0 && (
+        <section className="secao">
+          <h2>Atividade</h2>
+          <ListaAtividade jogos={jogos} colecao={colecao} aoAbrir={aoAbrir} />
+        </section>
+      )}
+      {editando && (
+        <EditarPerfil jogos={jogados} atual={fundo} aoEscolher={setFundo} aoFechar={() => setEditando(false)} />
+      )}
+    </div>
+  )
+}
+
+function Foto({ nome, endereco }: { nome: string; endereco: string | null }) {
+  const [falhou, setFalhou] = useState(false)
+  return (
+    <span className="foto" aria-hidden>
+      {endereco && !falhou ? <img src={endereco} alt="" onError={() => setFalhou(true)} /> : iniciais(nome)}
+    </span>
+  )
+}
+
+function Numeros({ jogos }: { jogos: JogoNaTela[] }) {
+  const { numero, feito, meta } = calcularNivel(jogos)
+  const horas = Math.floor(jogos.reduce((soma, j) => soma + j.segundosJogados, 0) / 3600)
+  const conquistas = jogos.reduce((soma, j) => soma + (j.conquistas?.feitas ?? 0), 0)
+  const platinas = jogos.filter(estaCompleto).length
+  const numeros: [LucideIcon, number, string][] = [
+    [Clock, horas, horas === 1 ? 'Hora' : 'Horas'],
+    [Gamepad2, jogos.length, jogos.length === 1 ? 'Jogo' : 'Jogos'],
+    [Trophy, conquistas, conquistas === 1 ? 'Conquista' : 'Conquistas'],
+    [Gem, platinas, platinas === 1 ? 'Platina' : 'Platinas']
+  ]
+  return (
+    <ul className="numeros">
+      <li className="nivel">
+        <span className="hexagono" aria-hidden>
+          <Hexagon strokeWidth={1.5} />
+          <b>{numero}</b>
+        </span>
+        <div>
+          <p>
+            <strong>Nível {numero}</strong>
+            <span>
+              {feito.toLocaleString('pt-BR')} / {meta.toLocaleString('pt-BR')} XP
+            </span>
+          </p>
+          <Progresso feitas={feito} total={meta} />
+          <details>
+            <summary>Como subir de nível</summary>
+            <p>{REGRA_DO_NIVEL}</p>
+          </details>
+        </div>
+      </li>
+      {numeros.map(([Icone, valor, texto]) => (
+        <li key={texto}>
+          <Icone aria-hidden size={22} strokeWidth={1.75} />
+          <strong>{valor.toLocaleString('pt-BR')}</strong>
+          <span>{texto}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
