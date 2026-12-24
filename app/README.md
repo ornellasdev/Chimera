@@ -20,7 +20,7 @@ npm run pacote:windows  # gera o instalador e o pacote da loja; rode no Windows
 
 ## Biblioteca
 
-Os jogos ficam em `biblioteca.json`, na pasta de dados do aplicativo. As horas contam enquanto o processo aberto pelo Kymera está em execução e são gravadas a cada minuto. Se o arquivo escolhido só abre outro programa e fecha, ou se o Kymera for fechado antes do jogo, o restante da partida não é contado.
+Cada conta tem a própria biblioteca, em `biblioteca-<id da conta>.json`, na pasta de dados do aplicativo. Ela não é apagada quando a pessoa sai. O `biblioteca.json` das versões até a 0.19.0, que não tinha dono, passa para a primeira conta que entrar. Sem ninguém na conta, só a tela de login aparece. Sem um servidor configurado, o aplicativo abre sem login e usa o `biblioteca.json`. As horas contam enquanto o processo aberto pelo Kymera está em execução e são gravadas a cada minuto. Se o arquivo escolhido só abre outro programa e fecha, ou se o Kymera for fechado antes do jogo, o restante da partida não é contado.
 
 Na primeira abertura, a biblioteca salva pelo aplicativo quando ele se chamava Kimera (versões 0.4.0 e 0.5.0) ou Chimera (até a 0.3.0) é copiada para a pasta nova. A antiga não é apagada.
 
@@ -98,6 +98,8 @@ Os jogos da Steam são percebidos no Linux pelo processo `reaper SteamLaunch` e 
 ## Servidores e chamadas
 
 `src/main/servidores.ts` e `src/main/voz.ts` falam com o servidor e servem ao computador e ao celular. A chamada em si é WebRTC e fica na interface, em `src/renderer/src/voz`: `chamada.ts` cuida da sala, e `ligacao.ts`, da conexão com cada pessoa dela. A chamada continua ao trocar de tela e volta sozinha depois de uma queda de internet.
+
+A câmera usa o mesmo caminho da tela, então as duas vão uma por vez, e versões antigas também a recebem. `src/renderer/src/voz/aparelhos.ts` guarda o microfone, a saída de som e a câmera escolhidos em cada aparelho. No Android, o navegador interno só deixa escolher o microfone, e o som sai pelo mesmo lugar.
 
 Ao transmitir a tela, o som do computador vai junto, sem as vozes da chamada:
 

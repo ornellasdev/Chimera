@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AtualizacaoNaTela, ContaNaTela, InfoApp } from '../../../compartilhado/api'
+import { Aparelhos } from '../componentes/Aparelhos'
 import { MinhaConta } from '../componentes/MinhaConta'
 import { EXPLICACAO_DO_IP, useIpOculto } from '../voz/ip'
 
@@ -79,6 +80,8 @@ export function Configuracoes(props: Props) {
       {conta && conta.nome !== null && <MinhaConta conta={{ ...conta, nome: conta.nome }} aoFalhar={aoFalhar} />}
       {conta && conta.nome !== null && (
         <>
+          <h2>Microfone, som e câmera</h2>
+          <Aparelhos />
           <h2>Chamadas</h2>
           <label className="com-som">
             <input type="checkbox" checked={ocultar} onChange={(e) => setOcultar(e.target.checked)} />

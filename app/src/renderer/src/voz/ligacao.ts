@@ -1,4 +1,5 @@
 import type { Rele, Sinal } from '../../../compartilhado/api'
+import { usarSaida } from './aparelhos'
 import { ajustarOpus, ocultarIp, OPUS_DA_VOZ, OPUS_DO_SOM, TAXAS } from './sdp'
 
 const STUN = { urls: 'stun:stun.cloudflare.com:3478' }
@@ -51,13 +52,27 @@ export class Ligacao {
   private relogio: ReturnType<typeof setTimeout> | undefined
   private readonly sons = [new Audio(), new Audio()]
 
+  private microfone: MediaStreamTrack
+
   constructor(
     /** A entrada dela na sala. Se mudar, a ligação é outra. */
     readonly entrou: number,
     private readonly chama: boolean,
     private readonly opcoes: OpcoesDaLigacao
   ) {
+    this.microfone = opcoes.microfone
+    this.trocarSaida()
     if (chama) void this.chamar()
+  }
+
+  async trocarMicrofone(microfone: MediaStreamTrack): Promise<void> {
+    this.microfone = microfone
+    await this.conexao?.faixas[0]?.sender.replaceTrack(microfone)
+  }
+
+  /** Passa o som para o aparelho escolhido nas Configurações. */
+  trocarSaida(): void {
+    for (const som of this.sons) usarSaida(som).catch((erro) => console.error('Saída de som:', erro))
   }
 
   async receber({ sinal, vez, sdp }: Sinal): Promise<void> {
@@ -91,11 +106,11 @@ export class Ligacao {
   /** Troca o que é enviado, sem combinar nada de novo com a outra pessoa. Vale o último pedido. */
   enviarTela(tela: MediaStream | null, taxa: number): Promise<void> {
     this.saida = { tela, taxa }
-    this.envio = this.envio.then(() => this.trocarSaida()).catch((erro) => console.error('Enviar a tela:', erro))
+    this.envio = this.envio.then(() => this.trocarEnvio()).catch((erro) => console.error('Enviar a tela:', erro))
     return this.envio
   }
 
-  private async trocarSaida(): Promise<void> {
+  private async trocarEnvio(): Promise<void> {
     const [, imagem, som] = this.conexao?.faixas ?? []
     if (!imagem || !som || !this.ligada) return
     const { tela, taxa } = this.saida
@@ -160,7 +175,7 @@ export class Ligacao {
     const { pc, vez } = conexao
     try {
       conexao.faixas = FAIXAS.map((tipo) => pc.addTransceiver(tipo, { direction: 'sendrecv' }))
-      await conexao.faixas[0]!.sender.replaceTrack(this.opcoes.microfone)
+      await conexao.faixas[0]!.sender.replaceTrack(this.microfone)
       await this.descrever(conexao, 'oferta', vez)
     } catch (erro) {
       if (conexao !== this.conexao) return
@@ -179,7 +194,7 @@ export class Ligacao {
     }
     conexao.faixas = faixas
     for (const faixa of faixas) faixa.direction = 'sendrecv'
-    await faixas[0]!.sender.replaceTrack(this.opcoes.microfone)
+    await faixas[0]!.sender.replaceTrack(this.microfone)
     try {
       await this.descrever(conexao, 'resposta', vez)
     } catch (erro) {

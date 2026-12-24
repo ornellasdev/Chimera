@@ -36,7 +36,7 @@ afterEach(() => {
 
 const criar = () =>
   new Amigos({
-    arquivo: join(pasta, 'amigos.json'),
+    arquivo: () => join(pasta, 'amigos.json'),
     pedir,
     jogoAberto: () => jogo,
     longe: () => longe,

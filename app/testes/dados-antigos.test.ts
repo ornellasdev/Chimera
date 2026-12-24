@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -31,6 +31,13 @@ it('prefere a pasta mais nova', () => {
   writeFileSync(join(doMeio, 'biblioteca.json'), 'do meio')
   trazerDadosAntigos([doMeio, antiga], nova)
   expect(ler(nova)).toBe('do meio')
+})
+
+it('não traz a biblioteca antiga de volta depois que ela ficou com uma conta', () => {
+  mkdirSync(nova)
+  writeFileSync(join(nova, 'biblioteca-ana.json'), 'da Ana')
+  trazerDadosAntigos([antiga], nova)
+  expect(existsSync(join(nova, 'biblioteca.json'))).toBe(false)
 })
 
 it('nunca troca uma biblioteca que já existe', () => {

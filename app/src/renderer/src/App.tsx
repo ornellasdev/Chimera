@@ -1,11 +1,12 @@
 import { Bell, Check, ChevronDown, Monitor, Search, X } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { MODOS, type Modo, type NovidadesNaTela } from '../../compartilhado/api'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { MODOS, type AtualizacaoNaTela, type ContaNaTela, type Modo, type NovidadesNaTela } from '../../compartilhado/api'
 import { useColecao } from './colecao'
 import { Avatar } from './componentes/Avatar'
 import { BarraLateral } from './componentes/BarraLateral'
 import { DialogoNome } from './componentes/Entrar'
 import { DialogoAtualizacao, DialogoNovidades } from './componentes/DialogosVersao'
+import { Entrada } from './telas/Entrada'
 import { Menu } from './componentes/Menu'
 import { DialogoConviteRecebido, DialogoServidor } from './componentes/Servidores'
 import { PainelAmigos } from './componentes/PainelAmigos'
@@ -45,6 +46,84 @@ const ABAS = [
 type Tela = (typeof ABAS)[number]['id'] | 'servidores' | 'perfil' | 'configuracoes'
 
 export function App() {
+  const conta = useConta()
+  const atualizacao = useAtualizacao()
+  const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
+  /** Aviso que a pessoa deixou para depois. Quando o download termina, há um aviso novo. */
+  const [adiado, setAdiado] = useState<string | null>(null)
+
+  useEffect(() => {
+    void window.kymera.verNovidades().then((n) => n.mostrar && setNovidades(n))
+  }, [])
+  useEffect(() => {
+    const telaCheia = (e: KeyboardEvent) => {
+      if (e.key !== 'F11') return
+      e.preventDefault()
+      void window.kymera.alternarTelaCheia()
+    }
+    window.addEventListener('keydown', telaCheia)
+    return () => window.removeEventListener('keydown', telaCheia)
+  }, [])
+
+  const etapa =
+    atualizacao?.estado === 'disponivel' || atualizacao?.estado === 'baixando'
+      ? 'baixar'
+      : atualizacao?.estado === 'pronta' || atualizacao?.estado === 'instalando'
+        ? 'instalar'
+        : null
+  const aviso = etapa && `${etapa} ${atualizacao?.versao}`
+  const dialogoNovidades = novidades && (
+    <DialogoNovidades
+      novidades={novidades}
+      aoFechar={() => {
+        setNovidades(null)
+        void window.kymera.novidadesVistas()
+      }}
+    />
+  )
+  const dialogoAtualizacao = atualizacao && aviso && aviso !== adiado && (
+    <DialogoAtualizacao atualizacao={atualizacao} aoFechar={() => setAdiado(aviso)} />
+  )
+
+  if (!conta || (conta.disponivel && conta.nome === null)) {
+    return (
+      <>
+        <Entrada conta={conta} />
+        {dialogoNovidades || dialogoAtualizacao}
+      </>
+    )
+  }
+  return (
+    <Aplicativo
+      // Outra conta começa do zero, sem nada do que estava aberto.
+      key={conta.id}
+      conta={conta}
+      versoes={{
+        atualizacao,
+        etapa,
+        abrirAtualizacao: () => setAdiado(null),
+        abrirNovidades: () => void window.kymera.verNovidades().then(setNovidades),
+        dialogoNovidades,
+        dialogoAtualizacao
+      }}
+    />
+  )
+}
+
+interface PropsDoAplicativo {
+  conta: ContaNaTela
+  versoes: {
+    atualizacao: AtualizacaoNaTela | null
+    etapa: 'baixar' | 'instalar' | null
+    abrirAtualizacao: () => void
+    abrirNovidades: () => void
+    dialogoNovidades: ReactNode
+    dialogoAtualizacao: ReactNode
+  }
+}
+
+function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
+  const { atualizacao, etapa, abrirAtualizacao, abrirNovidades } = versoes
   const [tela, setTela] = useState<Tela>('inicio')
   const [abaDoPerfil, setAbaDoPerfil] = useState<AbaDoPerfil>('geral')
   /** Jogo com a página aberta por cima da tela atual. */
@@ -57,8 +136,7 @@ export function App() {
   const jogos = useJogos()
   const colecao = useColecao(jogos)
   const [amigosFechados, setAmigosFechados] = useGuardado('amigos-fechados')
-  const conta = useConta()
-  const faixa = conta?.nome && jogos ? faixaDoNivel(calcularNivel(jogos).numero) : null
+  const faixa = conta.nome && jogos ? faixaDoNivel(calcularNivel(jogos).numero) : null
   const amigos = useAmigos()
   const conversas = useConversas()
   /** Amigo da conversa aberta em Social. */
@@ -69,25 +147,7 @@ export function App() {
   /** O que está aberto em cada servidor, para a pessoa voltar ao mesmo canal. */
   const [lugares, setLugares] = useState<Record<string, LugarNoServidor>>({})
   const [novoServidor, setNovoServidor] = useState<'criar' | 'entrar' | null>(null)
-  const atualizacao = useAtualizacao()
-  const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
   const [nomeAdiado, setNomeAdiado] = useState(false)
-  /** Aviso que a pessoa deixou para depois. Quando o download termina, há um aviso novo. */
-  const [adiado, setAdiado] = useState<string | null>(null)
-
-  useEffect(() => {
-    void window.kymera.verNovidades().then((n) => n.mostrar && setNovidades(n))
-  }, [])
-
-  const etapa =
-    atualizacao?.estado === 'disponivel' || atualizacao?.estado === 'baixando'
-      ? 'baixar'
-      : atualizacao?.estado === 'pronta' || atualizacao?.estado === 'instalando'
-        ? 'instalar'
-        : null
-  const aviso = etapa && `${etapa} ${atualizacao?.versao}`
-
-  const abrirNovidades = () => void window.kymera.verNovidades().then(setNovidades)
 
   const irPara = (destino: Tela) => {
     setErro(null)
@@ -115,7 +175,7 @@ export function App() {
   }
   /** Sem conta, a tela dos servidores explica que é preciso entrar. */
   const pedirServidor = (como: 'criar' | 'entrar') => {
-    if (conta?.nome == null) irPara('servidores')
+    if (conta.nome == null) irPara('servidores')
     else setNovoServidor(como)
   }
   const aoAbrirConversa = useRef(conversar)
@@ -126,7 +186,7 @@ export function App() {
     const resultado = await window.kymera.mudarModo(modo)
     if (!resultado.ok) setErro(resultado.erro)
   }
-  const pedidos = (conta?.nome != null && amigos?.recebidos) || []
+  const pedidos = (conta.nome != null && amigos?.recebidos) || []
   const mudarVista = (mudanca: Partial<Vista>) => setVista((v) => ({ ...v, ...mudanca }))
   const abrirBiblioteca = (filtro: Filtro = 'todos', ordem: Ordem = 'recentes') => {
     setVista({ busca: '', filtro, ordem })
@@ -150,11 +210,6 @@ export function App() {
 
   useEffect(() => {
     const atalho = (e: KeyboardEvent) => {
-      if (e.key === 'F11') {
-        e.preventDefault()
-        void window.kymera.alternarTelaCheia()
-        return
-      }
       if (!(e.ctrlKey || e.metaKey) || !['f', 'k'].includes(e.key.toLowerCase())) return
       e.preventDefault()
       busca.current?.select()
@@ -217,7 +272,7 @@ export function App() {
             </button>
           ))}
           {etapa ? (
-            <button type="button" onClick={() => setAdiado(null)}>
+            <button type="button" onClick={abrirAtualizacao}>
               <strong>Kymera {atualizacao?.versao}</strong>
               {etapa === 'baixar' ? 'Há uma versão nova para baixar.' : 'A versão nova está pronta.'}
             </button>
@@ -228,45 +283,43 @@ export function App() {
             Novidades e histórico
           </button>
         </Menu>
-        {conta && (
-          <div className="conta">
-            <button
-              type="button"
-              aria-label="Perfil"
-              style={faixa ? coresDaFaixa(faixa) : undefined}
-              aria-current={tela === 'perfil' ? 'page' : undefined}
-              onClick={() => abrirPerfil()}
-            >
-              <Avatar key={conta.nome} conta={conta} />
-              <span>{conta.nome ?? 'Entrar'}</span>
-            </button>
-            {conta.nome !== null && (
-              <Menu nome="Menu da conta" icone={<ChevronDown aria-hidden size={20} />}>
-                <button type="button" onClick={() => abrirPerfil()}>
-                  Ver perfil
-                </button>
-                {amigos && (
-                  <div className="modos" role="group" aria-label="Como você aparece">
-                    {MODOS.map((modo) => (
-                      <button
-                        key={modo}
-                        type="button"
-                        aria-pressed={amigos.modo === modo}
-                        onClick={() => void mudarModo(modo)}
-                      >
-                        <Check aria-hidden size={16} />
-                        {NOMES_DOS_MODOS[modo]}
-                      </button>
-                    ))}
-                  </div>
-                )}
-                <button type="button" onClick={() => void window.kymera.sair()}>
-                  Sair
-                </button>
-              </Menu>
-            )}
-          </div>
-        )}
+        <div className="conta">
+          <button
+            type="button"
+            aria-label="Perfil"
+            style={faixa ? coresDaFaixa(faixa) : undefined}
+            aria-current={tela === 'perfil' ? 'page' : undefined}
+            onClick={() => abrirPerfil()}
+          >
+            <Avatar key={conta.nome} conta={conta} />
+            <span>{conta.nome ?? 'Entrar'}</span>
+          </button>
+          {conta.nome !== null && (
+            <Menu nome="Menu da conta" icone={<ChevronDown aria-hidden size={20} />}>
+              <button type="button" onClick={() => abrirPerfil()}>
+                Ver perfil
+              </button>
+              {amigos && (
+                <div className="modos" role="group" aria-label="Como você aparece">
+                  {MODOS.map((modo) => (
+                    <button
+                      key={modo}
+                      type="button"
+                      aria-pressed={amigos.modo === modo}
+                      onClick={() => void mudarModo(modo)}
+                    >
+                      <Check aria-hidden size={16} />
+                      {NOMES_DOS_MODOS[modo]}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button type="button" onClick={() => void window.kymera.sair()}>
+                Sair
+              </button>
+            </Menu>
+          )}
+        </div>
       </header>
       <BarraLateral
         tela={tela}
@@ -297,7 +350,7 @@ export function App() {
             aoFalhar={setErro}
           />
         )}
-        {tela === 'perfil' && jogos && conta && (
+        {tela === 'perfil' && jogos && (
           <Perfil
             conta={conta}
             jogos={jogos}
@@ -316,7 +369,7 @@ export function App() {
         )}
         {tela === 'social' && (
           <Social
-            amigos={conta?.nome != null ? amigos : null}
+            amigos={conta.nome != null ? amigos : null}
             conversas={conversas}
             aberta={conversa}
             aoAbrir={setConversa}
@@ -327,7 +380,7 @@ export function App() {
         {tela === 'servidores' && (
           <Servidor
             key={servidor}
-            entrou={conta?.nome != null}
+            entrou={conta.nome != null}
             servidor={servidores.find((s) => s.id === servidor) ?? null}
             lugar={servidor ? lugares[servidor] : undefined}
             aoAbrir={(lugar) => servidor && setLugares((l) => ({ ...l, [servidor]: lugar }))}
@@ -341,7 +394,7 @@ export function App() {
         {tela === 'configuracoes' && atualizacao && (
           <Configuracoes
             atualizacao={atualizacao}
-            abrirAtualizacao={() => setAdiado(null)}
+            abrirAtualizacao={abrirAtualizacao}
             abrirNovidades={abrirNovidades}
             conta={conta}
             aoFalhar={setErro}
@@ -354,7 +407,7 @@ export function App() {
         </main>
       )}
       <PainelAmigos
-        amigos={conta?.nome != null ? amigos : null}
+        amigos={conta.nome != null ? amigos : null}
         conversas={conversas}
         aoConversar={conversar}
         abrirPerfil={() => abrirPerfil()}
@@ -373,23 +426,12 @@ export function App() {
       {novoServidor === 'entrar' && (
         <DialogoConviteRecebido aoEntrar={abrirServidor} aoFechar={() => setNovoServidor(null)} />
       )}
-      {novidades ? (
-        <DialogoNovidades
-          novidades={novidades}
-          aoFechar={() => {
-            setNovidades(null)
-            void window.kymera.novidadesVistas()
-          }}
-        />
-      ) : conta?.nome != null && conta.semNome && !nomeAdiado ? (
-        <DialogoNome atual={conta.nome} aoFechar={() => setNomeAdiado(true)} />
-      ) : (
-        atualizacao &&
-        aviso &&
-        aviso !== adiado && (
-          <DialogoAtualizacao atualizacao={atualizacao} aoFechar={() => setAdiado(aviso)} />
-        )
-      )}
+      {versoes.dialogoNovidades ||
+        (conta.nome !== null && conta.semNome && !nomeAdiado ? (
+          <DialogoNome atual={conta.nome} aoFechar={() => setNomeAdiado(true)} />
+        ) : (
+          versoes.dialogoAtualizacao
+        ))}
       {erro && (
         <div className="aviso" role="alert">
           <p>{erro}</p>

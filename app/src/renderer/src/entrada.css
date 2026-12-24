@@ -1,0 +1,128 @@
+/* A tela de quem ainda não entrou, no computador e no celular. */
+
+.entrada {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(360px, 1fr);
+  align-items: center;
+  height: 100vh;
+  overflow: hidden;
+  background:
+    radial-gradient(60vw 70vh at 30% 28%, rgb(123 243 187 / 0.13), transparent 70%),
+    radial-gradient(50vw 60vh at 100% 110%, rgb(123 243 187 / 0.07), transparent 70%),
+    var(--fundo);
+}
+
+.entrada .quimera {
+  grid-area: 1 / 1;
+  justify-self: center;
+  height: min(82vh, 50vw);
+  aspect-ratio: 1;
+  animation: acender 0.9s ease-out;
+}
+
+.entrada .quimera svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.entrada main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  grid-area: 1 / 2;
+  justify-self: start;
+  gap: 14px;
+  width: min(100%, 420px);
+  max-height: 100vh;
+  /* No celular, a câmera e a barra de gestos ocupam as beiradas. */
+  padding: calc(24px + var(--topo, 0px)) calc(24px + var(--direita, 0px)) calc(24px + var(--base, 0px)) 0;
+  overflow-y: auto;
+  animation: chegar 0.5s ease-out;
+}
+
+.entrada .nome {
+  margin-bottom: 6px;
+  color: var(--destaque);
+  font-weight: 700;
+  letter-spacing: 0.32em;
+}
+
+.entrada h1 {
+  font-size: 2.5rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.entrada main > p:not(.nome, .erro) {
+  max-width: 38ch;
+  color: var(--texto-suave);
+  font-size: 1.0625rem;
+}
+
+.entrada .logins {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin-top: 14px;
+}
+
+.entrada .logins button {
+  min-height: 50px;
+  font-size: 1rem;
+}
+
+@keyframes acender {
+  from {
+    opacity: 0;
+    filter: brightness(0.4);
+  }
+}
+
+@keyframes chegar {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+/* Em pé, a quimera fica atrás do texto, que vem embaixo, ao alcance do polegar. */
+@media (max-aspect-ratio: 1/1) {
+  .entrada {
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    justify-items: center;
+  }
+
+  .entrada .quimera {
+    align-self: end;
+    height: auto;
+    width: min(78vw, 100%, 460px);
+    max-height: 100%;
+  }
+
+  .entrada main {
+    grid-area: 2 / 1;
+    justify-self: center;
+    width: min(100%, 480px);
+    padding: calc(16px + var(--topo, 0px)) 24px calc(24px + var(--base, 0px));
+  }
+
+  .entrada h1 {
+    font-size: 2rem;
+  }
+}
+
+/* A tela de fora do Flip só tem altura para os botões. */
+@media (max-aspect-ratio: 1/1) and (max-height: 520px) {
+  .entrada .quimera {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entrada :is(.quimera, main) {
+    animation: none;
+  }
+}

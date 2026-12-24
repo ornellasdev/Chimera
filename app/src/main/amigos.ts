@@ -35,7 +35,8 @@ interface Lista {
 }
 
 interface Opcoes {
-  arquivo: string
+  /** Onde fica a escolha de quem está na conta agora. */
+  arquivo(): string
   pedir<T>(metodo: string, caminho: string, corpo?: unknown): Promise<Resposta<T>>
   jogoAberto(): JogoAberto | null
   /** A pessoa saiu de perto do computador. */
@@ -110,7 +111,11 @@ export class Amigos {
     this.lista = null
     this.falhou = false
     this.ultimoJogo = undefined
-    if (ligado) void this.avisar()
+    if (ligado) {
+      // A escolha é de cada conta.
+      this.modo = this.lerModo()
+      void this.avisar()
+    }
     this.opcoes.aoMudar()
   }
 
@@ -135,8 +140,9 @@ export class Amigos {
   async mudarModo(modo: unknown): Promise<Resultado> {
     if (!MODOS.includes(modo as Modo)) return { ok: false, erro: 'Opção inválida.' }
     try {
-      mkdirSync(dirname(this.opcoes.arquivo), { recursive: true })
-      writeFileSync(this.opcoes.arquivo, JSON.stringify({ versao: 1, modo }))
+      const arquivo = this.opcoes.arquivo()
+      mkdirSync(dirname(arquivo), { recursive: true })
+      writeFileSync(arquivo, JSON.stringify({ versao: 1, modo }))
     } catch (erro) {
       console.error('Não foi possível salvar o modo:', erro)
       return { ok: false, erro: 'Não foi possível salvar a sua escolha.' }
@@ -223,7 +229,7 @@ export class Amigos {
 
   private lerModo(): Modo {
     try {
-      const { modo } = JSON.parse(readFileSync(this.opcoes.arquivo, 'utf8'))
+      const { modo } = JSON.parse(readFileSync(this.opcoes.arquivo(), 'utf8'))
       if (MODOS.includes(modo)) return modo
       throw new Error('formato inesperado')
     } catch (erro) {

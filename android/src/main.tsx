@@ -1,6 +1,7 @@
 import '@fontsource-variable/figtree'
 import '@app/renderer/src/conversas.css'
 import './estilo.css'
+import '@app/renderer/src/entrada.css'
 import { App as Aplicativo } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
 import { StrictMode } from 'react'

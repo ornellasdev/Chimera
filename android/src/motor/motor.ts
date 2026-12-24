@@ -119,8 +119,12 @@ interface Comprovante {
   verificador: string
 }
 
+const chaveDosFavoritos = (conta: string | undefined) => (conta ? `favoritos-${conta}` : 'favoritos')
+
 interface DadosDaConta {
   perfil: {
+    /** Falta nas contas salvas até a versão 0.16.0. */
+    id?: string
     /** `null` para quem não ligou a Steam. */
     steamId: string | null
     nome: string
@@ -456,6 +460,7 @@ export class Motor implements ApiDoCelular {
     const novos = await this.buscarConta(token)
     const { steamId } = novos.perfil
     if (steamId === null || steamId !== this.dados?.perfil.steamId) await this.esquecer()
+    this.favoritos = await this.lerFavoritos(novos.perfil.id)
     await this.opcoes.celular.gravarSessao({ sessao: token })
     this.sessao = token
     this.receberConta(novos)
@@ -543,7 +548,7 @@ export class Motor implements ApiDoCelular {
   async favoritarJogo(id: string, favorito: boolean): Promise<Resultado> {
     this.favoritos = this.favoritos.filter((f) => f !== id)
     if (favorito) this.favoritos.push(id)
-    this.salvar('favoritos', this.favoritos)
+    this.salvar(chaveDosFavoritos(this.dados?.perfil.id), this.favoritos)
     this.jogosMudaram.enviar(this.jogosNaTela())
     return { ok: true }
   }
@@ -939,27 +944,40 @@ export class Motor implements ApiDoCelular {
     const { sessao } = await celular.lerSessao()
     // Sem a sessão, o que estiver guardado é de quem já saiu.
     if (!sessao) return
-    const [dados, colecao, imagens, favoritos] = await Promise.all([
+    const [dados, colecao, imagens] = await Promise.all([
       guarda.ler<DadosDaConta>('conta'),
       guarda.ler<Colecao>('colecao'),
-      guarda.ler<Imagens>('imagens'),
-      guarda.ler<string[]>('favoritos')
+      guarda.ler<Imagens>('imagens')
     ])
     this.sessao = sessao
     this.dados = dados
     this.colecao = colecao ?? {}
     this.imagens = imagens ?? {}
-    this.favoritos = favoritos ?? []
+    this.favoritos = await this.lerFavoritos(dados?.perfil.id)
+  }
+
+  /** Os favoritos só existem neste celular, então cada conta acha os seus ao entrar de novo. */
+  private async lerFavoritos(conta: string | undefined): Promise<string[]> {
+    const { guarda } = this.opcoes
+    const daConta = await guarda.ler<string[]>(chaveDosFavoritos(conta))
+    return daConta ?? (await guarda.ler<string[]>('favoritos')) ?? []
   }
 
   private receberConta(dados: DadosDaConta): void {
     this.dados = dados
+    // Até a versão 0.19.0, os favoritos não diziam de qual conta eram.
+    if (dados.perfil.id) {
+      this.salvar(chaveDosFavoritos(dados.perfil.id), this.favoritos)
+      void this.opcoes.guarda.apagar('favoritos')
+    }
     this.atualizadoEm = Date.now()
     this.salvar('conta', dados)
     this.avisarTudo()
   }
 
   private async esquecer(): Promise<void> {
+    // Sem saber de quem são, os favoritos não podem ficar para a próxima conta.
+    const semDono = this.dados !== null && !this.dados.perfil.id
     this.sessao = null
     this.aJuntar = null
     this.dados = null
@@ -970,7 +988,7 @@ export class Motor implements ApiDoCelular {
     this.amigosFalharam = false
     this.atualizadoEm = 0
     await Promise.all(
-      ['conta', 'colecao', 'imagens', 'favoritos'].map((chave) => this.opcoes.guarda.apagar(chave))
+      ['conta', 'colecao', 'imagens', ...(semDono ? ['favoritos'] : [])].map((chave) => this.opcoes.guarda.apagar(chave))
     )
   }
 
@@ -999,6 +1017,7 @@ export class Motor implements ApiDoCelular {
   private contaNaTela(): ContaNaTela {
     const perfil = this.dados?.perfil
     return {
+      id: perfil?.id ?? null,
       disponivel: true,
       entrando: this.entrando,
       provedores: this.provedores ?? ['steam'],

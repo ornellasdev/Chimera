@@ -61,7 +61,7 @@ const PREFIXO = '/functions/v1/kymera'
 export async function criarServidor() {
   let desafio = ''
   let provedor = 'steam'
-  const conta = { nome: 'Jogador', logins: [], semNome: true }
+  const conta = { id: '', nome: 'Jogador', logins: [], semNome: true }
   const temSteam = () => conta.logins.some((l) => l.provedor === 'steam')
   const entrarCom = (nome) => {
     conta.logins.push({ provedor: nome, rotulo: nome === 'email' ? 'ana@exemplo.com' : 'Ana' })
@@ -111,7 +111,7 @@ export async function criarServidor() {
       if (ligando && provedor === 'epic' && !juntar) {
         return json({ erro: 'Esse login já é de outra conta do Kymera.', juntar: true }, 409)
       }
-      if (!ligando) Object.assign(conta, { nome: 'Jogador', logins: [], semNome: true })
+      if (!ligando) Object.assign(conta, { id: `conta-${provedor}`, nome: 'Jogador', logins: [], semNome: true })
       entrarCom(provedor)
       return json({ token: 'sessao-certa' })
     }

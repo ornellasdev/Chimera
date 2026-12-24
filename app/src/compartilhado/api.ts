@@ -87,6 +87,8 @@ export interface LoginNaTela {
 }
 
 export interface ContaNaTela {
+  /** Separa o que cada conta deixa guardado neste aparelho. */
+  id: string | null
   /** Falso enquanto não houver um servidor do Kymera. */
   disponivel: boolean
   /** Verdadeiro enquanto a pessoa entra pelo navegador. */

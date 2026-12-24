@@ -1,4 +1,5 @@
 import type { ApiDaVoz, AvisoDaVoz, PessoaNaVoz, Rele, ResultadoDaVoz, Sala, SinalRecebido } from '../../../compartilhado/api'
+import { abrirCamera, abrirMicrofone, criarMedidor, explicarFalha } from './aparelhos'
 import { Ligacao } from './ligacao'
 import { taxaDaTela } from './sdp'
 
@@ -31,8 +32,10 @@ export interface EstadoDaChamada {
   ligando: ReadonlySet<string>
   /** Telas que a pessoa está vendo, pela pessoa que transmite. */
   telas: ReadonlyMap<string, MediaStream | null>
-  /** A própria tela, enquanto ela é transmitida. */
+  /** A própria tela ou câmera, enquanto ela é transmitida. */
   minhaTela: MediaStream | null
+  /** O que é transmitido vem da câmera. */
+  comCamera: boolean
 }
 
 const PARADA: Omit<EstadoDaChamada, 'mudo' | 'surdo'> = {
@@ -43,7 +46,8 @@ const PARADA: Omit<EstadoDaChamada, 'mudo' | 'surdo'> = {
   falando: new Set(),
   ligando: new Set(),
   telas: new Map(),
-  minhaTela: null
+  minhaTela: null,
+  comCamera: false
 }
 
 /** A entrada deste aparelho na sala. */
@@ -85,8 +89,10 @@ export class Chamada {
   /** Uma conexão com cada pessoa da sala. */
   private readonly ligacoes = new Map<string, Ligacao>()
   private microfone: MediaStream | null = null
-  private ouvido: AudioContext | null = null
-  private medirMicrofone = () => 0
+  /** Mede o próprio microfone aqui, para a pessoa ver que ele funciona mesmo sozinha na sala. */
+  private medidorDoMicrofone: ReturnType<typeof criarMedidor> | null = null
+  /** Muda a cada troca de aparelho, para valer a última. */
+  private troca = 0
   private quando = 0
   /** O servidor recebe uma situação de cada vez, para a última valer. */
   private fila: Promise<unknown> = Promise.resolve()
@@ -122,7 +128,7 @@ export class Chamada {
       this.microfone = await this.ligarMicrofone()
       if (vez !== this.vez) return this.desligarMicrofone()
       this.microfone.getAudioTracks()[0]!.enabled = !this.estado.mudo
-      this.ouvirMicrofone(this.microfone)
+      this.medidorDoMicrofone = criarMedidor(this.microfone)
       await this.abrir(vez, sala)
       if (vez !== this.vez) return
       this.sinal = setInterval(() => void this.manter(), SINAL_MS)
@@ -140,7 +146,7 @@ export class Chamada {
   }
 
   mudarMicrofone(mudo = !this.estado.mudo): void {
-    if (this.estado.semMicrofone) return this.opcoes.aoFalhar('O Kymera não achou um microfone. Ligue um e entre de novo na chamada.')
+    if (this.estado.semMicrofone) return this.opcoes.aoFalhar('O Kymera está sem microfone. Ligue um e escolha-o nas Configurações.')
     // Quem volta a falar também volta a ouvir.
     this.mudar({ mudo, surdo: this.estado.surdo && mudo })
     this.aplicarAparelhagem()
@@ -149,6 +155,34 @@ export class Chamada {
   mudarFone(surdo = !this.estado.surdo): void {
     this.mudar({ surdo, mudo: surdo || this.estado.semMicrofone })
     this.aplicarAparelhagem()
+  }
+
+  /** Passa para o microfone escolhido agora, sem sair da chamada. */
+  async trocarMicrofone(): Promise<void> {
+    if (this.estado.situacao === 'parada' || !this.microfone) return
+    const { vez } = this
+    const troca = ++this.troca
+    let microfone: MediaStream
+    try {
+      microfone = await abrirMicrofone()
+    } catch (erro) {
+      console.error('Trocar o microfone:', erro)
+      if (vez === this.vez && troca === this.troca) this.opcoes.aoFalhar(explicarFalha(erro, 'o microfone'))
+      return
+    }
+    if (vez !== this.vez || troca !== this.troca) return microfone.getTracks().forEach((t) => t.stop())
+    this.desligarMicrofone()
+    this.microfone = microfone
+    this.medidorDoMicrofone = criarMedidor(microfone)
+    const [trilha] = microfone.getAudioTracks()
+    trilha!.enabled = !this.estado.mudo
+    this.mudar({ semMicrofone: false })
+    await Promise.all([...this.ligacoes.values()].map((l) => l.trocarMicrofone(trilha!)))
+  }
+
+  /** Passa o som da chamada para a saída escolhida agora. */
+  trocarSaida(): void {
+    for (const ligacao of this.ligacoes.values()) ligacao.trocarSaida()
   }
 
   assistir(pessoa: string): void {
@@ -164,7 +198,7 @@ export class Chamada {
   }
 
   /** Transmite a imagem, com o som se houver. Quem escolhe o que capturar é a tela. */
-  async transmitir(tela: MediaStream, aoParar?: () => void): Promise<void> {
+  async transmitir(tela: MediaStream, aoParar?: () => void, comCamera = false): Promise<void> {
     if (this.estado.situacao !== 'conectada' || this.estado.minhaTela) {
       tela.getTracks().forEach((t) => t.stop())
       return aoParar?.()
@@ -174,15 +208,54 @@ export class Chamada {
     if (imagem) imagem.contentHint = 'motion'
     if (som) som.contentHint = 'music'
     this.aoPararTela = aoParar
-    this.mudar({ minhaTela: tela })
-    // A pessoa também pode parar pelo próprio sistema, ou fechar a janela transmitida.
-    imagem?.addEventListener('ended', () => {
-      if (this.estado.minhaTela === tela) void this.pararTela()
-    })
+    this.mudar({ minhaTela: tela, comCamera })
+    this.vigiarFim(tela)
     const contou = await this.manter()
     if (contou || this.estado.minhaTela !== tela) return
     this.soltarTela()
-    this.opcoes.aoFalhar('Não foi possível transmitir a tela. Confira a internet e tente de novo.')
+    this.opcoes.aoFalhar(`Não foi possível transmitir ${comCamera ? 'a câmera' : 'a tela'}. Confira a internet e tente de novo.`)
+  }
+
+  /** A pessoa também pode parar pelo próprio sistema, fechar a janela transmitida ou desligar a câmera. */
+  private vigiarFim(tela: MediaStream): void {
+    tela.getVideoTracks()[0]?.addEventListener('ended', () => {
+      if (this.estado.minhaTela === tela) void this.pararTela()
+    })
+  }
+
+  /** A câmera vai no lugar da tela, uma por vez. */
+  async ligarCamera(): Promise<void> {
+    if (this.estado.situacao !== 'conectada' || this.estado.minhaTela) return
+    const { vez } = this
+    try {
+      const camera = await abrirCamera()
+      if (vez !== this.vez) return camera.getTracks().forEach((t) => t.stop())
+      await this.transmitir(camera, undefined, true)
+    } catch (erro) {
+      console.error('Câmera:', erro)
+      if (vez === this.vez) this.opcoes.aoFalhar(explicarFalha(erro, 'a câmera'))
+    }
+  }
+
+  /** Passa para a câmera escolhida agora, se ela estiver ligada na chamada. */
+  async trocarCamera(): Promise<void> {
+    const { minhaTela: antiga, comCamera } = this.estado
+    if (!antiga || !comCamera) return
+    // Alguns celulares só abrem uma câmera por vez.
+    antiga.getTracks().forEach((t) => t.stop())
+    try {
+      const camera = await abrirCamera()
+      if (this.estado.minhaTela !== antiga) return camera.getTracks().forEach((t) => t.stop())
+      camera.getVideoTracks()[0]!.contentHint = 'motion'
+      this.mudar({ minhaTela: camera })
+      this.vigiarFim(camera)
+      this.enviarTela()
+    } catch (erro) {
+      console.error('Trocar a câmera:', erro)
+      if (this.estado.minhaTela !== antiga) return
+      await this.pararTela()
+      this.opcoes.aoFalhar(explicarFalha(erro, 'a câmera'))
+    }
   }
 
   async pararTela(): Promise<void> {
@@ -193,7 +266,7 @@ export class Chamada {
 
   private soltarTela(): void {
     this.estado.minhaTela?.getTracks().forEach((t) => t.stop())
-    this.mudar({ minhaTela: null })
+    this.mudar({ minhaTela: null, comCamera: false })
     this.enviarTela()
     this.aoPararTela?.()
     this.aoPararTela = undefined
@@ -384,18 +457,10 @@ export class Chamada {
 
   private async ligarMicrofone(): Promise<MediaStream> {
     try {
-      const microfone = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-      })
-      return microfone
+      return await abrirMicrofone()
     } catch (erro) {
       console.error('Microfone:', erro)
-      const negado = erro instanceof DOMException && erro.name === 'NotAllowedError'
-      this.opcoes.aoFalhar(
-        negado
-          ? 'O Kymera não tem permissão para usar o microfone. Você ouve, mas ninguém ouve você.'
-          : 'O Kymera não achou um microfone. Você ouve, mas ninguém ouve você.'
-      )
+      this.opcoes.aoFalhar(`${explicarFalha(erro, 'o microfone')} Você ouve, mas ninguém ouve você.`)
       this.mudar({ semMicrofone: true, mudo: true })
       return criarSilencio()
     }
@@ -404,22 +469,8 @@ export class Chamada {
   private desligarMicrofone(): void {
     this.microfone?.getTracks().forEach((t) => t.stop())
     this.microfone = null
-    this.medirMicrofone = () => 0
-    void this.ouvido?.close()
-    this.ouvido = null
-  }
-
-  /** Mede o próprio microfone aqui, para a pessoa ver que ele funciona mesmo sozinha na sala. */
-  private ouvirMicrofone(microfone: MediaStream): void {
-    this.ouvido = new AudioContext()
-    const analisador = this.ouvido.createAnalyser()
-    analisador.fftSize = 1024
-    this.ouvido.createMediaStreamSource(microfone).connect(analisador)
-    const ondas = new Float32Array(analisador.fftSize)
-    this.medirMicrofone = () => {
-      analisador.getFloatTimeDomainData(ondas)
-      return ondas.reduce((maior, onda) => Math.max(maior, Math.abs(onda)), 0)
-    }
+    this.medidorDoMicrofone?.fechar()
+    this.medidorDoMicrofone = null
   }
 
   private aplicarAparelhagem(): void {
@@ -435,7 +486,7 @@ export class Chamada {
     const { entrada } = this
     if (!entrada) return
     const falando = new Set([...this.ligacoes].filter(([, l]) => l.volume >= FALA).map(([pessoa]) => pessoa))
-    if (!this.estado.mudo && this.medirMicrofone() >= FALA) falando.add(entrada.eu)
+    if (!this.estado.mudo && (this.medidorDoMicrofone?.medir() ?? 0) >= FALA) falando.add(entrada.eu)
     const antes = this.estado.falando
     if (falando.size === antes.size && [...falando].every((id) => antes.has(id))) return
     this.mudar({ falando })

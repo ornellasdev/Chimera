@@ -58,6 +58,7 @@ describe('Steam', () => {
 
   it('mostra os jogos mesmo sem os dados da conta', () => {
     rmSync(join(raiz, 'config'), { recursive: true })
+    expect(lerJogosSteam(raiz, '76561197960265729').every((j) => j.segundosJogados === 0)).toBe(true)
     const farol = lerJogosSteam(raiz).find((j) => j.appId === '100')
     expect(farol).toMatchObject({ segundosJogados: 0, ultimaVez: null })
   })

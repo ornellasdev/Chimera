@@ -10,6 +10,7 @@ import { useServidores } from '@app/renderer/src/useServidores'
 import { ProvedorDaVoz, useVoz } from '@app/renderer/src/voz/contexto'
 import type { SalaAberta } from '@app/renderer/src/voz/chamada'
 import { ChamadaRecebida, PainelDeVoz } from '@app/renderer/src/componentes/Voz'
+import { Entrada } from '@app/renderer/src/telas/Entrada'
 import { Novas } from '@app/renderer/src/componentes/ListaAmigos'
 import { novasDoServidor } from '@app/renderer/src/componentes/Servidores'
 import { celular } from './motor/celular'
@@ -23,7 +24,6 @@ import { Biblioteca } from './telas/Biblioteca'
 import { Configuracoes } from './telas/Configuracoes'
 import { Conquistas } from './telas/Conquistas'
 import { Conversa } from './telas/Conversa'
-import { Entrada } from './telas/Entrada'
 import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
 import { Perfil } from './telas/Perfil'
@@ -77,11 +77,21 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
     [aoOuvirConversa, abrirConversa]
   )
   useEffect(() => aoOuvirJuntar(() => setJuntando(true)), [aoOuvirJuntar])
+  const fora = conta !== null && conta.nome === null
+  // Quem entrar depois começa pelo início, sem nada do que estava aberto.
   useEffect(() => {
-    if (!erro) return
+    if (!fora) return
+    irPara('inicio')
+    setAtendendo(null)
+    setNomeAdiado(false)
+    setJuntando(false)
+  }, [fora])
+  useEffect(() => {
+    // Na tela de login, o erro fica até a próxima tentativa.
+    if (!erro || fora) return
     const prazo = setTimeout(() => setErro(null), AVISO_MS)
     return () => clearTimeout(prazo)
-  }, [erro])
+  }, [erro, fora])
 
   useEffect(() => {
     void motor.verNovidades().then((n) => n.mostrar && setNovidades(n))
@@ -120,9 +130,8 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
   if (conta.nome === null) {
     return (
       <>
-        <Entrada conta={conta} aoFalhar={setErro} />
+        <Entrada conta={conta} erro={erro} />
         {versoes}
-        {aviso}
       </>
     )
   }

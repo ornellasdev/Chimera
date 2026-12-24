@@ -81,12 +81,15 @@ function pastasDeJogos(raiz: string): string[] {
   return [...reais]
 }
 
-/** Horas e datas da conta usada por último, que a própria Steam guarda no computador. */
-function usoDaConta(raiz: string): Vdf | undefined {
+function ultimaConta(raiz: string): string | undefined {
   const contas = blocoVdf(lerArquivoVdf(join(raiz, 'config/loginusers.vdf')), 'users') ?? {}
-  const steamId = Object.entries(contas).find(
+  return Object.entries(contas).find(
     ([, conta]) => typeof conta === 'object' && textoVdf(conta, 'MostRecent') === '1'
   )?.[0]
+}
+
+/** Horas e datas que a própria Steam guarda no computador, por conta. */
+function usoDaConta(raiz: string, steamId = ultimaConta(raiz)): Vdf | undefined {
   if (!steamId || !/^\d+$/.test(steamId)) return undefined
   const conta = String(BigInt(steamId) & 0xffffffffn)
   const config = lerArquivoVdf(join(raiz, 'userdata', conta, 'config/localconfig.vdf'))
@@ -113,8 +116,9 @@ const inteiro = (texto: string | undefined) => {
   return Number.isSafeInteger(n) && n > 0 ? n : 0
 }
 
-export function lerJogosSteam(raiz: string): JogoSteam[] {
-  const uso = usoDaConta(raiz)
+/** Jogos instalados, com as horas de `steamId` ou, sem ele, da última conta que usou a Steam aqui. */
+export function lerJogosSteam(raiz: string, steamId?: string): JogoSteam[] {
+  const uso = usoDaConta(raiz, steamId)
   const jogos = new Map<string, JogoSteam>()
   for (const pasta of pastasDeJogos(raiz)) {
     for (const arquivo of readdirSync(pasta)) {
