@@ -13,6 +13,7 @@ import {
   type ApiDosServidores,
   type ApiKymera
 } from '../compartilhado/api'
+import { ACOES_DO_OVERLAY, type ApiDoOverlay } from '../compartilhado/overlay'
 
 function ouvir<T>(canal: string, avisar: (dados: T) => void): () => void {
   const receber = (_: IpcRendererEvent, dados: T) => avisar(dados)
@@ -34,6 +35,10 @@ const voz = Object.fromEntries(
 const tela = Object.fromEntries(
   ACOES_DA_TELA.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.tela, acao, ...dados)])
 ) as unknown as ApiDaTela
+
+const overlay = Object.fromEntries(
+  ACOES_DO_OVERLAY.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.overlay, acao, ...dados)])
+) as unknown as ApiDoOverlay
 
 const saves = Object.fromEntries(
   ACOES_DOS_SAVES.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.saves, acao, ...dados)])
@@ -99,6 +104,11 @@ const api: ApiKymera = {
   tela,
   aoMudarVoz: (avisar) => ouvir(CANAIS.vozMudou, avisar),
   aoAvisarVoz: (avisar) => ouvir(CANAIS.vozAvisou, avisar),
+  overlay,
+  aoMudarOverlay: (avisar) => ouvir(CANAIS.overlayMudou, avisar),
+  aoMudarVezDoOverlay: (avisar) => ouvir(CANAIS.overlayVez, avisar),
+  aoPedirNoOverlay: (avisar) => ouvir(CANAIS.overlayPediu, avisar),
+  aoSinalizarOverlay: (avisar) => ouvir(CANAIS.overlaySinalizou, avisar),
   copiarTexto: (texto) => ipcRenderer.invoke(CANAIS.copiarTexto, texto),
   administracao,
   saves,

@@ -41,6 +41,8 @@ export interface EstadoDaChamada {
   qualidade: Qualidade
   /** O que ela pediu a cada pessoa que transmite. */
   pedidas: ReadonlyMap<string, Qualidade>
+  /** O volume do som de cada tela, de 0 a 1. Quem não está aqui fica no máximo. */
+  volumes: ReadonlyMap<string, number>
   /** O que sai daqui agora, por quem está vendo. Nulo enquanto a imagem não começa a passar. */
   enviando: ReadonlyMap<string, Medida | null>
   /** O que chega agora, por quem transmite. */
@@ -59,6 +61,7 @@ const PARADA: Omit<EstadoDaChamada, 'mudo' | 'surdo' | 'qualidade'> = {
   minhaTela: null,
   comCamera: false,
   pedidas: NENHUMA,
+  volumes: NENHUMA,
   enviando: NENHUMA,
   recebendo: NENHUMA
 }
@@ -231,6 +234,12 @@ export class Chamada {
     this.ligacoes.get(pessoa)?.ver(this.assistindo.has(pessoa), qualidade)
   }
 
+  /** Muda, só aqui, o volume do som da tela de uma pessoa. */
+  mudarVolume(pessoa: string, volume: number): void {
+    this.mudar({ volumes: new Map(this.estado.volumes).set(pessoa, volume) })
+    this.ligacoes.get(pessoa)?.mudarVolume(volume)
+  }
+
   /** O limite da própria tela, agora e nas próximas vezes. */
   async mudarQualidade(qualidade: Qualidade): Promise<void> {
     guardarQualidade(qualidade)
@@ -383,6 +392,7 @@ export class Chamada {
       aoDesistir: (motivo) => this.avisarFalha(pessoa, motivo)
     })
     ligacao.emudecer(this.estado.surdo)
+    ligacao.mudarVolume(this.estado.volumes.get(pessoa) ?? 1)
     ligacao.ver(this.assistindo.has(pessoa), this.estado.pedidas.get(pessoa) ?? SEM_LIMITE)
     this.ligacoes.set(pessoa, ligacao)
     return ligacao

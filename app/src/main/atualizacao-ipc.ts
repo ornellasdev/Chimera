@@ -1,9 +1,10 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, ipcMain } from 'electron'
 import historico from '../../build/historico.md?raw'
 import notas from '../../build/novidades.md?raw'
 import { CANAIS, type NovidadesNaTela } from '../compartilhado/api'
 import { lerItens, lerVersoes } from '../compartilhado/novidades'
 import { Atualizacao } from './atualizacao'
+import { enviarAPrincipal } from './janela-principal'
 import { criarMotor } from './motor-atualizacao'
 import { NovidadesVistas } from './novidades'
 
@@ -15,11 +16,7 @@ export function registrarAtualizacao(jogoAberto: () => boolean): void {
   const atualizacao = new Atualizacao({
     motor: criarMotor(),
     jogoAberto,
-    aoMudar: () => {
-      for (const janela of BrowserWindow.getAllWindows()) {
-        if (!janela.isDestroyed()) janela.webContents.send(CANAIS.atualizacaoMudou, atualizacao.naTela())
-      }
-    }
+    aoMudar: () => enviarAPrincipal(CANAIS.atualizacaoMudou, atualizacao.naTela())
   })
 
   ipcMain.handle(CANAIS.verAtualizacao, () => atualizacao.naTela())

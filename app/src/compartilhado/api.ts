@@ -1,3 +1,5 @@
+import type { ApiDoOverlay, JanelaDoOverlay, OverlayNaTela, PedidoAoKymera, SinalDoVideo, VezDoOverlay } from './overlay'
+
 export interface InfoApp {
   versao: string
   sistema: 'windows' | 'linux' | 'outro'
@@ -710,6 +712,12 @@ export interface ApiKymera {
   tela: ApiDaTela
   aoMudarVoz(avisar: (estado: EstadoDaVoz) => void): () => void
   aoAvisarVoz(avisar: (aviso: AvisoDaVoz) => void): () => void
+  /** Só no computador: o que aparece por cima do jogo. */
+  overlay: ApiDoOverlay
+  aoMudarOverlay(avisar: (overlay: OverlayNaTela) => void): () => void
+  aoMudarVezDoOverlay(avisar: (vez: VezDoOverlay) => void): () => void
+  aoPedirNoOverlay(avisar: (pedido: PedidoAoKymera) => void): () => void
+  aoSinalizarOverlay(avisar: (dados: { janela: JanelaDoOverlay; sinal: SinalDoVideo }) => void): () => void
   copiarTexto(texto: string): Promise<void>
   administracao: ApiDaAdministracao
   saves: ApiDosSaves
@@ -781,6 +789,11 @@ export const CANAIS = {
   tela: 'tela:pedir',
   vozMudou: 'voz:mudou',
   vozAvisou: 'voz:avisou',
+  overlay: 'overlay:kymera',
+  overlayMudou: 'overlay:mudou',
+  overlayVez: 'overlay:vez',
+  overlayPediu: 'overlay:pediu',
+  overlaySinalizou: 'overlay:sinalizou',
   copiarTexto: 'app:copiar',
   administracao: 'administracao:pedir',
   saves: 'saves:pedir',

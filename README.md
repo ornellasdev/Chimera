@@ -98,7 +98,7 @@ Em servidores, os emojis personalizados serão um benefício exclusivo do Kymera
 
 ### Kymera Overlay
 
-O overlay planejado permite acessar funções sociais sem sair do jogo: chat, chamada, transmissões, conquistas e estatísticas. Também deverá ter visual compacto e ajustes para cada pessoa.
+O overlay deixa usar chat, chamada, transmissões e conquistas sem sair do jogo, com `Ctrl+Shift+O`. O que a pessoa fixar continua por cima do jogo, e cada jogo pode ter os próprios ajustes. Os detalhes e os limites estão no [README do aplicativo](app/README.md#overlay). As imagens abaixo são os conceitos.
 
 <p align="center"><img src="conceitos/Chimera-Overlay-Aberto.png" alt="Overlay aberto durante o jogo" width="900"></p>
 

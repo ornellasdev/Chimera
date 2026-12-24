@@ -113,10 +113,15 @@ try {
   await pagina.getByRole('dialog').waitFor({ state: 'hidden' })
 
   await botao(pagina, 'Jogar Jogo de Teste').click()
-  if (!windows) await botao(pagina, 'Jogo de Teste está aberto').waitFor()
+  if (!windows) {
+    await botao(pagina, 'Jogo de Teste está aberto').waitFor()
+    // O overlay só existe enquanto o jogo está aberto.
+    assert.ok(app.windows().some((j) => j.url().endsWith('#fixo')))
+  }
   await pagina.getByText('Jogado hoje').waitFor()
   await foto('jogando')
   await botao(pagina, 'Jogar Jogo de Teste').waitFor()
+  assert.ok(!app.windows().some((j) => j.url().endsWith('#fixo')))
 
   await abrirPagina(pagina, 'Jogo de Teste')
   await botao(pagina, 'Renomear Jogo de Teste').click()
