@@ -268,20 +268,33 @@ export function OpcoesDoServidor({ servidor, aoCriarCanal }: { servidor: Servido
   )
 }
 
-/** Renomear e apagar o canal aberto. Só o dono vê. */
-export function OpcoesDoCanal({ servidor, canal }: { servidor: ServidorNaTela; canal: CanalNaTela }) {
+interface PropsDasOpcoes {
+  servidor: ServidorNaTela
+  canal: CanalNaTela
+  /** O que mais dá para fazer no canal, para todos. */
+  children?: ReactNode
+}
+
+/** Renomear e apagar o canal aberto, para o dono. */
+export function OpcoesDoCanal({ servidor, canal, children }: PropsDasOpcoes) {
   const [aberto, setAberto] = useState<'renomear' | 'apagar' | null>(null)
   const fechar = () => setAberto(null)
-  if (servidor.papel !== 'dono') return null
+  const dono = servidor.papel === 'dono'
+  if (!dono && !children) return null
   return (
     <>
       <Menu nome={`Opções de ${canal.nome}`} icone={<Ellipsis aria-hidden size={20} />}>
-        <button type="button" onClick={() => setAberto('renomear')}>
-          Renomear canal
-        </button>
-        <button type="button" onClick={() => setAberto('apagar')}>
-          Apagar canal
-        </button>
+        {children}
+        {dono && (
+          <>
+            <button type="button" onClick={() => setAberto('renomear')}>
+              Renomear canal
+            </button>
+            <button type="button" onClick={() => setAberto('apagar')}>
+              Apagar canal
+            </button>
+          </>
+        )}
       </Menu>
       {aberto === 'renomear' && <DialogoCanal servidor={servidor} canal={canal} aoFechar={fechar} />}
       {aberto === 'apagar' && (

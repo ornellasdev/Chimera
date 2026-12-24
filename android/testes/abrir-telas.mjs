@@ -7,7 +7,7 @@ import { preview } from 'vite'
 import { criarAdministracao } from '../../app/testes/administracao-de-mentira.mjs'
 import { criarDrive } from '../../app/testes/drive-de-mentira.mjs'
 import { criarEstudio } from '../../app/testes/estudio-de-mentira.mjs'
-import { criarServidores } from '../../app/testes/servidores-de-mentira.mjs'
+import { criarServidores, reagir } from '../../app/testes/servidores-de-mentira.mjs'
 
 /** Tamanhos em pixels de CSS. O último valor é a altura do furo da câmera. */
 const APARELHOS = {
@@ -54,7 +54,7 @@ async function responder(url, metodo, corpo) {
   const { pathname, searchParams } = url
   const daAdministracao = administracao(metodo, pathname.split('/eu')[1] ?? '', searchParams.get('busca'), corpo)
   if (daAdministracao) return daAdministracao
-  const dosServidores = await servidores(metodo, pathname.split('/eu')[1] ?? '', corpo)
+  const dosServidores = await servidores(metodo, pathname.split('/eu')[1] ?? '', corpo, searchParams.get('texto'))
   if (dosServidores) return dosServidores
   if (pathname.endsWith('/eu/canal')) return { canal: null, firebase: { projeto: 'p', remetente: '1', app: 'a', chave: 'c' } }
   if (pathname.endsWith('/eu/conversas')) {
@@ -67,8 +67,12 @@ async function responder(url, metodo, corpo) {
   }
   if (pathname.endsWith('/eu/conversas/0')) {
     if (metodo === 'GET') return { mensagens }
-    mensagens.push({ id: mensagens.length + 1, minha: true, texto: corpo.texto, em: new Date().toISOString() })
+    mensagens.push({ id: mensagens.length + 1, minha: true, texto: corpo.texto, em: new Date().toISOString(), reacoes: [] })
     return { id: mensagens.length }
+  }
+  if (pathname.includes('/eu/mensagens/') && pathname.endsWith('/reacao')) {
+    reagir(mensagens.find((m) => pathname.endsWith(`/${m.id}/reacao`)), corpo)
+    return { ok: true }
   }
   if (pathname.includes('/eu/mensagens/')) {
     mensagens = mensagens.filter((m) => !pathname.endsWith(`/${m.id}`))
@@ -183,8 +187,8 @@ try {
       })
       assert.ok(sobra <= 0, `${nome}, ${tela}: a tela passa ${sobra}px da largura`)
       const pequenos = await pagina.evaluate(() =>
-        // O toque no nome do amigo vale na linha inteira.
-        [...document.querySelectorAll('button:not(.abrir-conversa)')]
+        // O toque no nome do amigo vale na linha inteira, e o de uma reação, também em volta dela.
+        [...document.querySelectorAll('button:not(.abrir-conversa, .reacoes button)')]
           .filter((b) => b.checkVisibility() && Math.min(b.offsetWidth, b.offsetHeight) < 48)
           .map((b) => `${b.ariaLabel ?? b.textContent} ${b.offsetWidth}x${b.offsetHeight}`)
       )
@@ -202,7 +206,8 @@ try {
       minha: i % 3 === 0,
       texto,
       em: new Date(Date.now() - (i < 2 ? 86_400_000 : 0) - (4 - i) * 60_000).toISOString(),
-      nova: i > 1
+      nova: i > 1,
+      reacoes: i === 1 ? [{ emoji: '❤️', quantas: 1, minha: true, nomes: ['Ana'] }] : []
     }))
     mensagens[3].minha = false
     drive.arquivos.clear()
@@ -282,11 +287,11 @@ try {
     await pagina.getByText('NOVO-2345').waitFor()
     await conferir('convite')
     await pagina.getByRole('button', { name: 'Fechar', exact: true }).click()
-    await pagina.getByRole('button', { name: 'Pessoas' }).click()
+    await pagina.getByRole('button', { name: 'Membros' }).click()
     await pagina.getByRole('button', { name: 'Opções de Caio' }).click()
-    await conferir('pessoas')
+    await conferir('membros')
     await pagina.getByRole('button', { name: 'Tornar moderador' }).click()
-    await pagina.getByText('Moderador').waitFor()
+    await pagina.getByRole('region', { name: 'Moderação' }).getByText('Caio').waitFor()
     // Voltar passa pelos canais antes da lista de servidores.
     await pagina.getByRole('button', { name: 'Voltar' }).click()
     await pagina.getByRole('button', { name: 'geral' }).waitFor()
@@ -303,6 +308,28 @@ try {
     await pagina.getByRole('button', { name: 'Enviar' }).click()
     await pagina.getByText('Cheguei!').waitFor()
     await conferir('canal')
+    // Um toque na mensagem mostra o que dá para fazer com ela.
+    const lanterna = pagina.locator('.mensagem').filter({ hasText: 'Vou levar a lanterna.' })
+    await lanterna.getByText('Vou levar').click()
+    await lanterna.getByRole('button', { name: 'Reagir' }).click()
+    await conferir('reagir')
+    await lanterna.getByRole('button', { name: 'palmas aplauso' }).click()
+    await lanterna.getByRole('button', { name: '👏 1' }).waitFor()
+    await pagina.getByRole('button', { name: 'Opções de geral' }).click()
+    await conferir('opcoes-do-canal')
+    await pagina.getByRole('button', { name: 'Buscar mensagens' }).click()
+    await pagina.getByRole('searchbox', { name: 'Buscar mensagens' }).fill('lanterna')
+    await pagina.keyboard.press('Enter')
+    await pagina.getByRole('button', { name: /Vou levar a lanterna/ }).waitFor()
+    await conferir('buscar-mensagens')
+    await pagina.getByRole('button', { name: /Vou levar a lanterna/ }).click()
+    await pagina.locator('.achada').waitFor()
+    // O gesto de voltar fecha o que está por cima antes de sair do canal.
+    await pagina.getByRole('button', { name: 'Opções de geral' }).click()
+    await pagina.getByRole('button', { name: 'Mensagens fixadas' }).click()
+    await pagina.getByRole('complementary', { name: 'Mensagens fixadas' }).getByText('Bem-vinda!').waitFor()
+    await pagina.keyboard.press('Escape')
+    await pagina.getByRole('complementary', { name: 'Mensagens fixadas' }).waitFor({ state: 'detached' })
     await pagina.getByRole('button', { name: 'Voltar' }).click()
     await conferir('canais')
 
@@ -316,25 +343,41 @@ try {
     await pagina.evaluate(() => localStorage.setItem('ocultar-ip', 'nao'))
     await pagina.getByRole('button', { name: 'Fechar aviso' }).click()
     await pagina.getByRole('button', { name: 'Entrar na sala' }).click()
-    await pagina.getByText('Voz conectada').waitFor()
-    await pagina.locator('.presentes .falando').filter({ hasText: 'Caio' }).waitFor()
+    await pagina.locator('.quadro-da-pessoa.falando').filter({ hasText: 'Caio' }).waitFor()
+    const comVideo = (rotulo) => pagina.waitForFunction((r) => document.querySelector(`[aria-label="${r}"]`)?.videoWidth > 2, rotulo)
+    await comVideo('Câmera de Caio')
+    await pagina.getByRole('button', { name: 'Câmera', exact: true }).click()
+    await comVideo('Sua câmera')
     await conferir('sala-de-voz')
-    await pagina.getByRole('button', { name: 'Ligar a câmera' }).click()
-    await pagina.waitForFunction(() => document.querySelector('.tela.minha video')?.videoWidth > 2)
-    await conferir('com-camera')
-    await pagina.getByRole('button', { name: 'Desligar a câmera' }).click()
-    await pagina.getByRole('button', { name: 'Assistir' }).click()
-    await pagina.waitForFunction(() => document.querySelector('.tela video')?.videoWidth > 2)
-    await pagina.getByText(/^\d+p, \d+ FPS/).waitFor()
+    await pagina.getByRole('button', { name: 'Câmera', exact: true }).click()
+    await pagina.getByRole('button', { name: /^(Volumes e aparelhos|Volume de cada pessoa)$/ }).click()
+    await conferir('volumes')
+    await pagina.keyboard.press('Escape')
+    await pagina.getByRole('button', { name: 'Ver a transmissão de Caio' }).click()
+    await comVideo('Vídeo de Caio')
+    await pagina.getByText(/^\d+p \d+ FPS$/).waitFor()
+    await conferir('destaque')
+    await pagina.getByRole('button', { name: 'Qualidade', exact: true }).click()
     await pagina.getByLabel('Qualidade do vídeo de Caio').selectOption('480')
-    await conferir('vendo-a-tela')
+    await conferir('qualidade')
+    await pagina.keyboard.press('Escape')
+    await pagina.getByRole('button', { name: 'Multiview' }).click()
+    await comVideo('Vídeo de Duda')
+    await conferir('multiview')
+    // O chat abre por cima, e o gesto de voltar o fecha.
+    await pagina.getByRole('button', { name: 'Abrir o chat' }).click()
+    await pagina.getByText('Abri a transmissão!').waitFor()
+    await conferir('chat-da-sala')
+    await pagina.keyboard.press('Escape')
+    await pagina.getByText('Abri a transmissão!').waitFor({ state: 'detached' })
     await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await pagina.getByText('Voz conectada').waitFor()
     await pagina.getByRole('button', { name: 'Voltar' }).click()
     await conferir('servidores')
     await pagina.getByRole('button', { name: 'Microfone' }).click()
     await pagina.getByRole('button', { name: 'Sala da galera' }).click()
     await pagina.getByRole('button', { name: 'Sair da chamada' }).click()
-    await pagina.getByText('Voz conectada').waitFor({ state: 'detached' })
+    await pagina.getByRole('button', { name: 'Entrar na sala' }).waitFor()
     await pagina.getByRole('button', { name: 'Voltar' }).click()
     await pagina.getByRole('button', { name: 'Voltar' }).click()
 
@@ -375,10 +418,7 @@ try {
     await pagina.getByRole('button', { name: 'Cancelar', exact: true }).click()
     await pagina.getByRole('button', { name: 'Ligar para Bia' }).click()
     await pagina.getByText('Esperando Bia…').waitFor()
-    await pagina.getByText('Voz conectada').waitFor()
     await conferir('ligando')
-    await pagina.getByRole('button', { name: 'Esconder o chat' }).click()
-    await conferir('sem-chat')
     await pagina.getByRole('button', { name: 'Sair da chamada' }).click()
     await pagina.getByText('Levo sim!').click()
     await pagina.locator('li').filter({ hasText: 'Levo sim!' }).getByRole('button', { name: 'Apagar mensagem' }).click()

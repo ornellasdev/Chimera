@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { NovidadesNaTela } from '@app/compartilhado/api'
 import { useColecao } from '@app/renderer/src/colecao'
 import { useAtualizacao } from '@app/renderer/src/useAtualizacao'
-import { useConta } from '@app/renderer/src/useConta'
+import { ContextoDaPessoa, pessoaDaConta, useConta } from '@app/renderer/src/useConta'
 import { useConversas } from '@app/renderer/src/useConversas'
 import { useJogos } from '@app/renderer/src/useJogos'
 import { ContextoDosServidores, useServidores } from '@app/renderer/src/useServidores'
@@ -33,6 +33,7 @@ import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
 import { Perfil } from './telas/Perfil'
 import { Saves } from './telas/Saves'
+import { Janelinha, janelinhaDoAndroid } from './Janelinha'
 import { TransmitirTela } from './TransmitirTela'
 import { Servidor, Servidores } from './telas/Servidores'
 
@@ -171,7 +172,14 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
 
   return (
     <ContextoDosServidores value={{ servidores, abrirServidor }}>
-    <ProvedorDaVoz aoFalhar={setErro} aoMudarSala={(sala) => motor.mudarSala(sala?.nome ?? null)} Transmitir={TransmitirTela} escolhas={DO_CELULAR}>
+    <ContextoDaPessoa value={pessoaDaConta(conta)}>
+    <ProvedorDaVoz
+      aoFalhar={setErro}
+      aoMudarSala={(sala) => motor.mudarSala(sala?.nome ?? null)}
+      Transmitir={TransmitirTela}
+      escolhas={DO_CELULAR}
+      janelinhaDoSistema={janelinhaDoAndroid}
+    >
     <div className="app">
       {/* A tela continua montada embaixo do jogo aberto, para voltar ao mesmo ponto da lista. */}
       <main key={tela} hidden={aberto !== null}>
@@ -275,8 +283,10 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
         versoes
       )}
       {aviso}
+      <Janelinha />
     </div>
     </ProvedorDaVoz>
+    </ContextoDaPessoa>
     </ContextoDosServidores>
   )
 }

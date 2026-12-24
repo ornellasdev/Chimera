@@ -12,20 +12,20 @@ interface PropsBotoes {
   canal: CanalNaTela
   lateral: Lateral | null
   aoMudar: (lateral: Lateral | null) => void
-  /** Falta onde a lista de membros tem a própria tela. */
-  comMembros?: boolean
   aoFalhar: (erro: string) => void
 }
 
 const ICONES = { fixadas: Pin, busca: Search, membros: Users }
 const NOMES = { fixadas: 'Mensagens fixadas', busca: 'Buscar mensagens', membros: 'Membros' }
 
+/** Deixa de contar as mensagens novas do canal, ou volta a contar. */
+export async function silenciarCanal(canal: CanalNaTela, aoFalhar: (erro: string) => void) {
+  const resultado = await window.kymera.servidores.silenciarCanal(canal.id, !canal.silenciado)
+  if (!resultado.ok) aoFalhar(resultado.erro)
+}
+
 /** Os botões do alto de um canal de texto. */
-export function BotoesDoCanal({ canal, lateral, aoMudar, comMembros = false, aoFalhar }: PropsBotoes) {
-  const silenciar = async () => {
-    const resultado = await window.kymera.servidores.silenciarCanal(canal.id, !canal.silenciado)
-    if (!resultado.ok) aoFalhar(resultado.erro)
-  }
+export function BotoesDoCanal({ canal, lateral, aoMudar, aoFalhar }: PropsBotoes) {
   const abrir = (qual: Lateral) => {
     const Icone = ICONES[qual]
     return (
@@ -51,12 +51,12 @@ export function BotoesDoCanal({ canal, lateral, aoMudar, comMembros = false, aoF
         aria-label="Silenciar canal"
         title={canal.silenciado ? 'Voltar a avisar das mensagens novas' : 'Silenciar o canal, só para você'}
         aria-pressed={canal.silenciado === true}
-        onClick={() => void silenciar()}
+        onClick={() => void silenciarCanal(canal, aoFalhar)}
       >
         <Sino aria-hidden size={22} />
       </button>
       {abrir('busca')}
-      {comMembros && abrir('membros')}
+      {abrir('membros')}
     </div>
   )
 }
@@ -81,7 +81,8 @@ export function LateralDoCanal({ servidor, canal, qual, membros, aoIr, aoFechar,
         {qual === 'membros' ? (
           <BotaoConvidar servidor={servidor} />
         ) : (
-          <button type="button" className="icone" aria-label="Fechar" title="Fechar" onClick={aoFechar}>
+          // O gesto de voltar do celular fecha por este botão.
+          <button type="button" className="icone" data-volta aria-label="Fechar" title="Fechar" onClick={aoFechar}>
             <X aria-hidden size={22} />
           </button>
         )}

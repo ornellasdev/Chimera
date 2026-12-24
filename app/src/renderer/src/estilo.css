@@ -2086,73 +2086,6 @@ dialog .acoes {
   overflow: hidden;
 }
 
-.capa-do-servidor {
-  position: relative;
-  display: flex;
-  flex: none;
-  align-items: flex-end;
-  gap: 8px;
-  height: 150px;
-  padding: 12px 14px 10px 24px;
-  overflow: hidden;
-  color: #fff;
-  background: linear-gradient(transparent 40%, var(--fundo)), radial-gradient(120% 130% at 78% 0, var(--cor), var(--fundo) 130%);
-}
-
-.capa-do-servidor.roxo {
-  --cor: #6d3fd6;
-}
-
-.capa-do-servidor.laranja {
-  --cor: #b8500f;
-}
-
-.capa-do-servidor.azul {
-  --cor: #2264c9;
-}
-
-.capa-do-servidor.cinza {
-  --cor: #565e6c;
-}
-
-.capa-do-servidor.vermelho {
-  --cor: #bf2f3d;
-}
-
-.capa-do-servidor.verde {
-  --cor: #1b7a53;
-}
-
-.capa-do-servidor > svg {
-  position: absolute;
-  top: -8px;
-  right: 14px;
-  opacity: 0.28;
-}
-
-.capa-do-servidor > h1 {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  max-height: 2.5em;
-  padding: 0 0 6px;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  font-size: 1.5rem;
-  line-height: 1.25;
-  text-shadow: 0 1px 10px rgb(0 0 0 / 0.6);
-}
-
-.capa-do-servidor .icone {
-  color: #fff;
-}
-
-/* O quadro das opções passa da borda da capa. */
-.capa-do-servidor:has([aria-expanded='true']) {
-  z-index: 2;
-  overflow: visible;
-}
-
 .no-servidor > nav:has(.capa-do-servidor [aria-expanded='true']) {
   overflow: visible;
 }
@@ -2162,29 +2095,6 @@ dialog .acoes {
   min-height: 0;
   padding: 0 12px 10px;
   overflow-y: auto;
-}
-
-.grupo-de-canais {
-  padding: 10px 0;
-  border-top: 1px solid var(--linha);
-}
-
-.grupo-de-canais > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 40px;
-  padding-left: 10px;
-}
-
-.grupo-de-canais h2,
-.membros h3,
-.membros summary {
-  color: var(--texto-suave);
-  font-size: 0.875rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .social nav .canais button {
@@ -2197,14 +2107,6 @@ dialog .acoes {
   background: rgb(123 243 187 / 0.2);
   color: var(--destaque);
   font-weight: 600;
-}
-
-.canais > li > button[aria-current] > svg:first-child {
-  color: inherit;
-}
-
-.canais .silenciado:not([aria-current]) {
-  color: var(--texto-suave);
 }
 
 .social > section > header .menu,
@@ -2235,107 +2137,6 @@ dialog .acoes {
 .lateral-do-canal h2 {
   font-size: 1.5rem;
   font-weight: 650;
-}
-
-.lateral-do-canal {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: 340px;
-  min-height: 0;
-  padding: 0 16px 18px 20px;
-  overflow-y: auto;
-  border-left: 1px solid var(--linha);
-}
-
-.lateral-do-canal > header {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 66px;
-}
-
-.lateral-do-canal h2 {
-  font-size: 1.3125rem;
-}
-
-.lateral-do-canal > p {
-  color: var(--texto-suave);
-}
-
-.lateral-do-canal .busca {
-  width: auto;
-}
-
-.lista-amigos.membros {
-  gap: 0;
-  padding-top: 0;
-}
-
-.membros > section,
-.membros > details {
-  padding: 16px 0 10px;
-  border-bottom: 1px solid var(--linha);
-}
-
-.membros > :last-child {
-  border-bottom: 0;
-}
-
-.membros strong:has(svg) {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.achadas {
-  margin: 0 -10px;
-  padding: 0;
-  list-style: none;
-}
-
-.achadas button {
-  display: flex;
-  gap: 12px;
-  width: 100%;
-  padding: 10px;
-  border-radius: 10px;
-  text-align: left;
-}
-
-.achadas button:hover {
-  background: var(--elevada);
-}
-
-.achadas .foto .avatar {
-  width: 38px;
-  height: 38px;
-}
-
-.achadas button > span:last-child {
-  flex: 1;
-  min-width: 0;
-}
-
-.achadas .autor + span {
-  display: -webkit-box;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-}
-
-.achadas .autor strong {
-  flex: none;
-  max-width: 50%;
-}
-
-.achadas .autor time {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* A sala tem as próprias bordas. */

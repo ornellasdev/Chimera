@@ -29,11 +29,12 @@ interface Props {
   /** Escolhe a tela e começa a transmitir, do jeito de cada aparelho. */
   Transmitir: ComponentType<{ aoFechar: () => void; aoFalhar: (erro: string) => void }>
   escolhas?: EscolhasDaTela
+  janelinhaDoSistema?: JanelinhaDoSistema
   children: ReactNode
 }
 
 /** Guarda a chamada enquanto o aplicativo está aberto, para ela continuar ao trocar de tela. */
-export function ProvedorDaVoz({ aoFalhar, aoMudarSala, Transmitir, escolhas = DO_COMPUTADOR, children }: Props) {
+export function ProvedorDaVoz({ aoFalhar, aoMudarSala, Transmitir, escolhas = DO_COMPUTADOR, janelinhaDoSistema, children }: Props) {
   const avisos = useRef({ aoFalhar, aoMudarSala })
   avisos.current = { aoFalhar, aoMudarSala }
   const chamada = useMemo(
@@ -80,7 +81,7 @@ export function ProvedorDaVoz({ aoFalhar, aoMudarSala, Transmitir, escolhas = DO
         pessoas.some((p) => p.id === amigo) && !pessoas.some((p) => p.eu) && recusadas[amigo] !== entradaDo(amigo)
     )?.amigo ?? null
 
-  const janela = useJanelinha(estado, aoFalhar)
+  const janela = useJanelinha(estado, aoFalhar, janelinhaDoSistema)
   const valor: Voz = {
     ...voz,
     chamada,
@@ -104,19 +105,36 @@ export function ProvedorDaVoz({ aoFalhar, aoMudarSala, Transmitir, escolhas = DO
   )
 }
 
+/** A janelinha do sistema, onde o navegador não tem a própria. Quem usa desenha o que ela mostra. */
+export interface JanelinhaDoSistema {
+  abrir(tamanho: { largura: number; altura: number }): Promise<void>
+  aoFechar(avisar: () => void): () => void
+}
+
 /** Uma transmissão em uma janela pequena, que continua à vista fora do Kymera e nas outras telas dele. */
-function useJanelinha({ telas }: EstadoDaChamada, aoFalhar: (erro: string) => void) {
+function useJanelinha({ telas }: EstadoDaChamada, aoFalhar: (erro: string) => void, doSistema?: JanelinhaDoSistema) {
   const [janelinha, setJanelinha] = useState<string | null>(null)
   const video = useRef<HTMLVideoElement | null>(null)
   const imagem = janelinha === null ? null : (telas.get(janelinha) ?? null)
+  useEffect(() => doSistema?.aoFechar(() => setJanelinha(null)), [doSistema])
   useEffect(() => {
-    if (janelinha === null) return
+    if (janelinha === null || doSistema) return
     if (imagem) {
       if (video.current && video.current.srcObject !== imagem) video.current.srcObject = imagem
     } else if (document.pictureInPictureElement) void document.exitPictureInPicture()
-  }, [janelinha, imagem])
-  if (!document.pictureInPictureEnabled) return { janelinha }
+  }, [janelinha, imagem, doSistema])
+  if (!doSistema && !document.pictureInPictureEnabled) return { janelinha }
+
+  const abrirNoSistema = async (pessoa: string, sistema: JanelinhaDoSistema) => {
+    const { width = 16, height = 9 } = telas.get(pessoa)?.getVideoTracks()[0]?.getSettings() ?? {}
+    setJanelinha(pessoa)
+    await sistema.abrir({ largura: width, altura: height }).catch((erro) => {
+      setJanelinha(null)
+      throw erro
+    })
+  }
   const alternar = async (pessoa: string) => {
+    if (doSistema) return abrirNoSistema(pessoa, doSistema)
     if (document.pictureInPictureElement) await document.exitPictureInPicture()
     if (janelinha === pessoa) return
     const novo = document.createElement('video')

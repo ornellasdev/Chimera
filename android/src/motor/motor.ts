@@ -40,6 +40,7 @@ import { Saves, type ApiDosSavesNoCelular } from './saves'
 const PREFIXO_STEAM = 'steam:'
 /** Serve aos jogos que saíram da loja, que não respondem mais com o endereço das imagens. */
 const IMAGENS_STEAM = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
+const capaNaSteam = (appId: string) => `${IMAGENS_STEAM}/${appId}/library_600x900.jpg`
 const RETORNO = 'br.com.ornsoft.kymera:'
 const MINUTO_MS = 60_000
 /** O servidor também guarda as respostas da Steam por este tempo. */

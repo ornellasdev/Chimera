@@ -26,7 +26,7 @@ import {
   X,
   type LucideIcon
 } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import type { PessoaNaVoz } from '../../../compartilhado/api'
 import { contar } from '../formato'
 import { escolheSaida } from '../voz/aparelhos'
@@ -46,6 +46,7 @@ import { AoVivo } from './Voz'
 const PARADO_MS = 3_000
 /** A partir desta largura, o chat cabe ao lado das pessoas. */
 const CABE_O_CHAT = '(min-width: 1181px)'
+const TELA_ESTREITA = '(max-width: 520px)'
 
 const MODOS: { id: Modo; nome: string; icone: LucideIcon }[] = [
   { id: 'sala', nome: 'Sala', icone: Users },
@@ -76,19 +77,15 @@ export function Sala({ sala, pessoas, jogoDe, antes, opcoes, chat, novas }: Prop
   const presentes = dentro && estado.pessoas.length > 0 ? estado.pessoas : pessoas
   const modo = dentro ? estado.modo : 'sala'
   const palco = useRef<HTMLDivElement>(null)
-  const [naSala, setNaSala] = useState(() => window.matchMedia(CABE_O_CHAT).matches)
+  const cabeOChat = useLargura(CABE_O_CHAT)
+  const [naSala, setNaSala] = useState(cabeOChat)
   /** Com uma transmissão na tela, o chat começa fechado, para ela ficar grande. */
   const [noVideo, setNoVideo] = useState(false)
   const [comChat, setComChat] = modo === 'sala' ? [naSala, setNaSala] : [noVideo, setNoVideo]
 
   useEffect(() => (dentro ? chamada.olhar() : undefined), [chamada, dentro])
   // Em uma janela que encolheu, o chat cobriria os controles.
-  useEffect(() => {
-    const largura = window.matchMedia(CABE_O_CHAT)
-    const mudou = () => setNaSala(largura.matches)
-    largura.addEventListener('change', mudou)
-    return () => largura.removeEventListener('change', mudou)
-  }, [])
+  useEffect(() => setNaSala(cabeOChat), [cabeOChat])
 
   return (
     <section className={`sala-aberta modo-${modo}`} aria-label={sala.nome}>
@@ -134,7 +131,7 @@ export function Sala({ sala, pessoas, jogoDe, antes, opcoes, chat, novas }: Prop
           <header>
             <MessageSquareMore aria-hidden size={22} />
             <h2>Chat da sala</h2>
-            <button type="button" className="icone" aria-label="Fechar o chat" title="Fechar o chat" onClick={() => setComChat(false)}>
+            <button type="button" className="icone" data-volta aria-label="Fechar o chat" title="Fechar o chat" onClick={() => setComChat(false)}>
               <X aria-hidden size={22} />
             </button>
           </header>
@@ -529,6 +526,8 @@ function Controles({ pessoas }: { pessoas: PessoaNaVoz[] }) {
   const { mudo, surdo, minhaTela, minhaCamera, situacao } = estado
   const conectada = situacao === 'conectada'
   const outras = pessoas.filter((p) => !p.eu)
+  /** Em um celular em pé, os aparelhos dividem o menu com os volumes. */
+  const estreita = useLargura(TELA_ESTREITA)
   return (
     <div className="controles" role="group" aria-label="Controles da chamada">
       {!conectada && <p role="status">{situacao === 'entrando' ? 'Conectando…' : 'Reconectando…'}</p>}
@@ -536,13 +535,11 @@ function Controles({ pessoas }: { pessoas: PessoaNaVoz[] }) {
         <Controle nome="Microfone" ligado={!mudo} dica={mudo ? 'Ligar o microfone' : 'Desligar o microfone'} aoClicar={() => chamada.mudarMicrofone()}>
           {mudo ? <MicOff aria-hidden size={24} /> : <Mic aria-hidden size={24} />}
         </Controle>
-        <Menu nome="Escolher microfone e som" paraCima icone={<ChevronDown aria-hidden size={18} />}>
-          <div className="aparelhos">
-            <Escolha tipo="audioinput" rotulo={escolheSaida ? 'Microfone' : 'Microfone e som'} vez={0} aoMudar={() => void chamada.trocarMicrofone()} />
-            {escolheSaida && <Escolha tipo="audiooutput" rotulo="Saída de som" vez={0} aoMudar={() => chamada.trocarSaida()} />}
-            <Escolha tipo="videoinput" rotulo="Câmera" vez={0} aoMudar={() => void chamada.trocarCamera()} />
-          </div>
-        </Menu>
+        {!estreita && (
+          <Menu nome="Escolher microfone e som" paraCima icone={<ChevronDown aria-hidden size={18} />}>
+            <EscolherAparelhos />
+          </Menu>
+        )}
       </span>
       <Controle nome="Som da chamada" ligado={!surdo} dica={surdo ? 'Voltar a ouvir' : 'Parar de ouvir'} aoClicar={() => chamada.mudarFone()}>
         {surdo ? <HeadphoneOff aria-hidden size={24} /> : <Headphones aria-hidden size={24} />}
@@ -566,26 +563,40 @@ function Controles({ pessoas }: { pessoas: PessoaNaVoz[] }) {
       >
         {minhaTela ? <MonitorX aria-hidden size={24} /> : <MonitorUp aria-hidden size={24} />}
       </button>
-      {outras.length > 0 && (
-        <Menu nome="Volume de cada pessoa" paraCima icone={<SlidersHorizontal aria-hidden size={24} />}>
-          <div className="volumes">
-            {outras.map((p) => (
-              <div key={p.id}>
-                <span>{p.nome}</span>
-                <Volume
-                  rotulo={`Volume de ${p.nome}`}
-                  valor={(estado.volumes.get(p.id) ?? VOLUME_CHEIO).voz}
-                  comNumero
-                  aoMudar={(voz) => chamada.mudarVolume(p.id, { voz })}
-                />
-              </div>
-            ))}
-          </div>
+      {(estreita || outras.length > 0) && (
+        <Menu nome={estreita ? 'Volumes e aparelhos' : 'Volume de cada pessoa'} paraCima icone={<SlidersHorizontal aria-hidden size={24} />}>
+          {outras.length > 0 && (
+            <div className="volumes">
+              {outras.map((p) => (
+                <div key={p.id}>
+                  <span>{p.nome}</span>
+                  <Volume
+                    rotulo={`Volume de ${p.nome}`}
+                    valor={(estado.volumes.get(p.id) ?? VOLUME_CHEIO).voz}
+                    comNumero
+                    aoMudar={(voz) => chamada.mudarVolume(p.id, { voz })}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+          {estreita && <EscolherAparelhos />}
         </Menu>
       )}
       <button type="button" className="icone desligar" aria-label="Sair da chamada" title="Sair da chamada" onClick={() => void chamada.sair()}>
         <Phone aria-hidden size={26} />
       </button>
+    </div>
+  )
+}
+
+function EscolherAparelhos() {
+  const { chamada } = useVoz()
+  return (
+    <div className="aparelhos">
+      <Escolha tipo="audioinput" rotulo={escolheSaida ? 'Microfone' : 'Microfone e som'} vez={0} aoMudar={() => void chamada.trocarMicrofone()} />
+      {escolheSaida && <Escolha tipo="audiooutput" rotulo="Saída de som" vez={0} aoMudar={() => chamada.trocarSaida()} />}
+      <Escolha tipo="videoinput" rotulo="Câmera" vez={0} aoMudar={() => void chamada.trocarCamera()} />
     </div>
   )
 }
@@ -640,6 +651,21 @@ function BotaoTelaCheia({ alvo, nome }: { alvo: RefObject<Element | null>; nome:
       {cheia ? <Minimize aria-hidden size={22} /> : <Maximize aria-hidden size={22} />}
     </button>
   )
+}
+
+/** Se a janela tem a largura pedida agora. */
+function useLargura(pedida: string): boolean {
+  const { ouvir, ver } = useMemo(() => {
+    const largura = window.matchMedia(pedida)
+    return {
+      ouvir(avisar: () => void) {
+        largura.addEventListener('change', avisar)
+        return () => largura.removeEventListener('change', avisar)
+      },
+      ver: () => largura.matches
+    }
+  }, [pedida])
+  return useSyncExternalStore(ouvir, ver)
 }
 
 /** Em tela cheia, os controles somem quando a pessoa para de se mexer. */

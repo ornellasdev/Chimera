@@ -1,8 +1,11 @@
 package br.com.ornsoft.kymera;
 
+import android.content.res.Configuration;
 import android.os.Bundle;
+import androidx.annotation.NonNull;
 import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.PluginHandle;
 
 public class MainActivity extends BridgeActivity {
 
@@ -14,6 +17,14 @@ public class MainActivity extends BridgeActivity {
         SplashScreen.installSplashScreen(this);
         registerPlugin(CelularPlugin.class);
         super.onCreate(estado);
+        bridge.getWebView().setWebChromeClient(new TelaCheia(bridge));
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean pequena, @NonNull Configuration configuracao) {
+        super.onPictureInPictureModeChanged(pequena, configuracao);
+        PluginHandle celular = bridge.getPlugin("Celular");
+        if (!pequena && celular != null) ((CelularPlugin) celular.getInstance()).janelinhaFechou();
     }
 
     @Override

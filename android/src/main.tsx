@@ -1,5 +1,6 @@
 import '@fontsource-variable/figtree'
 import '@app/renderer/src/conversas.css'
+import '@app/renderer/src/sala.css'
 import './estilo.css'
 import '@app/renderer/src/entrada.css'
 import '@app/renderer/src/perfil.css'

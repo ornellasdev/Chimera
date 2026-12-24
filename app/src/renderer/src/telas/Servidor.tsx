@@ -135,7 +135,7 @@ function Canal({ servidor, canal, lidos, aoFalhar }: PropsDoCanal) {
         <header>
           <Hash aria-hidden size={26} />
           <h2>{canal.nome}</h2>
-          <BotoesDoCanal canal={canal} lateral={lateral} aoMudar={mudarLateral} comMembros aoFalhar={aoFalhar} />
+          <BotoesDoCanal canal={canal} lateral={lateral} aoMudar={mudarLateral} aoFalhar={aoFalhar} />
           {opcoes}
         </header>
         {conversa}

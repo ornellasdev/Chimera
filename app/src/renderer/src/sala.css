@@ -37,18 +37,6 @@
   flex: 1;
 }
 
-/* Sem espaço para tudo em uma linha, a escolha ganha a própria. */
-@container alto-da-sala (max-width: 640px) {
-  .modos-da-sala {
-    flex: 1 0 100%;
-    order: 1;
-  }
-
-  .modos-da-sala button {
-    flex: 1;
-  }
-}
-
 .quantos,
 .duracao {
   display: flex;
@@ -121,6 +109,18 @@
   right: -6px;
 }
 
+/* Sem espaço para tudo em uma linha, a escolha ganha a própria. */
+@container alto-da-sala (max-width: 640px) {
+  .modos-da-sala {
+    flex: 1 0 100%;
+    order: 1;
+  }
+
+  .modos-da-sala button {
+    flex: 1;
+  }
+}
+
 .palco {
   display: flex;
   flex-direction: column;
@@ -148,10 +148,9 @@
   --colunas: 2;
   --linhas: 1;
   display: grid;
-  flex: 1;
+  flex: 1 0 calc(var(--linhas) * 140px - 10px);
   grid-template: repeat(var(--linhas), minmax(130px, 1fr)) / repeat(var(--colunas), minmax(0, 1fr));
   gap: 10px;
-  min-height: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -576,28 +575,42 @@ input[type='range']:focus-visible {
   min-height: 0;
 }
 
-/* A altura vai só até onde os vídeos, de 16 por 9, a enchem. */
 .multiview {
   flex: 1;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-  max-height: calc(56.25cqw + 58px);
   margin-block: auto;
 }
 
-.multiview:has(.outras) {
-  max-height: 47.5cqw;
+/* A altura vai só até onde os vídeos, de 16 por 9, a enchem. */
+@container palco (min-width: 560.02px) {
+  .multiview {
+    max-height: calc(56.25cqw + 58px);
+  }
+
+  .multiview:has(.outras) {
+    max-height: 47.5cqw;
+  }
+
+  .multiview.com-grande:has([data-quantos='1']) {
+    max-height: calc(33cqw + 58px);
+  }
+
+  .multiview.com-grande:has([data-quantos='3']) {
+    max-height: 71cqw;
+  }
+
+  .multiview:not(.com-grande):has([data-quantos='1']),
+  .multiview:not(.com-grande):has(:is([data-quantos='3'], [data-quantos='4'])) {
+    max-height: 57cqw;
+  }
+
+  .multiview:not(.com-grande):has([data-quantos='2']) {
+    max-height: 28.2cqw;
+  }
 }
 
 .multiview.com-grande:has(.outras) {
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-}
-
-.multiview.com-grande:has([data-quantos='1']) {
-  max-height: calc(33cqw + 58px);
-}
-
-.multiview.com-grande:has([data-quantos='3']) {
-  max-height: 71cqw;
 }
 
 .outras {
@@ -607,15 +620,6 @@ input[type='range']:focus-visible {
 .multiview:not(.com-grande) > .outras:not([data-quantos='1']),
 .com-grande > .outras:not([data-quantos='1'], [data-quantos='2'], [data-quantos='3']) {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.multiview:not(.com-grande):has([data-quantos='1']),
-.multiview:not(.com-grande):has(:is([data-quantos='3'], [data-quantos='4'])) {
-  max-height: 57cqw;
-}
-
-.multiview:not(.com-grande):has([data-quantos='2']) {
-  max-height: 28.2cqw;
 }
 
 .multiview:not(.com-grande) > .outras:not([data-quantos='1'], [data-quantos='2'], [data-quantos='3'], [data-quantos='4']) {
@@ -904,7 +908,6 @@ input[type='range']:focus-visible {
     display: flex;
     flex: none;
     flex-direction: column;
-    max-height: none;
   }
 
   .multiview .transmissao {
