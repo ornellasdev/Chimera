@@ -1,4 +1,4 @@
-import { Compass, MessageSquareMore, Plus, Settings } from 'lucide-react'
+import { MessageSquareMore, Plus, Settings } from 'lucide-react'
 import type { ServidorNaTela } from '../../../compartilhado/api'
 import { Novas } from './ListaAmigos'
 import { novasDoServidor, SimboloDoServidor } from './Servidores'
@@ -12,8 +12,7 @@ interface Props {
   /** Id do servidor aberto. */
   servidor: string | null
   abrirServidor: (id: string) => void
-  criarServidor: () => void
-  entrarEmServidor: () => void
+  adicionarServidor: () => void
   abrirConfiguracoes: () => void
 }
 
@@ -48,17 +47,14 @@ export function BarraLateral(props: Props) {
           </button>
         ))}
       </div>
-      <button type="button" className="redondo" aria-label="Criar servidor" title="Criar servidor" onClick={props.criarServidor}>
-        <Plus aria-hidden size={22} />
-      </button>
       <button
         type="button"
         className="redondo"
-        aria-label="Entrar com um convite"
-        title="Entrar com um convite"
-        onClick={props.entrarEmServidor}
+        aria-label="Adicionar servidor"
+        title="Adicionar servidor: criar ou entrar com convite"
+        onClick={props.adicionarServidor}
       >
-        <Compass aria-hidden size={22} />
+        <Plus aria-hidden size={22} />
       </button>
       <button
         type="button"

@@ -31,9 +31,13 @@ final class TelaCapturada {
     private static final byte RECOMECO = 2;
     private static final byte CHAVE = 1;
     private static final byte COMUM = 0;
-    private static final int LADO_MAIOR = 1280;
-    private static final int IMAGENS_POR_SEGUNDO = 30;
-    private static final int BITS_POR_SEGUNDO = 5_000_000;
+    /** O lado menor e as imagens por segundo que todo celular consegue. */
+    private static final int LADO_SEGURO = 720;
+    private static final int IMAGENS_SEGURAS = 30;
+    /** Folgado, porque a chamada ainda comprime de novo o que sai daqui. */
+    private static final double BITS_POR_PONTO = 0.2;
+    private static final int MENOS_BITS = 2_000_000;
+    private static final int MAIS_BITS = 16_000_000;
     /** Com a tela parada, a última imagem se repete, porque a chamada desiste de uma transmissão muda. */
     private static final long REPETIR_US = 200_000;
 
@@ -47,13 +51,20 @@ final class TelaCapturada {
     private MediaCodec codificador;
     private Surface entrada;
     private byte[] cabecalho = new byte[0];
+    private int ladoMenor;
+    private int imagensPorSegundo;
+    /** O tamanho do que é capturado, antes de reduzir. */
+    private int deLargura;
+    private int deAltura;
     private int largura;
     private int altura;
     private boolean parada;
 
-    TelaCapturada(Context contexto, MediaProjection captura, Runnable aoParar) throws IOException {
+    TelaCapturada(Context contexto, MediaProjection captura, int ladoMenor, int imagensPorSegundo, Runnable aoParar) throws IOException {
         this.contexto = contexto;
         this.captura = captura;
+        this.ladoMenor = ladoMenor;
+        this.imagensPorSegundo = imagensPorSegundo;
         telas = new Handler(contexto.getMainLooper());
         linha.start();
         tarefas = new Handler(linha.getLooper());
@@ -69,8 +80,10 @@ final class TelaCapturada {
             }
         }, tarefas);
         DisplayMetrics medidas = medidas();
-        medir(medidas.widthPixels, medidas.heightPixels);
-        criarCodificador();
+        deLargura = medidas.widthPixels;
+        deAltura = medidas.heightPixels;
+        medir();
+        prepararCodificador();
         espelho = captura.createVirtualDisplay(
             "Kymera",
             largura,
@@ -109,6 +122,17 @@ final class TelaCapturada {
         });
     }
 
+    /** A pessoa escolheu outra qualidade durante a transmissão. */
+    void mudarQualidade(int novoLado, int novasImagens) {
+        tarefas.post(() -> {
+            if (parada || (novoLado == ladoMenor && novasImagens == imagensPorSegundo)) return;
+            ladoMenor = novoLado;
+            imagensPorSegundo = novasImagens;
+            medir();
+            trocarCodificador();
+        });
+    }
+
     void parar() {
         tarefas.post(() -> {
             if (parada) return;
@@ -128,8 +152,8 @@ final class TelaCapturada {
     }
 
     /** Reduz a imagem mantendo a forma. Nem todo codificador aceita lados que não são múltiplos de 16. */
-    private boolean medir(int deLargura, int deAltura) {
-        float escala = Math.min(1f, (float) LADO_MAIOR / Math.max(deLargura, deAltura));
+    private boolean medir() {
+        float escala = Math.min(1f, (float) ladoMenor / Math.min(deLargura, deAltura));
         int novaLargura = Math.max(16, Math.round(deLargura * escala / 16) * 16);
         int novaAltura = Math.max(16, Math.round(deAltura * escala / 16) * 16);
         if (novaLargura == largura && novaAltura == altura) return false;
@@ -139,34 +163,64 @@ final class TelaCapturada {
     }
 
     /** A tela girou, o Fold abriu ou o aplicativo transmitido mudou de tamanho. */
-    private void mudarTamanho(int deLargura, int deAltura) {
-        if (parada || !medir(deLargura, deAltura)) return;
+    private void mudarTamanho(int novaLargura, int novaAltura) {
+        if (parada) return;
+        deLargura = novaLargura;
+        deAltura = novaAltura;
+        if (medir()) trocarCodificador();
+    }
+
+    private void trocarCodificador() {
         try {
             espelho.setSurface(null);
             soltarCodificador();
-            criarCodificador();
+            prepararCodificador();
             espelho.resize(largura, altura, medidas().densityDpi);
             espelho.setSurface(entrada);
             enviar(RECOMECO, 0, new byte[0], null);
-        } catch (IOException | IllegalStateException erro) {
+        } catch (IOException | IllegalStateException | IllegalArgumentException erro) {
             Log.w("Kymera", "Tela", erro);
             captura.stop();
         }
     }
 
+    /** Nem todo celular comprime a qualidade escolhida. Sem ela, vale a que todos conseguem. */
+    private void prepararCodificador() throws IOException {
+        try {
+            criarCodificador();
+        } catch (IllegalStateException | IllegalArgumentException erro) {
+            if (ladoMenor <= LADO_SEGURO && imagensPorSegundo <= IMAGENS_SEGURAS) throw erro;
+            Log.w("Kymera", "Qualidade da tela", erro);
+            ladoMenor = Math.min(ladoMenor, LADO_SEGURO);
+            imagensPorSegundo = Math.min(imagensPorSegundo, IMAGENS_SEGURAS);
+            medir();
+            criarCodificador();
+        }
+    }
+
     private void criarCodificador() throws IOException {
+        int bits = (int) (largura * (double) altura * imagensPorSegundo * BITS_POR_PONTO);
         MediaFormat formato = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, largura, altura);
         formato.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
-        formato.setInteger(MediaFormat.KEY_BIT_RATE, BITS_POR_SEGUNDO);
-        formato.setInteger(MediaFormat.KEY_FRAME_RATE, IMAGENS_POR_SEGUNDO);
+        formato.setInteger(MediaFormat.KEY_BIT_RATE, Math.max(MENOS_BITS, Math.min(bits, MAIS_BITS)));
+        formato.setInteger(MediaFormat.KEY_FRAME_RATE, imagensPorSegundo);
         formato.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 5);
         formato.setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, REPETIR_US);
-        if (Build.VERSION.SDK_INT >= 29) formato.setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, IMAGENS_POR_SEGUNDO);
-        codificador = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
-        codificador.setCallback(new Saida(), tarefas);
-        codificador.configure(formato, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
-        entrada = codificador.createInputSurface();
-        codificador.start();
+        if (Build.VERSION.SDK_INT >= 29) formato.setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, imagensPorSegundo);
+        MediaCodec novo = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC);
+        Surface novaEntrada = null;
+        try {
+            novo.setCallback(new Saida(), tarefas);
+            novo.configure(formato, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+            novaEntrada = novo.createInputSurface();
+            novo.start();
+        } catch (IllegalStateException | IllegalArgumentException erro) {
+            novo.release();
+            if (novaEntrada != null) novaEntrada.release();
+            throw erro;
+        }
+        codificador = novo;
+        entrada = novaEntrada;
     }
 
     private void soltarCodificador() {

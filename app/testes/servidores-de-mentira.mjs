@@ -31,6 +31,7 @@ export function criarServidores(ana) {
       simbolo: 'gato',
       cor: 'roxo',
       convite: 'TAVE2345',
+      links: [],
       membros: [bia, { ...eu, papel: 'membro' }, caio],
       canais: [novoCanal('geral', mensagens), novoCanal('dicas'), { ...novoCanal('Sala da galera'), tipo: 'voz' }]
     })
@@ -50,7 +51,7 @@ export function criarServidores(ana) {
     }))
   })
 
-  const naSala = () => ({ pessoas: minha ? [...(minha.amigo ? [] : sala), minha.pessoa] : sala, quando: ++quando })
+  const naSala = () => ({ pessoas: minha ? [...(minha.amigo ? [naVoz('bia', 'Bia', { tela: true })] : sala), minha.pessoa] : sala, quando: ++quando })
   const voz = async (metodo, acao, corpo) => {
     if (acao === 'entrar') {
       if (corpo.oculto) return { erro: 'O Kymera ainda não consegue ocultar o seu IP.' }
@@ -69,14 +70,24 @@ export function criarServidores(ana) {
     return { entregue: true }
   }
 
+  const SEM_CONVITE = { erro: 'Esse convite não existe, venceu ou foi cancelado. Peça outro.' }
+  const espiar = (codigo) => {
+    const dentro = servidores.find((s) => s.convite === codigo || s.links.some((l) => l.codigo === codigo))
+    if (!dentro && codigo !== 'TAVE2345') return SEM_CONVITE
+    const { id, nome, simbolo, cor, membros } = dentro ?? { id: 'taverna', nome: 'Taverna do Farol', simbolo: 'gato', cor: 'roxo', membros: [bia, caio] }
+    const venceEm = dentro?.links.find((l) => l.codigo === codigo)?.venceEm ?? null
+    return { convite: { id, nome, simbolo, cor, pessoas: membros.length, venceEm, dentro: dentro !== undefined } }
+  }
+
   /** Devolve a resposta, ou nada se o caminho não for dos servidores. */
   const responder = (metodo, caminho, corpo) => {
     const [area, id, parte, item] = caminho.split('/').slice(1)
     if (area === 'voz') return voz(metodo, id, corpo)
-    if (area === 'convites') return corpo.convite === 'TAVE-2345' ? entrar() : { erro: 'Esse convite não existe.' }
+    if (area === 'convites' && metodo === 'GET') return espiar(id)
+    if (area === 'convites') return corpo.convite === 'TAVE2345' ? entrar() : SEM_CONVITE
     if (area === 'servidores' && !id) {
       if (metodo === 'GET') return { eu: ana, voz: estudio !== null, chamadas: [], servidores: servidores.map((s) => ({ ...naLista(s), avisos: `avisos-${s.id}` })) }
-      const novo = { id: `s${proximo++}`, ...corpo, convite: null, membros: [eu, caio], canais: [novoCanal('geral')] }
+      const novo = { id: `s${proximo++}`, ...corpo, convite: null, links: [], membros: [eu, caio], canais: [novoCanal('geral')] }
       servidores.push(novo)
       return { id: novo.id }
     }
@@ -86,7 +97,15 @@ export function criarServidores(ana) {
       if (metodo === 'DELETE' && (!parte || item === 'eu')) servidores.splice(servidores.indexOf(servidor), 1)
       if (parte === 'convite') {
         if (metodo !== 'GET') servidor.convite = metodo === 'POST' ? 'NOVO2345' : null
-        return { convite: servidor.convite }
+        return { convite: servidor.convite, links: servidor.links }
+      }
+      if (parte === 'links') {
+        if (metodo === 'DELETE') servidor.links = servidor.links.filter((l) => l.codigo !== item)
+        else {
+          const venceEm = new Date(Date.now() + corpo.horas * 3_600_000).toISOString()
+          servidor.links.push({ codigo: `NOVO234${servidor.links.length + 5}`, venceEm, para: corpo.para ? 'Bia' : null })
+        }
+        return servidor.links.at(-1) ?? { ok: true }
       }
       if (parte === 'canais') {
         servidor.canais.push({ ...novoCanal(corpo.nome), tipo: corpo.tipo })

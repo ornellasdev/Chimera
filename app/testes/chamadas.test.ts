@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { AvisoDaVoz, EstadoDaVoz } from '../src/compartilhado/api'
 import { ligacoesQueFaltam, SAIDA, type ObjetoDoPipeWire } from '../src/main/pipewire'
 import { Voz } from '../src/main/voz'
-import { ajustarOpus, ocultarIp, taxaDaTela } from '../src/renderer/src/voz/sdp'
+import { descreverMedida, lerQualidade, limitesDoEnvio, medir, SEM_LIMITE, taxaDaTela } from '../src/renderer/src/voz/qualidade'
+import { ajustarOpus, ocultarIp } from '../src/renderer/src/voz/sdp'
 
 describe('som da tela no Linux', () => {
   const objeto = (tipo: string, id: number, props: Record<string, unknown>): ObjetoDoPipeWire => ({
@@ -130,6 +131,37 @@ describe('IP oculto', () => {
   })
 })
 
-it('divide a internet entre quem vê a tela', () => {
-  expect([0, 1, 3, 7].map(taxaDaTela)).toEqual([2_500_000, 2_500_000, 2_500_000, 1_142_857])
+describe('qualidade da tela', () => {
+  it('divide a internet entre quem vê a tela', () => {
+    const tela = { altura: 1080, quadros: 30 }
+    expect([0, 1, 2, 6].map((n) => taxaDaTela(tela, n))).toEqual([5_000_000, 5_000_000, 5_000_000, 2_000_000])
+    expect(taxaDaTela({ altura: 1080, quadros: 60 }, 1)).toBeGreaterThan(taxaDaTela(tela, 1))
+    // O navegador entrega 478 linhas no lugar de 480.
+    expect(taxaDaTela({ altura: 478, quadros: 30 }, 1)).toBe(taxaDaTela({ altura: 480, quadros: 30 }, 1))
+  })
+
+  it('usa o menor entre o que cada lado escolheu, sem nunca aumentar a imagem', () => {
+    const base = { minha: { altura: 1080, quadros: 60 }, pedida: SEM_LIMITE, fonte: 1440, quantosVeem: 1 }
+    expect(limitesDoEnvio(base)).toMatchObject({ maxFramerate: 60, scaleResolutionDownBy: 1440 / 1080 })
+    const pedindo = limitesDoEnvio({ ...base, pedida: { altura: 360, quadros: 15 } })
+    expect(pedindo).toMatchObject({ maxFramerate: 15, scaleResolutionDownBy: 4 })
+    expect(limitesDoEnvio({ ...base, fonte: 720 }).scaleResolutionDownBy).toBe(1)
+    expect(limitesDoEnvio({ ...base, minha: SEM_LIMITE, fonte: null }).scaleResolutionDownBy).toBe(1)
+  })
+
+  it('não confia no que vem do outro aparelho', () => {
+    expect(lerQualidade({ altura: 1, quadros: 1e9 })).toEqual({ altura: 144, quadros: 240 })
+    for (const lixo of [null, 'x', { altura: '720', quadros: NaN }]) expect(lerQualidade(lixo)).toEqual(SEM_LIMITE)
+  })
+
+  it('mede o que passou entre duas leituras', () => {
+    const antes = { largura: 1920, altura: 1080, quadros: 30, bytes: 0, quando: 1000 }
+    const agora = { ...antes, bytes: 525_000, quando: 2000, limite: 'bandwidth' }
+    expect(medir(null, agora)).toBeNull()
+    expect(medir(antes, { ...agora, altura: 0 })).toBeNull()
+    const medida = medir(antes, agora)!
+    expect(medida).toEqual({ altura: 1080, quadros: 30, taxa: 4_200_000, limite: 'internet' })
+    expect(descreverMedida(medida)).toBe('1080p, 30 FPS, 4,2 Mbps')
+    expect(descreverMedida({ ...medida, taxa: 640_400 })).toBe('1080p, 30 FPS, 640 kbps')
+  })
 })

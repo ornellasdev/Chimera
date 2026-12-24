@@ -1,11 +1,9 @@
-import { Check, ChevronDown, Ellipsis, Gamepad2, Search, Smartphone, UserPlus, Users, WifiOff, X } from 'lucide-react'
+import { Check, ChevronDown, Gamepad2, Search, Smartphone, UserPlus, Users, WifiOff, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { AmigoNaTela, AmigosNaTela, ConversaNaTela, PessoaNaTela, Resultado } from '../../../compartilhado/api'
 import { contar, iniciais, normalizar } from '../formato'
 import { AdicionarAmigo } from './AdicionarAmigo'
-import { Dialogo } from './Dialogo'
-import { Menu } from './Menu'
-import { PerfilDoAmigo } from './PerfilDoAmigo'
+import { MenuDoAmigo } from './MenuDoAmigo'
 import { Vazio } from './Vazio'
 
 const ESTADOS = { online: 'Online', ausente: 'Ausente', offline: 'Offline' } as const
@@ -21,8 +19,6 @@ interface Props {
 export function ListaAmigos({ amigos, conversas, aoConversar, aoFalhar }: Props) {
   const [busca, setBusca] = useState('')
   const [adicionando, setAdicionando] = useState(false)
-  const [vendo, setVendo] = useState<string | null>(null)
-  const [saindo, setSaindo] = useState<AmigoNaTela | null>(null)
 
   const termo = normalizar(busca.trim())
   const achados = amigos.amigos.filter((a) => normalizar(a.nome).includes(termo))
@@ -36,15 +32,12 @@ export function ListaAmigos({ amigos, conversas, aoConversar, aoFalhar }: Props)
     const resultado = await acao
     if (!resultado.ok) aoFalhar(resultado.erro)
   }
-  const visto = amigos.amigos.find((a) => a.id === vendo)
   const linha = (amigo: AmigoNaTela) => (
     <Amigo
       key={amigo.id}
       amigo={amigo}
       novas={conversas.find((c) => c.amigo === amigo.id)?.novas ?? 0}
       aoConversar={() => aoConversar(amigo.id)}
-      aoVerPerfil={() => setVendo(amigo.id)}
-      aoDesfazer={() => setSaindo(amigo)}
     />
   )
 
@@ -137,21 +130,6 @@ export function ListaAmigos({ amigos, conversas, aoConversar, aoFalhar }: Props)
         </Vazio>
       )}
       {adicionando && <AdicionarAmigo codigo={amigos.codigo} aoFechar={() => setAdicionando(false)} />}
-      {visto && <PerfilDoAmigo amigo={visto} aoFechar={() => setVendo(null)} />}
-      {saindo && (
-        <Dialogo
-          titulo={`Desfazer amizade com ${saindo.nome}?`}
-          confirmar="Desfazer"
-          perigo
-          aoConfirmar={() => window.kymera.desfazerAmigo(saindo.id)}
-          aoFechar={() => setSaindo(null)}
-        >
-          <p>
-            Vocês deixam de ver a situação um do outro e as mensagens, sem nenhum aviso. Para não receber outro pedido
-            dessa pessoa, troque também o seu código em Adicionar amigo.
-          </p>
-        </Dialogo>
-      )}
     </div>
   )
 }
@@ -211,15 +189,7 @@ export function Novas({ quantas }: { quantas: number }) {
 export const descreverAmigo = ({ jogo, estado }: AmigoNaTela) =>
   jogo ? `Jogando ${jogo.nome}${jogo.noCelular ? ' no celular' : ''}` : ESTADOS[estado]
 
-interface PropsAmigo {
-  amigo: AmigoNaTela
-  novas: number
-  aoConversar: () => void
-  aoVerPerfil: () => void
-  aoDesfazer: () => void
-}
-
-function Amigo({ amigo, novas, aoConversar, aoVerPerfil, aoDesfazer }: PropsAmigo) {
+function Amigo({ amigo, novas, aoConversar }: { amigo: AmigoNaTela; novas: number; aoConversar: () => void }) {
   const { nome, estado, jogo } = amigo
   return (
     <li className={estado}>
@@ -237,14 +207,7 @@ function Amigo({ amigo, novas, aoConversar, aoVerPerfil, aoDesfazer }: PropsAmig
       </div>
       <Novas quantas={novas} />
       {jogo?.capa && <CapaPequena key={jogo.capa} endereco={jogo.capa} />}
-      <Menu nome={`Opções de ${nome}`} icone={<Ellipsis aria-hidden size={20} />}>
-        <button type="button" onClick={aoVerPerfil}>
-          Ver perfil
-        </button>
-        <button type="button" onClick={aoDesfazer}>
-          Desfazer amizade
-        </button>
-      </Menu>
+      <MenuDoAmigo amigo={amigo} aoConversar={aoConversar} naLinha />
     </li>
   )
 }

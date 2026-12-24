@@ -1,9 +1,5 @@
-/** Bits por segundo do que é enviado a cada pessoa. */
-export const TAXAS = { voz: 40_000, som: 128_000, tela: 2_500_000 } as const
-/** Cada pessoa recebe a sua cópia da tela, então todas juntas dividem este limite. */
-const TELAS_JUNTAS = 8_000_000
-
-export const taxaDaTela = (quantosVeem: number) => Math.min(TAXAS.tela, Math.round(TELAS_JUNTAS / Math.max(quantosVeem, 1)))
+/** Bits por segundo do som enviado a cada pessoa. A imagem está em `qualidade.ts`. */
+export const TAXAS = { voz: 40_000, som: 128_000 } as const
 
 /** Sem fala, quase nada é enviado. */
 export const OPUS_DA_VOZ = 'usedtx=1'

@@ -1,3 +1,29 @@
+/* A fase do projeto, ao lado do nome dele. */
+
+.alpha {
+  flex: none;
+  padding: 3px 9px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: #ffc46b;
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+}
+
+/* O menu aberto com o botão direito fica embaixo do ponteiro, por cima de todas as linhas. */
+
+.menu > .quadro.no-ponto {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+}
+
+.menu:has(> .no-ponto) {
+  z-index: 5;
+}
+
 /* Conversas */
 
 .novas {
@@ -111,6 +137,181 @@
 
 .mensagens .minha > p {
   background: #1d4a3a;
+}
+
+/* Os convites de servidor. */
+
+.resumo-do-convite {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.resumo-do-convite p {
+  min-width: 0;
+}
+
+.resumo-do-convite p > * {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.resumo-do-convite p span {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.cartao-do-convite {
+  display: grid;
+  gap: 12px;
+  width: min(78%, 320px);
+  padding: 12px 14px;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--superficie);
+  color: var(--texto-suave);
+}
+
+.cartao-do-convite :is(strong, .secundario) {
+  color: var(--texto);
+}
+
+dialog .resumo-do-convite {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--elevada);
+}
+
+.convites {
+  display: grid;
+  gap: 8px;
+  max-height: 34vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.convites li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px 10px 14px;
+  border-radius: 12px;
+  background: var(--elevada);
+}
+
+.convites li p {
+  flex: 1 1 130px;
+}
+
+.convites p > * {
+  display: block;
+}
+
+.convites output {
+  color: var(--texto);
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  user-select: text;
+}
+
+.convites p span {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+/* Uma opção entre poucas, lado a lado. */
+
+.partes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fundo);
+}
+
+.partes label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  color: var(--texto-suave);
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.partes label:has(:checked) {
+  background: var(--elevada);
+  color: var(--texto);
+}
+
+.partes label:has(:focus-visible) {
+  outline: 2px solid var(--destaque);
+}
+
+.partes svg {
+  flex: none;
+}
+
+.partes input,
+.lista-de-escolha input {
+  position: absolute;
+  opacity: 0;
+}
+
+.lista-de-escolha {
+  display: grid;
+  gap: 6px;
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+}
+
+.lista-de-escolha legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 500;
+}
+
+.lista-de-escolha label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.lista-de-escolha label:has(:checked) {
+  border-color: var(--destaque);
+  background: var(--elevada);
+}
+
+.lista-de-escolha label:has(:focus-visible) {
+  outline: 2px solid var(--destaque);
+  outline-offset: -4px;
+}
+
+:is(.convites, .lista-de-escolha, .resumo-do-convite) .simbolo {
+  width: 40px;
+  height: 40px;
 }
 
 .mensagens time {
@@ -369,15 +570,69 @@
   box-shadow: 0 0 0 2px var(--fundo), 0 0 0 4px var(--destaque);
 }
 
+/* Cada área da chamada é um quadro com título: a voz, a transmissão e o chat. */
+
+.area {
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--superficie);
+}
+
+.area > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--linha);
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.area h3 {
+  color: var(--texto);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.area > header [role='status'] {
+  margin-left: auto;
+  color: var(--destaque);
+}
+
+.area > header .icone {
+  width: 32px;
+  height: 32px;
+  margin: -6px -6px -6px auto;
+}
+
+.chat {
+  display: flex;
+  /* Com um vídeo aberto, ainda cabem algumas mensagens e o campo. */
+  flex: 1 0 200px;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.chat.escondido {
+  flex: none;
+}
+
+.chat.escondido > header {
+  border-bottom: 0;
+}
+
+.chat.area > .conversa {
+  padding: 0 14px 14px;
+}
+
 .sala-de-voz {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 22px;
-  padding: 22px 0;
+  gap: 12px;
+  /* O que sobra da janela depois do resto da sala, para o vídeo caber inteiro. */
+  --video: max(150px, calc(100vh - 505px));
+  padding: 14px 0;
   color: var(--texto-suave);
-  text-align: center;
 }
 
 .sala-de-voz:last-child {
@@ -386,34 +641,81 @@
   overflow-y: auto;
 }
 
+.sala-de-voz:not(:last-child) {
+  /* O chat também precisa do espaço dele. */
+  --video: max(150px, calc(100vh - 740px));
+  min-height: 0;
+  padding-bottom: 12px;
+  overflow-y: auto;
+}
+
+.sala-de-voz:has(+ .escondido) {
+  --video: max(150px, calc(100vh - 580px));
+}
+
+.sala-de-voz .area > p {
+  padding: 12px 14px 0;
+}
+
+.sala-de-voz .area > p:last-child {
+  padding-bottom: 14px;
+}
+
 .sala-de-voz .acoes {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  align-items: center;
   gap: 10px;
+  margin: 0;
+  padding: 12px 14px 14px;
   color: var(--texto);
 }
 
+.acoes .controle {
+  border-radius: 50%;
+  background: var(--elevada);
+  color: var(--texto);
+}
+
+.acoes .controle[aria-pressed='false'] {
+  color: #ff8a8a;
+}
+
+.sala-de-voz .acoes .perigo {
+  margin-left: auto;
+}
+
 .presentes {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 20px 26px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
   margin: 0;
-  padding: 0;
+  padding: 12px 14px 0;
   list-style: none;
 }
 
 .presentes li {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 6px;
-  width: 124px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: var(--elevada);
+}
+
+.presentes li.falando {
+  border-color: var(--destaque);
+}
+
+.presentes li > div {
+  flex: 1;
+  min-width: 0;
 }
 
 .presentes strong {
-  max-width: 100%;
+  display: block;
   overflow: hidden;
   color: var(--texto);
   font-weight: 600;
@@ -421,43 +723,180 @@
   white-space: nowrap;
 }
 
-.presentes li > span:not(.foto) {
+.presentes p {
   display: flex;
+  align-items: center;
   gap: 6px;
-  min-height: 18px;
+  font-size: 0.8125rem;
+}
+
+.presentes li > svg {
+  flex: none;
+  color: var(--destaque);
+}
+
+.presentes .falando p {
+  color: var(--destaque);
+}
+
+.presentes .desligado {
+  color: #ff9a9a;
 }
 
 .presentes .foto,
 .presentes .foto .avatar {
-  width: 76px;
-  height: 76px;
-  font-size: 1.375rem;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  font-size: 1rem;
 }
 
-.sala-de-voz .tela {
+.presentes .falando .avatar {
+  box-shadow: 0 0 0 2px var(--elevada), 0 0 0 4px var(--destaque);
+}
+
+.transmissoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 14px 14px;
+}
+
+.convite-para-ver {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--texto);
+}
+
+.transmissoes .tela {
   position: relative;
-  display: grid;
-  place-items: center;
-  width: 100%;
-  max-width: 1100px;
-  min-height: 160px;
+  display: flex;
+  flex: 1 1 420px;
+  flex-direction: column;
+  min-width: 0;
   margin: 0;
   overflow: hidden;
   border-radius: 12px;
-  background: #000;
+  background: var(--elevada);
 }
 
 .tela video {
+  display: block;
   width: 100%;
-  max-height: 62vh;
+  max-height: var(--video);
+  background: #000;
 }
 
-.tela .icone {
+.tela video:fullscreen {
+  max-height: none;
+}
+
+.tela > p {
+  padding: 56px 14px;
+  background: #000;
+  text-align: center;
+}
+
+.sobre-o-video {
   position: absolute;
   top: 8px;
   right: 8px;
+  display: flex;
+  gap: 8px;
+}
+
+.sobre-o-video .icone {
   background: rgb(0 0 0 / 0.6);
   color: #fff;
+}
+
+.tela figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  font-size: 0.875rem;
+}
+
+.tela figcaption > p:first-child {
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.tela figcaption strong {
+  display: block;
+  overflow: hidden;
+  color: var(--texto);
+  text-overflow: ellipsis;
+}
+
+.tela figcaption span {
+  font-variant-numeric: tabular-nums;
+}
+
+.qualidade {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.qualidade label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+/* A própria imagem, ao lado do que sai dela agora. */
+
+.transmissoes .minha {
+  flex-flow: row wrap;
+}
+
+.minha video {
+  flex: 1 1 240px;
+  width: 0;
+  max-width: 420px;
+  aspect-ratio: 16 / 9;
+}
+
+.minha figcaption {
+  flex: 1 1 240px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  min-width: 0;
+  padding: 12px 14px;
+}
+
+.minha figcaption > p:first-child {
+  flex: none;
+}
+
+.minha ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.minha li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.minha li span {
+  color: var(--texto);
 }
 
 .chamada-recebida {
@@ -577,10 +1016,6 @@
 
 .espelho {
   scale: -1 1;
-}
-
-.sala-de-voz .tela.minha {
-  width: min(100%, 280px);
 }
 
 /* Microfone, saída de som e câmera, nas Configurações. */

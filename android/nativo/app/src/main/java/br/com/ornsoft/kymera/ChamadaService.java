@@ -40,6 +40,8 @@ public class ChamadaService extends Service {
     private static final int NOTIFICACAO = 3;
     private static final String SAIR = "sair";
     private static final String PARAR_TELA = "parar-tela";
+    private static final String LADO_MENOR = "lado-menor";
+    private static final String IMAGENS = "imagens-por-segundo";
     private static final String SALA = "sala";
     private static final String CAPTURA = "captura";
 
@@ -54,8 +56,13 @@ public class ChamadaService extends Service {
     }
 
     /** `permissao` é o que o Android devolve quando a pessoa aceita transmitir a tela. */
-    static void capturar(Context contexto, Intent permissao) {
-        contexto.startService(new Intent(contexto, ChamadaService.class).putExtra(CAPTURA, permissao));
+    static void capturar(Context contexto, Intent permissao, int ladoMenor, int imagensPorSegundo) {
+        contexto.startService(
+            new Intent(contexto, ChamadaService.class)
+                .putExtra(CAPTURA, permissao)
+                .putExtra(LADO_MENOR, ladoMenor)
+                .putExtra(IMAGENS, imagensPorSegundo)
+        );
     }
 
     static void pararTela(Context contexto) {
@@ -76,7 +83,7 @@ public class ChamadaService extends Service {
         if (pedido.hasExtra(SALA)) sala = pedido.getStringExtra(SALA);
         Intent permissao = IntentCompat.getParcelableExtra(pedido, CAPTURA, Intent.class);
         segurar(permissao != null || tela != null);
-        if (permissao != null) comecarTela(permissao);
+        if (permissao != null) comecarTela(permissao, pedido.getIntExtra(LADO_MENOR, 720), pedido.getIntExtra(IMAGENS, 30));
         // Se o Android fechar o Kymera, a chamada também acabou.
         return START_NOT_STICKY;
     }
@@ -98,11 +105,11 @@ public class ChamadaService extends Service {
         return null;
     }
 
-    private void comecarTela(Intent permissao) {
+    private void comecarTela(Intent permissao, int ladoMenor, int imagensPorSegundo) {
         soltarTela();
         MediaProjection captura = getSystemService(MediaProjectionManager.class).getMediaProjection(Activity.RESULT_OK, permissao);
         try {
-            tela = new TelaCapturada(this, captura, () -> {
+            tela = new TelaCapturada(this, captura, ladoMenor, imagensPorSegundo, () -> {
                 soltarTela();
                 segurar(false);
                 if (ouvinte != null) ouvinte.telaParou();

@@ -66,8 +66,9 @@ try {
   await botao(pagina, 'Perfil').click()
   await pagina.getByRole('heading', { level: 1, name: 'Ana' }).waitFor()
   const lateral = pagina.getByRole('complementary', { name: 'Servidores' })
-  await botao(lateral, 'Entrar com um convite').click()
-  await pagina.getByLabel('Convite que você recebeu').fill('tave-2345')
+  await botao(lateral, 'Adicionar servidor').click()
+  await pagina.getByText('Usar convite').click()
+  await pagina.getByLabel('Código ou link do convite').fill('tave-2345')
   await botao(pagina.getByRole('dialog'), 'Entrar').click()
 
   // A sala mostra quem está nela antes de a pessoa entrar.
@@ -118,6 +119,11 @@ try {
   const video = sala.getByLabel('Vídeo de Caio', { exact: true })
   await video.waitFor()
   await esperar('a imagem aparecer', () => video.evaluate((v) => v.videoWidth > 2))
+  // A qualidade que chega fica à vista, e quem assiste pode pedir outra.
+  await sala.getByText(/^360p, \d+ FPS, [\d,]+ [kM]bps$/).waitFor()
+  await sala.getByLabel('Qualidade do vídeo de Caio').selectOption('480p')
+  await sala.getByLabel('Quadros por segundo do vídeo de Caio').selectOption('15')
+  await esperar('o pedido chegar a quem transmite', async () => JSON.stringify(await estudio.pedir('pedida')) === '{"altura":480,"quadros":15}')
   await foto('vendo-a-tela')
   await botao(sala, 'Parar de ver Caio').click()
   await video.waitFor({ state: 'detached' })
@@ -126,10 +132,24 @@ try {
   await botao(sala, 'Transmitir a tela').click()
   const escolha = pagina.getByRole('dialog', { name: 'Transmitir a tela' })
   await escolha.getByRole('radio').first().waitFor()
+  await escolha.getByLabel('Qualidade da sua tela').selectOption('720p')
   await foto('escolher-tela')
   await botao(escolha, 'Transmitir').click()
   await botao(sala, 'Parar de transmitir').waitFor()
   await esperar('a tela chegar do outro lado', async () => (await estudio.pedir('recebido')).quadros > 3)
+  // A pessoa vê o que transmite, para quem vai e com que qualidade.
+  const previa = sala.getByLabel('Sua tela', { exact: true })
+  await esperar('a prévia aparecer', () => previa.evaluate((v) => v.videoWidth > 2))
+  await sala.getByRole('list', { name: 'Quem está vendo' }).getByText(/Caio\d+p, \d+ FPS, /).waitFor()
+  await foto('transmitindo')
+  const chegaCom = (altura) => async () => (await estudio.pedir('recebido')).altura === altura
+  await esperar('a tela chegar com a qualidade escolhida', chegaCom(720))
+  await sala.getByLabel('Qualidade da sua tela').selectOption('480p')
+  await esperar('a mudança valer no meio da transmissão', chegaCom(480))
+  await sala.getByLabel('Qualidade da sua tela').selectOption('720p')
+  await esperar('a qualidade voltar a subir', chegaCom(720))
+  await estudio.pedir('pedirQualidade', { altura: 360, quadros: 15 })
+  await esperar('valer o pedido de quem assiste', chegaCom(360))
   if (somDeVerdade) {
     // O programa que toca no computador chega, e a voz do Caio, que o próprio Kymera toca, não.
     await esperar('o som do computador chegar', async () => (await estudio.pedir('ultimoSom', { tom: 440 })) > -60)
@@ -166,7 +186,7 @@ try {
 
   // Sem microfone, nada é dito.
   await botao(painel, 'Microfone').click()
-  await sala.locator('li').filter({ hasText: 'Ana' }).getByLabel('Microfone desligado').waitFor()
+  await sala.locator('li').filter({ hasText: 'Ana' }).getByText('Microfone desligado').waitFor()
   await new Promise((pronto) => setTimeout(pronto, 1000))
   const antes = (await estudio.pedir('recebido')).som
   await new Promise((pronto) => setTimeout(pronto, 1000))
@@ -196,11 +216,30 @@ try {
   await pagina.getByRole('alertdialog', { name: 'Bia está ligando' }).waitFor()
   await foto('chamada-recebida')
   await botao(pagina, 'Atender').click()
-  await solta.getByText('Voz conectada').waitFor()
-  await pagina.getByRole('region', { name: 'Bia' }).getByRole('button', { name: 'Sair', exact: true }).waitFor()
+  // A voz, a transmissão e o chat ficam em áreas separadas.
+  const comBia = pagina.getByRole('region', { name: 'Bia', exact: true })
+  const area = (nome) => comBia.getByRole('region', { name: nome, exact: true })
+  await botao(area('Voz'), 'Sair').waitFor()
+  await area('Voz').getByText('2 pessoas').waitFor()
+  await area('Chat de texto').getByRole('heading', { name: 'Chat de texto' }).waitFor()
   await foto('chamada-com-amigo')
-  await botao(solta, 'Sair da chamada').click()
-  await solta.waitFor({ state: 'hidden' })
+  await botao(area('Transmissão'), 'Assistir').click()
+  await area('Transmissão').getByText(/^360p, \d+ FPS, /).waitFor()
+  await foto('chamada-com-amigo-e-tela')
+  // Em uma janela larga, o chat fica ao lado do vídeo.
+  await pagina.setViewportSize({ width: 1920, height: 1000 })
+  const [video1, chat1] = [await area('Transmissão').boundingBox(), await area('Chat de texto').boundingBox()]
+  assert.ok(chat1.x >= video1.x + video1.width)
+  await foto('chamada-com-amigo-e-tela-larga')
+  await botao(area('Chat de texto'), 'Esconder o chat').click()
+  await area('Chat de texto').getByRole('textbox').waitFor({ state: 'detached' })
+  await botao(area('Chat de texto'), 'Mostrar o chat').click()
+  await pagina.setViewportSize({ width: 1440, height: 860 })
+  assert.ok((await area('Chat de texto').boundingBox()).height >= 200, 'o chat não pode sumir embaixo do vídeo')
+  // Na tela da chamada, os controles não se repetem embaixo.
+  assert.equal(await solta.isVisible(), false)
+  await botao(area('Voz'), 'Sair').click()
+  await area('Voz').waitFor({ state: 'detached' })
   assert.deepEqual(erros, [])
   console.log('A chamada funciona do começo ao fim.')
 } catch (erro) {

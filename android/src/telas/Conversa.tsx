@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react'
 import type { ConversaNaTela } from '@app/compartilhado/api'
 import { Conversa as Mensagens } from '@app/renderer/src/componentes/Conversa'
 import { descreverAmigo, Foto } from '@app/renderer/src/componentes/ListaAmigos'
+import { MenuDoAmigo } from '@app/renderer/src/componentes/MenuDoAmigo'
 import { PerfilDoAmigo } from '@app/renderer/src/componentes/PerfilDoAmigo'
-import { BotaoLigar, ChamadaComAmigo } from '@app/renderer/src/componentes/Voz'
+import { BotaoLigar, ChamadaComAmigo, ChatComAmigo } from '@app/renderer/src/componentes/Voz'
 import { conversaCom } from '@app/renderer/src/mensagens'
 import { useAmigos } from '@app/renderer/src/useAmigos'
 import type { Motor } from '../motor/motor'
@@ -41,14 +42,17 @@ export function Conversa({ motor, id, conversas, aoVoltar, aoFalhar }: Props) {
           </div>
         </button>
         <BotaoLigar amigo={amigo} />
+        <MenuDoAmigo amigo={amigo} aoConversar={() => {}} />
       </header>
       <ChamadaComAmigo amigo={amigo} />
-      <Mensagens
-        key={amigo.id}
-        lugar={conversaCom(amigo)}
-        novas={conversas.find((c) => c.amigo === amigo.id)?.novas ?? 0}
-        aoFalhar={aoFalhar}
-      />
+      <ChatComAmigo amigo={amigo}>
+        <Mensagens
+          key={amigo.id}
+          lugar={conversaCom(amigo)}
+          novas={conversas.find((c) => c.amigo === amigo.id)?.novas ?? 0}
+          aoFalhar={aoFalhar}
+        />
+      </ChatComAmigo>
       {vendo && <PerfilDoAmigo amigo={amigo} aoFechar={() => setVendo(false)} />}
     </>
   )

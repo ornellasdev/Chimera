@@ -6,13 +6,15 @@ import { useAtualizacao } from '@app/renderer/src/useAtualizacao'
 import { useConta } from '@app/renderer/src/useConta'
 import { useConversas } from '@app/renderer/src/useConversas'
 import { useJogos } from '@app/renderer/src/useJogos'
-import { useServidores } from '@app/renderer/src/useServidores'
+import { ContextoDosServidores, useServidores } from '@app/renderer/src/useServidores'
+import { DO_CELULAR } from '@app/renderer/src/voz/qualidade'
 import { ProvedorDaVoz, useVoz } from '@app/renderer/src/voz/contexto'
 import type { SalaAberta } from '@app/renderer/src/voz/chamada'
 import { Carregando } from '@app/renderer/src/componentes/Carregando'
 import { ChamadaRecebida, PainelDeVoz } from '@app/renderer/src/componentes/Voz'
 import { Entrada } from '@app/renderer/src/telas/Entrada'
 import { Novas } from '@app/renderer/src/componentes/ListaAmigos'
+import { DialogoAdicionarServidor } from '@app/renderer/src/componentes/AdicionarServidor'
 import { novasDoServidor } from '@app/renderer/src/componentes/Servidores'
 import { celular } from './motor/celular'
 import type { Motor } from './motor/motor'
@@ -66,6 +68,8 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
   const [adiado, setAdiado] = useState<string | null>(null)
   const [juntando, setJuntando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  /** O convite é o do link que abriu o Kymera, se houve um. Ele espera a pessoa entrar na conta. */
+  const [adicionando, setAdicionando] = useState<{ convite: string | null } | null>(null)
   /** Amigo que ligou, até a chamada dele chegar do servidor. */
   const [atendendo, setAtendendo] = useState<string | null>(null)
 
@@ -79,6 +83,11 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
     [aoOuvirConversa, abrirConversa]
   )
   useEffect(() => aoOuvirJuntar(() => setJuntando(true)), [aoOuvirJuntar])
+  useEffect(() => {
+    const pegar = () => void motor.pegarConvite().then((convite) => convite && setAdicionando({ convite }))
+    pegar()
+    return motor.aoReceberConvite(pegar)
+  }, [motor])
   const fora = conta !== null && conta.nome === null
   // Quem entrar depois começa pelo início, sem nada do que estava aberto.
   useEffect(() => {
@@ -159,14 +168,15 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
   }
 
   return (
-    <ProvedorDaVoz aoFalhar={setErro} aoMudarSala={(sala) => motor.mudarSala(sala?.nome ?? null)} Transmitir={TransmitirTela}>
+    <ContextoDosServidores value={{ servidores, abrirServidor }}>
+    <ProvedorDaVoz aoFalhar={setErro} aoMudarSala={(sala) => motor.mudarSala(sala?.nome ?? null)} Transmitir={TransmitirTela} escolhas={DO_CELULAR}>
     <div className="app">
       {/* A tela continua montada embaixo do jogo aberto, para voltar ao mesmo ponto da lista. */}
       <main key={tela} hidden={aberto !== null}>
         {tela === 'inicio' && <Inicio {...comum} motor={motor} aoAtualizar={atualizar} abrirBiblioteca={() => irPara('biblioteca')} />}
         {tela === 'biblioteca' && <Biblioteca {...comum} motor={motor} aoAtualizar={atualizar} />}
         {tela === 'conquistas' && <Conquistas {...comum} colecao={colecao} aoVoltar={voltar} />}
-        {tela === 'servidores' && <Servidores servidores={servidores} aoAbrir={abrirServidor} />}
+        {tela === 'servidores' && <Servidores servidores={servidores} aoAbrir={abrirServidor} aoAdicionar={() => setAdicionando({ convite: null })} />}
         {tela === 'amigos' && <Amigos conversas={conversas} aoConversar={abrirConversa} aoFalhar={setErro} />}
         {tela === 'perfil' && (
           <Perfil
@@ -240,6 +250,15 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
           </button>
         ))}
       </nav>
+      {adicionando && (
+        <DialogoAdicionarServidor
+          // Um link novo troca o que estava aberto.
+          key={adicionando.convite}
+          convite={adicionando.convite}
+          aoAbrir={abrirServidor}
+          aoFechar={() => setAdicionando(null)}
+        />
+      )}
       {juntando && <DialogoJuntar aoFechar={() => setJuntando(false)} />}
       {conta.semNome && !nomeAdiado ? (
         <DialogoNome atual={conta.nome} aoFechar={() => setNomeAdiado(true)} />
@@ -249,6 +268,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
       {aviso}
     </div>
     </ProvedorDaVoz>
+    </ContextoDosServidores>
   )
 }
 

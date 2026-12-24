@@ -1,5 +1,6 @@
 import type { Rele, Sinal } from '../../../compartilhado/api'
 import { usarSaida } from './aparelhos'
+import { lerQualidade, limitesDoEnvio, medir, SEM_LIMITE, type Leitura, type Medida, type Qualidade } from './qualidade'
 import { ajustarOpus, ocultarIp, OPUS_DA_VOZ, OPUS_DO_SOM, TAXAS } from './sdp'
 
 const STUN = { urls: 'stun:stun.cloudflare.com:3478' }
@@ -39,12 +40,18 @@ interface Conexao {
 export class Ligacao {
   ligada = false
   jaLigou = false
-  /** A outra pessoa quer ver a tela transmitida aqui. */
+  /** A outra pessoa quer ver a tela transmitida aqui, e com que qualidade. */
   querVer = false
+  private pedida: Qualidade = SEM_LIMITE
   private conexao: Conexao | null = null
   private canal: RTCDataChannel | null = null
   private vendo = false
-  private saida: { tela: MediaStream | null; taxa: number } = { tela: null, taxa: TAXAS.tela }
+  /** O que foi pedido à outra pessoa. */
+  private meuPedido: Qualidade = SEM_LIMITE
+  private saida: { tela: MediaStream | null; minha: Qualidade; quantosVeem: number } = { tela: null, minha: SEM_LIMITE, quantosVeem: 1 }
+  /** O lado menor do que é capturado aqui. Muda quando a janela ou o celular mudam de forma. */
+  private fonte: number | null = null
+  private leituras: { envio: Leitura | null; chegada: Leitura | null } = { envio: null, chegada: null }
   private envio: Promise<void> = Promise.resolve()
   private tentativas = 0
   private avisou = false
@@ -88,9 +95,16 @@ export class Ligacao {
   }
 
   /** Pede ou dispensa a tela da outra pessoa. */
-  ver(vendo: boolean): void {
+  ver(vendo: boolean, qualidade: Qualidade = this.meuPedido): void {
     this.vendo = vendo
-    if (this.canal?.readyState === 'open') this.canal.send(JSON.stringify({ ver: vendo }))
+    this.meuPedido = qualidade
+    if (this.canal?.readyState === 'open') this.pedir(this.canal)
+  }
+
+  /** Até a 0.22.0, o Kymera só entende `ver` sozinho, e por último. */
+  private pedir(canal: RTCDataChannel): void {
+    if (this.vendo) canal.send(JSON.stringify({ qualidade: this.meuPedido }))
+    canal.send(JSON.stringify({ ver: this.vendo }))
   }
 
   /** A imagem que chega da outra pessoa. */
@@ -103,9 +117,35 @@ export class Ligacao {
     return this.conexao?.faixas[0]?.receiver.getSynchronizationSources()[0]?.audioLevel ?? 0
   }
 
+  /** A imagem que sai daqui e a que chega, com a qualidade de agora. */
+  async medir(): Promise<{ envio: Medida | null; chegada: Medida | null }> {
+    const { conexao, leituras } = this
+    if (!conexao || !this.ligada) return { envio: null, chegada: null }
+    const [, imagem] = conexao.faixas
+    const agora: typeof leituras = { envio: null, chegada: null }
+    for (const dados of (await conexao.pc.getStats()).values()) {
+      if (dados.kind !== 'video') continue
+      if (dados.type === 'media-source' && dados.width) this.mudarFonte(Math.min(dados.width, dados.height))
+      if (dados.type === 'outbound-rtp' && imagem!.sender.track) agora.envio = ler(dados, dados.bytesSent)
+      if (dados.type === 'inbound-rtp' && this.vendo) agora.chegada = ler(dados, dados.bytesReceived)
+    }
+    if (conexao !== this.conexao) return { envio: null, chegada: null }
+    this.leituras = agora
+    return {
+      envio: agora.envio && medir(leituras.envio, agora.envio),
+      chegada: agora.chegada && medir(leituras.chegada, agora.chegada)
+    }
+  }
+
+  private mudarFonte(fonte: number): void {
+    if (fonte === this.fonte) return
+    this.fonte = fonte
+    void this.enviarTela(this.saida.tela, this.saida.minha, this.saida.quantosVeem)
+  }
+
   /** Troca o que é enviado, sem combinar nada de novo com a outra pessoa. Vale o último pedido. */
-  enviarTela(tela: MediaStream | null, taxa: number): Promise<void> {
-    this.saida = { tela, taxa }
+  enviarTela(tela: MediaStream | null, minha: Qualidade, quantosVeem: number): Promise<void> {
+    this.saida = { tela, minha, quantosVeem }
     this.envio = this.envio.then(() => this.trocarEnvio()).catch((erro) => console.error('Enviar a tela:', erro))
     return this.envio
   }
@@ -113,11 +153,17 @@ export class Ligacao {
   private async trocarEnvio(): Promise<void> {
     const [, imagem, som] = this.conexao?.faixas ?? []
     if (!imagem || !som || !this.ligada) return
-    const { tela, taxa } = this.saida
+    const { tela, minha, quantosVeem } = this.saida
     const [trilha = null] = tela?.getVideoTracks() ?? []
     const [trilhaDoSom = null] = tela?.getAudioTracks() ?? []
-    if (trilha) await limitar(imagem.sender, { maxBitrate: taxa, maxFramerate: 30 })
-    if (imagem.sender.track !== trilha) await imagem.sender.replaceTrack(trilha)
+    const trocou = imagem.sender.track !== trilha
+    if (trocou) this.fonte = null
+    if (trilha) {
+      const { width, height } = trilha.getSettings()
+      const fonte = this.fonte ?? (width && height ? Math.min(width, height) : null)
+      await limitar(imagem.sender, limitesDoEnvio({ minha, pedida: this.pedida, fonte, quantosVeem }))
+    }
+    if (trocou) await imagem.sender.replaceTrack(trilha)
     if (som.sender.track !== trilhaDoSom) await som.sender.replaceTrack(trilhaDoSom)
   }
 
@@ -137,6 +183,8 @@ export class Ligacao {
     this.canal = null
     this.ligada = false
     this.querVer = false
+    this.fonte = null
+    this.leituras = { envio: null, chegada: null }
     for (const som of this.sons) {
       som.pause()
       som.srcObject = null
@@ -157,10 +205,12 @@ export class Ligacao {
     this.conexao = conexao
     const canal = pc.createDataChannel('kymera', { negotiated: true, id: 0 })
     this.canal = canal
-    canal.onopen = () => canal.send(JSON.stringify({ ver: this.vendo }))
+    canal.onopen = () => this.pedir(canal)
     canal.onmessage = ({ data }) => {
       if (conexao !== this.conexao) return
-      this.querVer = data === '{"ver":true}'
+      const pedido = lerPedido(data)
+      if ('qualidade' in pedido) this.pedida = lerQualidade(pedido.qualidade)
+      if ('ver' in pedido) this.querVer = pedido.ver === true
       this.opcoes.aoMudar()
     }
     // Avisa bem antes do WebRTC quando o outro lado fecha.
@@ -266,10 +316,31 @@ export class Ligacao {
 
 class SemRele extends Error {}
 
-async function limitar(envio: RTCRtpSender, limite: Pick<RTCRtpEncodingParameters, 'maxBitrate' | 'maxFramerate'>): Promise<void> {
+/** O que a outra pessoa pediu. Uma versão mais nova pode pedir algo que esta não conhece. */
+function lerPedido(texto: unknown): { ver?: unknown; qualidade?: unknown } {
+  try {
+    const pedido: unknown = JSON.parse(String(texto))
+    return typeof pedido === 'object' && pedido !== null ? pedido : {}
+  } catch {
+    return {}
+  }
+}
+
+const ler = (dados: Record<string, any>, bytes: number): Leitura => ({
+  largura: dados.frameWidth ?? 0,
+  altura: dados.frameHeight ?? 0,
+  quadros: dados.framesPerSecond ?? 0,
+  bytes,
+  quando: dados.timestamp,
+  limite: dados.qualityLimitationReason
+})
+
+type Limite = Pick<RTCRtpEncodingParameters, 'maxBitrate' | 'maxFramerate' | 'scaleResolutionDownBy'>
+
+async function limitar(envio: RTCRtpSender, limite: Limite): Promise<void> {
   const parametros = envio.getParameters()
   const [cota] = parametros.encodings
-  if (!cota || cota.maxBitrate === limite.maxBitrate) return
+  if (!cota || Object.entries(limite).every(([nome, valor]) => cota[nome as keyof Limite] === valor)) return
   Object.assign(cota, limite)
   await envio.setParameters(parametros).catch((erro) => console.error('Limite de envio:', erro))
 }

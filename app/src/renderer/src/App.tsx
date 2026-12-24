@@ -9,7 +9,8 @@ import { DialogoNome } from './componentes/Entrar'
 import { DialogoAtualizacao, DialogoNovidades } from './componentes/DialogosVersao'
 import { Entrada } from './telas/Entrada'
 import { Menu } from './componentes/Menu'
-import { DialogoConviteRecebido, DialogoServidor } from './componentes/Servidores'
+import { SeloAlpha } from './componentes/Alpha'
+import { DialogoAdicionarServidor } from './componentes/AdicionarServidor'
 import { PainelAmigos } from './componentes/PainelAmigos'
 import type { Filtro, Ordem } from './jogos'
 import { calcularNivel, coresDaFaixa, faixaDoNivel } from './nivel'
@@ -34,7 +35,7 @@ import { useConta } from './useConta'
 import { useConversas } from './useConversas'
 import { useGuardado } from './useGuardado'
 import { useJogos } from './useJogos'
-import { useServidores } from './useServidores'
+import { ContextoDosServidores, useServidores } from './useServidores'
 import { copiasDeFora, ContextoDosSaves, useSavesDoComputador } from './useSaves'
 
 const ABAS = [
@@ -150,7 +151,8 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   const [servidor, setServidor] = useState<string | null>(null)
   /** O que está aberto em cada servidor, para a pessoa voltar ao mesmo canal. */
   const [lugares, setLugares] = useState<Record<string, LugarNoServidor>>({})
-  const [novoServidor, setNovoServidor] = useState<'criar' | 'entrar' | null>(null)
+  /** O convite é o do link que abriu o Kymera, se houve um. */
+  const [adicionando, setAdicionando] = useState<{ convite: string | null } | null>(null)
   const [nomeAdiado, setNomeAdiado] = useState(false)
 
   const irPara = (destino: Tela) => {
@@ -178,10 +180,15 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
     abrirServidor(servidor)
   }
   /** Sem conta, a tela dos servidores explica que é preciso entrar. */
-  const pedirServidor = (como: 'criar' | 'entrar') => {
+  const adicionarServidor = () => {
     if (conta.nome == null) irPara('servidores')
-    else setNovoServidor(como)
+    else setAdicionando({ convite: null })
   }
+  useEffect(() => {
+    const pegar = () => void window.kymera.pegarConvite().then((convite) => convite && setAdicionando({ convite }))
+    pegar()
+    return window.kymera.aoReceberConvite(pegar)
+  }, [])
   const aoAbrirConversa = useRef(conversar)
   aoAbrirConversa.current = conversar
   useEffect(() => window.kymera.aoAbrirConversa((amigo) => aoAbrirConversa.current(amigo)), [])
@@ -224,6 +231,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
 
   return (
     <ContextoDosSaves value={saves}>
+    <ContextoDosServidores value={{ servidores, abrirServidor }}>
     <ProvedorDaVoz aoFalhar={setErro} Transmitir={TransmitirTela}>
     <div className={amigosFechados ? 'app sem-amigos' : 'app'}>
       <header className="barra">
@@ -232,6 +240,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
           <span>
             KYMERA <small>Launcher</small>
           </span>
+          <SeloAlpha />
         </div>
         <nav aria-label="Principal">
           {ABAS.map((aba) => (
@@ -339,8 +348,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
         servidores={servidores}
         servidor={servidor}
         abrirServidor={abrirServidor}
-        criarServidor={() => pedirServidor('criar')}
-        entrarEmServidor={() => pedirServidor('entrar')}
+        adicionarServidor={adicionarServidor}
         abrirConfiguracoes={() => irPara('configuracoes')}
       />
       <main key={tela} hidden={jogo !== undefined}>
@@ -395,8 +403,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             servidor={servidores.find((s) => s.id === servidor) ?? null}
             lugar={servidor ? lugares[servidor] : undefined}
             aoAbrir={(lugar) => servidor && setLugares((l) => ({ ...l, [servidor]: lugar }))}
-            aoCriar={() => pedirServidor('criar')}
-            aoEntrar={() => pedirServidor('entrar')}
+            aoAdicionar={adicionarServidor}
             abrirPerfil={() => abrirPerfil()}
             aoFalhar={setErro}
           />
@@ -443,9 +450,14 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
       <ChamadaRecebida aoAtender={conversar} />
       {/* Nas outras telas, o aviso cobriria o campo de escrever. */}
       {tela !== 'social' && tela !== 'servidores' && <Carregando />}
-      {novoServidor === 'criar' && <DialogoServidor aoCriar={abrirServidor} aoFechar={() => setNovoServidor(null)} />}
-      {novoServidor === 'entrar' && (
-        <DialogoConviteRecebido aoEntrar={abrirServidor} aoFechar={() => setNovoServidor(null)} />
+      {adicionando && (
+        <DialogoAdicionarServidor
+          // Um link novo troca o que estava aberto.
+          key={adicionando.convite}
+          convite={adicionando.convite}
+          aoAbrir={abrirServidor}
+          aoFechar={() => setAdicionando(null)}
+        />
       )}
       {versoes.dialogoNovidades ||
         (conta.nome !== null && conta.semNome && !nomeAdiado ? (
@@ -463,6 +475,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
       )}
     </div>
     </ProvedorDaVoz>
+    </ContextoDosServidores>
     </ContextoDosSaves>
   )
 }

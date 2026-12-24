@@ -1,0 +1,51 @@
+import { nomeDaAltura, QUADROS, type Qualidade } from '../voz/qualidade'
+
+interface Props {
+  /** De quem é a imagem, para o leitor de tela: “da sua tela”. */
+  de: string
+  valor: Qualidade
+  alturas: number[]
+  /** Nome da opção sem limite, que não existe em todo aparelho. */
+  semLimite?: string
+  aoMudar: (qualidade: Qualidade) => void
+}
+
+const lerNumero = (valor: string) => (valor === '' ? null : Number(valor))
+
+/** O tamanho da imagem e os quadros por segundo. */
+export function EscolherQualidade({ de, valor, alturas, semLimite, aoMudar }: Props) {
+  return (
+    <div className="qualidade">
+      <label>
+        Qualidade
+        <select
+          aria-label={`Qualidade ${de}`}
+          value={valor.altura ?? ''}
+          onChange={(e) => aoMudar({ ...valor, altura: lerNumero(e.target.value) })}
+        >
+          {semLimite && <option value="">{semLimite}</option>}
+          {alturas.map((altura) => (
+            <option key={altura} value={altura}>
+              {nomeDaAltura(altura)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        FPS
+        <select
+          aria-label={`Quadros por segundo ${de}`}
+          value={valor.quadros ?? ''}
+          onChange={(e) => aoMudar({ ...valor, quadros: lerNumero(e.target.value) })}
+        >
+          {semLimite === 'Automática' && <option value="">Automático</option>}
+          {QUADROS.map((quadros) => (
+            <option key={quadros} value={quadros}>
+              {quadros}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  )
+}

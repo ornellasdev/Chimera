@@ -8,15 +8,20 @@ import type { Faxina } from './voz.ts'
 const NOME_MAXIMO = 40
 const PALAVRA = /^[a-z]{1,20}$/
 const PAPEIS = ['dono', 'moderador', 'membro']
+/** Uma hora, um dia e uma semana. */
+const HORAS_DOS_LINKS = [1, 24, 168]
 
 const RECUSAS: Record<string, string> = {
-  convite: 'Esse convite não existe ou foi cancelado. Peça outro.',
+  convite: 'Esse convite não existe, venceu ou foi cancelado. Peça outro.',
   lotado: 'Esse servidor já tem 100 pessoas, que é o limite.',
   muitos_servidores: 'Você já está em 50 servidores, que é o limite.',
   muitos_canais: 'O servidor já tem 30 canais, que é o limite.',
   permissao: 'Você não tem permissão para fazer isso.',
   sumiu: 'Essa pessoa não está mais no servidor.',
   dono: 'O dono precisa passar o servidor para outra pessoa antes de sair.',
+  amigo: 'Só dá para convidar os seus amigos.',
+  ja_esta: 'Essa pessoa já está no servidor.',
+  muitos_links: 'O servidor já tem 50 convites valendo, que é o limite. Cancele algum.',
   canal: 'Esse canal não existe mais.',
   limite: 'Você enviou mensagens demais. Espere um minuto.'
 }
@@ -77,11 +82,19 @@ export function rotasDeServidores(banco: Banco, segredo: string, campainha: Camp
     return c.json({ id })
   })
 
+  const lerCodigo = (valor: unknown) => String(valor ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+
+  /** O servidor de um convite, para a pessoa ver antes de aceitar. */
+  app.get('/convites/:convite', async (c) => {
+    const pedido = { p_eu: (await c.get('conta')()).id, p_convite: lerCodigo(c.req.param('convite')) }
+    const convite = await banco('espiar_convite', pedido)
+    return convite ? c.json({ convite }) : c.json({ erro: RECUSAS.convite }, 404)
+  })
+
   app.post('/convites', async (c) => {
     const corpo: any = await c.req.json().catch(() => null)
-    const convite = String(corpo?.convite ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
     const eu = (await c.get('conta')()).id
-    const { id, giro, recusa } = await banco('aceitar_convite', { p_eu: eu, p_convite: convite })
+    const { id, giro, recusa } = await banco('aceitar_convite', { p_eu: eu, p_convite: lerCodigo(corpo?.convite) })
     if (recusa) return c.json({ erro: RECUSAS[recusa] }, 400)
     await tocar(
       { canal: canal(id, giro), dados: { servidor: id, tipo: 'servidor' } },
@@ -135,6 +148,31 @@ export function rotasDeServidores(banco: Banco, segredo: string, campainha: Camp
   app.delete('/servidores/:servidor/convite', async (c) => {
     const pedido = { p_eu: (await c.get('conta')()).id, p_servidor: c.req.param('servidor') }
     if (!(await banco('cancelar_convite', pedido))) return c.json({ erro: RECUSAS.permissao }, 403)
+    return c.json({ ok: true })
+  })
+
+  /** Um convite com prazo, para quem tiver o link ou só para um amigo. */
+  app.post('/servidores/:servidor/links', async (c) => {
+    const corpo: any = await c.req.json().catch(() => null)
+    const para = corpo?.para ?? null
+    if (!HORAS_DOS_LINKS.includes(corpo?.horas) || (para !== null && !UUID.test(para))) return c.json({ erro: 'Convite inválido.' }, 400)
+    const { recusa, ...link } = await banco('criar_link', {
+      p_eu: (await c.get('conta')()).id,
+      p_servidor: c.req.param('servidor'),
+      p_codigo: sortearCodigo(),
+      p_horas: corpo.horas,
+      p_para: para
+    })
+    return recusa ? c.json({ erro: RECUSAS[recusa] }, recusa === 'permissao' ? 403 : 400) : c.json(link)
+  })
+
+  app.delete('/servidores/:servidor/links/:codigo', async (c) => {
+    const pedido = {
+      p_eu: (await c.get('conta')()).id,
+      p_servidor: c.req.param('servidor'),
+      p_codigo: lerCodigo(c.req.param('codigo'))
+    }
+    if (!(await banco('cancelar_link', pedido))) return c.json({ erro: RECUSAS.permissao }, 403)
     return c.json({ ok: true })
   })
 

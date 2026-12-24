@@ -100,7 +100,15 @@ A resposta de `/saude` tem `"firebase":true` quando os dois estão certos.
 
 ## Servidores
 
-Cada pessoa entra em um servidor com um convite, que o dono ou um moderador cria, troca ou desliga. Não há busca pública. O dono muda e apaga o servidor, cuida dos canais e escolhe os moderadores. Os moderadores cuidam dos convites e das pessoas, e apagam mensagens de qualquer um.
+Cada pessoa entra em um servidor com um convite, que o dono ou um moderador cria e cancela. Não há busca pública. O dono muda e apaga o servidor, cuida dos canais e escolhe os moderadores. Os moderadores cuidam dos convites e das pessoas, e apagam mensagens de qualquer um.
+
+Um convite é um código de oito letras e números, que também vira um link para `/convite/CÓDIGO` no site. Há três tipos:
+
+- **Com prazo:** vale por uma hora, um dia ou sete dias, para quem tiver o link. Cabem 50 valendo por servidor.
+- **Para um amigo:** vale por sete dias, uma vez só, e apenas para a pessoa convidada. O aplicativo o manda pela conversa.
+- **Sem prazo:** um por servidor, até alguém cancelar ou criar outro.
+
+Antes de aceitar, a pessoa vê o nome, o símbolo e quantas pessoas há no servidor. Remover alguém cancela todos os convites.
 
 Os avisos na hora usam um canal secreto por servidor. Quando alguém sai ou é removido, o nome desse canal muda, para a pessoa não ouvir mais nada.
 

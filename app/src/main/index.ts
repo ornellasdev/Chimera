@@ -1,6 +1,7 @@
 import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, Menu, protocol, screen, session, type MediaAccessPermissionRequest } from 'electron'
 import { ACOES_DA_TELA, CANAIS, PROTOCOLO_CAPA, type InfoApp } from '../compartilhado/api'
+import { convitesNoTexto } from '../compartilhado/convite'
 import { registrarAtualizacao } from './atualizacao-ipc'
 import { limparAmbiente } from './comando'
 import { NOMES_ANTIGOS, trazerDadosAntigos } from './dados-antigos'
@@ -10,6 +11,12 @@ import { descreverFerramentas, procurarFerramentas } from './linux'
 import { Tela } from './tela'
 
 let janela: BrowserWindow | null = null
+/** O link de convite que abriu o Kymera. Espera a pessoa entrar na conta. */
+let convite: string | null = null
+
+/** O sistema entrega `kymera://convite/…` como um argumento do programa. */
+const lerArgumentos = (argumentos: string[]) =>
+  argumentos.filter((a) => a.toLowerCase().startsWith('kymera://')).flatMap(convitesNoTexto)[0] ?? null
 
 protocol.registerSchemesAsPrivileged([
   { scheme: PROTOCOLO_CAPA, privileges: { standard: true, secure: true } }
@@ -77,8 +84,13 @@ function infoApp(): InfoApp {
 if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
-  app.on('second-instance', () => {
+  convite = lerArgumentos(process.argv)
+  // No Linux, quem registra os links é o pacote instalado.
+  if (app.isPackaged && process.platform === 'win32') app.setAsDefaultProtocolClient('kymera')
+  app.on('second-instance', (_, argumentos) => {
+    convite = lerArgumentos(argumentos) ?? convite
     if (!janela) return
+    if (convite) janela.webContents.send(CANAIS.conviteChegou)
     if (janela.isMinimized()) janela.restore()
     janela.focus()
   })
@@ -103,6 +115,11 @@ if (!app.requestSingleInstanceLock()) {
       trazerDadosAntigos(antigas, app.getPath('userData'))
     }
     ipcMain.handle(CANAIS.infoApp, infoApp)
+    ipcMain.handle(CANAIS.pegarConvite, () => {
+      const chegou = convite
+      convite = null
+      return chegou
+    })
     ipcMain.handle(CANAIS.telaCheia, () => janela?.setFullScreen(!janela.isFullScreen()))
     const jogos = registrarJogos()
     registrarAtualizacao(jogos.algumAberto)

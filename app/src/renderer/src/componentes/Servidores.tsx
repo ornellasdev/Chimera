@@ -1,7 +1,6 @@
 import {
   Bird,
   Cat,
-  Copy,
   Dog,
   Ellipsis,
   Fish,
@@ -32,6 +31,7 @@ import {
   type ServidorNaTela,
   type Simbolo
 } from '../../../compartilhado/api'
+import { DialogoConvites } from './Convites'
 import { Dialogo } from './Dialogo'
 import { Foto, Novas } from './ListaAmigos'
 import { useVoz } from '../voz/contexto'
@@ -86,41 +86,21 @@ export const salaDoCanal = (servidor: ServidorNaTela, canal: CanalNaTela) => ({
   servidor: servidor.id
 })
 
-interface PropsServidor {
-  /** Sem ele, o diálogo cria um servidor. */
-  servidor?: ServidorNaTela
-  aoCriar?: (id: string) => void
-  aoFechar: () => void
-}
+export const SERVIDOR_NOVO: CaraDoServidor = { nome: '', simbolo: 'controle', cor: 'roxo' }
 
-/** Cria um servidor ou muda como ele aparece. */
-export function DialogoServidor({ servidor, aoCriar, aoFechar }: PropsServidor) {
-  const [nome, setNome] = useState(servidor?.nome ?? '')
-  const [simbolo, setSimbolo] = useState<Simbolo>(servidor?.simbolo ?? 'controle')
-  const [cor, setCor] = useState<Cor>(servidor?.cor ?? 'roxo')
-
-  const confirmar = async (): Promise<Resultado> => {
-    const cara = { nome, simbolo, cor }
-    if (servidor) return acoes().mudar(servidor.id, cara)
-    const resultado = await acoes().criar(cara)
-    if (resultado.ok) aoCriar?.(resultado.id)
-    return resultado
-  }
+/** O nome, o símbolo e a cor, ao criar ou mudar um servidor. */
+export function CamposDoServidor({ cara, aoMudar }: { cara: CaraDoServidor; aoMudar: (cara: CaraDoServidor) => void }) {
+  const { nome, simbolo, cor } = cara
   return (
-    <Dialogo
-      titulo={servidor ? 'Mudar servidor' : 'Criar servidor'}
-      confirmar={servidor ? 'Salvar' : 'Criar'}
-      aoConfirmar={confirmar}
-      aoFechar={aoFechar}
-    >
-      <CampoNome nome={nome} aoMudar={setNome}>
+    <>
+      <CampoNome nome={nome} aoMudar={(novo) => aoMudar({ ...cara, nome: novo })}>
         Nome do servidor
       </CampoNome>
       <fieldset className="escolhas">
         <legend>Símbolo</legend>
         {SIMBOLOS.map((s) => (
           <label key={s} title={DESENHOS[s].nome}>
-            <input type="radio" name="simbolo" checked={s === simbolo} onChange={() => setSimbolo(s)} />
+            <input type="radio" name="simbolo" checked={s === simbolo} onChange={() => aoMudar({ ...cara, simbolo: s })} />
             <SimboloDoServidor servidor={{ simbolo: s, cor }} />
             <span className="so-leitor">{DESENHOS[s].nome}</span>
           </label>
@@ -130,12 +110,21 @@ export function DialogoServidor({ servidor, aoCriar, aoFechar }: PropsServidor) 
         <legend>Cor</legend>
         {CORES.map((c) => (
           <label key={c} title={NOMES_DAS_CORES[c]}>
-            <input type="radio" name="cor" checked={c === cor} onChange={() => setCor(c)} />
+            <input type="radio" name="cor" checked={c === cor} onChange={() => aoMudar({ ...cara, cor: c })} />
             <span className={`simbolo ${c}`} aria-hidden />
             <span className="so-leitor">{NOMES_DAS_CORES[c]}</span>
           </label>
         ))}
       </fieldset>
+    </>
+  )
+}
+
+function DialogoMudarServidor({ servidor, aoFechar }: { servidor: ServidorNaTela; aoFechar: () => void }) {
+  const [cara, setCara] = useState<CaraDoServidor>({ nome: servidor.nome, simbolo: servidor.simbolo, cor: servidor.cor })
+  return (
+    <Dialogo titulo="Mudar servidor" confirmar="Salvar" aoConfirmar={() => acoes().mudar(servidor.id, cara)} aoFechar={aoFechar}>
+      <CamposDoServidor cara={cara} aoMudar={setCara} />
     </Dialogo>
   )
 }
@@ -146,106 +135,6 @@ function CampoNome({ nome, aoMudar, children }: { nome: string; aoMudar: (nome: 
       {children}
       <input value={nome} maxLength={LETRAS_POR_NOME} required autoFocus onChange={(e) => aoMudar(e.target.value)} />
     </label>
-  )
-}
-
-export function DialogoConviteRecebido({ aoEntrar, aoFechar }: { aoEntrar: (id: string) => void; aoFechar: () => void }) {
-  const [convite, setConvite] = useState('')
-  return (
-    <Dialogo
-      titulo="Entrar em um servidor"
-      confirmar="Entrar"
-      aoConfirmar={async () => {
-        const resultado = await acoes().aceitarConvite(convite)
-        if (resultado.ok) aoEntrar(resultado.id)
-        return resultado
-      }}
-      aoFechar={aoFechar}
-    >
-      <label className="campo">
-        Convite que você recebeu
-        <input
-          value={convite}
-          placeholder="ABCD-2345"
-          maxLength={20}
-          required
-          autoFocus
-          spellCheck={false}
-          onChange={(e) => setConvite(e.target.value.toUpperCase())}
-        />
-      </label>
-      <p>Quem está no servidor passa a ver o seu nome e a sua foto.</p>
-    </Dialogo>
-  )
-}
-
-/** Mostra o convite em duas partes, como o código de amigo. */
-const separar = (convite: string) => `${convite.slice(0, 4)}-${convite.slice(4)}`
-
-function DialogoConvite({ servidor, aoFechar }: { servidor: ServidorNaTela; aoFechar: () => void }) {
-  /** `undefined` enquanto o servidor não responde. */
-  const [convite, setConvite] = useState<string | null>()
-  const [aviso, setAviso] = useState('')
-
-  useEffect(() => {
-    let atual = true
-    void acoes()
-      .verConvite(servidor.id)
-      .then((resultado) => {
-        if (!atual) return
-        if (resultado.ok) setConvite(resultado.convite)
-        else setAviso(resultado.erro)
-      })
-    return () => {
-      atual = false
-    }
-  }, [servidor.id])
-
-  const copiar = async (texto: string) => {
-    await window.kymera.copiarTexto(separar(texto))
-    setAviso('Convite copiado.')
-  }
-  const criar = async (): Promise<Resultado> => {
-    const resultado = await acoes().criarConvite(servidor.id)
-    if (resultado.ok) {
-      setConvite(resultado.convite)
-      setAviso(convite ? 'Convite trocado. O antigo não vale mais.' : '')
-    }
-    return resultado
-  }
-  const cancelar = async () => {
-    const resultado = await acoes().cancelarConvite(servidor.id)
-    if (resultado.ok) setConvite(null)
-    setAviso(resultado.ok ? 'Convite cancelado. Ninguém mais entra com ele.' : resultado.erro)
-  }
-
-  return (
-    <Dialogo
-      titulo={`Convidar para ${servidor.nome}`}
-      confirmar={convite ? 'Trocar convite' : 'Criar convite'}
-      cancelar="Fechar"
-      ocupado={convite === undefined}
-      fecharAoConfirmar={false}
-      aoConfirmar={criar}
-      aoFechar={aoFechar}
-    >
-      <p>Quem tiver o convite entra no servidor, até você trocar ou cancelar.</p>
-      <div className="meu-codigo">
-        {convite && (
-          <>
-            <output aria-label="Convite">{separar(convite)}</output>
-            <button type="button" className="secundario" onClick={() => void copiar(convite)}>
-              <Copy aria-hidden size={16} />
-              Copiar
-            </button>
-            <button type="button" className="mais" onClick={() => void cancelar()}>
-              Cancelar convite
-            </button>
-          </>
-        )}
-        <p role="status">{aviso}</p>
-      </div>
-    </Dialogo>
   )
 }
 
@@ -328,9 +217,9 @@ export function OpcoesDoServidor({ servidor, aoCriarCanal }: { servidor: Servido
           </button>
         )}
       </Menu>
-      {aberto === 'convite' && <DialogoConvite servidor={servidor} aoFechar={fechar} />}
+      {aberto === 'convite' && <DialogoConvites servidor={servidor} aoFechar={fechar} />}
       {aberto === 'canal' && <DialogoCanal servidor={servidor} aoCriar={aoCriarCanal} aoFechar={fechar} />}
-      {aberto === 'mudar' && <DialogoServidor servidor={servidor} aoFechar={fechar} />}
+      {aberto === 'mudar' && <DialogoMudarServidor servidor={servidor} aoFechar={fechar} />}
       {aberto === 'apagar' && (
         <Dialogo
           titulo={`Apagar ${servidor.nome}?`}

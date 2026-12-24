@@ -1,4 +1,5 @@
 import type { JogoNaTela } from '@app/compartilhado/api'
+import { SeloAlpha } from '@app/renderer/src/componentes/Alpha'
 import { Arte } from '@app/renderer/src/componentes/Imagens'
 import { DadosDoJogo } from '@app/renderer/src/telas/Inicio'
 import { jogadosRecentemente, maisJogados, pertoDeCompletar } from '@app/renderer/src/jogos'
@@ -20,7 +21,9 @@ export function Inicio({ motor, jogos, aoAbrir, aoFalhar, aoAtualizar, abrirBibl
   const [ultimo, ...recentes] = jogadosRecentemente(jogos)
   return (
     <>
-      <Cabecalho titulo="Início" aoAtualizar={aoAtualizar} />
+      <Cabecalho titulo="Início" aoAtualizar={aoAtualizar}>
+        <SeloAlpha />
+      </Cabecalho>
       {ultimo ? (
         <button type="button" className="destaque" onClick={() => aoAbrir(ultimo.id)}>
           <Arte key={ultimo.id} jogo={ultimo} />

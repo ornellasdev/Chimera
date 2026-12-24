@@ -4,15 +4,16 @@ import { capturarTela, daParaTransmitir } from './tela'
 
 /** No celular, quem pergunta o que transmitir é o próprio Android. */
 export function TransmitirTela({ aoFechar, aoFalhar }: { aoFechar: () => void; aoFalhar: (erro: string) => void }) {
-  const { chamada } = useVoz()
+  const { chamada, estado } = useVoz()
+  const { qualidade } = estado
   const pediu = useRef(false)
   useEffect(() => {
     if (pediu.current) return
     pediu.current = true
     const transmitir = async () => {
       if (!daParaTransmitir()) return aoFalhar('Atualize o "Android System WebView" na Play Store para transmitir a tela.')
-      const captura = await capturarTela()
-      if (captura) await chamada.transmitir(captura.tela, captura.parar)
+      const captura = await capturarTela(qualidade)
+      if (captura) await chamada.transmitir(captura.tela, { aoParar: captura.parar, aoMudarCaptura: captura.mudar })
     }
     transmitir()
       .catch((erro) => {
@@ -20,6 +21,6 @@ export function TransmitirTela({ aoFechar, aoFalhar }: { aoFechar: () => void; a
         aoFalhar('Não foi possível capturar a tela. Tente de novo.')
       })
       .finally(aoFechar)
-  }, [chamada, aoFechar, aoFalhar])
+  }, [chamada, qualidade, aoFechar, aoFalhar])
   return null
 }

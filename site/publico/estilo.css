@@ -37,6 +37,13 @@ h1 img {
   height: auto;
 }
 
+.logo {
+  display: block;
+  width: min(280px, 70%);
+  height: auto;
+  margin: 0 auto 40px;
+}
+
 .resumo {
   margin-top: 24px;
   font-size: 1.25rem;
@@ -50,6 +57,40 @@ h1 img {
 
 a {
   color: #7bf3bb;
+}
+
+.botao {
+  display: inline-block;
+  margin-top: 28px;
+  padding: 14px 28px;
+  border-radius: 12px;
+  background: #7bf3bb;
+  color: #0c0e13;
+  font-size: 1.125rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.botao:focus-visible {
+  outline: 2px solid #f3f5f7;
+  outline-offset: 3px;
+}
+
+.codigo {
+  margin-top: 28px;
+  color: #a3a9b4;
+}
+
+.codigo strong {
+  display: block;
+  color: #f3f5f7;
+  font-size: 1.5rem;
+  letter-spacing: 0.08em;
+}
+
+.detalhe {
+  margin: 28px 0;
+  color: #a3a9b4;
 }
 
 footer {

@@ -139,7 +139,7 @@ try {
       deviceScaleFactor: Number(process.env.KYMERA_ESCALA ?? 1),
       hasTouch: nome !== 'dex',
       locale: 'pt-BR',
-      permissions: ['microphone', 'camera']
+      permissions: ['microphone', 'camera', 'clipboard-write']
     })
     // Como no Android, que não deixa escolher por onde sai o som.
     await contexto.addInitScript(() => delete HTMLMediaElement.prototype.setSinkId)
@@ -266,7 +266,7 @@ try {
 
     await abas.getByRole('button', { name: 'Servidores' }).click()
     await conferir('sem-servidores')
-    await pagina.getByRole('button', { name: 'Criar servidor' }).click()
+    await pagina.getByRole('button', { name: 'Adicionar servidor' }).first().click()
     await pagina.getByLabel('Nome do servidor').fill('Galera')
     await conferir('criar-servidor')
     await pagina.getByRole('button', { name: 'Criar', exact: true }).click()
@@ -286,8 +286,11 @@ try {
     await pagina.getByRole('button', { name: 'Voltar' }).click()
     await pagina.getByRole('button', { name: 'geral' }).waitFor()
     await pagina.getByRole('button', { name: 'Voltar' }).click()
-    await pagina.getByRole('button', { name: 'Entrar com um convite' }).click()
-    await pagina.getByLabel('Convite que você recebeu').fill('tave-2345')
+    await pagina.getByRole('button', { name: 'Adicionar servidor' }).click()
+    await pagina.getByText('Usar convite').click()
+    await pagina.getByLabel('Código ou link do convite').fill('tave-2345')
+    await pagina.getByText('Taverna do Farol').waitFor()
+    await conferir('entrar-em-servidor')
     await pagina.getByRole('button', { name: 'Entrar', exact: true }).click()
     await pagina.getByRole('button', { name: /geral.*3 mensagens novas/ }).click()
     await pagina.getByText('Vou levar a lanterna.').waitFor()
@@ -317,6 +320,8 @@ try {
     await pagina.getByRole('button', { name: 'Desligar a câmera' }).click()
     await pagina.getByRole('button', { name: 'Assistir' }).click()
     await pagina.waitForFunction(() => document.querySelector('.tela video')?.videoWidth > 2)
+    await pagina.getByText(/^\d+p, \d+ FPS/).waitFor()
+    await pagina.getByLabel('Qualidade do vídeo de Caio').selectOption('480')
     await conferir('vendo-a-tela')
     await pagina.getByRole('button', { name: 'Voltar' }).click()
     await pagina.getByRole('button', { name: 'Voltar' }).click()
@@ -331,6 +336,10 @@ try {
     await abas.getByRole('button', { name: 'Amigos' }).click()
     await pagina.getByText('Bia').waitFor()
     await conferir('amigos')
+    // Um toque longo na linha, que o Android entrega como o botão direito.
+    await pagina.getByRole('button', { name: 'Bia', exact: true }).click({ button: 'right' })
+    await conferir('toque-longo')
+    await pagina.keyboard.press('Escape')
     await pagina.getByRole('button', { name: 'Adicionar amigo' }).click()
     await pagina.getByText('ABCD-2345').waitFor()
     await conferir('adicionar')
@@ -347,13 +356,27 @@ try {
     await pagina.getByRole('button', { name: 'Enviar' }).click()
     await pagina.getByText('Levo sim!').waitFor()
     await conferir('conversa')
+    // Convidar para o próprio servidor. A Taverna é de outra pessoa.
+    await pagina.getByRole('button', { name: 'Opções de Bia' }).click()
+    await pagina.getByRole('button', { name: 'Convidar para servidor' }).click()
+    assert.equal(await pagina.getByRole('dialog').getByRole('radio').count(), 1)
+    await conferir('convidar-amigo')
+    await pagina.getByRole('button', { name: 'Enviar convite' }).click()
+    await pagina.locator('.cartao-do-convite').getByText('Galera').waitFor()
+    await conferir('convite-na-conversa')
+    // Um link aberto fora do Kymera pede a confirmação antes de entrar.
+    await pagina.evaluate(() => window.kymera.receberConvite('TAVE2345'))
+    await pagina.getByText('Você já está nele').last().waitFor()
+    await pagina.getByRole('button', { name: 'Cancelar', exact: true }).click()
     await pagina.getByRole('button', { name: 'Ligar para Bia' }).click()
     await pagina.getByText('Esperando Bia…').waitFor()
     await pagina.getByText('Voz conectada').waitFor()
     await conferir('ligando')
+    await pagina.getByRole('button', { name: 'Esconder o chat' }).click()
+    await conferir('sem-chat')
     await pagina.getByRole('button', { name: 'Sair da chamada' }).click()
     await pagina.getByText('Levo sim!').click()
-    await pagina.getByRole('button', { name: 'Apagar mensagem' }).last().click()
+    await pagina.locator('li').filter({ hasText: 'Levo sim!' }).getByRole('button', { name: 'Apagar mensagem' }).click()
     await pagina.getByRole('dialog').getByRole('button', { name: 'Apagar' }).click()
     await pagina.getByText('Levo sim!').waitFor({ state: 'detached' })
     await pagina.getByRole('button', { name: 'Voltar' }).click()

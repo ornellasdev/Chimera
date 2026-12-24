@@ -1989,7 +1989,7 @@ dialog .acoes {
   padding: 0 20px 18px;
 }
 
-.social section > header {
+.social > section > header {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -1997,7 +1997,7 @@ dialog .acoes {
   border-bottom: 1px solid var(--linha);
 }
 
-.social section > header p {
+.social > section > header p {
   color: var(--texto-suave);
   font-size: 0.875rem;
 }
@@ -2072,7 +2072,7 @@ dialog .acoes {
   min-height: 44px;
 }
 
-.social section > header .menu {
+.social > section > header .menu {
   margin-left: auto;
 }
 
@@ -2138,6 +2138,27 @@ footer.voz.ligada {
   padding-bottom: 96px;
 }
 
+/* Com espaço, o chat vai para o lado do vídeo, e os dois ficam grandes. */
+@media (min-width: 1560px) {
+  .social > section:has(.tela):has(> .chat:not(.escondido)) {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 340px;
+    column-gap: 14px;
+  }
+
+  .social > section:has(.tela) > header {
+    grid-column: 1 / -1;
+  }
+
+  .social > section:has(.tela) > .sala-de-voz:has(+ .chat:not(.escondido)) {
+    --video: calc(100vh - 530px);
+  }
+
+  .social > section:has(.tela) > .chat:not(.escondido) {
+    margin-top: 14px;
+  }
+}
+
 .social .na-sala {
   padding: 0 0 6px 38px;
 }
@@ -2147,11 +2168,6 @@ footer.voz.ligada {
   top: 86px;
   right: 24px;
   z-index: 4;
-}
-
-.presentes .secundario {
-  padding: 6px 12px;
-  font-size: 0.875rem;
 }
 
 .ligar {
@@ -2171,4 +2187,13 @@ footer.voz.ligada {
   .app:has(.voz.ligada) .social > section {
     padding-bottom: 96px;
   }
+}
+
+/* A sala aberta já tem os próprios controles. */
+.app:has(.sala-de-voz .controle) .voz-solta {
+  display: none;
+}
+
+.app:has(.sala-de-voz .controle) .social > section {
+  padding-bottom: 18px;
 }

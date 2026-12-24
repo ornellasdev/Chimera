@@ -13,6 +13,7 @@ import type { ApiKymera } from '@app/compartilhado/api'
 import { version } from '../../app/package.json'
 import historico from '../../app/build/historico.md?raw'
 import notas from '../../app/build/novidades.md?raw'
+import { convitesNoTexto } from '@app/compartilhado/convite'
 import { lerItens, lerVersoes } from '@app/compartilhado/novidades'
 import { App } from './App'
 import { criarMotorDeAtualizacao } from './motor/atualizacao'
@@ -45,8 +46,10 @@ const motor = new Motor({
 // As telas e os componentes que vêm de `app/` usam só a parte da API que o celular tem.
 window.kymera = motor as unknown as ApiKymera
 
-/** A volta do login ou o toque na notificação de uma mensagem ou ligação. */
+/** A volta do login, um link de convite ou o toque na notificação de uma mensagem ou ligação. */
 const receberEndereco = (url: string) => {
+  const [convite] = convitesNoTexto(url)
+  if (convite) return motor.receberConvite(convite)
   const dados = url.startsWith('br.com.ornsoft.kymera:/conversa?') ? new URL(url).searchParams : null
   const amigo = dados?.get('amigo')
   if (amigo) abrirConversa(amigo, dados?.get('atender') === '1')
