@@ -10,9 +10,9 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
-import type { ExecutavelEscolhido, JogoNaTela } from '../../../compartilhado/api'
+import type { DownloadNaTela, JogoNaTela } from '../../../compartilhado/api'
 import { CartaoJogo } from '../componentes/CartaoJogo'
-import { AdicionarJogo } from '../componentes/DialogosJogo'
+import { AdicionarJogo } from '../componentes/AdicionarJogo'
 import { IconeLoja } from '../componentes/Loja'
 import { Vazio } from '../componentes/Vazio'
 import { contar } from '../formato'
@@ -29,7 +29,9 @@ const ORIGENS: { id: JogoNaTela['origem']; nome: string }[] = [
   { id: 'steam', nome: 'Steam' },
   { id: 'epic', nome: 'Epic' },
   { id: 'gog', nome: 'GOG' },
-  { id: 'manual', nome: 'Adicionados' }
+  { id: 'emulador', nome: 'Emuladores' },
+  { id: 'recomp', nome: 'Recomps' },
+  { id: 'manual', nome: 'Jogos do PC' }
 ]
 
 export interface Vista {
@@ -40,35 +42,38 @@ export interface Vista {
 
 interface Props {
   jogos: JogoNaTela[]
+  downloads: DownloadNaTela[]
+  abrirDownloads: () => void
   vista: Vista
   aoMudarVista: (mudanca: Partial<Vista>) => void
   aoAbrir: (id: string) => void
   aoFalhar: (erro: string) => void
 }
 
-export function Biblioteca({ jogos, vista, aoMudarVista, aoAbrir, aoFalhar }: Props) {
+export function Biblioteca({ jogos, downloads, abrirDownloads, vista, aoMudarVista, aoAbrir, aoFalhar }: Props) {
   const { busca, filtro, ordem } = vista
-  const [escolhido, setEscolhido] = useState<ExecutavelEscolhido | null>(null)
+  const [adicionando, setAdicionando] = useState(false)
   const visiveis = useMemo(
     () => escolherJogos(jogos, busca, filtro, ordem),
     [jogos, busca, filtro, ordem]
   )
 
-  const importar = async () => {
-    const resultado = await window.kymera.importarJogos()
-    if (!resultado.ok) aoFalhar(resultado.erro)
-  }
+  const baixando = downloads.filter((d) => d.estado === 'baixando' || d.estado === 'conferindo').length
   const botoes = (
     <div className="acoes">
-      <button type="button" className="secundario" onClick={importar}>
-        <Download aria-hidden size={18} />
-        Importar jogos
-      </button>
-      <button
-        type="button"
-        className="principal"
-        onClick={async () => setEscolhido(await window.kymera.escolherExecutavel())}
-      >
+      {downloads.length > 0 && (
+        <button type="button" className="secundario" onClick={abrirDownloads}>
+          <Download aria-hidden size={18} />
+          Downloads
+          {baixando > 0 && (
+            <span className="quantos">
+              {baixando}
+              <span className="so-leitor"> em andamento</span>
+            </span>
+          )}
+        </button>
+      )}
+      <button type="button" className="principal" onClick={() => setAdicionando(true)}>
         <Plus aria-hidden size={18} />
         Adicionar jogo
       </button>
@@ -95,7 +100,7 @@ export function Biblioteca({ jogos, vista, aoMudarVista, aoAbrir, aoFalhar }: Pr
         <Vazio
           icone={Gamepad2}
           titulo="Sua biblioteca está vazia"
-          texto="Importe os jogos das suas lojas ou escolha o arquivo de um jogo."
+          texto="Traga os jogos das suas lojas, deste computador ou de um emulador."
         >
           {botoes}
         </Vazio>
@@ -149,7 +154,9 @@ export function Biblioteca({ jogos, vista, aoMudarVista, aoAbrir, aoFalhar }: Pr
           </section>
         </div>
       )}
-      {escolhido && <AdicionarJogo escolhido={escolhido} aoFechar={() => setEscolhido(null)} />}
+      {adicionando && (
+        <AdicionarJogo jogos={jogos} aoBaixar={abrirDownloads} aoFechar={() => setAdicionando(false)} />
+      )}
     </>
   )
 }

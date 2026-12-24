@@ -3,12 +3,14 @@ import {
   ACOES_DA_ADMINISTRACAO,
   ACOES_DA_TELA,
   ACOES_DA_VOZ,
+  ACOES_DOS_DOWNLOADS,
   ACOES_DOS_SAVES,
   ACOES_DOS_SERVIDORES,
   CANAIS,
   type ApiDaAdministracao,
   type ApiDaTela,
   type ApiDaVoz,
+  type ApiDosDownloads,
   type ApiDosSaves,
   type ApiDosServidores,
   type ApiKymera
@@ -39,6 +41,13 @@ const saves = Object.fromEntries(
   ACOES_DOS_SAVES.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.saves, acao, ...dados)])
 ) as unknown as ApiDosSaves
 
+const downloads = Object.fromEntries(
+  ACOES_DOS_DOWNLOADS.map((acao) => [
+    acao,
+    (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.downloads, acao, ...dados)
+  ])
+) as unknown as ApiDosDownloads
+
 const administracao = Object.fromEntries(
   ACOES_DA_ADMINISTRACAO.map((acao) => [
     acao,
@@ -51,7 +60,12 @@ const api: ApiKymera = {
   alternarTelaCheia: () => ipcRenderer.invoke(CANAIS.telaCheia),
   listarJogos: () => ipcRenderer.invoke(CANAIS.listarJogos),
   escolherExecutavel: () => ipcRenderer.invoke(CANAIS.escolherExecutavel),
-  adicionarJogo: (nome, executavel) => ipcRenderer.invoke(CANAIS.adicionarJogo, nome, executavel),
+  escolherPastaDoJogo: () => ipcRenderer.invoke(CANAIS.escolherPastaDoJogo),
+  escolherRom: () => ipcRenderer.invoke(CANAIS.escolherRom),
+  verEmuladores: () => ipcRenderer.invoke(CANAIS.verEmuladores),
+  escolherEmulador: () => ipcRenderer.invoke(CANAIS.escolherEmulador),
+  escolherNucleo: () => ipcRenderer.invoke(CANAIS.escolherNucleo),
+  adicionarJogo: (nome, executavel, como) => ipcRenderer.invoke(CANAIS.adicionarJogo, nome, executavel, como),
   renomearJogo: (id, nome) => ipcRenderer.invoke(CANAIS.renomearJogo, id, nome),
   removerJogo: (id) => ipcRenderer.invoke(CANAIS.removerJogo, id),
   favoritarJogo: (id, favorito) => ipcRenderer.invoke(CANAIS.favoritarJogo, id, favorito),
@@ -103,6 +117,8 @@ const api: ApiKymera = {
   administracao,
   saves,
   aoMudarSaves: (avisar) => ouvir(CANAIS.savesMudaram, avisar),
+  downloads,
+  aoMudarDownloads: (avisar) => ouvir(CANAIS.downloadsMudaram, avisar),
   aoAbrirConversa: (avisar) => ouvir(CANAIS.abrirConversa, avisar),
   verAtualizacao: () => ipcRenderer.invoke(CANAIS.verAtualizacao),
   procurarAtualizacao: () => ipcRenderer.invoke(CANAIS.procurarAtualizacao),
