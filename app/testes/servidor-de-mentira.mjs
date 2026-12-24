@@ -94,11 +94,16 @@ export async function criarServidor() {
       const volta = `http://127.0.0.1:${url.searchParams.get('porta')}/?codigo=codigo-certo`
       return resposta.writeHead(302, { Location: volta }).end()
     }
+    if (url.pathname === `${PREFIXO}/drive/ligar`) {
+      desafio = url.searchParams.get('desafio')
+      const volta = `http://127.0.0.1:${url.searchParams.get('porta')}/?codigo=codigo-drive`
+      return resposta.writeHead(302, { Location: volta }).end()
+    }
     let corpo = ''
     for await (const parte of pedido) corpo += parte
     for (const [caminho, solto] of presos) if (url.pathname.startsWith(PREFIXO + caminho)) await solto
     if (url.pathname === `${PREFIXO}/entrar/opcoes`) {
-      return json({ provedores: ['steam', 'google', 'epic', 'email', 'futuro'] })
+      return json({ provedores: ['steam', 'google', 'epic', 'email', 'futuro'], drive: true })
     }
     if (url.pathname === `${PREFIXO}/email`) return json({ ok: true })
     if (url.pathname === `${PREFIXO}/email/conferir`) {
@@ -130,6 +135,16 @@ export async function criarServidor() {
     if (url.pathname === `${PREFIXO}/eu/nome`) {
       Object.assign(conta, { nome: JSON.parse(corpo).nome, semNome: false })
       return json({ ok: true })
+    }
+    if (url.pathname === `${PREFIXO}/eu/drive`) {
+      const { codigo, verificador } = JSON.parse(corpo)
+      const certo = createHash('sha256').update(verificador).digest('base64url') === desafio
+      if (codigo !== 'codigo-drive' || !certo) return json({ erro: 'O pedido venceu.' }, 400)
+      return json({ acesso: 'acesso-certo', segundos: 3600, renovacao: 'renovacao-certa' })
+    }
+    if (url.pathname === `${PREFIXO}/eu/drive/renovar`) {
+      if (JSON.parse(corpo).renovacao !== 'renovacao-certa') return json({ erro: 'Ligue o Google Drive de novo.' }, 409)
+      return json({ acesso: 'acesso-certo', segundos: 3600 })
     }
     if (url.pathname === `${PREFIXO}/eu/perfil` && pedido.method === 'PUT') {
       const { foto, ...resto } = JSON.parse(corpo)

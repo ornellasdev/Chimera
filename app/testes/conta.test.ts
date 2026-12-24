@@ -207,3 +207,20 @@ it('ignora um arquivo estragado', async () => {
   await conta.carregar()
   expect(conta.conectada).toBe(false)
 })
+
+it('pede o Google Drive só para quem entrou, e aceita a pessoa desistir', async () => {
+  const conta = criar()
+  await conta.buscarProvedores()
+  expect(conta.temDrive).toBe(true)
+  expect((await conta.ligarDrive()).ok).toBe(false)
+  await conta.entrar('steam')
+  expect(await conta.ligarDrive()).toEqual({
+    ok: true,
+    dados: { acesso: 'acesso-certo', segundos: 3600, renovacao: 'renovacao-certa' }
+  })
+  const parada = criar(async () => {})
+  await parada.carregar()
+  const pedido = parada.ligarDrive()
+  setTimeout(() => parada.cancelar(), 100)
+  expect(await pedido).toEqual({ ok: true, dados: null })
+})

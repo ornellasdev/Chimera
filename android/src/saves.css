@@ -1,0 +1,113 @@
+/* Saves na nuvem */
+
+.ir-para-saves {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 60px;
+  margin-top: 10px;
+  padding: 0 20px;
+  border-radius: 26px;
+  background: var(--superficie);
+  font-weight: 600;
+  text-align: left;
+}
+
+.ir-para-saves svg:last-child {
+  margin-left: auto;
+  color: var(--texto-suave);
+}
+
+.saves-do-celular .opcao {
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 8px;
+}
+
+/* O e-mail pode ser comprido, então os botões ficam embaixo dele. */
+.saves-do-celular .opcao > span {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.saves,
+.copias {
+  padding: 0;
+  list-style: none;
+}
+
+.saves > li {
+  margin-bottom: 10px;
+  border-radius: 26px;
+  background: var(--superficie);
+}
+
+.saves summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 80px;
+  padding: 12px 20px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.saves summary .capa {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  border-radius: 8px;
+  --matiz: 210;
+  font-size: 0;
+}
+
+.saves summary > span:not(.capa) {
+  flex: 1;
+  min-width: 0;
+}
+
+.saves summary > svg {
+  flex: none;
+  color: var(--texto-suave);
+}
+
+.saves details[open] > summary > svg {
+  rotate: 180deg;
+}
+
+.saves :is(strong, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.saves small {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.copias {
+  padding: 0 12px 12px 20px;
+}
+
+.copias li {
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  border-top: 1px solid var(--linha);
+}
+
+.copias p {
+  flex: 1;
+  min-width: 0;
+}
+
+.copias strong {
+  font-weight: 500;
+}
+
+.saves-do-celular > .nota {
+  margin-top: 16px;
+}

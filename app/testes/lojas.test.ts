@@ -44,6 +44,7 @@ describe('GOG', () => {
         id: 'gog:111',
         origem: 'gog',
         nome: 'Vale É "II"',
+        pasta: join(jogos, 'Vale É'),
         comando: {
           programa: join(jogos, 'Vale É/bin/vale.sh'),
           argumentos: ['-conf "a b"'],
@@ -55,6 +56,7 @@ describe('GOG', () => {
         id: 'gog:222',
         origem: 'gog',
         nome: 'Antigo',
+        pasta: join(jogos, 'Antigo'),
         comando: {
           programa: join(jogos, 'Antigo/antigo.exe'),
           argumentos: [],

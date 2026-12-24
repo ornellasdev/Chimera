@@ -108,7 +108,7 @@ O overlay planejado permite acessar funções sociais sem sair do jogo: chat, ch
 
 ### Saves e notificações
 
-A ideia é o usuário gerenciar seus próprios saves com a conta dele no Google Drive. Backup e sincronização dependem da futura integração com o Google e das permissões concedidas pelo usuário. Ainda não existe um print dessa área.
+Cada pessoa guarda os próprios saves na conta dela no Google Drive. O aplicativo faz o backup quando um jogo fecha, mostra o histórico e restaura em outro computador. Os detalhes estão em [`app/`](app/README.md#saves). Ainda não existe um print dessa área.
 
 Os sons de chat, avisos gerais e conquistas serão diferentes. O efeito de conquista tem uma direção mágica, com sinos e uma pequena melodia crescente. Há também um som próprio para platina. Os arquivos de áudio estão em [Sons](Sons/README.md); não há telas de notificações desenhadas até o momento.
 
@@ -130,7 +130,7 @@ Valores anuais discutidos: Brasil — R$ 69 para Lite, R$ 249 para Kymera+ e R$ 
 - **Primeiro lançamento:** PC. Integrações com PlayStation, Xbox e Nintendo são uma visão futura, condicionada ao acesso oficial a dados e às permissões de cada conta.
 - **Biblioteca externa:** integrações com outros launchers e importação de jogos locais ainda precisam ser especificadas e implementadas.
 - **Fontes adicionadas pelo usuário:** o conceito permite registrar executáveis, emuladores, recompilações e referências fornecidas pela própria pessoa. O Kymera não hospeda nem entrega arquivos de jogos.
-- **Saves:** armazenamento na conta Google Drive do usuário requer autenticação, consentimento e sincronização segura.
+- **Saves:** o armazenamento é da conta Google Drive do usuário, com o consentimento dele. Para abrir a todos, o aplicativo precisa ser publicado no Google Cloud.
 - **Voz, vídeo e streaming:** os custos de servidores, largura de banda e transmissão precisam ser medidos antes de confirmar limites dos planos.
 - **Privacidade e segurança:** perfis, mensagens, servidores e integrações precisam de regras próprias de consentimento, moderação e proteção de conta.
 
@@ -148,7 +148,7 @@ Valores anuais discutidos: Brasil — R$ 69 para Lite, R$ 249 para Kymera+ e R$ 
 
 1. Definir o MVP de PC e os sistemas operacionais suportados.
 2. Especificar as integrações com launchers, lojas e serviços de terceiros.
-3. Prototipar saves, Big Picture e fluxos de descoberta de jogos.
+3. Prototipar Big Picture e fluxos de descoberta de jogos.
 4. Estimar infraestrutura de voz, vídeo e streaming, incluindo a opção 4K do Pro.
 5. Definir privacidade, moderação, segurança e critérios de sincronização.
 

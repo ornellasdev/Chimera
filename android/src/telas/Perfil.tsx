@@ -1,4 +1,4 @@
-import { Clock, Gamepad2, Gem, Pencil, Settings, Trophy, type LucideIcon } from 'lucide-react'
+import { ChevronRight, Clock, CloudUpload, Gamepad2, Gem, Pencil, Settings, Trophy, type LucideIcon } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import type { ContaNaTela, JogoNaTela } from '@app/compartilhado/api'
 import { vitrine, type ConquistaComJogo } from '@app/renderer/src/colecao'
@@ -23,10 +23,11 @@ interface Props {
   aoAbrir: (id: string) => void
   abrirConfiguracoes: () => void
   abrirConquistas: () => void
+  abrirSaves: () => void
 }
 
 export function Perfil(props: Props) {
-  const { conta, nome, jogos, colecao, aoAbrir, abrirConfiguracoes, abrirConquistas } = props
+  const { conta, nome, jogos, colecao, aoAbrir, abrirConfiguracoes, abrirConquistas, abrirSaves } = props
   const [editando, setEditando] = useState(false)
   // Até a 0.20.0, a arte escolhida ficava só neste aparelho. Ela vai para a conta quando a pessoa salvar o perfil.
   const [antigo, setAntigo] = useGuardado(daConta('perfil-fundo', conta.id))
@@ -58,6 +59,11 @@ export function Perfil(props: Props) {
         {conta.descricao && <p className="descricao">{conta.descricao}</p>}
       </header>
       <Numeros jogos={jogos} nivel={nivel} />
+      <button type="button" className="ir-para-saves" onClick={abrirSaves}>
+        <CloudUpload aria-hidden size={22} strokeWidth={1.75} />
+        Saves na nuvem
+        <ChevronRight aria-hidden size={20} />
+      </button>
       {conta.jogosPrivados && (
         <p className="nota">
           A Steam não mostrou os jogos da sua conta. Na Steam, abra Editar perfil, Privacidade, e deixe

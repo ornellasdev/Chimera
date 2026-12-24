@@ -39,6 +39,21 @@ export function formatarUltimaVez(iso: string | null, agora = new Date()): strin
   return `Jogado em ${data.toLocaleDateString('pt-BR')}`
 }
 
+/** Dia e hora de um backup: "hoje às 21:10". */
+export function formatarMomento(iso: string, agora = new Date()): string {
+  const data = new Date(iso)
+  const hora = data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  const dias = Math.round((inicioDoDia(agora) - inicioDoDia(data)) / 86_400_000)
+  const dia = dias === 0 ? 'hoje' : dias === 1 ? 'ontem' : data.toLocaleDateString('pt-BR')
+  return `${dia} às ${hora}`
+}
+
+export function formatarTamanho(bytes: number): string {
+  const unidades = ['B', 'KB', 'MB', 'GB', 'TB']
+  const i = Math.min(Math.floor(Math.log2(Math.max(bytes, 1)) / 10), unidades.length - 1)
+  return `${(bytes / 1024 ** i).toLocaleString('pt-BR', { maximumFractionDigits: i < 2 ? 0 : 1 })} ${unidades[i]}`
+}
+
 /** Tempo e última vez. A Steam pode demorar a gravar o tempo, então zero fica de fora. */
 export function formatarUso(jogo: Pick<JogoNaTela, 'origem' | 'segundosJogados' | 'ultimaVez'>) {
   const ultima = formatarUltimaVez(jogo.ultimaVez)

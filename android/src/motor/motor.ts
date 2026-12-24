@@ -19,6 +19,7 @@ import {
   type JogoNaTela,
   type NovidadesNaTela,
   type Resultado,
+  type SavesNaTela,
   type ServidorNaTela,
   type ResultadoConquistas,
   type VersaoAnterior
@@ -32,6 +33,7 @@ import { Servidores } from '@app/main/servidores'
 import { Voz } from '@app/main/voz'
 import type { Celular, JogoAbertoNoCelular, JogoDaPlayStore } from './celular'
 import type { Guarda } from './guarda'
+import { Saves, type ApiDosSavesNoCelular } from './saves'
 
 const PREFIXO_STEAM = 'steam:'
 /** Serve aos jogos que saíram da loja, que não respondem mais com o endereço das imagens. */
@@ -93,6 +95,7 @@ export type ApiDoCelular = Pick<
   | 'apagarMensagem'
   | 'servidores'
   | 'aoMudarServidores'
+  | 'aoMudarSaves'
   | 'aoMudarCanal'
   | 'voz'
   | 'aoMudarVoz'
@@ -106,7 +109,7 @@ export type ApiDoCelular = Pick<
   | 'aoMudarAtualizacao'
   | 'verNovidades'
   | 'novidadesVistas'
->
+> & { saves: ApiDosSavesNoCelular }
 
 interface JogoDaConta {
   appId: string
@@ -119,6 +122,8 @@ interface JogoDaConta {
 interface Login {
   verificador: string
   quando: number
+  /** Quando o pedido não é um login: a permissão para ver os saves. */
+  para?: 'drive'
 }
 
 /** Prova de um login feito agora. */
@@ -236,6 +241,7 @@ export class Motor implements ApiDoCelular {
   private readonly loja: LojaSteam
   private readonly conversas: Conversas
   readonly servidores: Servidores
+  readonly saves: Saves
   readonly voz: Voz
   /** Durante uma chamada, os avisos continuam chegando em segundo plano. */
   private emChamada = false
@@ -280,6 +286,8 @@ export class Motor implements ApiDoCelular {
   private readonly vozAvisou = new Avisos<AvisoDaVoz>()
   readonly aoMudarVoz = this.vozMudou.ouvir
   readonly aoAvisarVoz = this.vozAvisou.ouvir
+  private readonly savesMudaram = new Avisos<SavesNaTela>()
+  readonly aoMudarSaves = this.savesMudaram.ouvir
   readonly aoMudarServidores = this.servidoresMudaram.ouvir
   readonly aoMudarCanal = this.canalMudou.ouvir
   readonly aoMudarConversas = this.conversasMudaram.ouvir
@@ -326,6 +334,14 @@ export class Motor implements ApiDoCelular {
       aoMudarCanal: (canal) => this.canalMudou.enviar(canal),
       seguir: (canais) => this.conversas.seguir(canais)
     })
+    this.saves = new Saves({
+      guarda: opcoes.guarda,
+      buscar: opcoes.buscar,
+      pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
+      abrirGoogle: () => this.abrirNoNavegador('/drive/ligar', {}, 'drive'),
+      cancelar: () => opcoes.guarda.apagar('login'),
+      aoMudar: (saves) => this.savesMudaram.enviar(saves)
+    })
     this.pronto = this.carregar().catch((erro) => console.error('Dados guardados:', erro))
   }
 
@@ -341,7 +357,8 @@ export class Motor implements ApiDoCelular {
     await this.pronto
     if (this.provedores) return
     try {
-      const { provedores } = await this.pedir<{ provedores: string[] }>('/entrar/opcoes', null)
+      const { provedores, drive } = await this.pedir<{ provedores: string[]; drive?: boolean }>('/entrar/opcoes', null)
+      this.saves.saberDoDrive(drive === true)
       this.provedores = PROVEDORES.filter((p) => provedores.includes(p))
       this.contaMudou.enviar(this.contaNaTela())
     } catch (erro) {
@@ -351,13 +368,18 @@ export class Motor implements ApiDoCelular {
 
   /** Abre o navegador para entrar, ou para ligar mais um login à conta aberta. O resto acontece em `receberRetorno`, mesmo que o Android feche o aplicativo. */
   async entrar(provedor: Exclude<Provedor, 'email'>): Promise<ResultadoLogin> {
+    const resultado = await this.abrirNoNavegador('/entrar', { provedor })
+    if (resultado.ok) this.mudarEntrando(true)
+    return resultado
+  }
+
+  private async abrirNoNavegador(caminho: string, mais: Record<string, string>, para?: 'drive'): Promise<Resultado> {
     await this.pronto
     try {
       const { verificador, desafio } = await criarDesafio()
-      await this.opcoes.guarda.gravar('login', { verificador, quando: Date.now() } satisfies Login)
-      const parametros = new URLSearchParams({ app: 'android', provedor, desafio })
-      await this.opcoes.abrirPagina(`${this.opcoes.servidor}/entrar?${parametros}`)
-      this.mudarEntrando(true)
+      await this.opcoes.guarda.gravar('login', { verificador, quando: Date.now(), para } satisfies Login)
+      const parametros = new URLSearchParams({ app: 'android', ...mais, desafio })
+      await this.opcoes.abrirPagina(`${this.opcoes.servidor}${caminho}?${parametros}`)
       return { ok: true }
     } catch (erro) {
       console.error('Login:', erro)
@@ -419,7 +441,9 @@ export class Motor implements ApiDoCelular {
   /** Apaga a conta do servidor e tudo o que está neste celular. */
   async apagarDadosDeAmigos(): Promise<Resultado> {
     const resultado = await this.pedirPelaPessoa('DELETE', '')
-    if (resultado.ok) await this.sair()
+    if (!resultado.ok) return resultado
+    await this.saves.desligar()
+    await this.sair()
     return resultado
   }
 
@@ -430,7 +454,9 @@ export class Motor implements ApiDoCelular {
 
   /** A pessoa fechou a página. O login ainda vale, caso ela termine em outra janela. */
   paginaFechada(): void {
-    if (!this.trocandoCodigo) this.mudarEntrando(false)
+    if (this.trocandoCodigo) return
+    this.mudarEntrando(false)
+    this.saves.mudarLigando(false)
   }
 
   /** Endereço com que o navegador devolve a pessoa ao aplicativo. */
@@ -445,17 +471,23 @@ export class Motor implements ApiDoCelular {
       await this.opcoes.guarda.apagar('login')
       const codigo = new URL(endereco).searchParams.get('codigo')
       if (!codigo) return
-      this.mudarEntrando(true)
+      if (login.para === 'drive') this.saves.mudarLigando(true)
+      else this.mudarEntrando(true)
       if (Date.now() - login.quando > VALIDADE_LOGIN_MS) {
         throw new ErroServidor('O login demorou demais. Tente de novo.')
       }
-      await this.concluir({ codigo, verificador: login.verificador })
+      const comprovante = { codigo, verificador: login.verificador }
+      if (login.para === 'drive') {
+        const resultado = await this.saves.concluir(comprovante)
+        if (!resultado.ok) this.opcoes.aoFalhar(resultado.erro)
+      } else await this.concluir(comprovante)
     } catch (erro) {
       if (erro instanceof ErroServidor && erro.juntar) this.opcoes.aoPrecisarJuntar()
       else this.opcoes.aoFalhar(this.mensagem(erro))
     } finally {
       this.trocandoCodigo = false
       this.mudarEntrando(false)
+      this.saves.mudarLigando(false)
     }
     void this.completar()
   }
@@ -1036,6 +1068,7 @@ export class Motor implements ApiDoCelular {
     this.colecao = colecao ?? {}
     this.imagens = imagens ?? {}
     this.favoritos = await this.lerFavoritos(dados?.perfil.id)
+    this.saves.usarConta(dados?.perfil.id ?? null)
   }
 
   /** Os favoritos só existem neste celular, então cada conta acha os seus ao entrar de novo. */
@@ -1054,6 +1087,7 @@ export class Motor implements ApiDoCelular {
     }
     this.atualizadoEm = Date.now()
     this.salvar('conta', dados)
+    this.saves.usarConta(dados.perfil.id ?? null)
     this.avisarTudo()
   }
 
@@ -1070,6 +1104,7 @@ export class Motor implements ApiDoCelular {
     this.amigos = null
     this.amigosFalharam = false
     this.atualizadoEm = 0
+    this.saves.usarConta(null)
     await Promise.all(
       ['conta', 'colecao', 'imagens', ...(semDono ? ['favoritos'] : [])].map((chave) => this.opcoes.guarda.apagar(chave))
     )

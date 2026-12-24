@@ -18,6 +18,7 @@ export interface JogoGog {
   id: `gog:${string}`
   origem: 'gog'
   nome: string
+  pasta: string
   comando: Comando
 }
 
@@ -121,7 +122,7 @@ export function lerJogosGog(registro: string): JogoGog[] {
     const nome = limparNome(valores.gamename ?? '')
     if (!id || !nome || valores.dependson || !valores.path || !existsSync(valores.path)) continue
     const comando = comandoGog(id, valores)
-    if (comando) jogos.push({ id: `gog:${id}`, origem: 'gog', nome, comando })
+    if (comando) jogos.push({ id: `gog:${id}`, origem: 'gog', nome, pasta: normalize(valores.path), comando })
   }
   return jogos
 }

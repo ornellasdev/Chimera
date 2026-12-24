@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process'
 import { accessSync, constants, existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { homedir, hostname, userInfo } from 'node:os'
+import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
   app,
@@ -18,6 +19,7 @@ import {
 } from 'electron'
 import {
   ACOES_DA_VOZ,
+  ACOES_DOS_SAVES,
   ACOES_DOS_SERVIDORES,
   CANAIS,
   PROTOCOLO_CAPA,
@@ -41,9 +43,11 @@ import { Biblioteca } from './biblioteca'
 import { Colecao } from './colecao'
 import { limparAmbiente, montarComando, sugerirNome, type Comando } from './comando'
 import { Conta, type Cofre } from './conta'
-import { ehDeWindows, montarComandoLinux, procurarFerramentas } from './linux'
+import { ehDeWindows, montarComandoLinux, prefixoDoJogo, procurarFerramentas } from './linux'
 import { enderecoDoIcone, LojaSteam } from './loja-steam'
 import { lerJogosDasLojas, type JogoEpic, type JogoLoja } from './lojas'
+import { Catalogo, type JogoInstalado } from './saves/lugares'
+import { Saves } from './saves/saves'
 import { Servidores } from './servidores'
 import { Voz } from './voz'
 import { Sessoes } from './sessoes'
@@ -52,11 +56,13 @@ import {
   juntarJogosSteam,
   lerJogosSteam,
   maisRecente,
+  ultimaConta,
   type JogoSteam,
   type JogoSteamNaLista
 } from './steam'
 import { lerJogoAbertoNaSteam } from './steam-aberto'
 import { vigiarPasta } from './vigia'
+import lugaresDosSaves from '../../dados/lugares-dos-saves.json?asset'
 
 const INTERVALO_CONTAGEM_MS = 60_000
 const INTERVALO_STEAM_MS = 20_000
@@ -66,6 +72,7 @@ const AUSENTE_SEGUNDOS = 10 * 60
 const ESPERA_AO_FECHAR_MS = 1500
 /** O resto da mensagem a pessoa lê no Kymera. */
 const LETRAS_NO_AVISO = 200
+const ESPERA_DOS_SAVES_MS = 10_000
 const PREFIXO_STEAM = 'steam:'
 const IMAGENS_STEAM = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 
@@ -146,6 +153,7 @@ export function registrarJogos(): Jogos {
       amigos.ligar(conta.conectada)
       conversas.ligar(conta.conectada)
       servidores.ligar(conta.conectada)
+      void saves.usarConta().then(comecarSaves)
       avisar()
     }
   })
@@ -219,6 +227,74 @@ export function registrarJogos(): Jogos {
     raridades: (appId) => lojaSteam.raridades(appId),
     aoMudar: () => enviar(CANAIS.colecaoMudou, verColecao())
   })
+
+  /** Jogos deste computador, com as pastas em que os saves podem estar. */
+  const instaladosAqui = (): JogoInstalado[] => {
+    const ambiente = limparAmbiente(process.env)
+    const ferramentas = procurarFerramentas(ambiente)
+    const linux = process.platform === 'linux'
+    return [
+      ...jogosSteam()
+        .filter((j) => j.instalado && !biblioteca.steam.ocultos.includes(j.appId))
+        .map(({ appId, nome, pasta, prefixo }) => ({
+          id: PREFIXO_STEAM + appId,
+          origem: 'steam' as const,
+          nome,
+          pasta,
+          prefixo: linux ? prefixo : null
+        })),
+      ...(biblioteca.lojas.ativa ? jogosDasLojas : [])
+        .filter((j) => !biblioteca.lojas.ocultos.includes(j.id))
+        .map(({ id, origem, nome, pasta }) => ({ id, origem, nome, pasta, prefixo: null })),
+      ...biblioteca.listar().map(({ id, nome, executavel }) => ({
+        id,
+        origem: 'manual' as const,
+        nome,
+        pasta: dirname(executavel),
+        prefixo: linux ? prefixoDoJogo(executavel, ferramentas, ambiente) : null
+      }))
+    ]
+  }
+
+  const saves = new Saves({
+    arquivo: () => (conta.id ? arquivo('saves', conta.id) : null),
+    cofre,
+    catalogo: new Catalogo(lugaresDosSaves),
+    sistema: {
+      plataforma: process.platform,
+      casa: homedir(),
+      usuario: userInfo().username,
+      documentos: app.getPath('documents'),
+      ambiente: process.env
+    },
+    nomeDoComputador: hostname(),
+    reservas: join(app.getPath('userData'), 'saves-anteriores'),
+    jogos: instaladosAqui,
+    raizDaSteam: () => raizSteam,
+    steamId: () => conta.steamId ?? (raizSteam && ultimaConta(raizSteam)) ?? null,
+    rodando: async (id) => sessoes.rodando(id) || id === PREFIXO_STEAM + (await lerJogoAbertoNaSteam()),
+    conta,
+    enderecoDoDrive: process.env.KYMERA_DRIVE || undefined,
+    buscar: (url, opcoes) => fetch(url, opcoes),
+    escolherPasta: async () => {
+      const [janela] = BrowserWindow.getAllWindows()
+      if (!janela) return null
+      const { filePaths } = await dialog.showOpenDialog(janela, {
+        title: 'Escolher a pasta do save',
+        properties: ['openDirectory', 'showHiddenFiles']
+      })
+      return filePaths[0] ?? null
+    },
+    aoMudar: (estado) => enviar(CANAIS.savesMudaram, estado)
+  })
+  /** Só depois de a biblioteca da conta estar aberta, para os jogos dela já estarem na lista. */
+  let savesDe: string | null = null
+  const comecarSaves = () => {
+    if (conta.id === savesDe) return
+    savesDe = conta.id
+    // O Kymera acabou de abrir, e as listas das lojas ainda estão chegando.
+    if (conta.id) setTimeout(() => void saves.comecar(), ESPERA_DOS_SAVES_MS)
+  }
 
   const verColecao = (): ConquistaFeita[] =>
     (conta.conectada ? jogosSteam() : []).flatMap(({ appId }) =>
@@ -389,7 +465,8 @@ export function registrarJogos(): Jogos {
     aoMudar: () => {
       avisar()
       amigos.jogoMudou()
-    }
+    },
+    aoTerminar: (id) => void saves.jogoFechou(id)
   })
   if (biblioteca.lojas.ativa) void atualizarLojas().then((mudou) => mudou && avisar())
 
@@ -477,9 +554,10 @@ export function registrarJogos(): Jogos {
 
   // Quem volta para o Kymera pode ter instalado, removido ou jogado algo nas lojas.
   app.on('browser-window-focus', () => {
-    // A tela de login pode ter aberto sem internet.
-    if (!conta.conectada) void conta.buscarProvedores()
+    // O Kymera pode ter aberto sem internet.
+    void conta.buscarProvedores()
     amigos.voltou()
+    void saves.atualizarSeVelha()
     if (biblioteca.lojas.ativa) void atualizarLojas().then((mudou) => mudou && avisar())
     if (!biblioteca.steam.ativa) return
     const antes = JSON.stringify(instalados)
@@ -602,10 +680,18 @@ export function registrarJogos(): Jogos {
     if (!acao) throw new Error('Ação desconhecida.')
     return (voz[acao] as (...dados: unknown[]) => unknown).apply(voz, dados)
   })
+  ipcMain.handle(CANAIS.saves, (_, pedida: unknown, ...dados: unknown[]) => {
+    const acao = ACOES_DOS_SAVES.find((a) => a === pedida)
+    if (!acao) throw new Error('Ação desconhecida.')
+    return (saves[acao] as (...dados: unknown[]) => unknown).apply(saves, dados)
+  })
   ipcMain.handle(CANAIS.copiarTexto, (_, texto: unknown) => clipboard.writeText(String(texto)))
   ipcMain.handle(CANAIS.apagarDadosDeAmigos, async (): Promise<Resultado> => {
     const apagado = await amigos.apagar()
-    if (apagado.ok) sair()
+    if (apagado.ok) {
+      await saves.desligar()
+      sair()
+    }
     return apagado
   })
 
@@ -672,6 +758,7 @@ export function registrarJogos(): Jogos {
   const verSteam = async () => {
     const appId = biblioteca.steam.ativa ? await lerJogoAbertoNaSteam() : null
     if (appId === abertoNaSteam) return
+    if (abertoNaSteam) void saves.jogoFechou(PREFIXO_STEAM + abertoNaSteam)
     abertoNaSteam = appId
     avisar()
     amigos.jogoMudou()

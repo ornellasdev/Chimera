@@ -1,0 +1,163 @@
+/* Aba Saves */
+
+nav button .novas {
+  position: absolute;
+  top: 12px;
+  right: -8px;
+}
+
+.onde-guarda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 14px 18px;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  background: var(--superficie);
+}
+
+.onde-guarda > p {
+  flex: 1;
+  min-width: 220px;
+}
+
+:is(.onde-guarda, .copias, .escolha-de-save) small {
+  display: block;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.saves,
+.copias {
+  padding: 0;
+  list-style: none;
+}
+
+.saves > li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--linha);
+}
+
+.save {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.save > .capa {
+  flex: none;
+  width: 44px;
+  border-radius: 6px;
+  --matiz: 210;
+  font-size: 0;
+}
+
+.save > div:not(.acoes) {
+  flex: 1;
+  min-width: 0;
+}
+
+.save h3 {
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
+.save p:not(.erro) {
+  color: var(--texto-suave);
+}
+
+.save .erro {
+  margin-top: 2px;
+}
+
+.save .mais {
+  margin-left: 12px;
+}
+
+.save .acoes {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+}
+
+.save .acoes [aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+
+.copias {
+  margin: 10px 0 0 60px;
+  padding: 4px 16px;
+  border-radius: 10px;
+  background: var(--superficie);
+}
+
+.copias li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.copias li + li {
+  border-top: 1px solid var(--linha);
+}
+
+.copias p {
+  flex: 1;
+  min-width: 0;
+}
+
+.copias strong {
+  font-weight: 500;
+}
+
+.sem-save {
+  margin-top: 28px;
+}
+
+.sem-save summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--texto-suave);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.sem-save[open] summary svg {
+  rotate: 180deg;
+}
+
+.escolha-de-save {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.escolha-de-save label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.escolha-de-save label:has(:checked) {
+  border-color: var(--destaque);
+}
+
+.escolha-de-save input {
+  accent-color: var(--destaque);
+}
+
+dialog .nota {
+  margin-top: 0;
+}
