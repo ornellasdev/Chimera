@@ -66,6 +66,20 @@ As sessões das versões até a 0.15.0 só dizem o SteamID. Elas continuam valen
 
 `PUT /eu/perfil` muda nome, descrição (até 190 letras), jogo da capa e foto, e só o que vier no pedido. A foto é um JPEG de até 80 KB, que os aplicativos recortam e reduzem para 320 por 320 pixels antes de enviar. Ela fica no próprio banco, uma por conta, e `/foto/<id>` a entrega a quem tiver o endereço, que não dá para adivinhar e muda a cada foto. Os aparelhos a guardam por até um dia. Quem não enviou uma foto usa a da Steam.
 
+## Administração
+
+Uma conta só administra a plataforma. Ela tem o maior plano, sem prazo, e as rotas de `/eu/admin`: dar, trocar e tirar assinaturas, suspender, reativar e apagar contas, e, em qualquer servidor, trocar o dono, remover pessoas e apagar. O papel é lido no banco a cada pedido, e um teste confere que todas essas rotas recusam as outras contas. Nenhuma delas mostra mensagens, e-mails, SteamID ou quem está online.
+
+Nenhuma rota nem função do banco dá esse papel. Quem tem acesso ao projeto do Supabase o dá pelo editor de SQL, com o número da conta:
+
+```sql
+update public.pessoas set administra = true where id = '…';
+```
+
+- **Assinaturas:** uma linha em `assinaturas` por pessoa, com `lite`, `plus` ou `pro`. Vencida, ela deixa de valer sozinha. `/eu/perfil` diz o plano. Ainda não há cobrança, e nenhum recurso depende dele.
+- **Suspensão:** a pessoa recebe 401 em tudo o que usa a conta e não cria outra sessão. Nada é apagado. Juntar a conta suspensa a outra suspende a outra também.
+- **Apagar:** é o mesmo que a própria pessoa faria, e não impede uma conta nova. A conta que administra não pode ser apagada nem suspensa.
+
 ## Saves
 
 Os saves ficam no Google Drive de cada pessoa e nunca passam por aqui. O servidor só cuida da permissão, porque o segredo do Google não pode ir dentro do aplicativo:

@@ -1,7 +1,7 @@
 {
   "name": "kymera",
   "productName": "Kymera",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "private": true,
   "desktopName": "kymera.desktop",
   "description": "Launcher social para PC",

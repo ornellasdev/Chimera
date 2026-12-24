@@ -2,6 +2,7 @@ import { Bell, Check, ChevronDown, Monitor, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { MODOS, type AtualizacaoNaTela, type ContaNaTela, type Modo, type NovidadesNaTela } from '../../compartilhado/api'
 import { useColecao } from './colecao'
+import { PainelDeAdministracao } from './componentes/PainelDeAdministracao'
 import { Avatar } from './componentes/Avatar'
 import { BarraLateral } from './componentes/BarraLateral'
 import { Carregando } from './componentes/Carregando'
@@ -46,7 +47,7 @@ const ABAS = [
   { id: 'saves', nome: 'Saves' }
 ] as const
 
-type Tela = (typeof ABAS)[number]['id'] | 'servidores' | 'perfil' | 'configuracoes'
+type Tela = (typeof ABAS)[number]['id'] | 'servidores' | 'perfil' | 'configuracoes' | 'administracao'
 
 export function App() {
   const conta = useConta()
@@ -319,6 +320,11 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
               <button type="button" onClick={() => abrirPerfil()}>
                 Ver perfil
               </button>
+              {conta.administra && (
+                <button type="button" onClick={() => irPara('administracao')}>
+                  Administração
+                </button>
+              )}
               {amigos && (
                 <div className="modos" role="group" aria-label="Como você aparece">
                   {MODOS.map((modo) => (
@@ -416,6 +422,14 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             abrirPerfil={() => abrirPerfil()}
             aoFalhar={setErro}
           />
+        )}
+        {tela === 'administracao' && conta.administra && (
+          <>
+            <header className="cabecalho">
+              <h1>Administração</h1>
+            </header>
+            <PainelDeAdministracao />
+          </>
         )}
         {tela === 'configuracoes' && atualizacao && (
           <Configuracoes

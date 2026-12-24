@@ -2,9 +2,10 @@ import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { HTTPException } from 'hono/http-exception'
 import { secureHeaders } from 'hono/secure-headers'
+import { rotasDeAdministracao } from './administracao.ts'
 import { rotasDeAmigos } from './amigos.ts'
 import type { Banco } from './banco.ts'
-import { Contas, type NomeDoProvedor, type Variaveis } from './contas.ts'
+import { Contas, SUSPENSA, type NomeDoProvedor, type Variaveis } from './contas.ts'
 import { rotasDeConversas, type Campainha } from './conversas.ts'
 import type { Despertador } from './despertador.ts'
 import { criarDrive, type GoogleDrive } from './drive.ts'
@@ -58,7 +59,7 @@ export interface Configuracao {
   buscar?: typeof fetch
 }
 
-const falha = (status: 400 | 401 | 502, erro: string) =>
+const falha = (status: 400 | 401 | 403 | 502, erro: string) =>
   new HTTPException(status, { res: Response.json({ erro }, { status }) })
 
 /** O 127.0.0.1 não serve no Android, que congela o aplicativo enquanto a pessoa está no navegador. */
@@ -221,7 +222,9 @@ export function criarServidor({
   app.post('/sessao', async (c) => {
     const login = contas.lerCodigo(await c.req.json().catch(() => null))
     if (!login) throw falha(400, 'O login venceu. Tente de novo.')
-    return c.json({ token: contas.criarSessao(await contas.entrar(login.provedor, login.identidade)) })
+    const pessoa = await contas.entrar(login.provedor, login.identidade)
+    if ((await contas.abrir({ pessoa }))?.suspensa) throw falha(403, SUSPENSA)
+    return c.json({ token: contas.criarSessao(pessoa) })
   })
 
   app.use('/eu/*', async (c, next) => {
@@ -231,6 +234,8 @@ export function criarServidor({
     const conta = async () => {
       const aberta = await contas.abrir(sessao)
       if (!aberta) throw falha(401, 'Entre de novo na sua conta.')
+      // Com 401, o aplicativo sai da conta.
+      if (aberta.suspensa) throw falha(401, SUSPENSA)
       return aberta
     }
     c.set('conta', conta)
@@ -256,6 +261,7 @@ export function criarServidor({
   app.route('/eu', rotasDeConversas(banco, segredo, campainha, despertador))
   app.route('/eu', rotasDeServidores(banco, segredo, campainha, voz))
   app.route('/eu', voz.rotas)
+  app.route('/eu', rotasDeAdministracao(banco, segredo, campainha, voz.faxina))
   if (drive) app.route('/eu', criarDrive({ google: drive, selo, segredo, volta: volta.href }))
 
   /** `jogos` é `null` quando os detalhes de jogos da conta são privados, e vazio para quem não ligou a Steam. */

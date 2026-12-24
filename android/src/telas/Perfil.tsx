@@ -8,6 +8,7 @@ import { ListaVitrine } from '@app/renderer/src/componentes/Conquistas'
 import { EditarPerfil } from '@app/renderer/src/componentes/EditarPerfil'
 import { Arte } from '@app/renderer/src/componentes/Imagens'
 import { ListaAtividade } from '@app/renderer/src/componentes/ListaAtividade'
+import { Selos } from '@app/renderer/src/componentes/Plano'
 import { Progresso } from '@app/renderer/src/componentes/Progresso'
 import { iniciais } from '@app/renderer/src/formato'
 import { estaCompleto, maisJogados } from '@app/renderer/src/jogos'
@@ -56,6 +57,7 @@ export function Perfil(props: Props) {
           <Foto key={conta.avatar} nome={nome} endereco={conta.avatar} />
         </span>
         <h1>{nome}</h1>
+        <Selos conta={conta} />
         {conta.descricao && <p className="descricao">{conta.descricao}</p>}
       </header>
       <Numeros jogos={jogos} nivel={nivel} />

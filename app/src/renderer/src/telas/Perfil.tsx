@@ -23,6 +23,7 @@ import { Fileira } from '../componentes/Fileira'
 import { Arte } from '../componentes/Imagens'
 import { ListaAtividade } from '../componentes/ListaAtividade'
 import { IconeLoja } from '../componentes/Loja'
+import { Selos } from '../componentes/Plano'
 import { Progresso } from '../componentes/Progresso'
 import { ListaAmigos } from '../componentes/ListaAmigos'
 import { Vazio } from '../componentes/Vazio'
@@ -90,6 +91,7 @@ function PerfilConectado(props: Props & { nome: string }) {
         </span>
         <div>
           <h1>{nome}</h1>
+          <Selos conta={conta} />
           <Situacao jogos={jogos} />
           {conta.descricao && <p className="descricao">{conta.descricao}</p>}
           <Lojas jogos={jogos} />

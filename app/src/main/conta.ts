@@ -6,6 +6,7 @@ import { dirname } from 'node:path'
 import {
   PROTOCOLO_CAPA,
   PROVEDORES,
+  type AssinaturaNaTela,
   type ConquistaNaTela,
   type Conquistas,
   type ContaNaTela,
@@ -45,6 +46,9 @@ interface Perfil {
   fotoEscolhida?: boolean
   descricao?: string
   fundo?: string | null
+  /** Faltam nas contas salvas até a versão 0.23.0. */
+  administra?: boolean
+  assinatura?: AssinaturaNaTela | null
 }
 
 /** Login que o servidor já confirmou. Só vira sessão junto com o verificador. */
@@ -188,6 +192,8 @@ export class Conta {
       fotoEscolhida: perfil?.fotoEscolhida ?? false,
       descricao: perfil?.descricao ?? '',
       fundo: perfil?.fundo ?? null,
+      administra: perfil?.administra ?? false,
+      assinatura: perfil?.assinatura ?? null,
       jogosPrivados: this.guardado?.jogos === null,
       // Sem a Steam, não há conquistas para contar.
       nivelPronto: this.nivelPronto || !perfil?.steamId
