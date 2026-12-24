@@ -7,6 +7,7 @@ import type {
   LinkDeConvite,
   MembroNaTela,
   MensagemNaTela,
+  MensagemNova,
   Papel,
   PessoaNaVoz,
   Resultado,
@@ -247,8 +248,8 @@ export class Servidores implements ApiDosServidores {
     }))
   }
 
-  async enviarNoCanal(canal: number, texto: string, chave: string): Promise<ResultadoEnvio> {
-    const resposta = await this.opcoes.pedir<{ id: number }>('POST', `/canais/${parte(canal)}/mensagens`, { texto, chave })
+  async enviarNoCanal(canal: number, mensagem: MensagemNova, chave: string): Promise<ResultadoEnvio> {
+    const resposta = await this.opcoes.pedir<{ id: number }>('POST', `/canais/${parte(canal)}/mensagens`, { ...mensagem, chave })
     if (resposta.ok) this.contar(canal, () => 0)
     return comDados(resposta, ({ id }) => ({ id }))
   }

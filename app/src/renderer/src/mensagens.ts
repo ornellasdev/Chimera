@@ -2,6 +2,7 @@ import {
   MENSAGENS_POR_VEZ,
   type CanalNaTela,
   type MensagemNaTela,
+  type MensagemNova,
   type PessoaNaTela,
   type ReacaoNaTela,
   type Resultado,
@@ -27,7 +28,7 @@ export interface Lugar {
   aoApagar: string
   apagaTodas: boolean
   ler(antes?: number): Promise<ResultadoMensagens>
-  enviar(texto: string, chave: string): Promise<ResultadoEnvio>
+  enviar(mensagem: MensagemNova, chave: string): Promise<ResultadoEnvio>
   marcarLida(ate: number): Promise<Resultado>
   apagar(id: number): Promise<Resultado>
   reagir(id: number, emoji: string, por: boolean): Promise<Resultado>
@@ -48,7 +49,7 @@ export const conversaCom = ({ id, nome, avatar }: PessoaNaTela): Lugar => ({
   aoApagar: `Ela some para você e para ${nome}.`,
   apagaTodas: false,
   ler: (antes) => window.kymera.lerConversa(id, antes),
-  enviar: (texto, chave) => window.kymera.enviarMensagem(id, texto, chave),
+  enviar: (mensagem, chave) => window.kymera.enviarMensagem(id, mensagem, chave),
   marcarLida: (ate) => window.kymera.marcarLida(id, ate),
   apagar: (mensagem) => window.kymera.apagarMensagem(mensagem),
   reagir: (mensagem, emoji, por) => window.kymera.reagirNaConversa(mensagem, emoji, por),
@@ -64,7 +65,7 @@ export const mensagensDoCanal = (canal: Pick<CanalNaTela, 'id' | 'nome' | 'tipo'
   aoApagar: 'Ela some para todos do servidor.',
   apagaTodas: cuida,
   ler: (antes) => window.kymera.servidores.lerCanal(canal.id, antes),
-  enviar: (texto, chave) => window.kymera.servidores.enviarNoCanal(canal.id, texto, chave),
+  enviar: (mensagem, chave) => window.kymera.servidores.enviarNoCanal(canal.id, mensagem, chave),
   marcarLida: (ate) => window.kymera.servidores.marcarCanalLido(canal.id, ate),
   apagar: (mensagem) => window.kymera.servidores.apagarDoCanal(canal.id, mensagem),
   reagir: (mensagem, emoji, por) => window.kymera.servidores.reagirNoCanal(canal.id, mensagem, emoji, por),

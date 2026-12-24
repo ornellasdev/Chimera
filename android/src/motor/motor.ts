@@ -1,6 +1,7 @@
 import {
   PROVEDORES,
   type AmigosNaTela,
+  type AnexosNaTela,
   type AssinaturaNaTela,
   type AvisoDaVoz,
   type Carregamento,
@@ -19,6 +20,7 @@ import {
   type Conquistas,
   type ContaNaTela,
   type JogoNaTela,
+  type MensagemNova,
   type NovidadesNaTela,
   type Resultado,
   type SavesNaTela,
@@ -28,6 +30,7 @@ import {
 } from '@app/compartilhado/api'
 import { emParalelo, emPartes } from '@app/compartilhado/paralelo'
 import { Administracao } from '@app/main/administracao'
+import { Anexos } from '@app/main/anexos'
 import { Atualizacao, type Motor as MotorDeAtualizacao } from '@app/main/atualizacao'
 import type { Resposta } from '@app/main/conta'
 import { Conversas } from '@app/main/conversas'
@@ -96,6 +99,8 @@ export type ApiDoCelular = Pick<
   | 'aoMudarConversas'
   | 'lerConversa'
   | 'enviarMensagem'
+  | 'anexos'
+  | 'aoMudarAnexos'
   | 'marcarLida'
   | 'apagarMensagem'
   | 'reagirNaConversa'
@@ -257,6 +262,7 @@ class Avisos<T> {
 /** Conta, biblioteca e conquistas no celular. Faz o papel do processo principal do computador. */
 export class Motor implements ApiDoCelular {
   private readonly loja: LojaSteam
+  readonly anexos: Anexos
   private readonly conversas: Conversas
   readonly servidores: Servidores
   readonly administracao: Administracao
@@ -300,6 +306,7 @@ export class Motor implements ApiDoCelular {
   private readonly carregamentoMudou = new Avisos<Carregamento | null>()
   private readonly atualizacaoMudou = new Avisos<AtualizacaoNaTela>()
   private readonly amigosMudaram = new Avisos<AmigosNaTela>()
+  private readonly anexosMudaram = new Avisos<AnexosNaTela>()
   private readonly conversasMudaram = new Avisos<ConversaNaTela[]>()
   private readonly servidoresMudaram = new Avisos<ServidorNaTela[]>()
   private readonly canalMudou = new Avisos<number>()
@@ -323,6 +330,7 @@ export class Motor implements ApiDoCelular {
   /** O link de convite que abriu o Kymera. */
   private convite: string | null = null
   readonly aoMudarCanal = this.canalMudou.ouvir
+  readonly aoMudarAnexos = this.anexosMudaram.ouvir
   readonly aoMudarConversas = this.conversasMudaram.ouvir
   readonly aoMudarJogos = this.jogosMudaram.ouvir
   readonly aoMudarConta = this.contaMudou.ouvir
@@ -338,8 +346,14 @@ export class Motor implements ApiDoCelular {
       jogoAberto: () => false,
       aoMudar: () => this.atualizacaoMudou.enviar(this.atualizacao.naTela())
     })
+    this.anexos = new Anexos({
+      pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
+      buscar: (url, o) => opcoes.buscar(url, o),
+      aoMudar: (anexos) => this.anexosMudaram.enviar(anexos)
+    })
     this.conversas = new Conversas({
       pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
+      aoSaberAnexos: (recursos) => this.anexos.receber(recursos),
       aoMudar: (conversas) => this.conversasMudaram.enviar(conversas),
       aoTerFirebase: (firebase) => {
         this.temAvisos = true
@@ -1013,8 +1027,8 @@ export class Motor implements ApiDoCelular {
     return this.conversas.ler(amigo, antes)
   }
 
-  enviarMensagem(amigo: string, texto: string, chave: string) {
-    return this.conversas.enviar(amigo, texto, chave)
+  enviarMensagem(amigo: string, mensagem: MensagemNova, chave: string) {
+    return this.conversas.enviar(amigo, mensagem, chave)
   }
 
   marcarLida(amigo: string, ate: number): Promise<Resultado> {

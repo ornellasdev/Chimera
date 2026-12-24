@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { resumir } from '../../../compartilhado/anexos'
 import type { ConversaNaTela, JogoNaTela, MensagemNaTela, PessoaNaTela, ServidorNaTela } from '../../../compartilhado/api'
 import type { CenaDoOverlay, PedidoAoKymera, VezDoOverlay } from '../../../compartilhado/overlay'
 import { maisNovas, type ConquistaComJogo } from '../colecao'
@@ -90,7 +91,7 @@ function Contando({ eu, jogos, colecao, conversas, servidores, aberto }: Props &
       mensagens: mensagens.map((m) => ({
         id: m.id,
         minha: m.minha,
-        texto: m.texto,
+        texto: resumir(m),
         em: m.em,
         autor: m.minha ? eu : (m.autor ?? { ...chat!.lugar.outro, avatar: fotoDe(chat!.lugar.id) })
       })),
@@ -189,7 +190,7 @@ function useChat(lugar: Lugar | null, novas: number) {
   const enviar = async (texto: string) => {
     if (!lugar) return
     setFalha(null)
-    const resultado = await lugar.enviar(texto, crypto.randomUUID())
+    const resultado = await lugar.enviar({ texto }, crypto.randomUUID())
     if (!resultado.ok) return setFalha({ erro: resultado.erro, devolvido: texto })
     await carregar.current()
   }

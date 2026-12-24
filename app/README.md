@@ -124,6 +124,8 @@ Os jogos da Steam são percebidos no Linux pelo processo `reaper SteamLaunch` e 
 
 `src/main/conversas.ts` serve ao computador e ao celular. Ele ouve o canal de avisos do servidor e busca a lista de conversas quando algo muda. As mensagens não ficam guardadas no computador. Com o Kymera em segundo plano, uma mensagem nova aparece como notificação do sistema.
 
+`src/main/anexos.ts` guarda as imagens no servidor e busca os GIFs direto no KLIPY, com as [regras do servidor](../servidor/README.md#imagens-e-gifs). A interface prepara cada imagem em `src/renderer/src/imagens.ts`. Os botões só aparecem quando o servidor diz que aceita. O texto "Search KLIPY" do campo de busca é uma exigência do KLIPY.
+
 ## Saves
 
 A aba Saves guarda os saves no Google Drive da própria pessoa, na pasta "Saves do Kymera". A permissão é a `drive.file`, então o Kymera só enxerga os arquivos que ele criou. Os arquivos vão direto do computador para o Google; o [servidor](../servidor/README.md#saves) só cuida da permissão.

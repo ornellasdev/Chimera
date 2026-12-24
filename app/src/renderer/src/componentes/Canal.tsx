@@ -2,6 +2,7 @@ import { Bell, BellOff, Pin, Search, Users, X } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { CanalNaTela, MembroNaTela, MensagemNaTela, ServidorNaTela } from '../../../compartilhado/api'
 import { corDoNome, formatarDia, formatarHora } from '../mensagens'
+import { Miniaturas } from './Anexos'
 import { Foto } from './ListaAmigos'
 import { BotaoConvidar, MembrosDoServidor } from './Servidores'
 
@@ -160,7 +161,7 @@ function Busca({ canal, aoIr }: { canal: CanalNaTela; aoIr: (mensagem: number) =
 function Achadas({ mensagens, aoIr }: { mensagens: MensagemNaTela[]; aoIr: (mensagem: number) => void }) {
   return (
     <ul className="achadas">
-      {mensagens.map(({ id, autor, em, texto }) => (
+      {mensagens.map(({ id, autor, em, texto, imagens, gif }) => (
         <li key={id}>
           <button type="button" title="Ir para a mensagem" onClick={() => aoIr(id)}>
             {autor && <Foto key={autor.avatar} pessoa={autor} />}
@@ -171,7 +172,8 @@ function Achadas({ mensagens, aoIr }: { mensagens: MensagemNaTela[]; aoIr: (mens
                   {formatarDia(em)}, {formatarHora(em)}
                 </time>
               </span>
-              <span>{texto}</span>
+              {texto && <span>{texto}</span>}
+              <Miniaturas mensagem={{ imagens, gif }} />
             </span>
           </button>
         </li>

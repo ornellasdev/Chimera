@@ -269,14 +269,16 @@ describe('imagens e GIFs nas mensagens', () => {
 
   it('só aceita GIFs do KLIPY', () => {
     assert.deepEqual(lerGif({ ...GIF, extra: 'x' }), GIF)
-    assert.equal(lerGif({ ...GIF, endereco: 'https://static2.klipy.com/ii/a.gif' })?.id, GIF.id)
+    // O KLIPY pede que o endereço fique como ele mandou, com tudo o que vier depois do `?`.
+    const inteiro = 'https://static2.klipy.com/ii/a.gif?cid=1a2b&ct=g'
+    assert.equal(lerGif({ ...GIF, endereco: inteiro })?.endereco, inteiro)
     for (const endereco of [
       'http://static.klipy.com/a.webp',
       'https://exemplo.com/a.webp',
       'https://static.klipy.com.exemplo.com/a.webp',
       'https://static.klipy.com@exemplo.com/a.webp',
-      'https://static.klipy.com/a.webp?quem=eu',
-      'https://static.klipy.com/a.html'
+      'https://static.klipy.com:81/a.webp',
+      'https://static.klipy.com/a.webp" onerror="x'
     ]) {
       assert.equal(lerGif({ ...GIF, endereco }), null, endereco)
     }

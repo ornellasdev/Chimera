@@ -126,7 +126,7 @@ describe('canal de avisos', () => {
     expect(buscas()).toBe(1)
     await passar(60_000)
     expect(buscas()).toBe(2)
-    expect(await conversas.enviar('bia', 'oi', 'chave')).toEqual({ ok: true, id: 7 })
+    expect(await conversas.enviar('bia', { texto: 'oi' }, 'chave')).toEqual({ ok: true, id: 7 })
     await passar()
     expect(buscas()).toBe(3)
     expect(soquetes).toHaveLength(0)

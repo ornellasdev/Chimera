@@ -14,7 +14,7 @@ export function reagir(mensagem, { emoji, por }) {
 }
 
 /** Imita os servidores com canais. A Ana é dona do que cria e membro da Taverna, que entra por convite. */
-export function criarServidores(ana) {
+export function criarServidores(ana, anexos) {
   /** O aparelho do Caio. Sem ele, as chamadas ficam desligadas. */
   let estudio = null
   let avisar
@@ -97,8 +97,10 @@ export function criarServidores(ana) {
     }
     // Os outros estão na sala há mais tempo, então é a Ana quem chama.
     const { para, entrou, vez, sdp } = corpo
+    // Ela pode sair da sala antes de a resposta ficar pronta.
+    const destino = minha?.pessoa.entrou
     const resposta = await estudio.pedir('oferta', { sdp, de: para })
-    avisar({ tipo: 'sinal', de: para, entrou, para: minha.pessoa.entrou, sinal: 'resposta', vez, sdp: resposta })
+    avisar({ tipo: 'sinal', de: para, entrou, para: destino, sinal: 'resposta', vez, sdp: resposta })
     return { entregue: true }
   }
 
@@ -165,7 +167,7 @@ export function criarServidores(ana) {
       if (metodo === 'GET') return { mensagens: canal.mensagens }
       if (metodo === 'DELETE') canal.mensagens = canal.mensagens.filter((m) => m.id !== Number(item))
       else {
-        canal.mensagens.push(mensagem(eu, corpo.texto))
+        canal.mensagens.push({ ...mensagem(eu, corpo.texto), ...anexos?.ler(corpo) })
         return { id: canal.mensagens.at(-1).id }
       }
     } else if (metodo === 'PUT') canal.nome = corpo.nome

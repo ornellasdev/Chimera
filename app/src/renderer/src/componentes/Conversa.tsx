@@ -1,8 +1,10 @@
-import { Crown, Pin, PinOff, SendHorizontal, Smile, SmilePlus, Trash2 } from 'lucide-react'
-import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { LETRAS_POR_MENSAGEM, type MensagemNaTela, type Papel, type Resultado, type SituacaoNaTela } from '../../../compartilhado/api'
+import { Crown, ImagePlus, LoaderCircle, Pin, PinOff, Plus, SendHorizontal, Smile, SmilePlus, Trash2 } from 'lucide-react'
+import { Fragment, useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { IMAGENS_POR_MENSAGEM } from '../../../compartilhado/anexos'
+import { LETRAS_POR_MENSAGEM, type GifNaTela, type MensagemNaTela, type Papel, type Resultado, type SituacaoNaTela } from '../../../compartilhado/api'
 import { convitesNoTexto } from '../../../compartilhado/convite'
 import { partidasNoTexto } from '../../../compartilhado/partida'
+import { guardarImagens, prepararImagem, type ImagemPronta } from '../imagens'
 import {
   corDoNome,
   formatarDia,
@@ -14,11 +16,14 @@ import {
   type Historico,
   type Lugar
 } from '../mensagens'
+import { useAnexos } from '../useAnexos'
 import { usePessoa } from '../useConta'
+import { AnexosDaMensagem, ImagensEscolhidas } from './Anexos'
 import { CartaoDoConvite } from './Convites'
 import { PartidaDoLink } from './Partidas'
 import { Dialogo } from './Dialogo'
 import { EscolherEmoji } from './EscolherEmoji'
+import { EscolherGif } from './EscolherGif'
 import { Foto } from './ListaAmigos'
 import { Menu } from './Menu'
 
@@ -26,6 +31,8 @@ import { Menu } from './Menu'
 interface Pendente {
   chave: string
   texto: string
+  imagens: ImagemPronta[]
+  gif?: GifNaTela
   erro: string | null
 }
 
@@ -36,6 +43,8 @@ const PAGINAS_ATE_A_MENSAGEM = 20
 
 /** O que a pessoa escreveu e não enviou, em cada lugar. */
 const rascunhos = new Map<string, string>()
+/** E as imagens que ela escolheu. */
+const rascunhosDeImagens = new Map<string, ImagemPronta[]>()
 
 /** O que se sabe agora de quem escreveu. */
 export interface QuemEscreveu {
@@ -62,12 +71,20 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
   const [erro, setErro] = useState<string | null>(null)
   const [pendentes, setPendentes] = useState<Pendente[]>([])
   const [texto, setTexto] = useState(rascunhos.get(lugar.id) ?? '')
+  const anexos = useAnexos()
+  const [imagens, setImagens] = useState(rascunhosDeImagens.get(lugar.id) ?? [])
+  const [preparando, setPreparando] = useState(false)
+  /** Por que uma imagem escolhida não entrou. */
+  const [recusa, setRecusa] = useState<string | null>(null)
+  /** Há um arquivo em cima da conversa, para soltar. */
+  const [soltando, setSoltando] = useState(false)
   const [subindo, setSubindo] = useState(false)
   const [apagando, setApagando] = useState<MensagemNaTela | null>(null)
   /** Mensagem a que a pessoa acabou de ir. */
   const [achada, setAchada] = useState<number | null>(null)
   const lista = useRef<HTMLDivElement>(null)
   const campo = useRef<HTMLTextAreaElement>(null)
+  const arquivo = useRef<HTMLInputElement>(null)
   const pedido = useRef(0)
   /** O lugar é montado de novo a cada desenho, mas leva sempre às mesmas mensagens. */
   const aqui = useRef(lugar)
@@ -101,10 +118,14 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
 
   const irAoFim = () => lista.current?.scrollTo({ top: 0 })
 
-  const mandar = async ({ chave, texto }: Pendente) => {
-    setPendentes((p) => [...p.filter((x) => x.chave !== chave), { chave, texto, erro: null }])
+  const mandar = async (pendente: Pendente) => {
+    const { chave, texto, imagens, gif } = pendente
+    setPendentes((p) => [...p.filter((x) => x.chave !== chave), { ...pendente, erro: null }])
     irAoFim()
-    const resultado = await lugar.enviar(texto, chave)
+    const guardadas = await guardarImagens(imagens)
+    const resultado = guardadas.ok
+      ? await lugar.enviar({ texto, ...(imagens.length > 0 && { imagens: guardadas.ids }), ...(gif && { gif }) }, chave)
+      : guardadas
     if (!resultado.ok) {
       return setPendentes((p) => p.map((x) => (x.chave === chave ? { ...x, erro: resultado.erro } : x)))
     }
@@ -117,6 +138,8 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
         minha: true,
         texto,
         em: new Date().toISOString(),
+        ...(imagens.length > 0 && { imagens: imagens.map((i) => i.tela) }),
+        ...(gif && { gif }),
         // Dá para reagir e fixar logo, onde as outras também deixam.
         ...(anterior?.reacoes && { reacoes: [] }),
         ...(anterior?.fixada !== undefined && { fixada: false })
@@ -132,9 +155,51 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
   const enviar = (evento?: FormEvent) => {
     evento?.preventDefault()
     const limpo = texto.trim()
-    if (!limpo) return
+    if (preparando || (!limpo && imagens.length === 0)) return
     escrever('')
-    void mandar({ chave: crypto.randomUUID(), texto: limpo, erro: null })
+    escolher([])
+    void mandar({ chave: crypto.randomUUID(), texto: limpo, imagens, erro: null })
+  }
+  const escolher = (novas: ImagemPronta[]) => {
+    setImagens(novas)
+    setRecusa(null)
+    rascunhosDeImagens.set(lugar.id, novas)
+  }
+  const juntarImagens = async (arquivos: File[]) => {
+    if (preparando || arquivos.length === 0) return
+    const cabem = IMAGENS_POR_MENSAGEM - imagens.length
+    let erro = arquivos.length > cabem ? `Uma mensagem leva até ${IMAGENS_POR_MENSAGEM} imagens.` : null
+    setRecusa(null)
+    setPreparando(true)
+    const novas: ImagemPronta[] = []
+    for (const arquivo of arquivos.slice(0, cabem)) {
+      const resultado = await prepararImagem(arquivo)
+      if (resultado.ok) novas.push(resultado.imagem)
+      else erro = resultado.erro
+    }
+    setPreparando(false)
+    escolher([...imagens, ...novas])
+    setRecusa(erro)
+    campo.current?.focus()
+  }
+  const aoColar = (evento: ClipboardEvent) => {
+    const { files, types } = evento.clipboardData
+    // Um trecho copiado de uma página ou planilha leva o texto e uma imagem dele. Vale o texto.
+    if (!anexos.imagens || files.length === 0 || types.includes('text/plain')) return
+    evento.preventDefault()
+    void juntarImagens([...files])
+  }
+  const temArquivo = (evento: DragEvent) => anexos.imagens && evento.dataTransfer.types.includes('Files')
+  const aoArrastar = (evento: DragEvent) => {
+    if (!temArquivo(evento)) return
+    evento.preventDefault()
+    setSoltando(true)
+  }
+  const aoSoltar = (evento: DragEvent) => {
+    if (!temArquivo(evento)) return
+    evento.preventDefault()
+    setSoltando(false)
+    void juntarImagens([...evento.dataTransfer.files])
   }
   const aoTeclar = (evento: KeyboardEvent) => {
     // No teclado do celular, Enter pula a linha, como nos outros aplicativos de conversa.
@@ -201,7 +266,12 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
   const mensagens = historico?.mensagens ?? []
   const ultimaMinha = mensagens.at(-1)?.minha === true
   return (
-    <div className="conversa">
+    <div
+      className="conversa"
+      onDragOver={aoArrastar}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && setSoltando(false)}
+      onDrop={aoSoltar}
+    >
       {/* Virada, a lista já nasce no fim e não pula quando chegam mensagens antigas. */}
       <div className="mensagens" ref={lista} tabIndex={0} role="log" aria-label={lugar.titulo}>
         <ol>
@@ -249,11 +319,14 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
                         <time dateTime={m.em}>{formatarHora(m.em)}</time>
                       </p>
                     )}
-                    <p className="texto">
-                      {!novoBloco && <span className="so-leitor">{autor.nome}: </span>}
-                      {m.texto}
-                      {m.fixada && <Pin role="img" aria-label="Fixada" size={14} />}
-                    </p>
+                    {(m.texto || m.fixada) && (
+                      <p className="texto">
+                        {!novoBloco && <span className="so-leitor">{autor.nome}: </span>}
+                        {m.texto}
+                        {m.fixada && <Pin role="img" aria-label="Fixada" size={14} />}
+                      </p>
+                    )}
+                    <AnexosDaMensagem mensagem={m} autor={autor.nome} aoRecarregar={() => void carregar()} />
                     {convitesNoTexto(m.texto).slice(0, CONVITES_POR_MENSAGEM).map((codigo) => (
                       <CartaoDoConvite key={codigo} codigo={codigo} aoFalhar={aoFalhar} />
                     ))}
@@ -317,7 +390,14 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
                     <strong>{eu.nome}</strong>
                   </p>
                 )}
-                <p className="texto">{p.texto}</p>
+                {p.texto && <p className="texto">{p.texto}</p>}
+                <AnexosDaMensagem mensagem={{ imagens: p.imagens.map((i) => i.tela), gif: p.gif }} autor={eu.nome} />
+                {p.imagens.length > 0 && !p.erro && (
+                  <p className="enviando" role="status">
+                    <LoaderCircle aria-hidden size={16} className="roda" />
+                    Enviando…
+                  </p>
+                )}
                 {p.erro && (
                   <div className="falha" role="alert">
                     <span>{p.erro}</span>
@@ -343,6 +423,40 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
         </ol>
       </div>
       <form onSubmit={enviar}>
+        {(imagens.length > 0 || preparando || recusa) && (
+          <div className="para-enviar">
+            {recusa && <p role="alert">{recusa}</p>}
+            {imagens.length > 0 && <ImagensEscolhidas imagens={imagens} aoTirar={(id) => escolher(imagens.filter((i) => i.tela.id !== id))} />}
+            {preparando && <LoaderCircle role="status" aria-label="Preparando a imagem" size={24} className="roda" />}
+          </div>
+        )}
+        {anexos.imagens && (
+          <>
+            <button
+              type="button"
+              className="icone por-imagem"
+              aria-label="Colocar imagens"
+              title="Colocar imagens"
+              disabled={preparando || imagens.length >= IMAGENS_POR_MENSAGEM}
+              onClick={() => arquivo.current?.click()}
+            >
+              <Plus aria-hidden size={22} />
+            </button>
+            <input
+              ref={arquivo}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => {
+                const escolhidos = [...(e.target.files ?? [])]
+                // Permite escolher o mesmo arquivo de novo.
+                e.target.value = ''
+                void juntarImagens(escolhidos)
+              }}
+            />
+          </>
+        )}
         <textarea
           ref={campo}
           rows={1}
@@ -352,8 +466,14 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
           aria-label={lugar.campo}
           onChange={(e) => escrever(e.target.value)}
           onKeyDown={aoTeclar}
+          onPaste={aoColar}
         />
         {acoes}
+        {anexos.gifs && (
+          <Menu nome="GIFs" paraCima icone={<span className="selo-gif">GIF</span>}>
+            <EscolherGif aoEscolher={(gif) => void mandar({ chave: crypto.randomUUID(), texto: '', imagens: [], gif, erro: null })} />
+          </Menu>
+        )}
         <Menu nome="Emojis" paraCima icone={<Smile aria-hidden size={24} />}>
           <EscolherEmoji aoEscolher={porEmoji} />
         </Menu>
@@ -362,12 +482,18 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
           type="submit"
           className="enviar"
           aria-label="Enviar"
-          disabled={!texto.trim()}
+          disabled={preparando || (!texto.trim() && imagens.length === 0)}
           onPointerDown={(e) => e.preventDefault()}
         >
           <SendHorizontal aria-hidden size={20} />
         </button>
       </form>
+      {soltando && (
+        <p className="soltar">
+          <ImagePlus aria-hidden size={32} />
+          Solte para pôr na mensagem
+        </p>
+      )}
       {apagando && (
         <Dialogo
           titulo="Apagar esta mensagem?"

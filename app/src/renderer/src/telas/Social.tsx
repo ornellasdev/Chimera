@@ -1,5 +1,6 @@
 import { CalendarDays, Gamepad2, LogIn, MessagesSquare, Users } from 'lucide-react'
 import { useState } from 'react'
+import { resumir } from '../../../compartilhado/anexos'
 import type { AmigosNaTela, ConversaNaTela } from '../../../compartilhado/api'
 import { Conversa } from '../componentes/Conversa'
 import { descreverAmigo, Foto, Novas } from '../componentes/ListaAmigos'
@@ -99,7 +100,7 @@ export function Social({ amigos, conversas, aberta, aoAbrir, lugar, aoIrPara, ab
                 <span>
                   <strong>{amigo.nome}</strong>
                   <span>
-                    {conversa ? `${conversa.ultima.minha ? 'Você: ' : ''}${conversa.ultima.texto}` : descreverAmigo(amigo)}
+                    {conversa ? `${conversa.ultima.minha ? 'Você: ' : ''}${resumir(conversa.ultima)}` : descreverAmigo(amigo)}
                   </span>
                 </span>
                 <Novas quantas={conversa?.novas ?? 0} />

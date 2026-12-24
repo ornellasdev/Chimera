@@ -207,6 +207,52 @@ export interface MensagemNaTela {
   reacoes?: ReacaoNaTela[]
   /** Só nos canais dos servidores. */
   fixada?: boolean
+  imagens?: ImagemNaTela[]
+  gif?: GifNaTela
+}
+
+/** Os endereços abrem a imagem por alguns dias, sem a sessão. São nulos quando o servidor não os consegue agora. */
+export interface ImagemNaTela {
+  id: string
+  /** Da imagem inteira, em pixels. */
+  largura: number
+  altura: number
+  endereco: string | null
+  /** Uma cópia menor, para a conversa. */
+  previa: string | null
+}
+
+export interface GifNaTela {
+  id: string
+  endereco: string
+  largura: number
+  altura: number
+  descricao: string
+}
+
+/** GIF que a busca achou. */
+export interface GifAchado extends GifNaTela {
+  previa: Pick<GifNaTela, 'endereco' | 'largura' | 'altura'>
+}
+
+/** O que a pessoa envia. Precisa de texto, de uma imagem guardada antes ou de um GIF. */
+export interface MensagemNova {
+  texto: string
+  /** Ids que `guardarImagem` devolveu, na ordem em que aparecem. */
+  imagens?: string[]
+  gif?: GifNaTela
+}
+
+/** WebP ou GIF em base64. */
+export interface ImagemNova {
+  imagem: string
+  previa: string | null
+}
+
+/** O que o servidor deixa enviar além do texto. */
+export interface AnexosNaTela {
+  imagens: boolean
+  gifs: boolean
 }
 
 export interface ReacaoNaTela {
@@ -225,7 +271,8 @@ export interface ConversaNaTela {
   nome: string
   /** Mensagens que a pessoa ainda não leu, até 100. */
   novas: number
-  ultima: MensagemNaTela
+  /** O que ela leva além do texto vai só em `anexo`. */
+  ultima: Omit<MensagemNaTela, 'imagens' | 'gif'> & { anexo?: 'imagem' | 'gif' }
 }
 
 export const SIMBOLOS = ['gato', 'cachorro', 'passaro', 'peixe', 'coelho', 'fantasma', 'caveira', 'montanha', 'chama', 'raio', 'espada', 'controle'] as const
@@ -474,7 +521,7 @@ export interface ApiDosServidores {
   renomearCanal(canal: number, nome: string): Promise<Resultado>
   apagarCanal(canal: number): Promise<Resultado>
   lerCanal(canal: number, antes?: number): Promise<ResultadoMensagens>
-  enviarNoCanal(canal: number, texto: string, chave: string): Promise<ResultadoEnvio>
+  enviarNoCanal(canal: number, mensagem: MensagemNova, chave: string): Promise<ResultadoEnvio>
   marcarCanalLido(canal: number, ate: number): Promise<Resultado>
   apagarDoCanal(canal: number, mensagem: number): Promise<Resultado>
   /** Põe ou tira a própria reação. */
@@ -588,6 +635,16 @@ export interface ApiDaTela {
 }
 
 export const ACOES_DA_TELA = ['fontes', 'escolher', 'ligarSom', 'desligarSom'] as const satisfies (keyof ApiDaTela)[]
+
+export interface ApiDosAnexos {
+  ver(): Promise<AnexosNaTela>
+  /** A imagem espera a mensagem por uma hora. */
+  guardarImagem(imagem: ImagemNova): Promise<ResultadoCom<{ id: string }>>
+  /** Os GIFs do KLIPY. Sem busca, os do momento. A primeira página é a 1. */
+  buscarGifs(busca: string, pagina: number): Promise<ResultadoCom<{ gifs: GifAchado[]; temMais: boolean }>>
+}
+
+export const ACOES_DOS_ANEXOS = ['ver', 'guardarImagem', 'buscarGifs'] as const satisfies (keyof ApiDosAnexos)[]
 
 /** O que a interface pode chamar em `ApiDosServidores`. */
 export const ACOES_DOS_SERVIDORES = [
@@ -1157,12 +1214,14 @@ export interface ApiKymera {
   /** Mensagens em ordem, até 50. Com `antes`, as anteriores a essa mensagem. */
   lerConversa(amigo: string, antes?: number): Promise<ResultadoMensagens>
   /** A chave é um UUID. Repetir o envio com a mesma chave não duplica a mensagem. */
-  enviarMensagem(amigo: string, texto: string, chave: string): Promise<ResultadoEnvio>
+  enviarMensagem(amigo: string, mensagem: MensagemNova, chave: string): Promise<ResultadoEnvio>
   marcarLida(amigo: string, ate: number): Promise<Resultado>
   /** Apaga para os dois. */
   apagarMensagem(id: number): Promise<Resultado>
   /** Põe ou tira a própria reação em uma mensagem de um amigo. */
   reagirNaConversa(mensagem: number, emoji: string, por: boolean): Promise<Resultado>
+  anexos: ApiDosAnexos
+  aoMudarAnexos(avisar: (anexos: AnexosNaTela) => void): () => void
   servidores: ApiDosServidores
   aoMudarServidores(avisar: (servidores: ServidorNaTela[]) => void): () => void
   /** O código do link de convite que abriu o Kymera, uma vez só. */
@@ -1263,6 +1322,8 @@ export const CANAIS = {
   apagarMensagem: 'conversas:apagar',
   reagirNaConversa: 'conversas:reagir',
   abrirConversa: 'conversas:abrir',
+  anexos: 'anexos:pedir',
+  anexosMudaram: 'anexos:mudaram',
   servidores: 'servidores:pedir',
   servidoresMudaram: 'servidores:mudaram',
   canalMudou: 'servidores:canal-mudou',

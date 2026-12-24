@@ -1507,8 +1507,45 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
   height: 48px;
 }
 
-.falha button {
+.conversa .escolhidas .icone {
+  width: 48px;
+  height: 48px;
+  top: -14px;
+  right: -14px;
+}
+
+.escolhidas {
+  gap: 14px;
+}
+
+.gifs > div {
+  height: 40vh;
+}
+
+:is(.falha, .sem-imagem) button {
   min-height: 48px;
+}
+
+/* Em pé, o campo fica em cima, e os botões dele, embaixo. */
+@media (max-width: 600px) {
+  .conversa form:has(.por-imagem, .selo-gif) {
+    border-radius: 22px;
+  }
+
+  .conversa form:has(.por-imagem, .selo-gif) textarea {
+    flex-basis: 100%;
+    order: -1;
+    min-height: 44px;
+    padding-bottom: 6px;
+  }
+
+  .conversa .para-enviar {
+    order: -2;
+  }
+
+  .conversa form:has(.por-imagem, .selo-gif) .enviar {
+    margin-left: auto;
+  }
 }
 
 /* Servidores */

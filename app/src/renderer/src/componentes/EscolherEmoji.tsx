@@ -121,7 +121,15 @@ export function EscolherEmoji({ aoEscolher }: { aoEscolher: (emoji: string) => v
   const achados = EMOJIS.filter(([, nomes]) => normalizar(nomes).includes(termo))
   return (
     <div className="emojis">
-      <input type="search" placeholder="Buscar emoji" aria-label="Buscar emoji" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      <input
+        type="search"
+        placeholder="Buscar emoji"
+        aria-label="Buscar emoji"
+        value={busca}
+        onChange={(e) => setBusca(e.target.value)}
+        // Dentro do formulário da mensagem, Enter enviaria o que está no campo dela.
+        onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+      />
       <div>
         {achados.map(([emoji, nomes]) => (
           <button key={emoji} type="button" title={nomes} aria-label={nomes} onClick={() => aoEscolher(emoji)}>

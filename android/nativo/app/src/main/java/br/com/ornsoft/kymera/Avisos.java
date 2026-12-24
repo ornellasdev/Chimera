@@ -243,9 +243,16 @@ final class Avisos {
             long id = ultima.getLong("id");
             if (ultima.getBoolean("minha") || id <= preferencias.getLong(MOSTRADA + amigo, 0)) continue;
             mostradas.putLong(MOSTRADA + amigo, id);
-            notificacoes.notify(amigo, NOTIFICACAO, notificacao(conversa, amigo, ultima.getString("texto")));
+            notificacoes.notify(amigo, NOTIFICACAO, notificacao(conversa, amigo, resumir(ultima)));
         }
         mostradas.apply();
+    }
+
+    /** Uma mensagem pode ter só uma imagem ou um GIF. */
+    static String resumir(JSONObject mensagem) throws JSONException {
+        String texto = mensagem.getString("texto");
+        if (!texto.isEmpty()) return texto;
+        return mensagem.optString("anexo").equals("gif") ? "GIF" : "Imagem";
     }
 
     private android.app.Notification notificacao(JSONObject conversa, String amigo, String texto) throws JSONException {

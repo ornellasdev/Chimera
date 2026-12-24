@@ -115,12 +115,12 @@ export interface Gif {
   descricao: string
 }
 
-/** Só entram endereços de imagens do KLIPY, que o aplicativo abre direto de lá. */
+/** Só entram endereços de imagens do KLIPY, que o aplicativo abre direto de lá e do jeito que ele mandou. */
 export function lerGif(valor: any): Gif | null {
   const { id, endereco, largura, altura } = valor ?? {}
   if (typeof id !== 'string' || !/^[\w-]{1,200}$/.test(id)) return null
-  if (typeof endereco !== 'string' || endereco.length > 500) return null
-  if (!/^https:\/\/static\d{0,2}\.klipy\.com\/[\w./%-]+\.(webp|gif)$/.test(endereco)) return null
+  if (typeof endereco !== 'string' || endereco.length > 1000) return null
+  if (!/^https:\/\/static\d{0,2}\.klipy\.com\/[\w./%~-]+(\?[\w./%~&=+-]*)?$/.test(endereco)) return null
   if (![largura, altura].every((lado) => Number.isSafeInteger(lado) && lado >= 1 && lado <= 4096)) return null
   return { id, endereco, largura, altura, descricao: limpar(valor.descricao, 200) }
 }

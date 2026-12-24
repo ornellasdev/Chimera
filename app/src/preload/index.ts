@@ -5,6 +5,7 @@ import {
   ACOES_DA_PAGINA,
   ACOES_DA_TELA,
   ACOES_DA_VOZ,
+  ACOES_DOS_ANEXOS,
   ACOES_DOS_DOWNLOADS,
   ACOES_DOS_MODS,
   ACOES_DOS_SAVES,
@@ -15,6 +16,7 @@ import {
   type ApiDaPagina,
   type ApiDaTela,
   type ApiDaVoz,
+  type ApiDosAnexos,
   type ApiDosDownloads,
   type ApiDosMods,
   type ApiDosSaves,
@@ -28,6 +30,10 @@ function ouvir<T>(canal: string, avisar: (dados: T) => void): () => void {
   ipcRenderer.on(canal, receber)
   return () => ipcRenderer.off(canal, receber)
 }
+
+const anexos = Object.fromEntries(
+  ACOES_DOS_ANEXOS.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.anexos, acao, ...dados)])
+) as unknown as ApiDosAnexos
 
 const servidores = Object.fromEntries(
   ACOES_DOS_SERVIDORES.map((acao) => [
@@ -123,10 +129,12 @@ const api: ApiKymera = {
   verConversas: () => ipcRenderer.invoke(CANAIS.verConversas),
   aoMudarConversas: (avisar) => ouvir(CANAIS.conversasMudaram, avisar),
   lerConversa: (amigo, antes) => ipcRenderer.invoke(CANAIS.lerConversa, amigo, antes),
-  enviarMensagem: (amigo, texto, chave) => ipcRenderer.invoke(CANAIS.enviarMensagem, amigo, texto, chave),
+  enviarMensagem: (amigo, mensagem, chave) => ipcRenderer.invoke(CANAIS.enviarMensagem, amigo, mensagem, chave),
   marcarLida: (amigo, ate) => ipcRenderer.invoke(CANAIS.marcarLida, amigo, ate),
   apagarMensagem: (id) => ipcRenderer.invoke(CANAIS.apagarMensagem, id),
   reagirNaConversa: (mensagem, emoji, por) => ipcRenderer.invoke(CANAIS.reagirNaConversa, mensagem, emoji, por),
+  anexos,
+  aoMudarAnexos: (avisar) => ouvir(CANAIS.anexosMudaram, avisar),
   servidores,
   aoMudarServidores: (avisar) => ouvir(CANAIS.servidoresMudaram, avisar),
   pegarConvite: () => ipcRenderer.invoke(CANAIS.pegarConvite),

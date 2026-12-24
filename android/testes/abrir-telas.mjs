@@ -5,6 +5,7 @@ import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import { criarAdministracao } from '../../app/testes/administracao-de-mentira.mjs'
+import { buscarNoKlipy, criarAnexos, desenharGif, fazerPng, GIF_PEQUENO } from '../../app/testes/anexos-de-mentira.mjs'
 import { criarDrive } from '../../app/testes/drive-de-mentira.mjs'
 import { criarEstudio } from '../../app/testes/estudio-de-mentira.mjs'
 import { criarPartidas } from '../../app/testes/partidas-de-mentira.mjs'
@@ -51,6 +52,7 @@ let servidores
 let administracao
 let partidas
 let paginas
+let anexos
 /** Enquanto não termina, as contagens de conquistas ficam sem resposta. */
 let contagens
 
@@ -64,7 +66,8 @@ async function responder(url, metodo, corpo) {
   if (dasPartidas) return dasPartidas
   const dosServidores = await servidores(metodo, pathname.split('/eu')[1] ?? '', corpo, searchParams.get('texto'))
   if (dosServidores) return dosServidores
-  if (pathname.endsWith('/eu/canal')) return { canal: null, firebase: { projeto: 'p', remetente: '1', app: 'a', chave: 'c' } }
+  if (pathname.endsWith('/eu/canal')) return { canal: null, firebase: { projeto: 'p', remetente: '1', app: 'a', chave: 'c' }, imagens: true, gifs: 'chave-do-klipy' }
+  if (pathname.endsWith('/eu/imagens')) return anexos.guardar(corpo)
   if (pathname.endsWith('/eu/conversas')) {
     const ultima = mensagens.at(-1)
     return { conversas: ultima ? [{ amigo: '0', nome: 'Bia', novas: mensagens.filter((m) => m.nova).length, ultima }] : [] }
@@ -75,7 +78,7 @@ async function responder(url, metodo, corpo) {
   }
   if (pathname.endsWith('/eu/conversas/0')) {
     if (metodo === 'GET') return { mensagens }
-    mensagens.push({ id: mensagens.length + 1, minha: true, texto: corpo.texto, em: new Date().toISOString(), reacoes: [] })
+    mensagens.push({ id: mensagens.length + 1, minha: true, texto: corpo.texto, em: new Date().toISOString(), reacoes: [], ...anexos.ler(corpo) })
     return { id: mensagens.length }
   }
   if (pathname.includes('/eu/mensagens/') && pathname.endsWith('/reacao')) {
@@ -168,7 +171,7 @@ try {
     const erros = []
     pagina.on('pageerror', (e) => erros.push(String(e)))
     pagina.on('console', (m) => m.type() === 'error' && erros.push(m.text()))
-    await pagina.route(/steamstatic|steampowered|ornsoft|github|googleapis/, async (rota) => {
+    await pagina.route(/steamstatic|steampowered|ornsoft|github|googleapis|klipy/, async (rota) => {
       const url = new URL(rota.request().url())
       if (url.hostname.includes('googleapis')) {
         const pedido = rota.request()
@@ -181,6 +184,8 @@ try {
         return rota.fulfill({ status: resposta.status, headers: Object.fromEntries(resposta.headers), body })
       }
       const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }
+      if (url.hostname === 'static.klipy.com') return rota.fulfill({ body: desenharGif(url.href), contentType: 'image/svg+xml' })
+      if (url.hostname === 'api.klipy.com') return rota.fulfill({ json: buscarNoKlipy(url.href), headers })
       if (!url.hostname.includes('steamstatic')) {
         const pedido = rota.request()
         if (pedido.method() === 'OPTIONS') return rota.fulfill({ headers: { ...headers, 'Access-Control-Allow-Methods': '*' } })
@@ -211,7 +216,8 @@ try {
       assert.deepEqual(pequenos, [], `${nome}, ${tela}: botões menores que 48px`)
     }
 
-    servidores = criarServidores('ana')
+    anexos = criarAnexos()
+    servidores = criarServidores('ana', anexos)
     administracao = criarAdministracao()
     // Aqui o número da Bia é zero, e o convite vai pela conversa dela.
     partidas = criarPartidas('ana', async (texto) => {
@@ -371,6 +377,26 @@ try {
     await pagina.getByRole('button', { name: 'Enviar' }).click()
     await pagina.getByText('Cheguei!').waitFor()
     await conferir('canal')
+    // Uma imagem escolhida e um GIF, no canal.
+    await pagina.locator('.conversa input[type=file]').setInputFiles([
+      { name: 'praia.png', mimeType: 'image/png', buffer: fazerPng(1600, 900) },
+      { name: 'pisca.gif', mimeType: 'image/gif', buffer: GIF_PEQUENO }
+    ])
+    await pagina.getByRole('button', { name: 'Tirar a imagem 2' }).click()
+    await conferir('imagem-para-enviar')
+    await pagina.getByRole('button', { name: 'Enviar', exact: true }).click()
+    await pagina.locator('[data-mensagem]').getByRole('button', { name: 'Abrir: Imagem de Ana' }).click()
+    await pagina.getByRole('dialog', { name: 'Imagem de Ana' }).getByRole('img').waitFor()
+    await conferir('imagem-ampliada')
+    await pagina.keyboard.press('Escape')
+    await pagina.getByRole('dialog', { name: 'Imagem de Ana' }).waitFor({ state: 'detached' })
+    await pagina.getByRole('button', { name: 'GIFs' }).click()
+    await pagina.getByLabel('Buscar GIF').fill('gato')
+    await pagina.getByRole('button', { name: 'gato 1', exact: true }).waitFor()
+    await conferir('escolher-gif')
+    await pagina.getByRole('button', { name: 'gato 1', exact: true }).click()
+    await pagina.getByRole('img', { name: 'GIF: gato 1' }).waitFor()
+    await conferir('canal-com-anexos')
     // Um toque na mensagem mostra o que dá para fazer com ela.
     const lanterna = pagina.locator('.mensagem').filter({ hasText: 'Vou levar a lanterna.' })
     await lanterna.getByText('Vou levar').click()

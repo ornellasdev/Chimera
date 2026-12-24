@@ -221,7 +221,7 @@ export function DialogoConvidarAmigo({ amigo, servidores, aoConvidar, aoFechar }
     const link = await acoes().criarLink(servidor.id, HORAS_DO_AMIGO, amigo.id)
     if (!link.ok) return link
     const texto = `Entre no meu servidor ${servidor.nome}: ${linkDoConvite(link.codigo)}`
-    const envio = await window.kymera.enviarMensagem(amigo.id, texto, crypto.randomUUID())
+    const envio = await window.kymera.enviarMensagem(amigo.id, { texto }, crypto.randomUUID())
     if (envio.ok) aoConvidar()
     return envio
   }
