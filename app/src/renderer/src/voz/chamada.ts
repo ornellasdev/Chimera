@@ -1,5 +1,6 @@
 import type { ApiDaVoz, AvisoDaVoz, PessoaNaVoz, Rele, ResultadoDaVoz, Sala, SinalRecebido } from '../../../compartilhado/api'
 import { abrirCamera, abrirMicrofone, criarMedidor, explicarFalha } from './aparelhos'
+import { acharEfeito, tocarEfeito, type Efeito } from './efeitos'
 import { Ligacao } from './ligacao'
 import { guardarQualidade, pedidoDeCaptura, qualidadeEscolhida, type Medida, type Qualidade } from './qualidade'
 import { mudarVista, qualidadeDasCameras, qualidadeNaVista, SEM_VISTA, type Modo, type Vista } from './vistas'
@@ -15,6 +16,10 @@ const MEDIR_IMAGEM_MS = 1_000
 const MEDIR_SEM_IMAGEM = 5
 /** Volume, de 0 a 1, a partir do qual a pessoa conta como falando. */
 const FALA = 0.015
+/** Entre um efeito e o próximo da mesma pessoa. A rede pode juntar os dois, então quem ouve aceita menos. */
+const PAUSA_DO_EFEITO_MS = { minha: 700, dosOutros: 350 }
+/** Por quanto tempo a sala mostra quem tocou o efeito. */
+const EFEITO_NA_TELA_MS = 2_500
 
 export interface SalaAberta {
   onde: Sala
@@ -35,6 +40,10 @@ export interface EstadoDaChamada extends Vista {
   falando: ReadonlySet<string>
   /** Quem está na sala, mas ainda sem conexão com este aparelho. */
   ligando: ReadonlySet<string>
+  /** Dos que estão sem conexão, quem já teve uma nesta chamada. */
+  caidas: ReadonlySet<string>
+  /** O efeito que cada pessoa acabou de tocar. */
+  efeitos: ReadonlyMap<string, Efeito>
   /** Quando a pessoa entrou, em milissegundos. */
   desde: number | null
   /** O tempo médio de ida e volta até as outras pessoas, em milissegundos. */
@@ -69,6 +78,8 @@ const PARADA: Omit<EstadoDaChamada, 'mudo' | 'surdo' | 'qualidade' | 'volumes'> 
   semMicrofone: false,
   falando: new Set(),
   ligando: new Set(),
+  caidas: new Set(),
+  efeitos: NENHUMA,
   desde: null,
   atraso: null,
   telas: NENHUMA,
@@ -153,6 +164,8 @@ export class Chamada {
   private aoPararTela: (() => void) | undefined
   private aoMudarCaptura: ((qualidade: Qualidade) => void) | undefined
   private abrindoCamera = false
+  /** Quando cada pessoa tocou o último efeito. */
+  private readonly ultimoEfeito = new Map<string, number>()
 
   constructor(private readonly opcoes: Opcoes) {
     this.estado = { ...PARADA, mudo: false, surdo: false, qualidade: qualidadeEscolhida(opcoes.qualidade), volumes: lerVolumes() }
@@ -273,6 +286,28 @@ export class Chamada {
     // Quem mexe no volume quer ouvir.
     if (mudanca.tela && semSom.has(pessoa)) this.calarTela(pessoa, false)
     else this.ajustarVolumes()
+  }
+
+  /** Toca um efeito para todos da sala, inclusive para quem tocou. */
+  tocarEfeito(efeito: Efeito): void {
+    const { entrada } = this
+    if (!entrada || !this.mostrarEfeito(entrada.eu, efeito, PAUSA_DO_EFEITO_MS.minha)) return
+    for (const ligacao of this.ligacoes.values()) ligacao.tocarEfeito(efeito.id)
+  }
+
+  /** Falso se a pessoa acabou de tocar outro. */
+  private mostrarEfeito(pessoa: string, efeito: Efeito, pausa: number): boolean {
+    const agora = Date.now()
+    if (agora - (this.ultimoEfeito.get(pessoa) ?? 0) < pausa) return false
+    this.ultimoEfeito.set(pessoa, agora)
+    if (!this.estado.surdo) tocarEfeito(efeito, this.estado.volumes.get(pessoa)?.voz)
+    this.mudar({ efeitos: new Map(this.estado.efeitos).set(pessoa, efeito) })
+    setTimeout(() => {
+      if (this.ultimoEfeito.get(pessoa) !== agora) return
+      const efeitos = new Map(this.estado.efeitos)
+      if (efeitos.delete(pessoa)) this.mudar({ efeitos })
+    }, EFEITO_NA_TELA_MS)
+    return true
   }
 
   calarTela(pessoa: string, calada: boolean): void {
@@ -456,6 +491,10 @@ export class Chamada {
         // A pessoa pode ter saído, ou esta pode ter sido removida da sala.
         if (!ligacao.ligada && ligacao.jaLigou) void this.manter()
       },
+      aoTocarEfeito: (id) => {
+        const efeito = acharEfeito(id)
+        if (efeito && this.ligacoes.get(pessoa) === ligacao) this.mostrarEfeito(pessoa, efeito, PAUSA_DO_EFEITO_MS.dosOutros)
+      },
       aoDesistir: (motivo) => this.avisarFalha(pessoa, motivo)
     })
     ligacao.emudecer(this.estado.surdo)
@@ -488,7 +527,8 @@ export class Chamada {
     const caiu = ligacoes.length > 0 && ligacoes.every(([, l]) => !l.ligada && l.jaLigou)
     this.mudar({
       situacao: caiu ? 'voltando' : 'conectada',
-      ligando: new Set(ligacoes.filter(([, l]) => !l.ligada).map(([pessoa]) => pessoa))
+      ligando: new Set(ligacoes.filter(([, l]) => !l.ligada).map(([pessoa]) => pessoa)),
+      caidas: new Set(ligacoes.filter(([, l]) => !l.ligada && l.jaLigou).map(([pessoa]) => pessoa))
     })
     this.enviarImagens()
     this.mostrarImagens()

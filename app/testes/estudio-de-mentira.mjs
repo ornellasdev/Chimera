@@ -20,6 +20,8 @@ function preparar() {
   /** A conexão com quem usa o aplicativo, por pessoa da sala. */
   const pessoas = new Map()
   const caio = () => pessoas.values().next().value
+  /** Até quando a internet de quem fala aqui não responde. */
+  let volta = 0
   const som = () => {
     const contexto = new AudioContext()
     const tom = contexto.createOscillator()
@@ -53,11 +55,12 @@ function preparar() {
   window.estudio = {
     /** Responde a quem chama. O primeiro a ser chamado fala um tom e pede a tela e a câmera. */
     async oferta({ sdp, de }) {
+      while (Date.now() < volta) await new Promise((pronto) => setTimeout(pronto, 100))
       pessoas.get(de)?.pc.close()
       const primeiro = pessoas.size === 0 || caio() === pessoas.get(de)
       const pc = new RTCPeerConnection()
       const canal = pc.createDataChannel('kymera', { negotiated: true, id: 0 })
-      const pessoa = { pc, canal, ultima: null, pedida: null }
+      const pessoa = { pc, canal, ultima: null, pedida: null, efeito: null }
       pessoas.set(de, pessoa)
       // O navegador só decodifica o que alguém usa.
       pc.ontrack = ({ track }) => {
@@ -76,6 +79,7 @@ function preparar() {
       }
       canal.onmessage = ({ data }) => {
         const pedido = JSON.parse(data)
+        if (pedido.efeito) pessoa.efeito = pedido.efeito
         if (pedido.qualidade) pessoa.pedida = pedido.qualidade
         if ('camera' in pedido) void camera.sender.replaceTrack(pedido.camera ? imagem('#8a5bd6') : null)
         if ('ver' in pedido) void tela.sender.replaceTrack(pedido.ver ? imagem(primeiro ? '#e08a4a' : '#3f9fd8') : null)
@@ -101,6 +105,18 @@ function preparar() {
     },
     async pedida() {
       return caio().pedida
+    },
+    /** O último efeito sonoro que chegou aqui. */
+    async efeito() {
+      return caio().efeito
+    },
+    async tocarEfeito(efeito) {
+      caio().canal.send(JSON.stringify({ efeito }))
+    },
+    /** A conexão cai, e a pessoa continua na sala. */
+    async cair({ segundos }) {
+      volta = Date.now() + segundos * 1000
+      caio().pc.close()
     },
     /** Pede a tela com outra qualidade, como quem assiste. */
     async pedirQualidade(qualidade) {

@@ -24,6 +24,7 @@ import {
   Volume2,
   VolumeX,
   X,
+  createLucideIcon,
   type LucideIcon
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
@@ -40,13 +41,21 @@ import { Escolha } from './Aparelhos'
 import { EscolherQualidade } from './EscolherQualidade'
 import { Foto, Novas } from './ListaAmigos'
 import { Menu } from './Menu'
+import { EfeitosSonoros, QuemTocou } from './Sons'
 import { Vazio } from './Vazio'
+import { Volume } from './Volume'
 import { AoVivo } from './Voz'
 
 const PARADO_MS = 3_000
 /** A partir desta largura, o chat cabe ao lado das pessoas. */
 const CABE_O_CHAT = '(min-width: 1181px)'
 const TELA_ESTREITA = '(max-width: 520px)'
+
+/** Uma mesa de botões, um para cada som. */
+const MesaDeSons = createLucideIcon('MesaDeSons', [
+  ['rect', { width: '20', height: '16', x: '2', y: '4', rx: '3', key: 'mesa' }],
+  ['path', { d: 'M7 10h.01M12 10h.01M17 10h.01M7 14h.01M12 14h.01M17 14h.01', key: 'botoes' }]
+])
 
 const MODOS: { id: Modo; nome: string; icone: LucideIcon }[] = [
   { id: 'sala', nome: 'Sala', icone: Users },
@@ -230,6 +239,7 @@ function Quadro({ pessoa, dentro }: { pessoa: PessoaNaVoz; dentro: boolean }) {
   /** Sem a câmera, a própria pessoa vê ali o que está transmitindo. */
   const previa = minha && !camera ? estado.minhaTela : null
   const falando = estado.falando.has(id)
+  const efeito = dentro ? estado.efeitos.get(id) : undefined
   const Icone = surdo ? HeadphoneOff : mudo ? MicOff : Mic
   return (
     <li className={falando ? 'quadro-da-pessoa falando' : 'quadro-da-pessoa'}>
@@ -259,6 +269,11 @@ function Quadro({ pessoa, dentro }: { pessoa: PessoaNaVoz; dentro: boolean }) {
         )}
         {dentro && estado.ligando.has(id) && <span role="status">Conectando…</span>}
       </p>
+      {efeito && (
+        <span key={efeito.id} className="efeito-tocado" role="img" aria-label={`Tocou ${efeito.nome}`}>
+          {efeito.emoji}
+        </span>
+      )}
       {tela && <AoVivo nome={eu ? 'você' : nome} aoVer={dentro ? () => chamada.verComo('destaque', id) : undefined} />}
     </li>
   )
@@ -494,36 +509,11 @@ function VolumeDaTransmissao({ pessoa: { id, nome }, soBotao, comNumero }: Props
   )
 }
 
-interface PropsDoControle {
-  rotulo: string
-  valor: number
-  comNumero?: boolean
-  aoMudar: (valor: number) => void
-}
-
-function Volume({ rotulo, valor, comNumero, aoMudar }: PropsDoControle) {
-  const porcento = Math.round(valor * 100)
-  return (
-    <>
-      <input
-        type="range"
-        min={0}
-        max={100}
-        value={porcento}
-        aria-label={rotulo}
-        style={{ backgroundSize: `${porcento}% 100%` }}
-        onChange={(e) => aoMudar(Number(e.target.value) / 100)}
-      />
-      {comNumero && <output>{porcento}%</output>}
-    </>
-  )
-}
-
 // Os controles da chamada
 
 function Controles({ pessoas }: { pessoas: PessoaNaVoz[] }) {
   const { chamada, estado, escolherTela } = useVoz()
-  const { mudo, surdo, minhaTela, minhaCamera, situacao } = estado
+  const { mudo, surdo, minhaTela, minhaCamera, situacao, modo } = estado
   const conectada = situacao === 'conectada'
   const outras = pessoas.filter((p) => !p.eu)
   /** Em um celular em pé, os aparelhos dividem o menu com os volumes. */
@@ -531,6 +521,7 @@ function Controles({ pessoas }: { pessoas: PessoaNaVoz[] }) {
   return (
     <div className="controles" role="group" aria-label="Controles da chamada">
       {!conectada && <p role="status">{situacao === 'entrando' ? 'Conectando…' : 'Reconectando…'}</p>}
+      {modo !== 'sala' && <QuemTocou />}
       <span className="microfone">
         <Controle nome="Microfone" ligado={!mudo} dica={mudo ? 'Ligar o microfone' : 'Desligar o microfone'} aoClicar={() => chamada.mudarMicrofone()}>
           {mudo ? <MicOff aria-hidden size={24} /> : <Mic aria-hidden size={24} />}
@@ -563,6 +554,9 @@ function Controles({ pessoas }: { pessoas: PessoaNaVoz[] }) {
       >
         {minhaTela ? <MonitorX aria-hidden size={24} /> : <MonitorUp aria-hidden size={24} />}
       </button>
+      <Menu nome="Efeitos sonoros" paraCima fica icone={<MesaDeSons aria-hidden size={24} />}>
+        <EfeitosSonoros />
+      </Menu>
       {(estreita || outras.length > 0) && (
         <Menu nome={estreita ? 'Volumes e aparelhos' : 'Volume de cada pessoa'} paraCima icone={<SlidersHorizontal aria-hidden size={24} />}>
           {outras.length > 0 && (

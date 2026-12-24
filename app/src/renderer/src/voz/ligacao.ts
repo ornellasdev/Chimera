@@ -32,6 +32,8 @@ export interface OpcoesDaLigacao {
   sinalizar(sinal: Sinal): Promise<unknown>
   /** Conectou, caiu, ou a pessoa quis ver a tela ou a câmera. */
   aoMudar(): void
+  /** A outra pessoa tocou um efeito sonoro. */
+  aoTocarEfeito(id: unknown): void
   aoDesistir(motivo: 'rele' | 'rede'): void
 }
 
@@ -122,6 +124,11 @@ export class Ligacao {
     if (JSON.stringify(pedido) === JSON.stringify(this.meuPedido)) return
     this.meuPedido = pedido
     if (this.canal?.readyState === 'open') this.pedir(this.canal)
+  }
+
+  /** As versões até a 0.28.0 não conhecem os efeitos, e deixam passar. */
+  tocarEfeito(id: string): void {
+    if (this.canal?.readyState === 'open') this.canal.send(JSON.stringify({ efeito: id }))
   }
 
   private pedir(canal: RTCDataChannel): void {
@@ -272,6 +279,7 @@ export class Ligacao {
     canal.onmessage = ({ data }) => {
       if (conexao !== this.conexao) return
       const pedido = lerPedido(data)
+      if ('efeito' in pedido) return this.opcoes.aoTocarEfeito(pedido.efeito)
       if ('som' in pedido) this.telaComSom = pedido.som !== false
       if ('camera' in pedido) this.quer = { ...this.quer, camera: pedido.camera ? lerQualidade(pedido.camera) : null }
       if ('qualidade' in pedido) this.pedida = lerQualidade(pedido.qualidade)
@@ -383,7 +391,7 @@ export class Ligacao {
 class SemRele extends Error {}
 
 /** O que a outra pessoa pediu. Uma versão mais nova pode pedir algo que esta não conhece. */
-function lerPedido(texto: unknown): { ver?: unknown; qualidade?: unknown; camera?: unknown; som?: unknown } {
+function lerPedido(texto: unknown): { ver?: unknown; qualidade?: unknown; camera?: unknown; som?: unknown; efeito?: unknown } {
   try {
     const pedido: unknown = JSON.parse(String(texto))
     return typeof pedido === 'object' && pedido !== null ? pedido : {}

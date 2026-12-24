@@ -689,7 +689,8 @@ button:disabled {
 }
 
 .sobre + h2,
-.botoes + h2 {
+.botoes + h2,
+.aparelhos + h2 {
   margin-top: 28px;
 }
 
@@ -795,7 +796,7 @@ dialog .acoes {
   font-weight: 500;
 }
 
-.campo input {
+.campo input:not([type='range']) {
   background: var(--fundo);
 }
 

@@ -53,6 +53,23 @@ try {
     if (capturas) await pagina.screenshot({ path: join(capturas, `${nome}.png`) })
   }
   const estudio = await criarEstudio(await janelaEscondida(app))
+  // Guarda o nome de cada som que o Kymera toca.
+  await pagina.evaluate(() => {
+    globalThis.tocados = []
+    const { play } = HTMLMediaElement.prototype
+    HTMLMediaElement.prototype.play = function () {
+      const [, nome] = /([a-z-]+?)-[^/]*\.ogg$/.exec(this.src) ?? []
+      if (nome) globalThis.tocados.push(nome)
+      return play.call(this)
+    }
+  })
+  const tocados = () => pagina.evaluate(() => globalThis.tocados.splice(0))
+  /** Espera estes sons, na ordem, e nenhum outro. */
+  const ouvir = async (...nomes) => {
+    const ouvidos = []
+    await esperar(`tocar ${nomes}`, async () => ouvidos.push(...(await tocados())) >= nomes.length)
+    assert.deepEqual(ouvidos, nomes)
+  }
   servidor.ligarVoz(estudio, (aviso) =>
     app.evaluate(({ BrowserWindow }, dados) => {
       for (const janela of BrowserWindow.getAllWindows()) janela.webContents.send('voz:avisou', dados)
@@ -102,6 +119,12 @@ try {
   await esperar('a câmera aparecer', () => espelho.evaluate((v) => v.videoWidth > 2))
   await espelho.scrollIntoViewIfNeeded()
   await foto('aparelhos')
+  await botao(pagina, 'Ouvir: Avisos da chamada').scrollIntoViewIfNeeded()
+  await foto('sons-da-chamada')
+  await tocados()
+  await botao(pagina, 'Ouvir: Avisos da chamada').click()
+  await botao(pagina, 'Ouvir: Efeitos sonoros').click()
+  await ouvir('entrou', 'vitoria')
   assert.equal(await pagina.getByRole('alert').count(), 0)
   await botao(lateral, 'Taverna do Farol').click()
   await botao(canais, 'Sala da galera').click()
@@ -122,6 +145,26 @@ try {
   await chat.getByText('Abri a transmissão!').waitFor()
   await esperar('o tempo de resposta aparecer', async () => /\d+ ms/.test(await painel.innerText()))
   await foto('sala-de-voz')
+  await ouvir('entrou')
+
+  // Os efeitos sonoros tocam para todos, e a sala mostra de quem foi cada um.
+  await botao(sala, 'Efeitos sonoros').click()
+  await botao(sala, 'Palmas').click()
+  await quadro('Ana').getByLabel('Tocou Palmas').waitFor()
+  await esperar('o efeito chegar do outro lado', async () => (await estudio.pedir('efeito')) === 'palmas')
+  await estudio.pedir('tocarEfeito', 'um-que-ainda-nao-existe')
+  await estudio.pedir('tocarEfeito', 'buzina')
+  await quadro('Caio').getByLabel('Tocou Buzina').waitFor()
+  await foto('efeitos-sonoros')
+  await ouvir('palmas', 'buzina')
+  await pagina.keyboard.press('Escape')
+  await quadro('Caio').getByLabel('Tocou Buzina').waitFor({ state: 'detached' })
+
+  // A conexão com o Caio cai e volta, e cada coisa tem o seu som.
+  await estudio.pedir('cair', { segundos: 4 })
+  await ouvir('caiu')
+  await ouvir('voltou')
+  await esperar('a câmera do Caio voltar', comImagem(sala.getByLabel('Câmera de Caio')))
 
   // A transmissão do Caio, em destaque, com o que ele joga, o volume e a qualidade.
   await botao(sala, 'Ver 2 transmissões').click()
@@ -297,6 +340,7 @@ try {
   // Quem sai continua lendo o chat.
   await chat.getByText('Abri a transmissão!').waitFor()
   await foto('fora-da-sala')
+  await ouvir('saiu')
 
   // A Bia liga, e a Ana atende.
   await app.evaluate(({ BrowserWindow }) => {

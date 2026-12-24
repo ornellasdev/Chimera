@@ -1,8 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
 import type { EstadoDaVoz } from '../../../compartilhado/api'
+import { AvisosDaChamada } from './avisos'
 import { Chamada, type EstadoDaChamada, type SalaAberta } from './chamada'
 import { ipOculto } from './ip'
 import { DO_COMPUTADOR, type EscolhasDaTela } from './qualidade'
+import { tocarAviso } from './sons'
 
 interface Voz extends EstadoDaVoz {
   chamada: Chamada
@@ -68,9 +70,14 @@ export function ProvedorDaVoz({ aoFalhar, aoMudarSala, Transmitir, escolhas = DO
       if (aviso.tipo === 'recusei') aoRecusar.current(aviso.amigo)
     })
     void window.kymera.voz.ver().then(setVoz)
+    // Quem desligou o som da chamada também não ouve os avisos dela.
+    const sons = new AvisosDaChamada((aviso) => chamada.ver().surdo || tocarAviso(aviso))
+    const pararSons = chamada.ouvir(() => sons.receber(chamada.ver()))
     return () => {
       pararEstado()
       pararAvisos()
+      pararSons()
+      sons.parar()
       void chamada.sair()
     }
   }, [chamada])

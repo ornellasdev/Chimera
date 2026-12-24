@@ -1757,6 +1757,32 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
   height: 50px;
 }
 
+/* Os sete botões cabem em uma linha até no celular mais estreito. */
+@media (max-width: 420px) {
+  .controles,
+  .modo-multiview .controles {
+    gap: 0;
+    padding-inline: 5px;
+  }
+
+  .modo-multiview .controles .icone {
+    width: 48px;
+    height: 48px;
+    border-color: transparent;
+  }
+
+  .controles .icone.desligar,
+  .controles .icone.desligar:hover {
+    width: 50px;
+    margin-left: 0;
+  }
+
+  .microfone {
+    padding-right: 0;
+    border-right: 0;
+  }
+}
+
 .microfone {
   padding-right: 4px;
 }
@@ -1809,7 +1835,14 @@ input[type='range']::-webkit-slider-thumb {
   font-size: 0.875rem;
 }
 
-.sala-aberta .quadro > :is(.volumes, .aparelhos, .ajuste-da-qualidade) {
+.quadro .efeitos button {
+  display: grid;
+  min-height: 72px;
+  padding: 6px 2px;
+  text-align: center;
+}
+
+.sala-aberta .quadro > :is(.volumes, .aparelhos, .ajuste-da-qualidade, .efeitos) {
   width: auto;
   padding: 10px 12px;
 }

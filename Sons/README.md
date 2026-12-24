@@ -10,3 +10,12 @@ Quatro efeitos sonoros originais para notificações, sintetizados para esta ide
 | Platina | `platina.wav`, `platina.ogg` | Versão mais longa, com resolução musical adicional |
 
 O código Python em [src/compose.py](src/compose.py) recria os WAV em 48 kHz e requer NumPy e SciPy.
+
+## Sons da chamada
+
+[src/chamada.py](src/chamada.py) cria os sons abaixo, já em OGG, sem nenhuma gravação. Requer NumPy e ffmpeg. Para trocar um deles, basta substituir o arquivo, com o mesmo nome.
+
+| Pasta | Sons |
+|---|---|
+| `OGG/chamada` | `entrou`, `saiu`, `caiu` (a conexão caiu) e `voltou` (a conexão ou a pessoa voltou), no mesmo tom de `geral` |
+| `OGG/efeitos` | Os 12 efeitos que as pessoas tocam na sala de voz |

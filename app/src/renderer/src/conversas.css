@@ -1090,6 +1090,17 @@ header.capa-do-servidor > h1 {
   flex: 0 1 170px;
 }
 
+.aparelho .campo > small {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.aparelho .volume {
+  min-height: 24px;
+  font-weight: 400;
+}
+
 .aparelhos .nota {
   margin: 0;
   font-size: 0.875rem;
