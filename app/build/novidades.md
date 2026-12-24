@@ -5,3 +5,7 @@
 - Em Configurações, ligue várias formas de entrar à mesma conta. Quem já usa a Steam continua com os mesmos amigos.
 - Se você acabou com duas contas, ligar o login de uma na outra junta os amigos das duas.
 - Você pode escolher o nome que seus amigos veem.
+- Converse com seus amigos dentro do Kymera, com aviso de mensagem nova.
+- Crie um servidor para a sua galera, com canais de texto e de voz, e chame quem quiser com um convite.
+- Fale por voz com até 8 pessoas, em um canal ou direto com um amigo, e transmita a tela com o som do jogo.
+- Tudo isso também está no Kymera para celular.
