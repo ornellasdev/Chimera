@@ -46,7 +46,7 @@ function criarCelular() {
   const paginas: URL[] = []
   const falhas: string[] = []
   const pedidos: string[] = []
-  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1', deOutraConta: false, versao: '0.17.0', semRaridade: false, sessao: 'sessao-certa', juntar: 0 }
+  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1', deOutraConta: false, versao: '0.17.0', semRaridade: false, sessao: 'sessao-certa', juntar: 0, perfil: {} }
 
   const responder = (url: URL, opcoes?: RequestInit): unknown => {
     if (url.hostname === 'api.steampowered.com') {
@@ -101,7 +101,11 @@ function criarCelular() {
       const canais = [{ id: 1, tipo: 'texto', nome: 'geral', novas: 2, ultima: 5 }]
       return { eu: 'a', servidores: [{ id: 's', nome: 'Galera', simbolo: 'gato', cor: 'roxo', papel: 'membro', canais, avisos: 'galera' }] }
     }
-    if (caminho === '/eu/perfil') return { id: `conta-${estado.steamId}`, steamId: estado.steamId, nome: 'Ana', avatar: null }
+    if (caminho === '/eu/perfil' && opcoes?.method === 'PUT') {
+      Object.assign(estado.perfil, JSON.parse(String(opcoes.body)))
+      return { ok: true }
+    }
+    if (caminho === '/eu/perfil') return { id: `conta-${estado.steamId}`, steamId: estado.steamId, nome: 'Ana', avatar: null, ...estado.perfil }
     if (caminho === '/eu/jogos') {
       return {
         jogos: [
@@ -234,6 +238,20 @@ describe('login por e-mail', () => {
     expect((await motor.entrarComEmail('000000')).ok).toBe(false)
     expect(await motor.entrarComEmail('123456')).toEqual({ ok: true })
     expect((await motor.verConta()).nome).toBe('Ana')
+  })
+})
+
+describe('perfil', () => {
+  it('muda na conta e mostra o que ficou guardado', async () => {
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    // As contas salvas por versões antigas não têm estes campos.
+    expect(await motor.verConta()).toMatchObject({ avatar: null, fotoEscolhida: false, descricao: '', fundo: null })
+    expect(await motor.editarPerfil({ nome: 'Aninha', descricao: 'Oi', fundo: 'steam:10' })).toEqual({ ok: true })
+    expect(await motor.verConta()).toMatchObject({ nome: 'Aninha', descricao: 'Oi', fundo: 'steam:10' })
+    aparelho.estado.semInternet = true
+    expect((await motor.editarPerfil({ nome: 'Outra' })).ok).toBe(false)
+    expect((await motor.verConta()).nome).toBe('Aninha')
   })
 })
 

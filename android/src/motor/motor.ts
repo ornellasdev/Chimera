@@ -7,6 +7,7 @@ import {
   type AtualizacaoNaTela,
   type ApiKymera,
   type LoginNaTela,
+  type MudancasDoPerfil,
   type PessoaNaTela,
   type Provedor,
   type ResultadoLogin,
@@ -72,6 +73,7 @@ export type ApiDoCelular = Pick<
   | 'pedirCodigoEmail'
   | 'entrarComEmail'
   | 'escolherNome'
+  | 'editarPerfil'
   | 'juntarContas'
   | 'desligarLogin'
   | 'cancelarEntrada'
@@ -137,6 +139,10 @@ interface DadosDaConta {
     avatar: string | null
     logins?: LoginNaTela[]
     semNome?: boolean
+    /** Faltam nas contas salvas até a versão 0.20.0. */
+    fotoEscolhida?: boolean
+    descricao?: string
+    fundo?: string | null
   }
   /** `null` quando os detalhes de jogos da conta são privados na Steam. */
   jogos: JogoDaConta[] | null
@@ -147,6 +153,8 @@ interface DadosDaConta {
 interface ListaDeAmigos {
   codigo: string
   amigos: (PessoaNaTela & {
+    /** Falta nos servidores mais antigos. */
+    descricao?: string
     estado: 'online' | 'ausente' | 'offline'
     jogo: { nome: string; appId: string | null; noCelular?: boolean } | null
   })[]
@@ -328,11 +336,6 @@ export class Motor implements ApiDoCelular {
     return this.contaNaTela()
   }
 
-  /** Foto na Steam, ou `null`. */
-  get avatar(): string | null {
-    return this.dados?.perfil.avatar ?? null
-  }
-
   /** Pergunta ao servidor como dá para entrar. Sem resposta, vale só a Steam. */
   async buscarProvedores(): Promise<void> {
     await this.pronto
@@ -405,6 +408,11 @@ export class Motor implements ApiDoCelular {
 
   async escolherNome(nome: string): Promise<Resultado> {
     const resultado = await this.pedirPelaPessoa('PUT', '/nome', { nome })
+    return resultado.ok ? this.atualizar() : resultado
+  }
+
+  async editarPerfil(mudancas: MudancasDoPerfil): Promise<Resultado> {
+    const resultado = await this.pedirPelaPessoa('PUT', '/perfil', mudancas)
     return resultado.ok ? this.atualizar() : resultado
   }
 
@@ -854,6 +862,7 @@ export class Motor implements ApiDoCelular {
       codigo,
       amigos: amigos.map(({ estado, jogo, ...pessoa }) => ({
         ...pessoa,
+        descricao: pessoa.descricao ?? '',
         // Sem conexão, não dá para saber quem está online.
         estado: this.amigosFalharam ? 'offline' : estado,
         jogo:
@@ -1104,7 +1113,10 @@ export class Motor implements ApiDoCelular {
       logins: perfil?.logins ?? [],
       semNome: perfil?.semNome ?? false,
       nome: perfil?.nome ?? null,
-      temAvatar: this.avatar !== null,
+      avatar: perfil?.avatar ?? null,
+      fotoEscolhida: perfil?.fotoEscolhida ?? false,
+      descricao: perfil?.descricao ?? '',
+      fundo: perfil?.fundo ?? null,
       jogosPrivados: this.dados?.jogos === null,
       // Sem a Steam, não há conquistas para contar.
       nivelPronto: this.nivelPronto || !perfil?.steamId

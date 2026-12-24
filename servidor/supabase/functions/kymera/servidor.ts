@@ -87,15 +87,28 @@ export function criarServidor({
   const detalhes = new Memoria<Conquista[]>(5 * MINUTO * 1000)
   const icones = new Memoria<Map<string, Icones>>(DIA * 1000)
   const perfil = (id: string) => perfis.obter(id, () => steam.perfil(id))
-  const contas = new Contas({ banco, selo, segredo, perfil, carteiro })
+  const contas = new Contas({ banco, selo, segredo, enderecoPublico, perfil, carteiro })
   const volta = new URL(`${enderecoPublico}/entrar/volta`)
 
   const app = new Hono<{ Variables: Variaveis }>().basePath(PREFIXO)
+  // Antes dos cabeçalhos de todas as rotas, para valer por último: a foto é para o aplicativo do celular
+  // mostrar e guardar.
+  app.use('/foto/*', async (c, next) => {
+    await next()
+    if (!c.res.ok) return
+    c.header('Cache-Control', 'public, max-age=86400')
+    c.header('Cross-Origin-Resource-Policy', 'cross-origin')
+  })
   app.use(secureHeaders({ referrerPolicy: 'no-referrer' }))
   const limite = bodyLimit({ maxSize: 8 * 1024 })
   // A descrição de uma conexão com voz e tela pode passar de 8 KB.
   const limiteDaVoz = bodyLimit({ maxSize: 64 * 1024 })
-  app.use((c, next) => (c.req.path === `${PREFIXO}/eu/voz/sinal` ? limiteDaVoz : limite)(c, next))
+  const limiteDoPerfil = bodyLimit({ maxSize: 128 * 1024 })
+  const limites: Record<string, typeof limite> = {
+    [`${PREFIXO}/eu/voz/sinal`]: limiteDaVoz,
+    [`${PREFIXO}/eu/perfil`]: limiteDoPerfil
+  }
+  app.use((c, next) => (limites[c.req.path] ?? limite)(c, next))
   app.use(async (c, next) => {
     await next()
     c.header('Cache-Control', 'no-store')
@@ -183,6 +196,7 @@ export function criarServidor({
   })
 
   app.route('/email', contas.rotasDeEmail())
+  app.route('/foto', contas.rotaDeFotos())
 
   app.post('/sessao', async (c) => {
     const login = contas.lerCodigo(await c.req.json().catch(() => null))

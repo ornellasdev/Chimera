@@ -1,7 +1,9 @@
 import { LogIn, MessagesSquare, Users } from 'lucide-react'
+import { useState } from 'react'
 import type { AmigosNaTela, ConversaNaTela } from '../../../compartilhado/api'
 import { Conversa } from '../componentes/Conversa'
 import { descreverAmigo, Foto, Novas } from '../componentes/ListaAmigos'
+import { PerfilDoAmigo } from '../componentes/PerfilDoAmigo'
 import { conversaCom } from '../mensagens'
 import { Vazio } from '../componentes/Vazio'
 import { BotaoLigar, ChamadaComAmigo } from '../componentes/Voz'
@@ -18,6 +20,7 @@ interface Props {
 }
 
 export function Social({ amigos, conversas, aberta, aoAbrir, abrirPerfil, aoFalhar }: Props) {
+  const [vendo, setVendo] = useState(false)
   if (!amigos) {
     return (
       <Vazio icone={MessagesSquare} titulo="Converse com seus amigos" texto="Entre na sua conta para mandar mensagens.">
@@ -76,15 +79,18 @@ export function Social({ amigos, conversas, aberta, aoAbrir, abrirPerfil, aoFalh
       {atual ? (
         <section aria-label={atual.amigo.nome}>
           <header>
-            <Foto key={atual.amigo.avatar} pessoa={atual.amigo} estado={atual.amigo.estado} />
-            <div>
-              <h2>{atual.amigo.nome}</h2>
-              <p>{descreverAmigo(atual.amigo)}</p>
-            </div>
+            <button type="button" className="abrir-perfil" title="Ver perfil" onClick={() => setVendo(true)}>
+              <Foto key={atual.amigo.avatar} pessoa={atual.amigo} estado={atual.amigo.estado} />
+              <div>
+                <h2>{atual.amigo.nome}</h2>
+                <p>{descreverAmigo(atual.amigo)}</p>
+              </div>
+            </button>
             <BotaoLigar amigo={atual.amigo} />
           </header>
           <ChamadaComAmigo amigo={atual.amigo} />
           <Conversa key={atual.amigo.id} lugar={conversaCom(atual.amigo)} novas={atual.conversa?.novas ?? 0} aoFalhar={aoFalhar} />
+          {vendo && <PerfilDoAmigo amigo={atual.amigo} aoFechar={() => setVendo(false)} />}
         </section>
       ) : (
         <Vazio icone={MessagesSquare} titulo="Escolha um amigo" texto="As mensagens aparecem aqui." />

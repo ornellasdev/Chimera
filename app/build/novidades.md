@@ -1,7 +1,6 @@
-# 0.20.1
+# 0.21.0
 
-- Depois de entrar, o Kymera mostra que está abrindo a sua biblioteca e quantos jogos faltam para as conquistas terminarem de chegar.
-- O nível não fica mais subindo sozinho: ele aparece de uma vez, quando todas as conquistas já foram contadas.
-- As conquistas chegam bem mais rápido no primeiro acesso, porque vários jogos são consultados ao mesmo tempo.
-- Voltaram as imagens de conquistas que faltavam, como as de GOALS.
-- Tudo isso também vale para o Kymera no celular.
+- Em Editar perfil, agora você muda também a sua foto, o seu nome e uma descrição. Dá para arrastar a foto e usar o zoom para escolher a parte que aparece.
+- Tudo fica guardado na sua conta, inclusive o jogo da capa: o que você muda no computador aparece no celular, e o contrário também.
+- Seus amigos veem a sua foto e a sua descrição. Para ver o perfil de um amigo, clique no nome dele no alto da conversa ou em "Ver perfil" no menu ao lado dele.
+- Quem usa a foto da Steam continua com ela até escolher outra, e pode voltar a ela quando quiser.

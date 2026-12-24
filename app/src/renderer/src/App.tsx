@@ -292,7 +292,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             aria-current={tela === 'perfil' ? 'page' : undefined}
             onClick={() => abrirPerfil()}
           >
-            <Avatar key={conta.nome} conta={conta} />
+            <Avatar conta={conta} />
             <span>{conta.nome ?? 'Entrar'}</span>
           </button>
           {conta.nome !== null && (

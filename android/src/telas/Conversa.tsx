@@ -1,8 +1,9 @@
 import { ArrowLeft } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import type { ConversaNaTela } from '@app/compartilhado/api'
 import { Conversa as Mensagens } from '@app/renderer/src/componentes/Conversa'
 import { descreverAmigo, Foto } from '@app/renderer/src/componentes/ListaAmigos'
+import { PerfilDoAmigo } from '@app/renderer/src/componentes/PerfilDoAmigo'
 import { BotaoLigar, ChamadaComAmigo } from '@app/renderer/src/componentes/Voz'
 import { conversaCom } from '@app/renderer/src/mensagens'
 import { useAmigos } from '@app/renderer/src/useAmigos'
@@ -19,6 +20,7 @@ interface Props {
 export function Conversa({ motor, id, conversas, aoVoltar, aoFalhar }: Props) {
   const amigos = useAmigos()
   const amigo = amigos?.amigos.find((a) => a.id === id)
+  const [vendo, setVendo] = useState(false)
   const sumiu = amigos?.situacao === 'pronta' && !amigo
   useEffect(() => {
     if (sumiu) aoVoltar()
@@ -31,11 +33,13 @@ export function Conversa({ motor, id, conversas, aoVoltar, aoFalhar }: Props) {
         <button type="button" className="icone" aria-label="Voltar" onClick={aoVoltar}>
           <ArrowLeft aria-hidden size={24} />
         </button>
-        <Foto key={amigo.avatar} pessoa={amigo} estado={amigo.estado} />
-        <div>
-          <h1>{amigo.nome}</h1>
-          <p>{descreverAmigo(amigo)}</p>
-        </div>
+        <button type="button" className="abrir-perfil" title="Ver perfil" onClick={() => setVendo(true)}>
+          <Foto key={amigo.avatar} pessoa={amigo} estado={amigo.estado} />
+          <div>
+            <h1>{amigo.nome}</h1>
+            <p>{descreverAmigo(amigo)}</p>
+          </div>
+        </button>
         <BotaoLigar amigo={amigo} />
       </header>
       <ChamadaComAmigo amigo={amigo} />
@@ -45,6 +49,7 @@ export function Conversa({ motor, id, conversas, aoVoltar, aoFalhar }: Props) {
         novas={conversas.find((c) => c.amigo === amigo.id)?.novas ?? 0}
         aoFalhar={aoFalhar}
       />
+      {vendo && <PerfilDoAmigo amigo={amigo} aoFechar={() => setVendo(false)} />}
     </>
   )
 }

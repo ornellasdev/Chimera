@@ -1,4 +1,5 @@
-import { createHash, createHmac, randomInt } from 'node:crypto'
+import { Buffer } from 'node:buffer'
+import { createHash, createHmac, randomInt, randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
 import type { Banco } from './banco.ts'
 import { lerEmail, type Carteiro } from './email.ts'
@@ -15,6 +16,11 @@ export interface Conta {
   nome: string
   avatar: string | null
   nomeEscolhido: boolean
+  /** O avatar é uma foto que a pessoa enviou. */
+  fotoEscolhida: boolean
+  descricao: string
+  /** Jogo da arte do perfil, ou `null` para o mais jogado. */
+  fundo: string | null
   steamId: string | null
   logins: { provedor: NomeDoProvedor; rotulo: string | null }[]
 }
@@ -39,6 +45,8 @@ const RECUSAS_EMAIL: Record<string, string> = {
   lotado: 'O Kymera chegou ao limite de e-mails de hoje. Entre de outra forma ou tente amanhã.'
 }
 
+export const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i
+
 /** Sem letras e números que se confundem. */
 const LETRAS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
 export const sortearCodigo = () => Array.from({ length: 8 }, () => LETRAS[randomInt(LETRAS.length)]).join('')
@@ -47,10 +55,30 @@ export const sortearCodigo = () => Array.from({ length: 8 }, () => LETRAS[random
 export const limpar = (valor: unknown, limite: number): string =>
   typeof valor === 'string' ? [...valor.replace(/\p{C}/gu, '').trim()].slice(0, limite).join('').trim() : ''
 
+/** O mesmo que `limpar`, mas aceita até uma linha vazia seguida e os emojis compostos. */
+export const limparTexto = (valor: unknown, limite: number): string =>
+  typeof valor === 'string'
+    ? [...valor.replace(/[^\P{C}\n\u200d]/gu, '').replace(/\n{3,}/g, '\n\n').trim()].slice(0, limite).join('').trim()
+    : ''
+
+const LETRAS_NA_DESCRICAO = 190
+/** Os aplicativos enviam fotos de 320 por 320 pixels, que ficam bem abaixo disso. */
+const BYTES_NA_FOTO = 80 * 1024
+
+/** JPEG em base64, ou `null` se for outra coisa. */
+function lerFoto(valor: unknown): string | null {
+  if (typeof valor !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(valor)) return null
+  const bytes = Buffer.from(valor, 'base64')
+  const jpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+  return jpeg && bytes.length <= BYTES_NA_FOTO ? bytes.toString('base64') : null
+}
+
 interface Opcoes {
   banco: Banco
   selo: Selo
   segredo: string
+  /** Endereço em que a internet vê este servidor, sem barra no fim. */
+  enderecoPublico: string
   perfil(steamId: string): Promise<PerfilSteam>
   /** `null` enquanto o envio de e-mails não estiver configurado. */
   carteiro: Carteiro | null
@@ -150,25 +178,67 @@ export class Contas {
     return app
   }
 
+  /** Fotos enviadas. Quem tem o endereço vê, como nas da Steam, e ele não dá para adivinhar. */
+  rotaDeFotos() {
+    const { banco } = this.#opcoes
+    const app = new Hono()
+    app.get('/:id', async (c) => {
+      const id = c.req.param('id')
+      const imagem: string | null = UUID.test(id) ? await banco('ver_foto', { p_id: id }) : null
+      if (!imagem) return c.json({ erro: 'Foto não encontrada.' }, 404)
+      return c.body(new Uint8Array(Buffer.from(imagem, 'base64')), 200, { 'Content-Type': 'image/jpeg' })
+    })
+    return app
+  }
+
   /** Rotas da própria conta. Todas valem para quem está na sessão. */
   rotas() {
-    const { banco, perfil } = this.#opcoes
+    const { banco, perfil, enderecoPublico } = this.#opcoes
     const app = new Hono<{ Variables: Variaveis }>()
 
     app.get('/perfil', async (c) => {
-      const { id, steamId, logins, nomeEscolhido, ...guardado } = await c.get('conta')()
+      const { id, steamId, logins, nomeEscolhido, fotoEscolhida, descricao, fundo, ...guardado } = await c.get('conta')()
       let { nome, avatar } = guardado
       if (steamId) {
         // Com a Steam fora do ar, vale o que o banco guardou.
         const daSteam = await perfil(steamId).catch(() => null)
         if (daSteam) {
-          avatar = daSteam.avatar
+          if (!fotoEscolhida) avatar = daSteam.avatar
           if (!nomeEscolhido) nome = daSteam.nome
         }
       }
-      return c.json({ id, steamId, nome, avatar, logins, semNome: !nomeEscolhido && !steamId })
+      const semNome = !nomeEscolhido && !steamId
+      return c.json({ id, steamId, nome, avatar, logins, semNome, fotoEscolhida, descricao, fundo })
     })
 
+    /** Muda só o que vier no pedido, tudo de uma vez. A foto `null` tira a enviada e volta à da Steam. */
+    app.put('/perfil', async (c) => {
+      const corpo: any = (await c.req.json().catch(() => null)) ?? {}
+      const nome = corpo.nome === undefined ? null : limpar(corpo.nome, 32)
+      if (nome === '') return c.json({ erro: 'Digite um nome.' }, 400)
+      const fundo = corpo.fundo === undefined ? null : (corpo.fundo ?? '')
+      if (fundo && !/^steam:\d{1,10}$/.test(fundo)) return c.json({ erro: 'Escolha outro jogo para a capa.' }, 400)
+      const imagem = corpo.foto ? lerFoto(corpo.foto) : null
+      if (corpo.foto && !imagem) return c.json({ erro: 'Não deu para usar essa foto. Escolha outra.' }, 400)
+
+      const { id, steamId } = await c.get('conta')()
+      const foto = imagem && randomUUID()
+      let avatar = foto && `${enderecoPublico}/foto/${foto}`
+      if (corpo.foto === null && steamId) avatar = (await perfil(steamId).catch(() => null))?.avatar ?? null
+      await banco('editar_perfil', {
+        p_eu: id,
+        p_nome: nome,
+        p_descricao: corpo.descricao === undefined ? null : limparTexto(corpo.descricao, LETRAS_NA_DESCRICAO),
+        p_fundo: fundo,
+        p_trocar_foto: corpo.foto !== undefined,
+        p_avatar: avatar,
+        p_foto: foto,
+        p_imagem: imagem
+      })
+      return c.json({ ok: true })
+    })
+
+    /** Só as versões até a 0.20.0 e a escolha do primeiro nome usam esta. */
     app.put('/nome', async (c) => {
       const corpo: any = await c.req.json().catch(() => null)
       const nome = limpar(corpo?.nome, 32)

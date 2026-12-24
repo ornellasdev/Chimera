@@ -20,6 +20,8 @@ public class TesteDeAvisos extends Instrumentation {
 
     @Override
     public void onStart() {
+        // Esta linha de execução começa antes do `Kymera.onCreate`, e as duas ligariam o Firebase ao mesmo tempo.
+        waitForIdleSync();
         try {
             JSONObject firebase = new JSONObject()
                 .put("projeto", "exemplo")

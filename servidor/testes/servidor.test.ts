@@ -76,7 +76,7 @@ function criar({ valido = true, privado = false, fora = false, chaveSteam = 'cha
     })
   }) as typeof fetch
   /** Banco de mentira com uma conta da Steam. O de verdade é testado em `contas.test.ts`. */
-  const conta = { id: 'conta', nome: 'Ana', avatar: null, nomeEscolhido: false, steamId: STEAM_ID, logins: [] }
+  const conta = { id: 'conta', nome: 'Ana', avatar: null, nomeEscolhido: false, fotoEscolhida: false, descricao: '', fundo: null, steamId: STEAM_ID, logins: [] }
   let criada = false
   const banco: Banco = async (funcao) => {
     if (funcao === 'entrar') criada = true
@@ -146,7 +146,10 @@ describe('login', () => {
       nome: 'Ana',
       avatar: 'https://a/b.jpg',
       logins: [],
-      semNome: false
+      semNome: false,
+      fotoEscolhida: false,
+      descricao: '',
+      fundo: null
     })
   })
 

@@ -1,10 +1,9 @@
 import { Hono } from 'hono'
 import type { Banco } from './banco.ts'
-import { limpar, sortearCodigo, type Variaveis } from './contas.ts'
+import { limpar, sortearCodigo, UUID, type Variaveis } from './contas.ts'
 import type { PerfilSteam } from './steam.ts'
 
 const ESTADOS = ['online', 'ausente', 'invisivel']
-const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i
 
 const RECUSAS: Record<string, string> = {
   desconhecido: 'Ninguém tem esse código. Confira com a pessoa.',

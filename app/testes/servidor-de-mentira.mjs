@@ -43,7 +43,7 @@ const pessoa = (id, nome) => ({ id, nome, avatar: null })
 const criarAmigos = () => ({
   codigo: 'ABCD2345',
   amigos: [
-    { ...pessoa('bia', 'Bia'), estado: 'online', jogo: { nome: 'Farol', appId: null } },
+    { ...pessoa('bia', 'Bia'), descricao: 'Só jogo de história.\nChame depois das 21h.', estado: 'online', jogo: { nome: 'Farol', appId: null } },
     { ...pessoa('caio', 'Caio'), estado: 'ausente', jogo: null },
     { ...pessoa('davi', 'Davi'), estado: 'offline', jogo: null }
   ],
@@ -61,7 +61,7 @@ const PREFIXO = '/functions/v1/kymera'
 export async function criarServidor() {
   let desafio = ''
   let provedor = 'steam'
-  const conta = { id: '', nome: 'Jogador', logins: [], semNome: true }
+  const conta = { id: '', nome: 'Jogador', logins: [], semNome: true, avatar: null, fotoEscolhida: false, descricao: '', fundo: null }
   const temSteam = () => conta.logins.some((l) => l.provedor === 'steam')
   const entrarCom = (nome) => {
     conta.logins.push({ provedor: nome, rotulo: nome === 'email' ? 'ana@exemplo.com' : 'Ana' })
@@ -79,6 +79,8 @@ export async function criarServidor() {
   const servidores = criarServidores('ana')
   /** O que o aplicativo contou sobre a pessoa, em ordem. */
   const presencas = []
+  /** Mudanças do perfil que chegaram. */
+  const edicoes = []
   /** Começos de caminho que só respondem depois de soltos. */
   const presos = new Map()
   const servidor = createServer(async (pedido, resposta) => {
@@ -127,6 +129,16 @@ export async function criarServidor() {
     }
     if (url.pathname === `${PREFIXO}/eu/nome`) {
       Object.assign(conta, { nome: JSON.parse(corpo).nome, semNome: false })
+      return json({ ok: true })
+    }
+    if (url.pathname === `${PREFIXO}/eu/perfil` && pedido.method === 'PUT') {
+      const { foto, ...resto } = JSON.parse(corpo)
+      edicoes.push({ ...resto, ...(foto && { foto }) })
+      if (resto.nome === 'falhe') return json({ erro: 'Não deu.' }, 400)
+      Object.assign(conta, resto, resto.nome && { semNome: false })
+      if (foto !== undefined) {
+        Object.assign(conta, { avatar: foto && `https://foto.exemplo/foto/${edicoes.length}`, fotoEscolhida: foto !== null })
+      }
       return json({ ok: true })
     }
     // Sem canal, o aplicativo busca as conversas depois de cada mudança.
@@ -185,7 +197,7 @@ export async function criarServidor() {
     }
     if (url.pathname === `${PREFIXO}/eu/conquistas/100`) return json({ conquistas: LISTA })
     if (url.pathname === `${PREFIXO}/eu/perfil`) {
-      return json({ ...conta, avatar: null, steamId: temSteam() ? STEAM_ID : null })
+      return json({ ...conta, steamId: temSteam() ? STEAM_ID : null })
     }
     json({ jogos: temSteam() ? JOGOS : [] })
   })
@@ -194,6 +206,7 @@ export async function criarServidor() {
     endereco: `http://127.0.0.1:${servidor.address().port}${PREFIXO}`,
     consultas,
     presencas,
+    edicoes,
     ligarVoz: servidores.ligarVoz,
     /** Deixa um caminho sem resposta até a função devolvida ser chamada. */
     segurar(caminho) {

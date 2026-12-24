@@ -18,7 +18,6 @@ import { Fileira } from '../Cartao'
 interface Props {
   conta: ContaNaTela
   nome: string
-  avatar: string | null
   jogos: JogoNaTela[]
   colecao: ConquistaComJogo[]
   aoAbrir: (id: string) => void
@@ -27,9 +26,11 @@ interface Props {
 }
 
 export function Perfil(props: Props) {
-  const { conta, nome, avatar, jogos, colecao, aoAbrir, abrirConfiguracoes, abrirConquistas } = props
+  const { conta, nome, jogos, colecao, aoAbrir, abrirConfiguracoes, abrirConquistas } = props
   const [editando, setEditando] = useState(false)
-  const [fundo, setFundo] = useGuardado(daConta('perfil-fundo', conta.id))
+  // Até a 0.20.0, a arte escolhida ficava só neste aparelho. Ela vai para a conta quando a pessoa salvar o perfil.
+  const [antigo, setAntigo] = useGuardado(daConta('perfil-fundo', conta.id))
+  const fundo = conta.fundo ?? antigo
   const jogados = maisJogados(jogos)
   const nivel = conta.nivelPronto ? calcularNivel(jogos) : null
   const faixa = nivel && faixaDoNivel(nivel.numero)
@@ -39,11 +40,9 @@ export function Perfil(props: Props) {
       <header>
         {capa && <Arte key={capa.id} jogo={capa} />}
         <div className="botoes">
-          {jogados.length > 0 && (
-            <button type="button" className="icone" aria-label="Editar perfil" onClick={() => setEditando(true)}>
-              <Pencil aria-hidden size={20} />
-            </button>
-          )}
+          <button type="button" className="icone" aria-label="Editar perfil" onClick={() => setEditando(true)}>
+            <Pencil aria-hidden size={20} />
+          </button>
           <button type="button" className="icone" aria-label="Configurações" onClick={abrirConfiguracoes}>
             <Settings aria-hidden size={22} />
           </button>
@@ -53,9 +52,10 @@ export function Perfil(props: Props) {
           style={faixa ? ({ ...coresDaFaixa(faixa), '--folga': 1 / raioInterno(faixa) } as CSSProperties) : undefined}
         >
           {faixa && <BordaNivel faixa={faixa} traco={1.6} />}
-          <Foto key={avatar} nome={nome} endereco={avatar} />
+          <Foto key={conta.avatar} nome={nome} endereco={conta.avatar} />
         </span>
         <h1>{nome}</h1>
+        {conta.descricao && <p className="descricao">{conta.descricao}</p>}
       </header>
       <Numeros jogos={jogos} nivel={nivel} />
       {conta.jogosPrivados && (
@@ -83,7 +83,13 @@ export function Perfil(props: Props) {
         </section>
       )}
       {editando && (
-        <EditarPerfil jogos={jogados} atual={fundo} aoEscolher={setFundo} aoFechar={() => setEditando(false)} />
+        <EditarPerfil
+          conta={{ ...conta, nome }}
+          jogos={jogados}
+          fundo={fundo}
+          aoSalvar={() => setAntigo(null)}
+          aoFechar={() => setEditando(false)}
+        />
       )}
     </div>
   )

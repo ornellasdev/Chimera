@@ -1,0 +1,135 @@
+/* Edição do perfil e perfil dos amigos, no computador e no celular. */
+
+.descricao {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+dialog .dica {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.editar-foto {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.editar-foto > div {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.editar-foto :is(canvas, .avatar) {
+  flex: none;
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--linha);
+  font-size: 2.25rem;
+}
+
+.editar-foto canvas {
+  cursor: grab;
+  /* Sem isto, o celular rola a janela em vez de mover a foto. */
+  touch-action: none;
+}
+
+.editar-foto canvas:active {
+  cursor: grabbing;
+}
+
+@media (max-width: 480px) {
+  .editar-foto {
+    gap: 14px;
+  }
+
+  .editar-foto :is(canvas, .avatar) {
+    width: 104px;
+    height: 104px;
+  }
+}
+
+/* A janela é alta, então os botões ficam à vista enquanto o resto rola. */
+dialog:has(.editar-foto) {
+  padding-bottom: 0;
+}
+
+dialog:has(.editar-foto) form {
+  background: inherit;
+}
+
+dialog:has(.editar-foto) .acoes {
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0 20px;
+  background: inherit;
+}
+
+dialog:has(.editar-foto) .escolha {
+  max-height: 210px;
+}
+
+.campo textarea {
+  min-height: 84px;
+  padding: 10px 14px;
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  background: var(--fundo);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.campo textarea::placeholder {
+  color: var(--texto-suave);
+}
+
+.campo > .dica {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.campo input[type='range'] {
+  width: 100%;
+  padding: 0;
+  accent-color: var(--destaque);
+}
+
+.perfil-do-amigo {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.perfil-do-amigo .foto,
+.perfil-do-amigo .avatar {
+  width: 88px;
+  height: 88px;
+  font-size: 1.75rem;
+}
+
+.perfil-do-amigo .estado {
+  width: 20px;
+  height: 20px;
+}
+
+/* No alto da conversa, a foto e o nome abrem o perfil do amigo. */
+.abrir-perfil {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}

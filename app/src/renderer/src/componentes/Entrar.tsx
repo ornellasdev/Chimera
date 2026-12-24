@@ -186,7 +186,7 @@ export function DialogoNome({ atual, aoFechar }: { atual: string; aoFechar: () =
           onChange={(e) => setNome(e.target.value)}
         />
       </label>
-      <p className="nota">Seus amigos veem este nome. Você pode trocar em Configurações.</p>
+      <p className="nota">Seus amigos veem este nome. Você pode trocar em Editar perfil.</p>
     </Dialogo>
   )
 }
