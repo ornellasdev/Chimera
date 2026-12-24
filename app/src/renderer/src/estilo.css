@@ -465,6 +465,7 @@ main {
 .conta > button .avatar {
   width: 44px;
   height: 44px;
+  border: 2px solid var(--nivel, transparent);
 }
 
 .conta .icone {
@@ -1325,9 +1326,33 @@ dialog .acoes {
 .perfil .avatar {
   width: 164px;
   height: 164px;
-  border: 5px solid var(--destaque);
-  box-shadow: 0 0 22px rgb(123 243 187 / 0.35);
+  border: 4px solid var(--nivel);
   font-size: 3rem;
+}
+
+.foto-perfil {
+  position: relative;
+  flex: none;
+  margin: 0 14px;
+}
+
+/* A borda cresce até a foto caber inteira dentro dela. */
+.foto-perfil .borda-nivel {
+  top: calc(82px - 95px * var(--folga));
+  left: calc(82px - 95px * var(--folga));
+  width: calc(190px * var(--folga));
+  fill: rgb(12 14 19 / 0.6);
+  filter: drop-shadow(0 0 9px color-mix(in srgb, var(--nivel) 45%, transparent));
+}
+
+.foto-perfil .avatar {
+  position: relative;
+}
+
+.borda-nivel {
+  position: absolute;
+  overflow: visible;
+  fill: none;
 }
 
 .perfil .secundario {
@@ -1382,7 +1407,7 @@ dialog .acoes {
   border-left: 1px solid var(--linha);
 }
 
-.numeros li > span:not(.hexagono) {
+.numeros li > span:not(.selo-nivel) {
   color: var(--texto-suave);
   white-space: nowrap;
 }
@@ -1431,7 +1456,7 @@ dialog .acoes {
   margin-top: 4px;
 }
 
-.hexagono {
+.selo-nivel {
   position: relative;
   display: grid;
   flex: none;
@@ -1441,12 +1466,17 @@ dialog .acoes {
   font-size: 1.375rem;
 }
 
-.hexagono svg {
-  position: absolute;
+.selo-nivel svg {
   inset: 0;
   width: 100%;
-  height: 100%;
-  color: var(--destaque);
+}
+
+.selo-nivel .longo {
+  font-size: 0.8em;
+}
+
+.nivel .progresso > span {
+  background: linear-gradient(90deg, var(--nivel), var(--nivel-2));
 }
 
 @container (max-width: 1000px) {
@@ -1464,7 +1494,7 @@ dialog .acoes {
     font-size: 1.25rem;
   }
 
-  .numeros li > span:not(.hexagono) {
+  .numeros li > span:not(.selo-nivel) {
     font-size: 0.875rem;
   }
 
@@ -1473,7 +1503,7 @@ dialog .acoes {
     padding-left: 16px;
   }
 
-  .hexagono {
+  .selo-nivel {
     width: 48px;
     height: 48px;
     font-size: 1.125rem;
