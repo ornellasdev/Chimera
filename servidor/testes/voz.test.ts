@@ -104,6 +104,14 @@ describe('chamadas de voz', () => {
     abertas.length = 0
   })
 
+  it('aceita a descrição de uma conexão com muita gente, que passa de 8 KB', async () => {
+    const { bilhete } = (await ana.chamar({ canal: sala })).corpo
+    assert.equal((await ana.pedir('PUT', '/voz/resposta', { bilhete, sdp: 'v'.repeat(60_000) })).status, 200)
+    const exagero = { method: 'POST', headers: { Authorization: 'Bearer x' }, body: 'v'.repeat(300_000) }
+    assert.equal((await app.request('/kymera/eu/voz/entrar', exagero)).status, 413)
+    assert.equal((await app.request('/kymera/eu/presenca', { ...exagero, body: 'v'.repeat(9_000) })).status, 413)
+  })
+
   it('junta quem entra na sala e conta a todos do servidor', async () => {
     const daAna = await ana.chamar({ canal: sala })
     assert.equal(daAna.status, 200)

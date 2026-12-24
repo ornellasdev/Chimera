@@ -92,7 +92,10 @@ export function criarServidor({
 
   const app = new Hono<{ Variables: Variaveis }>().basePath(PREFIXO)
   app.use(secureHeaders({ referrerPolicy: 'no-referrer' }))
-  app.use(bodyLimit({ maxSize: 8 * 1024 }))
+  const limite = bodyLimit({ maxSize: 8 * 1024 })
+  // A descrição de uma conexão com 8 vozes e telas passa de 8 KB.
+  const limiteDaVoz = bodyLimit({ maxSize: 256 * 1024 })
+  app.use((c, next) => (c.req.path.startsWith(`${PREFIXO}/eu/voz/`) ? limiteDaVoz : limite)(c, next))
   app.use(async (c, next) => {
     await next()
     c.header('Cache-Control', 'no-store')
