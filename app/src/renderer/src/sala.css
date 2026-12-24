@@ -971,6 +971,15 @@ input[type='range']:focus-visible {
   padding-inline: 4px;
 }
 
+/* Na coluna estreita, o espaço vai para o texto. */
+.chat-da-sala form {
+  gap: 0;
+}
+
+.chat-da-sala textarea {
+  padding-inline: 6px 0;
+}
+
 @container palco (max-width: 560px) {
   .quadros {
     --colunas: 2;
