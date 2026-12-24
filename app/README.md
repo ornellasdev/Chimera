@@ -28,6 +28,16 @@ Clicar na capa abre a página do jogo, onde ficam renomear, remover e ocultar. O
 
 O nível do perfil é calculado no aplicativo: 100 XP por conquista e 50 por hora jogada. A platina dá um bônus de 100 XP por conquista do jogo: com 32 conquistas, são 3.200. O nível 1 pede 100 XP, e cada nível pede 8 a mais que o anterior (`src/renderer/src/nivel.ts`). A cor e a borda mudam a cada 10 níveis, até o 1000: a dezena dá a forma, e a centena, o enfeite e o degradê (`FAIXAS`, no mesmo arquivo).
 
+## Página do jogo
+
+A página tem as abas Visão geral, Análises, Onde comprar, Conquistas, Mídia e Mods. A busca também mostra jogos da loja da Steam que a pessoa não tem, e eles abrem a mesma página. As partes ficam em `src/renderer/src/componentes/jogo`, e o celular usa as mesmas. Sem uma conta ligada, nada é buscado na internet.
+
+- **Steam** (`src/main/loja-steam.ts`): preço em reais, edições, descontos, gêneros, capturas, trailers, nota e análises em português. São consultas públicas, sem chave.
+- **Jogos de fora da Steam** (`src/main/pagina.ts`): são procurados na loja pelo nome. A página só aparece se houver um jogo, e um só, com o mesmo nome.
+- **Outras lojas de PC:** vêm do servidor, pelo IsThereAnyDeal, se ele tiver a chave. Xbox e PlayStation não oferecem os preços a outros aplicativos, então o botão só procura o jogo na loja. O Kymera nunca mostra um preço estimado.
+- **Alertas de preço:** ficam na conta. O preço da Steam é conferido ao abrir o Kymera e a cada 6 horas com ele aberto, e o aviso aparece no sino do computador e no início do celular.
+- **Mods** (`src/main/mods`): a pessoa escolhe um .zip ou uma pasta, confere o que vai mudar e confirma. Os arquivos trocados ficam guardados em `mods`, na pasta de dados, e voltam quando o mod é desligado ou removido. Um arquivo que a loja atualizou depois fica como está. Nada é gravado fora da pasta do jogo, e dois mods ligados não podem trocar o mesmo arquivo. No celular, a aba só mostra os mods da Oficina da Steam.
+
 ## Atualizações
 
 O Kymera procura uma versão nova 5 segundos depois de abrir e a cada 6 horas, na página de [versões do GitHub](https://github.com/ornellasdev/KymeraLauncher/releases). Ele mostra as novidades, baixa quando a pessoa aceita e confere o arquivo antes de instalar:
@@ -62,9 +72,28 @@ No CachyOS, os jogos abertos pelo Kymera passam pelo `game-performance`, que lig
 
 O que foi encontrado neste computador aparece em Configurações.
 
+## Adicionar jogos
+
+O botão "Adicionar jogo" reúne as formas de pôr um jogo na biblioteca:
+
+- **Jogo do PC e recompilação nativa:** a pessoa escolhe o arquivo ou uma pasta. `src/main/achados.ts` procura programas na pasta e deixa de lado instaladores e ferramentas que só acompanham o jogo. No Linux, um arquivo sem permissão de execução a recebe ao ser adicionado.
+- **Emulador:** a biblioteca guarda a ROM e o programa que a abre. `src/main/emuladores.ts` conhece os argumentos dos emuladores mais comuns; os outros recebem só o caminho da ROM. O RetroArch também pede o núcleo.
+- **Torrent:** veja abaixo.
+
+A interface só consegue adicionar arquivos que passaram por uma janela do sistema ou pela busca do Kymera.
+
+### Torrents
+
+A pessoa abre um arquivo .torrent ou cola um link magnet. O Kymera não tem busca, catálogo nem endereços de downloads. Os torrents usam o [WebTorrent](https://github.com/webtorrent/webtorrent) (MIT) em um processo separado (`src/main/downloads/`), que só fica aberto enquanto há algo para baixar, enviar ou procurar. O WebRTC, o uTP e a abertura de portas no roteador ficam de fora.
+
+- Um torrent não é baixado se já existir um arquivo ou uma pasta com o mesmo nome no lugar escolhido, para não trocar o que a pessoa tem.
+- Depois de terminar, os arquivos podem mudar com o uso do jogo. Compartilhar só envia as partes que continuam iguais e nunca baixa de novo.
+- A lista fica em `downloads-<id da conta>.json`, e as cópias dos arquivos .torrent, na pasta `torrents`. Ao sair da conta, tudo para.
+- O IP da pessoa aparece para os outros participantes, e o Kymera avisa antes. Para testes, `KYMERA_TORRENT_FECHADO=1` desliga a rede DHT.
+
 ## Importar jogos
 
-"Importar jogos" traz de uma vez os jogos instalados da Steam e, no Windows, também os da Epic e da GOG. As listas são lidas de novo quando o aplicativo abre e quando a janela volta a ter foco. Ocultar um jogo não o desinstala, e importar outra vez mostra os ocultos.
+"Importar de outro launcher" traz de uma vez os jogos instalados da Steam e, no Windows, também os da Epic e da GOG. As listas são lidas de novo quando o aplicativo abre e quando a janela volta a ter foco. Ocultar um jogo não o desinstala, e importar outra vez mostra os ocultos.
 
 ### Epic e GOG
 
@@ -131,3 +160,19 @@ Ao transmitir a tela, o som do computador vai junto, sem as vozes da chamada:
 - **Linux:** `src/main/som-da-tela.ts` cria uma saída no PipeWire, liga nela o som dos outros programas e a usa como microfone. Precisa de `pactl`, `pw-dump` e `pw-link`. Sem eles, só a imagem é transmitida. No Wayland, o sistema pergunta qual tela ou janela transmitir.
 
 `node testes/abrir-chamada.mjs` faz uma chamada no aplicativo, com o aparelho de outra pessoa em uma janela escondida. Com `KYMERA_SOM_DE_VERDADE=1` e um programa tocando um tom de 440 Hz, confere também o som da tela no Linux.
+
+## Overlay
+
+O overlay é feito de duas janelas transparentes, sempre no alto. Nada entra no processo do jogo, para não ser confundido com trapaça. A janela `fixo` mostra o que está fixado e deixa os cliques passarem para o jogo. A janela `painel` abre com o atalho, `Ctrl+Shift+O` de início, e recebe o mouse e o teclado. As duas só existem enquanto um jogo está aberto ou com "Experimentar agora".
+
+- `src/main/overlay/overlay.ts` guarda os ajustes, em `overlay.json`, e decide quando as janelas existem. `avisar` mostra um cartão por cima do jogo.
+- `src/main/overlay/janelas.ts` cria as janelas e registra o atalho.
+- `src/main/overlay/processo.ts` cuida do Wayland, que não deixa um programa ficar por cima dos outros. Lá, as janelas ficam em um segundo processo do Kymera, que usa o XWayland.
+- `src/main/overlay/desempenho.ts` mede o processador e a placa de vídeo, com o `nvidia-smi` ou os arquivos da AMD no Linux. O que não dá para medir não aparece.
+- `src/renderer/src/overlay` tem as páginas. `ContarAoOverlay.tsx` conta a elas o que acontece no Kymera, e `espelho.ts` passa o vídeo da transmissão por uma conexão WebRTC dentro do computador.
+
+Limites:
+
+- **FPS:** só dá para contar por dentro do jogo ou com permissão de administrador, então não aparece.
+- **Windows:** um jogo em tela cheia exclusiva cobre o overlay. Em janela sem bordas, funciona.
+- **Wayland:** o atalho chega ao Kymera quando o jogo usa o XWayland, como quase todos os do Proton. Para um jogo que usa o Wayland direto, crie nas configurações do sistema um atalho para `kymera --overlay`, que abre e fecha o painel.

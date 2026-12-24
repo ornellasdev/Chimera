@@ -23,11 +23,19 @@ As telas são em React e reaproveitam componentes e regras de [`app/`](../app/RE
 
 O login volta por `br.com.ornsoft.kymera:/entrar`, porque o Android congela o aplicativo enquanto a pessoa está no navegador. O código que volta só vale com o verificador, que não sai do celular. O celular lê os amigos por `GET /eu/amigos`, que não muda a situação nem o jogo mostrado pelo computador.
 
+## Página do jogo
+
+As abas são as do computador, com o visual de `src/jogo.css`. A aba Mods só mostra os da Oficina da Steam, porque no celular não há a pasta do jogo. O alerta de preço aparece no Início.
+
 ## Conversas
 
 As mensagens chegam na hora com o aplicativo aberto. Em segundo plano, ele se desliga do canal de avisos para poupar bateria, e busca o que chegou quando a pessoa volta.
 
 Com o aplicativo fechado, quem avisa é o Firebase Cloud Messaging. O servidor só acorda o celular e diz se foi uma mensagem ou uma ligação, sem dizer de quem. `AvisosService.java` busca as conversas no servidor do Kymera, com a sessão, e `Avisos.java` mostra a notificação. O registro acontece depois do login, com os dados públicos que vêm de `GET /eu/canal`, então não há `google-services.json` no projeto. Celulares sem os serviços do Google só recebem com o Kymera aberto.
+
+## Partidas
+
+O lembrete de uma partida toca 10 minutos antes, mesmo com o Kymera fechado. `Lembretes.java` marca um alarme no Android para cada partida a que a pessoa vai, e `LembreteReceiver.java` confere no servidor se ela ainda existe antes de avisar. O alarme não é exato, para não pedir mais uma permissão, e pode atrasar alguns minutos.
 
 ## Saves
 

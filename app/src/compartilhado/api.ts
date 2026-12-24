@@ -1,3 +1,5 @@
+import type { ApiDoOverlay, JanelaDoOverlay, OverlayNaTela, PedidoAoKymera, SinalDoVideo, VezDoOverlay } from './overlay'
+
 export interface InfoApp {
   versao: string
   sistema: 'windows' | 'linux' | 'outro'
@@ -9,11 +11,21 @@ export interface InfoApp {
   }
 }
 
+/** Jogos adicionados pela pessoa que não são programas comuns do PC. */
+export type TipoDeJogo = 'emulador' | 'recomp'
+
 /** Jogo adicionado pelo arquivo que o abre. */
 export interface Jogo {
   id: string
   nome: string
+  /** O arquivo que abre o jogo ou, com um emulador, a ROM. */
   executavel: string
+  /** Falta nos jogos comuns do PC. */
+  tipo?: TipoDeJogo
+  /** Programa que abre a ROM. */
+  emulador?: string
+  /** Só no RetroArch: o núcleo que imita o console. */
+  nucleo?: string
   segundosJogados: number
   /** Datas em ISO 8601. */
   ultimaVez: string | null
@@ -59,7 +71,7 @@ export interface SobreOJogo {
 
 export interface JogoNaTela {
   id: string
-  origem: 'manual' | 'steam' | 'epic' | 'gog'
+  origem: 'manual' | TipoDeJogo | 'steam' | 'epic' | 'gog'
   nome: string
   segundosJogados: number
   ultimaVez: string | null
@@ -293,6 +305,64 @@ export interface ExecutavelEscolhido {
   nomeSugerido: string
 }
 
+export interface PastaDeJogo {
+  pasta: string
+  /** Programas que podem ser o jogo, do mais provável ao menos. */
+  achados: ExecutavelEscolhido[]
+}
+
+export interface EmuladorNaTela {
+  caminho: string
+  nome: string
+  /** O RetroArch só abre uma ROM com o núcleo do console dela. */
+  pedeNucleo: boolean
+}
+
+/** Como o arquivo escolhido é aberto. Sem isto, é um jogo comum do PC. */
+export type ComoAbrir = { tipo: 'recomp' } | { tipo: 'emulador'; emulador: string; nucleo?: string }
+
+export interface ArquivoDoTorrent {
+  /** Com as pastas, a partir de onde é salvo. */
+  nome: string
+  tamanho: number
+}
+
+/** Torrent aberto, para a pessoa revisar antes de baixar. */
+export interface TorrentNaTela {
+  id: string
+  nome: string
+  tamanho: number
+  arquivos: ArquivoDoTorrent[]
+}
+
+export interface PastaDosDownloads {
+  pasta: string
+  /** Espaço livre em bytes, ou `null` se não der para saber. */
+  livre: number | null
+}
+
+export interface DownloadNaTela {
+  id: string
+  nome: string
+  /** `conferindo` enquanto o que já está no disco é comparado com o torrent. */
+  estado: 'conferindo' | 'baixando' | 'pausado' | 'erro' | 'concluido' | 'compartilhando'
+  erro: string | null
+  tamanho: number
+  baixado: number
+  /** Bytes por segundo. */
+  velocidade: number
+  envio: number
+  /** Bytes enviados desde que o Kymera abriu. */
+  enviado: number
+  /** Pessoas conectadas agora. */
+  pessoas: number
+  /** Segundos que faltam, ou `null` se não der para saber. */
+  restante: number | null
+  pasta: string
+  /** Continua enviando a outras pessoas depois de terminar. */
+  compartilhar: boolean
+}
+
 export interface AtualizacaoNaTela {
   /** `indisponivel` quando esta cópia não se atualiza sozinha. */
   estado:
@@ -337,6 +407,45 @@ export type ResultadoEnvio = { ok: true; id: number } | { ok: false; erro: strin
 export type ResultadoMensagens = { ok: true; mensagens: MensagemNaTela[] } | { ok: false; erro: string }
 
 export type ResultadoCom<T> = ({ ok: true } & T) | { ok: false; erro: string }
+
+/** Torrents da pessoa. Só existe no computador. */
+export interface ApiDosDownloads {
+  ver(): Promise<DownloadNaTela[]>
+  /** Escolhe um arquivo .torrent. O torrent é `null` se a pessoa desistir. */
+  abrirArquivo(): Promise<ResultadoCom<{ torrent: TorrentNaTela | null }>>
+  /** Pede a lista de arquivos a quem tem o torrent, o que já mostra o IP a essas pessoas. */
+  abrirMagnet(link: string): Promise<ResultadoCom<{ torrent: TorrentNaTela }>>
+  /** Esquece o torrent aberto e para de procurar o do link. */
+  desistir(): Promise<void>
+  verPasta(): Promise<PastaDosDownloads>
+  escolherPasta(): Promise<PastaDosDownloads | null>
+  /** Baixa o torrent aberto. */
+  comecar(id: string, compartilhar: boolean): Promise<Resultado>
+  pausar(id: string): Promise<Resultado>
+  continuar(id: string): Promise<Resultado>
+  compartilhar(id: string, sim: boolean): Promise<Resultado>
+  /** Tira da lista. Com `apagar`, os arquivos vão para a lixeira. */
+  remover(id: string, apagar: boolean): Promise<Resultado>
+  abrirPasta(id: string): Promise<Resultado>
+  /** Procura o jogo no que foi baixado. Nada é aberto. */
+  procurarJogo(id: string): Promise<ResultadoCom<{ achado: PastaDeJogo }>>
+}
+
+export const ACOES_DOS_DOWNLOADS = [
+  'ver',
+  'abrirArquivo',
+  'abrirMagnet',
+  'desistir',
+  'verPasta',
+  'escolherPasta',
+  'comecar',
+  'pausar',
+  'continuar',
+  'compartilhar',
+  'remover',
+  'abrirPasta',
+  'procurarJogo'
+] as const satisfies readonly (keyof ApiDosDownloads)[]
 
 /** Servidores com canais. O computador e o celular usam a mesma implementação. */
 export interface ApiDosServidores {
@@ -568,6 +677,90 @@ export const ACOES_DA_ADMINISTRACAO = [
   'apagarServidor'
 ] as const satisfies (keyof ApiDaAdministracao)[]
 
+/** Um jogo com as imagens da loja, quando ele tem um número na Steam. */
+export interface JogoDaPartida {
+  nome: string
+  appId: string | null
+  capa: string | null
+  arte: string | null
+}
+
+export interface PartidaNaTela {
+  codigo: string
+  nome: string
+  jogo: JogoDaPartida
+  /** Data em ISO 8601. */
+  quando: string
+  vagas: number
+  /** Quem vai recebe um aviso 10 minutos antes. */
+  lembrar: boolean
+  /** Id do servidor em que ela foi publicada, ou `null` se foi só para os convidados. */
+  servidor: string | null
+  /** A própria pessoa criou. */
+  minha: boolean
+  /** Nome de quem criou. */
+  dono: string
+  /** A própria pessoa vai. */
+  vai: boolean
+  voz: { canal: number; nome: string } | null
+  /** Quem vai, na ordem em que respondeu. */
+  pessoas: PessoaNaTela[]
+}
+
+export const VAGAS = { minimo: 2, maximo: 20 } as const
+export const LETRAS_DA_PARTIDA = 60
+
+export interface NovaPartida {
+  nome: string
+  jogo: { nome: string; appId: string | null }
+  quando: string
+  vagas: number
+  /** Canal de texto que recebe o convite, ou `null` para mandar só aos convidados. */
+  canal: number | null
+  voz: number | null
+  lembrar: boolean
+  /** Ids de amigos. Cada um recebe o convite na conversa. */
+  convidados: string[]
+}
+
+/** Quem pode ver os jogos que tem em comum com a pessoa. */
+export type QuemVeOsJogos = 'amigos' | 'servidores'
+
+export interface PartilhaNaTela {
+  /** `null` para quem não compartilha, que é como todos começam. */
+  com: QuemVeOsJogos | null
+  /** Os jogos deste aparelho. */
+  jogos: { nome: string; oculto: boolean }[]
+}
+
+/** Partidas marcadas e jogos em comum. O computador e o celular usam a mesma implementação. */
+export interface ApiDasPartidas {
+  /** As que ainda vão acontecer e as que começaram há pouco: as da pessoa, os convites e as dos servidores dela. */
+  listar(): Promise<PartidaNaTela[]>
+  ver(codigo: string): Promise<ResultadoCom<{ partida: PartidaNaTela }>>
+  criar(partida: NovaPartida): Promise<ResultadoCom<{ codigo: string }>>
+  /** Diz que vai ou desiste. */
+  responder(codigo: string, vai: boolean): Promise<ResultadoCom<{ partida: PartidaNaTela }>>
+  /** Só quem criou. */
+  cancelar(codigo: string): Promise<Resultado>
+  verPartilha(): Promise<ResultadoCom<{ partilha: PartilhaNaTela }>>
+  /** Com `null`, para de compartilhar e apaga a lista do servidor. */
+  compartilhar(com: QuemVeOsJogos | null, ocultos: string[]): Promise<Resultado>
+  /** `faltam` são as pessoas que não compartilham com quem pede, e ficam de fora da conta. */
+  emComum(pessoas: string[]): Promise<ResultadoCom<{ faltam: string[]; jogos: JogoDaPartida[] }>>
+}
+
+export const ACOES_DAS_PARTIDAS = [
+  'listar',
+  'ver',
+  'criar',
+  'responder',
+  'cancelar',
+  'verPartilha',
+  'compartilhar',
+  'emComum'
+] as const satisfies (keyof ApiDasPartidas)[]
+
 /** Um backup guardado no Google Drive da pessoa. Nunca é sobrescrito: cada mudança vira uma cópia nova. */
 export interface CopiaNaTela {
   id: string
@@ -668,13 +861,248 @@ export const ACOES_DOS_SAVES = [
   'esquecerPasta'
 ] as const satisfies (keyof ApiDosSaves)[]
 
+export interface PrecoNaTela {
+  centavos: number
+  /** Sem o desconto. */
+  cheio: number
+  /** De 0 a 100. */
+  desconto: number
+}
+
+/** Uma das formas de comprar o jogo na Steam, em reais. */
+export interface EdicaoNaTela {
+  nome: string
+  preco: PrecoNaTela
+  /** Quando o desconto acaba, em ISO 8601. */
+  ate: string | null
+}
+
+export interface CapturaNaTela {
+  miniatura: string
+  inteira: string
+  /** A Steam marca como imagem para adultos. */
+  adulta: boolean
+}
+
+export interface TrailerNaTela {
+  nome: string
+  imagem: string | null
+  /** Endereço em HLS. */
+  video: string
+}
+
+/** O que a loja da Steam mostra de um jogo, esteja ele na biblioteca ou não. */
+export interface PaginaNaTela {
+  /** Número do jogo na loja da Steam. */
+  appId: string
+  nome: string
+  capa: string | null
+  arte: string | null
+  sobre: SobreOJogo | null
+  generos: string[]
+  gratis: boolean
+  /** A primeira é a comum. Vazia se o jogo não estiver à venda no Brasil. */
+  edicoes: EdicaoNaTela[]
+  /** Todas as análises da Steam, em qualquer idioma. */
+  notaDaSteam: { total: number; positivas: number } | null
+  capturas: CapturaNaTela[]
+  trailers: TrailerNaTela[]
+}
+
+/** Jogo achado na loja da Steam. */
+export interface JogoDaLoja {
+  appId: string
+  nome: string
+  capa: string | null
+  preco: PrecoNaTela | null
+  gratis: boolean
+}
+
+/** Preço de uma loja que não é a Steam. */
+export interface OfertaNaTela extends PrecoNaTela {
+  loja: string
+  /** Código da moeda. Nem toda loja vende em reais. */
+  moeda: string
+  /** Onde a chave é ativada, quando a loja diz. */
+  ativa: string | null
+  endereco: string
+}
+
+export const LETRAS_NA_ANALISE = 2000
+
+export interface AnaliseNaTela {
+  id: string
+  autor: PessoaNaTela | null
+  minha: boolean
+  recomenda: boolean
+  texto: string
+  spoiler: boolean
+  segundos: number | null
+  /** Data em ISO 8601. */
+  em: string
+  /** Quantas pessoas acharam útil. */
+  uteis: number
+  /** A própria pessoa achou útil. */
+  util: boolean
+}
+
+export interface AnalisesNaTela {
+  /** Contam todas, sem olhar o filtro. */
+  total: number
+  recomendam: number
+  minha: AnaliseNaTela | null
+  /** Sem a da própria pessoa, até 20 por vez. */
+  analises: AnaliseNaTela[]
+}
+
+export interface FiltroDasAnalises {
+  ordem: 'uteis' | 'novas'
+  /** `null` mostra as duas. */
+  recomenda: boolean | null
+}
+
+export interface AnaliseEscrita {
+  recomenda: boolean
+  texto: string
+  spoiler: boolean
+  segundos: number | null
+}
+
+export interface ModNaTela {
+  id: string
+  nome: string
+  resumo: string
+  imagem: string | null
+  inscritos: number
+}
+
+export interface AlertaNaTela {
+  appId: string
+  nome: string
+  /** Preço que a pessoa espera. */
+  centavos: number
+  /** Preço de agora na Steam, ou `null` se ela não disser. */
+  preco: PrecoNaTela | null
+  /** O preço chegou aonde a pessoa queria. */
+  chegou: boolean
+}
+
+/** Lugares fora do Kymera que a página do jogo abre. */
+export type LugarFora =
+  | { tipo: 'steam'; appId: string }
+  | { tipo: 'oficina'; appId: string }
+  | { tipo: 'mod'; id: string }
+  /** Só vale um endereço que `outrasLojas` tenha devolvido. */
+  | { tipo: 'oferta'; endereco: string }
+  | { tipo: 'xbox' | 'playstation'; nome: string }
+  | { tipo: 'nexus' | 'isthereanydeal' }
+
+/** A página de um jogo. O computador e o celular usam a mesma implementação. */
+export interface ApiDaPagina {
+  /** Recebe o id da biblioteca. A página é `null` se a loja da Steam não tiver o jogo. */
+  ver(jogo: string): Promise<ResultadoCom<{ pagina: PaginaNaTela | null }>>
+  /** O mesmo, para um jogo que não está na biblioteca. */
+  verDaLoja(appId: string): Promise<ResultadoCom<{ pagina: PaginaNaTela | null }>>
+  buscar(texto: string): Promise<ResultadoCom<{ jogos: JogoDaLoja[] }>>
+  /** `null` enquanto o servidor não tiver de onde tirar esses preços. */
+  outrasLojas(appId: string): Promise<ResultadoCom<{ ofertas: OfertaNaTela[] | null }>>
+  analises(appId: string, filtro: FiltroDasAnalises, pular: number): Promise<ResultadoCom<AnalisesNaTela>>
+  /** Em português. `proxima` pede as seguintes, ou é `null` no fim. */
+  analisesDaSteam(
+    appId: string,
+    filtro: FiltroDasAnalises,
+    proxima?: string
+  ): Promise<ResultadoCom<{ analises: AnaliseNaTela[]; proxima: string | null }>>
+  /** Cada pessoa tem uma por jogo. Escrever de novo muda a que existe. */
+  escreverAnalise(appId: string, analise: AnaliseEscrita): Promise<Resultado>
+  apagarAnalise(id: string): Promise<Resultado>
+  votar(id: string, util: boolean): Promise<Resultado>
+  /** Mods da Oficina da Steam, 24 por página. */
+  mods(appId: string, busca: string, pagina: number): Promise<ResultadoCom<{ total: number; mods: ModNaTela[] }>>
+  verAlertas(): Promise<ResultadoCom<{ alertas: AlertaNaTela[] }>>
+  criarAlerta(appId: string, centavos: number): Promise<Resultado>
+  apagarAlerta(appId: string): Promise<Resultado>
+  abrirFora(lugar: LugarFora): Promise<Resultado>
+}
+
+export const ACOES_DA_PAGINA = [
+  'ver',
+  'verDaLoja',
+  'buscar',
+  'outrasLojas',
+  'analises',
+  'analisesDaSteam',
+  'escreverAnalise',
+  'apagarAnalise',
+  'votar',
+  'mods',
+  'verAlertas',
+  'criarAlerta',
+  'apagarAlerta',
+  'abrirFora'
+] as const satisfies (keyof ApiDaPagina)[]
+
+/** Mod que a pessoa pôs em um jogo deste computador. */
+export interface ModIncluido {
+  id: string
+  nome: string
+  /** Data em ISO 8601. */
+  quando: string
+  ligado: boolean
+  arquivos: number
+}
+
+/** O que vai acontecer se a pessoa confirmar. Nada foi gravado ainda. */
+export interface ModEscolhido {
+  nome: string
+  arquivos: number
+  tamanho: number
+  /** Pasta do jogo em que os arquivos entram. */
+  destino: string
+  /** Quantos arquivos do jogo serão trocados. */
+  troca: number
+  /** Os primeiros arquivos, a partir da pasta do jogo. */
+  exemplos: string[]
+}
+
+/** Só no computador, porque mexe na pasta do jogo. */
+export interface ApiDosMods {
+  ver(jogo: string): Promise<{ instalado: boolean; mods: ModIncluido[] }>
+  /** Abre a janela do sistema. O mod é `null` se a pessoa desistir. */
+  escolher(jogo: string, tipo: 'zip' | 'pasta'): Promise<ResultadoCom<{ mod: ModEscolhido | null }>>
+  /** Troca a pasta em que o mod escolhido entra. */
+  escolherDestino(): Promise<ResultadoCom<{ mod: ModEscolhido | null }>>
+  /** Põe no jogo o mod escolhido por último. */
+  incluir(nome: string): Promise<Resultado>
+  /** Desligar devolve os arquivos do jogo e guarda os do mod. */
+  ligar(jogo: string, mod: string, ligado: boolean): Promise<Resultado>
+  remover(jogo: string, mod: string): Promise<Resultado>
+}
+
+export const ACOES_DOS_MODS = [
+  'ver',
+  'escolher',
+  'escolherDestino',
+  'incluir',
+  'ligar',
+  'remover'
+] as const satisfies (keyof ApiDosMods)[]
+
 /** Tudo o que a interface pode pedir ao processo principal. */
 export interface ApiKymera {
   infoApp(): Promise<InfoApp>
   alternarTelaCheia(): Promise<void>
   listarJogos(): Promise<JogoNaTela[]>
   escolherExecutavel(): Promise<ExecutavelEscolhido | null>
-  adicionarJogo(nome: string, executavel: string): Promise<Resultado>
+  /** Procura programas na pasta que a pessoa escolher. */
+  escolherPastaDoJogo(): Promise<PastaDeJogo | null>
+  escolherRom(): Promise<ExecutavelEscolhido | null>
+  /** Emuladores já usados na biblioteca e, no Linux, os instalados pelo sistema. */
+  verEmuladores(): Promise<EmuladorNaTela[]>
+  escolherEmulador(): Promise<EmuladorNaTela | null>
+  /** Núcleo do RetroArch. */
+  escolherNucleo(): Promise<string | null>
+  adicionarJogo(nome: string, executavel: string, como?: ComoAbrir): Promise<Resultado>
   renomearJogo(id: string, nome: string): Promise<Resultado>
   removerJogo(id: string): Promise<Resultado>
   favoritarJogo(id: string, favorito: boolean): Promise<Resultado>
@@ -692,8 +1120,6 @@ export interface ApiKymera {
   /** `null` quando não há nada chegando. */
   verCarregamento(): Promise<Carregamento | null>
   aoMudarCarregamento(avisar: (carregamento: Carregamento | null) => void): () => void
-  /** `null` se a loja não tiver o jogo ou não responder, e para quem não entrou com a Steam. */
-  verSobre(id: string): Promise<SobreOJogo | null>
   verConta(): Promise<ContaNaTela>
   /**
    * Abre o navegador. Termina quando a pessoa entra, cancela ou demora demais. Quem já está em uma
@@ -743,16 +1169,35 @@ export interface ApiKymera {
   pegarConvite(): Promise<string | null>
   /** Avisa que há um convite para pegar. */
   aoReceberConvite(avisar: () => void): () => void
+  partidas: ApiDasPartidas
+  /** Avisa quando a lista de partidas da pessoa muda. */
+  aoMudarPartidas(avisar: (partidas: PartidaNaTela[]) => void): () => void
+  /** Avisa qual partida mudou, mesmo fora da lista, para os cartões abertos. */
+  aoMudarPartida(avisar: (codigo: string) => void): () => void
+  /** O código da partida que a pessoa abriu por um link ou um aviso, uma vez só. */
+  pegarPartida(): Promise<string | null>
+  aoReceberPartida(avisar: () => void): () => void
   /** Avisa qual canal recebeu ou perdeu mensagens. */
   aoMudarCanal(avisar: (canal: number) => void): () => void
   voz: ApiDaVoz
   tela: ApiDaTela
   aoMudarVoz(avisar: (estado: EstadoDaVoz) => void): () => void
   aoAvisarVoz(avisar: (aviso: AvisoDaVoz) => void): () => void
+  /** Só no computador: o que aparece por cima do jogo. */
+  overlay: ApiDoOverlay
+  aoMudarOverlay(avisar: (overlay: OverlayNaTela) => void): () => void
+  aoMudarVezDoOverlay(avisar: (vez: VezDoOverlay) => void): () => void
+  aoPedirNoOverlay(avisar: (pedido: PedidoAoKymera) => void): () => void
+  aoSinalizarOverlay(avisar: (dados: { janela: JanelaDoOverlay; sinal: SinalDoVideo }) => void): () => void
   copiarTexto(texto: string): Promise<void>
   administracao: ApiDaAdministracao
+  pagina: ApiDaPagina
+  /** Falta no celular. */
+  mods?: ApiDosMods
   saves: ApiDosSaves
   aoMudarSaves(avisar: (saves: SavesNaTela) => void): () => void
+  downloads: ApiDosDownloads
+  aoMudarDownloads(avisar: (downloads: DownloadNaTela[]) => void): () => void
   /** Só no computador: a pessoa clicou no aviso de uma mensagem. */
   aoAbrirConversa(avisar: (amigo: string) => void): () => void
   verAtualizacao(): Promise<AtualizacaoNaTela>
@@ -776,10 +1221,16 @@ export const CANAIS = {
   removerJogo: 'jogos:remover',
   favoritarJogo: 'jogos:favoritar',
   abrirJogo: 'jogos:abrir',
+  escolherPastaDoJogo: 'jogos:escolher-pasta',
+  escolherRom: 'jogos:escolher-rom',
+  verEmuladores: 'jogos:ver-emuladores',
+  escolherEmulador: 'jogos:escolher-emulador',
+  escolherNucleo: 'jogos:escolher-nucleo',
   importarJogos: 'jogos:importar',
   jogosMudaram: 'jogos:mudaram',
   verConquistas: 'conta:conquistas',
-  verSobre: 'jogos:sobre',
+  pagina: 'pagina:pedir',
+  mods: 'mods:pedir',
   verColecao: 'colecao:ver',
   colecaoMudou: 'colecao:mudou',
   verCarregamento: 'carregamento:ver',
@@ -817,14 +1268,26 @@ export const CANAIS = {
   canalMudou: 'servidores:canal-mudou',
   pegarConvite: 'servidores:pegar-convite',
   conviteChegou: 'servidores:convite-chegou',
+  partidas: 'partidas:pedir',
+  partidasMudaram: 'partidas:mudaram',
+  partidaMudou: 'partidas:mudou',
+  pegarPartida: 'partidas:pegar',
+  partidaChegou: 'partidas:chegou',
   voz: 'voz:pedir',
   tela: 'tela:pedir',
   vozMudou: 'voz:mudou',
   vozAvisou: 'voz:avisou',
+  overlay: 'overlay:kymera',
+  overlayMudou: 'overlay:mudou',
+  overlayVez: 'overlay:vez',
+  overlayPediu: 'overlay:pediu',
+  overlaySinalizou: 'overlay:sinalizou',
   copiarTexto: 'app:copiar',
   administracao: 'administracao:pedir',
   saves: 'saves:pedir',
   savesMudaram: 'saves:mudaram',
+  downloads: 'downloads:pedir',
+  downloadsMudaram: 'downloads:mudaram',
   verAtualizacao: 'atualizacao:ver',
   procurarAtualizacao: 'atualizacao:procurar',
   baixarAtualizacao: 'atualizacao:baixar',

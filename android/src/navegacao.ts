@@ -1,19 +1,25 @@
 import { App as Aplicativo } from '@capacitor/app'
+import type { LugarNoServidor } from '@app/renderer/src/componentes/Servidores'
+import type { JogoDeFora } from '@app/renderer/src/componentes/jogo/ForaDaBiblioteca'
 import { useCallback, useEffect, useState } from 'react'
 
 export type Tela = 'inicio' | 'biblioteca' | 'conquistas' | 'servidores' | 'amigos' | 'perfil'
 
 export interface Lugar {
   tela: Tela
-  /** Página aberta por cima da tela: um jogo, uma conversa, um servidor, os saves, as configurações ou a administração. */
+  /** Página aberta por cima da tela: um jogo, uma conversa, um servidor, os saves, as configurações, a administração, as partidas ou os jogos em comum. */
   aberto:
     | { tipo: 'jogo'; id: string }
+    /** Um jogo da loja da Steam. */
+    | ({ tipo: 'jogo-de-fora' } & JogoDeFora)
     | { tipo: 'configuracoes' }
     | { tipo: 'saves' }
     | { tipo: 'administracao' }
+    | { tipo: 'partidas' }
+    | { tipo: 'comuns' }
     | { tipo: 'conversa'; amigo: string }
     /** Sem `canal`, mostra os canais do servidor. */
-    | { tipo: 'servidor'; id: string; canal?: number | 'membros' }
+    | { tipo: 'servidor'; id: string; canal?: LugarNoServidor }
     | null
 }
 
@@ -64,16 +70,22 @@ export function useNavegacao() {
     voltar,
     irPara: (tela: Tela) => setLugar({ tela, aberto: null }),
     abrirJogo: useCallback((id: string) => setLugar((l) => ({ ...l, aberto: { tipo: 'jogo', id } })), []),
+    abrirJogoDeFora: useCallback(
+      ({ appId, nome }: JogoDeFora) => setLugar((l) => ({ ...l, aberto: { tipo: 'jogo-de-fora', appId, nome } })),
+      []
+    ),
     abrirConversa: useCallback(
       (amigo: string) => setLugar({ tela: 'amigos', aberto: { tipo: 'conversa', amigo } }),
       []
     ),
     abrirServidor: useCallback(
-      (id: string, canal?: number | 'membros') => setLugar({ tela: 'servidores', aberto: { tipo: 'servidor', id, canal } }),
+      (id: string, canal?: LugarNoServidor) => setLugar({ tela: 'servidores', aberto: { tipo: 'servidor', id, canal } }),
       []
     ),
     abrirConfiguracoes: () => setLugar((l) => ({ ...l, aberto: { tipo: 'configuracoes' } })),
     abrirAdministracao: () => setLugar((l) => ({ ...l, aberto: { tipo: 'administracao' } })),
+    abrirPartidas: () => setLugar((l) => ({ ...l, aberto: { tipo: 'partidas' } })),
+    abrirComuns: () => setLugar((l) => ({ ...l, aberto: { tipo: 'comuns' } })),
     abrirSaves: () => setLugar((l) => ({ ...l, aberto: { tipo: 'saves' } }))
   }
 }

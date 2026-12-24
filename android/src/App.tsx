@@ -1,10 +1,15 @@
 import { House, LibraryBig, Server, UserRound, Users, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { NovidadesNaTela } from '@app/compartilhado/api'
+import { JogosEmComum } from '@app/renderer/src/componentes/JogosEmComum'
+import { ListaDePartidas, ProvedorDePartidas } from '@app/renderer/src/componentes/Partidas'
+import { useAmigos } from '@app/renderer/src/useAmigos'
 import { useColecao } from '@app/renderer/src/colecao'
 import { useAtualizacao } from '@app/renderer/src/useAtualizacao'
 import { ContextoDaPessoa, pessoaDaConta, useConta } from '@app/renderer/src/useConta'
 import { useConversas } from '@app/renderer/src/useConversas'
+import type { JogoDeFora } from '@app/renderer/src/componentes/jogo/ForaDaBiblioteca'
+import { ContextoDosAlertas, useAlertasDaConta } from '@app/renderer/src/usePagina'
 import { useJogos } from '@app/renderer/src/useJogos'
 import { ContextoDosServidores, useServidores } from '@app/renderer/src/useServidores'
 import { DO_CELULAR } from '@app/renderer/src/voz/qualidade'
@@ -61,9 +66,11 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
   const conta = useConta()
   const jogos = useJogos()
   const colecao = useColecao(jogos)
+  const amigos = useAmigos()
   const conversas = useConversas()
   const servidores = useServidores()
-  const { lugar, voltar, irPara, abrirJogo, abrirConversa, abrirServidor, abrirConfiguracoes, abrirSaves, abrirAdministracao } = useNavegacao()
+  const alertas = useAlertasDaConta(conta?.nome != null)
+  const { lugar, voltar, irPara, abrirJogo, abrirJogoDeFora, abrirConversa, abrirServidor, abrirConfiguracoes, abrirSaves, abrirAdministracao, abrirPartidas, abrirComuns } = useNavegacao()
   const [nomeAdiado, setNomeAdiado] = useState(false)
   const atualizacao = useAtualizacao()
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
@@ -159,6 +166,12 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
   const lendo = aberto?.tipo === 'conversa' || (aberto?.tipo === 'servidor' && typeof aberto.canal === 'number')
   const aba = tela === 'conquistas' ? 'perfil' : tela
   const jogo = aberto?.tipo === 'jogo' ? jogos.find((j) => j.id === aberto.id) : undefined
+  /** Um jogo da loja, que abre a página da biblioteca se a pessoa já o tiver. */
+  const abrirDaLoja = (deFora: JogoDeFora) => {
+    const id = `steam:${deFora.appId}`
+    if (jogos.some((j) => j.id === id)) abrirJogo(id)
+    else abrirJogoDeFora(deFora)
+  }
   const comum = { jogos, aoAbrir: abrirJogo, aoFalhar: setErro }
   const atualizar = async () => {
     const resultado = await motor.atualizar()
@@ -173,6 +186,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
   return (
     <ContextoDosServidores value={{ servidores, abrirServidor }}>
     <ContextoDaPessoa value={pessoaDaConta(conta)}>
+    <ContextoDosAlertas value={alertas}>
     <ProvedorDaVoz
       aoFalhar={setErro}
       aoMudarSala={(sala) => motor.mudarSala(sala?.nome ?? null)}
@@ -180,14 +194,15 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
       escolhas={DO_CELULAR}
       janelinhaDoSistema={janelinhaDoAndroid}
     >
+    <ProvedorDePartidas jogos={jogos} amigos={amigos?.amigos ?? []} aoFalhar={setErro}>
     <div className="app">
       {/* A tela continua montada embaixo do jogo aberto, para voltar ao mesmo ponto da lista. */}
       <main key={tela} hidden={aberto !== null}>
-        {tela === 'inicio' && <Inicio {...comum} motor={motor} aoAtualizar={atualizar} abrirBiblioteca={() => irPara('biblioteca')} />}
-        {tela === 'biblioteca' && <Biblioteca {...comum} motor={motor} aoAtualizar={atualizar} />}
+        {tela === 'inicio' && <Inicio {...comum} motor={motor} aoAbrirDaLoja={abrirDaLoja} aoAtualizar={atualizar} abrirBiblioteca={() => irPara('biblioteca')} />}
+        {tela === 'biblioteca' && <Biblioteca {...comum} motor={motor} aoAbrirDaLoja={abrirDaLoja} aoAtualizar={atualizar} />}
         {tela === 'conquistas' && <Conquistas {...comum} colecao={colecao} aoVoltar={voltar} />}
         {tela === 'servidores' && <Servidores servidores={servidores} aoAbrir={abrirServidor} aoAdicionar={() => setAdicionando({ convite: null })} />}
-        {tela === 'amigos' && <Amigos conversas={conversas} aoConversar={abrirConversa} aoFalhar={setErro} />}
+        {tela === 'amigos' && <Amigos conversas={conversas} aoConversar={abrirConversa} abrirPartidas={abrirPartidas} abrirComuns={abrirComuns} aoFalhar={setErro} />}
         {tela === 'perfil' && (
           <Perfil
             {...comum}
@@ -205,6 +220,11 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
           <Jogo jogo={jogo} aoVoltar={voltar} aoFalhar={setErro} />
         </main>
       )}
+      {aberto?.tipo === 'jogo-de-fora' && (
+        <main key={aberto.appId}>
+          <Jogo jogo={null} deFora={aberto} aoVoltar={voltar} aoFalhar={setErro} />
+        </main>
+      )}
       {aberto?.tipo === 'conversa' && (
         <main className="com-conversa">
           <Conversa motor={motor} id={aberto.amigo} conversas={conversas} aoVoltar={voltar} aoFalhar={setErro} />
@@ -214,11 +234,24 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
         <main key={`${aberto.id} ${aberto.canal}`} className={lendo ? 'com-conversa' : undefined}>
           <Servidor
             servidor={servidores.find((s) => s.id === aberto.id)}
+            amigos={amigos?.amigos.map((a) => a.id) ?? []}
             lugar={aberto.canal}
             aoAbrir={(canal) => abrirServidor(aberto.id, canal)}
             aoVoltar={voltar}
             aoFalhar={setErro}
           />
+        </main>
+      )}
+      {aberto?.tipo === 'partidas' && (
+        <main>
+          <Cabecalho titulo="Partidas" aoVoltar={voltar} />
+          <ListaDePartidas semTitulo aoFalhar={setErro} />
+        </main>
+      )}
+      {aberto?.tipo === 'comuns' && (
+        <main>
+          <Cabecalho titulo="Jogos em comum" aoVoltar={voltar} />
+          <JogosEmComum semTitulo pessoas={amigos?.amigos ?? null} amigos={amigos?.amigos.map((a) => a.id) ?? []} />
         </main>
       )}
       {aberto?.tipo === 'saves' && (
@@ -285,7 +318,9 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
       {aviso}
       <Janelinha />
     </div>
+    </ProvedorDePartidas>
     </ProvedorDaVoz>
+    </ContextoDosAlertas>
     </ContextoDaPessoa>
     </ContextoDosServidores>
   )

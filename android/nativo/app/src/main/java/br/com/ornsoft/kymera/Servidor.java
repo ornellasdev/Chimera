@@ -18,6 +18,9 @@ final class Servidor {
     /** A pessoa saiu da conta, ou a sessão deixou de valer. */
     static final class SessaoVencida extends IOException {}
 
+    /** O que foi pedido não existe mais. */
+    static final class NaoExiste extends IOException {}
+
     private Servidor() {}
 
     static JSONObject pedir(String servidor, String sessao, String metodo, String caminho, JSONObject corpo)
@@ -37,6 +40,7 @@ final class Servidor {
             }
             int resposta = pedido.getResponseCode();
             if (resposta == 401) throw new SessaoVencida();
+            if (resposta == 404) throw new NaoExiste();
             if (resposta != 200) throw new IOException("Resposta " + resposta);
             try (InputStream entrada = pedido.getInputStream(); Scanner texto = new Scanner(entrada, "UTF-8")) {
                 return new JSONObject(texto.useDelimiter("\\A").next());

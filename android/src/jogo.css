@@ -1,0 +1,193 @@
+/* O que a página do jogo tem de diferente no celular: alvos de 48px e margens menores. */
+
+.jogo > div > .acoes {
+  flex-wrap: wrap;
+}
+
+/* No alto, do outro lado do botão de voltar, para os outros caberem em uma linha. */
+.jogo > div > .acoes .favorito {
+  position: absolute;
+  top: 8px;
+  right: 0;
+  background: rgb(0 0 0 / 0.5);
+}
+
+/* Fora da visão geral, sobra mais espaço para o conteúdo da aba. */
+.jogo.baixo > .cabecalho {
+  min-height: 124px;
+  padding-bottom: 10px;
+}
+
+.jogo.baixo > .arte {
+  height: calc(150px + var(--topo));
+}
+
+.jogo.baixo h1 {
+  font-size: 1.5rem;
+}
+
+.jogo.baixo :is(.dados, .cabecalho + div > .nota) {
+  display: none;
+}
+
+.jogo.baixo > div > .acoes {
+  margin-top: 0;
+}
+
+.conteudo-da-aba .busca {
+  display: block;
+}
+
+.a-partir-de {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-top: 8px;
+  color: var(--destaque);
+  font-weight: 600;
+}
+
+.abas-do-jogo {
+  display: flex;
+  gap: 6px;
+  margin: 18px calc(-1 * var(--margem)) 0;
+  padding-inline: var(--margem);
+  border-bottom: 1px solid var(--linha);
+}
+
+.abas-do-jogo button {
+  position: relative;
+  min-width: 48px;
+  min-height: 52px;
+  padding: 0 10px;
+  color: var(--texto-suave);
+  font-weight: 550;
+}
+
+.abas-do-jogo [aria-current] {
+  color: var(--texto);
+}
+
+.abas-do-jogo [aria-current]::after {
+  content: '';
+  position: absolute;
+  inset: auto 10px 0;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--destaque);
+}
+
+.quadro-do-jogo {
+  padding: 16px 18px;
+  border: 0;
+  border-radius: 26px;
+}
+
+.quadro-do-jogo > header {
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+.lojas-do-jogo button {
+  border-radius: 20px;
+}
+
+.quadro-do-jogo .criar-alerta,
+.titulo-da-aba > button,
+.secao > header > .acoes {
+  width: 100%;
+}
+
+.tabela-de-lojas {
+  border: 0;
+  border-radius: 26px;
+}
+
+.analises > li {
+  padding: 16px 18px;
+  border: 0;
+  border-radius: 26px;
+}
+
+.fontes button,
+button.uteis {
+  min-height: 48px;
+  border-radius: 24px;
+}
+
+.texto-da-analise .mais {
+  min-width: 48px;
+}
+
+.filtros-das-analises select {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+.com-chave {
+  min-height: 48px;
+}
+
+.elo {
+  min-height: 48px;
+}
+
+.voto button {
+  border-radius: 20px;
+}
+
+.quadro-de-midia {
+  border-radius: 18px;
+}
+
+.grade-de-midia {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+}
+
+.grade-de-mods {
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+}
+
+dialog.janela-de-midia {
+  width: min(100% - 24px, 1280px);
+}
+
+.fora-da-biblioteca strong {
+  display: block;
+  margin-top: 8px;
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preco-bom {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 72px;
+  margin-bottom: 14px;
+  padding: 12px 20px;
+  border-radius: 26px;
+  background: rgb(123 243 187 / 0.14);
+  text-align: left;
+}
+
+.preco-bom svg {
+  flex: none;
+  color: var(--destaque);
+}
+
+.preco-bom strong {
+  display: block;
+}
+
+@media (min-width: 600px) {
+  .quadro-do-jogo .criar-alerta,
+  .titulo-da-aba > button {
+    width: auto;
+  }
+}

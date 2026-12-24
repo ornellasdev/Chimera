@@ -1,0 +1,374 @@
+/* Janela "Adicionar jogo" e tela de Downloads */
+
+dialog:has(.formas, .do-dialogo) {
+  width: min(560px, 92vw);
+}
+
+.do-dialogo {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.do-dialogo > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.do-dialogo h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.do-dialogo p {
+  color: var(--texto-suave);
+}
+
+.formas,
+.lojas-importadas,
+.downloads,
+.arquivos-do-torrent ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.formas {
+  display: grid;
+  gap: 10px;
+}
+
+.forma {
+  --cor: 123 243 187;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  padding: 7px 18px 7px 14px;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  background: var(--elevada);
+  text-align: left;
+}
+
+.forma:is(:hover, :focus-visible) {
+  border-color: var(--destaque);
+}
+
+.forma.importar {
+  --cor: 96 165 250;
+}
+
+.forma.emulador {
+  --cor: 192 132 252;
+}
+
+.forma.recomp {
+  --cor: 250 204 21;
+}
+
+.forma > span:first-child {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 54px;
+  border-radius: 10px;
+  background: rgb(var(--cor) / 0.16);
+  color: rgb(var(--cor));
+}
+
+.forma > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.forma strong {
+  display: block;
+  font-size: 1.125rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.forma small {
+  color: var(--texto-suave);
+  font-size: 0.9375rem;
+}
+
+.autorizacao {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--linha);
+  font-size: 0.875rem;
+}
+
+.autorizacao svg,
+.recado svg,
+.nada-executado svg {
+  flex: none;
+}
+
+.recado {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid #2d5b63;
+  border-radius: 10px;
+  background: #16323a;
+}
+
+.recado small {
+  display: block;
+  color: #b5cdd2;
+  font-size: 0.875rem;
+}
+
+.nada-executado {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--texto-suave);
+}
+
+.duas-escolhas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.programas {
+  display: grid;
+  gap: 2px;
+  max-height: 30vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+}
+
+.programas legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 500;
+}
+
+.programas label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.programas label:has(:checked) {
+  background: var(--elevada);
+}
+
+.programas input {
+  flex: none;
+  accent-color: var(--destaque);
+}
+
+.escolha-de-arquivo {
+  display: grid;
+  gap: 6px;
+}
+
+.escolha-de-arquivo > strong {
+  font-weight: 500;
+}
+
+.escolha-de-arquivo > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border: 1px solid #3a404b;
+  border-radius: 10px;
+}
+
+.escolha-de-arquivo svg,
+.arquivos-do-torrent svg {
+  flex: none;
+}
+
+.escolha-de-arquivo > div > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.escolha-de-arquivo button {
+  color: var(--destaque);
+  font-weight: 600;
+}
+
+.escolha-de-arquivo small {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.escolha-de-arquivo small.erro {
+  color: #ff8f8f;
+}
+
+.com-botao {
+  display: flex;
+  gap: 10px;
+}
+
+.com-botao select {
+  flex: 1;
+  min-width: 0;
+  background: var(--fundo);
+}
+
+.com-botao .secundario {
+  padding-block: 8px;
+}
+
+.lojas-importadas li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--linha);
+}
+
+.lojas-importadas span {
+  margin-left: auto;
+  color: var(--texto-suave);
+}
+
+.arquivos-do-torrent {
+  border: 1px solid #3a404b;
+  border-radius: 10px;
+  background: var(--elevada);
+}
+
+.arquivos-do-torrent summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.arquivos-do-torrent summary > svg:first-child {
+  color: var(--destaque);
+}
+
+.arquivos-do-torrent[open] summary > svg:last-child {
+  rotate: 180deg;
+}
+
+.arquivos-do-torrent summary > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.arquivos-do-torrent summary > span > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arquivos-do-torrent small,
+.arquivos-do-torrent li {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.arquivos-do-torrent ul {
+  max-height: 24vh;
+  padding: 0 16px 12px;
+  overflow-y: auto;
+}
+
+.arquivos-do-torrent li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.arquivos-do-torrent li > span:last-child {
+  flex: none;
+}
+
+.cabecalho .quantos {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+  font-size: 0.8125rem;
+}
+
+.downloads {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.downloads > li {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  background: var(--superficie);
+}
+
+.downloads header {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.downloads h2 {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.downloads header span,
+.downloads p:not(.erro) {
+  color: var(--texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.downloads .progresso {
+  height: 8px;
+}
+
+.downloads .pausado .progresso > span {
+  background: var(--texto-suave);
+}
+
+.downloads .acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.downloads .acoes > .icone {
+  margin-left: auto;
+}
+
+.downloads .acoes .com-som {
+  margin-left: 6px;
+}

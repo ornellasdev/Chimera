@@ -1,6 +1,6 @@
 import { Bell, Check, ChevronDown, Monitor, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { MODOS, type AtualizacaoNaTela, type ContaNaTela, type Modo, type NovidadesNaTela } from '../../compartilhado/api'
+import { MODOS, type AtualizacaoNaTela, type ContaNaTela, type JogoNaTela, type Modo, type NovidadesNaTela } from '../../compartilhado/api'
 import { useColecao } from './colecao'
 import { PainelDeAdministracao } from './componentes/PainelDeAdministracao'
 import { Avatar } from './componentes/Avatar'
@@ -11,21 +11,27 @@ import { DialogoAtualizacao, DialogoNovidades } from './componentes/DialogosVers
 import { Entrada } from './telas/Entrada'
 import { Menu } from './componentes/Menu'
 import { SeloAlpha } from './componentes/Alpha'
+import type { LugarNoServidor } from './componentes/Servidores'
 import { DialogoAdicionarServidor } from './componentes/AdicionarServidor'
 import { PainelAmigos } from './componentes/PainelAmigos'
 import type { Filtro, Ordem } from './jogos'
 import { calcularNivel, coresDaFaixa, faixaDoNivel } from './nivel'
-import { NOMES_DOS_MODOS } from './formato'
+import { formatarPreco, NOMES_DOS_MODOS } from './formato'
 import logo from './logo-pequena.svg'
 import { Biblioteca, type Vista } from './telas/Biblioteca'
 import { Configuracoes } from './telas/Configuracoes'
 import { Conquistas } from './telas/Conquistas'
+import { Downloads } from './telas/Downloads'
 import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
+import type { JogoDeFora } from './componentes/jogo/ForaDaBiblioteca'
+import { ContextoDosAlertas, useAlertasDaConta } from './usePagina'
 import { Saves } from './telas/Saves'
-import { Servidor, type LugarNoServidor } from './telas/Servidor'
-import { Social } from './telas/Social'
+import { Servidor } from './telas/Servidor'
+import { Social, type LugarNoSocial } from './telas/Social'
+import { ProvedorDePartidas } from './componentes/Partidas'
 import { TransmitirTela } from './componentes/TransmitirTela'
+import { ContarAoOverlay } from './overlay/ContarAoOverlay'
 import { ProvedorDaVoz } from './voz/contexto'
 import type { SalaAberta } from './voz/chamada'
 import { ChamadaRecebida, PainelDeVoz } from './componentes/Voz'
@@ -34,6 +40,7 @@ import { useAmigos } from './useAmigos'
 import { useAtualizacao } from './useAtualizacao'
 import { ContextoDaPessoa, pessoaDaConta, useConta } from './useConta'
 import { useConversas } from './useConversas'
+import { useDownloads } from './useDownloads'
 import { useGuardado } from './useGuardado'
 import { useJogos } from './useJogos'
 import { ContextoDosServidores, useServidores } from './useServidores'
@@ -47,7 +54,13 @@ const ABAS = [
   { id: 'saves', nome: 'Saves' }
 ] as const
 
-type Tela = (typeof ABAS)[number]['id'] | 'servidores' | 'perfil' | 'configuracoes' | 'administracao'
+/** Sempre a mesma lista, para nada ser refeito enquanto a biblioteca não chega. */
+const NENHUM_JOGO: JogoNaTela[] = []
+
+type Tela = (typeof ABAS)[number]['id'] | 'downloads' | 'servidores' | 'perfil' | 'configuracoes' | 'administracao'
+
+/** A aba que fica marcada em uma tela que não tem a própria. */
+const ABA_DA_TELA: Partial<Record<Tela, Tela>> = { downloads: 'biblioteca', servidores: 'social' }
 
 export function App() {
   const conta = useConta()
@@ -131,13 +144,15 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   const [tela, setTela] = useState<Tela>('inicio')
   const [abaDoPerfil, setAbaDoPerfil] = useState<AbaDoPerfil>('geral')
   /** Jogo com a página aberta por cima da tela atual. */
-  const [aberto, setAberto] = useState<string | null>(null)
+  const [aberto, setAberto] = useState<string | JogoDeFora | null>(null)
   const [vista, setVista] = useState<Vista>({ busca: '', filtro: 'todos', ordem: 'recentes' })
   const busca = useRef<HTMLInputElement>(null)
   /** Botão que abriu o jogo, para o foco voltar a ele. */
   const origem = useRef<HTMLElement | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const jogos = useJogos()
+  const alertas = useAlertasDaConta(conta.nome != null)
+  const precosBons = alertas.alertas?.filter((a) => a.chegou) ?? []
   const colecao = useColecao(jogos)
   const [amigosFechados, setAmigosFechados] = useGuardado('amigos-fechados')
   const faixa = conta.nome && conta.nivelPronto && jogos ? faixaDoNivel(calcularNivel(jogos).numero) : null
@@ -145,8 +160,11 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   const conversas = useConversas()
   /** Amigo da conversa aberta em Social. */
   const [conversa, setConversa] = useState<string | null>(null)
+  /** O que está aberto em Social no lugar de uma conversa. */
+  const [noSocial, setNoSocial] = useState<LugarNoSocial | null>(null)
   const servidores = useServidores()
   const saves = useSavesDoComputador()
+  const downloads = useDownloads()
   const savesEsperando = saves?.jogos.filter((s) => copiasDeFora(s).length > 0).length ?? 0
   /** Id do servidor aberto. */
   const [servidor, setServidor] = useState<string | null>(null)
@@ -168,6 +186,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   }
   const conversar = (amigo: string) => {
     setConversa(amigo)
+    setNoSocial(null)
     irPara('social')
   }
   const abrirServidor = (id: string) => {
@@ -209,16 +228,24 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
     origem.current = document.activeElement as HTMLElement | null
     setAberto(id)
   }
+  /** Um jogo da loja, que abre a página da biblioteca se a pessoa já o tiver. */
+  const abrirDaLoja = ({ appId, nome }: JogoDeFora) => {
+    const id = `steam:${appId}`
+    abrirJogo(id)
+    if (!jogos?.some((j) => j.id === id)) setAberto({ appId, nome })
+  }
   const voltar = useCallback(() => setAberto(null), [])
 
   // Um jogo removido ou oculto fecha a própria página.
   const jogo = jogos?.find((j) => j.id === aberto)
+  const deFora = typeof aberto === 'object' ? aberto : null
+  const comPagina = jogo !== undefined || deFora !== null
   useEffect(() => {
-    if (aberto && jogos && !jogo) setAberto(null)
+    if (typeof aberto === 'string' && jogos && !jogo) setAberto(null)
   }, [aberto, jogos, jogo])
   useLayoutEffect(() => {
-    if (!jogo) origem.current?.focus({ preventScroll: true })
-  }, [!jogo])
+    if (!comPagina) origem.current?.focus({ preventScroll: true })
+  }, [comPagina])
 
   useEffect(() => {
     const atalho = (e: KeyboardEvent) => {
@@ -234,7 +261,9 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
     <ContextoDosSaves value={saves}>
     <ContextoDosServidores value={{ servidores, abrirServidor }}>
     <ContextoDaPessoa value={pessoaDaConta(conta)}>
+    <ContextoDosAlertas value={alertas}>
     <ProvedorDaVoz aoFalhar={setErro} Transmitir={TransmitirTela}>
+    <ProvedorDePartidas jogos={jogos ?? NENHUM_JOGO} amigos={amigos?.amigos ?? []} aoFalhar={setErro}>
     <div className={amigosFechados ? 'app sem-amigos' : 'app'}>
       <header className="barra">
         <div className="marca">
@@ -249,7 +278,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             <button
               key={aba.id}
               type="button"
-              aria-current={tela === aba.id || (tela === 'servidores' && aba.id === 'social') ? 'page' : undefined}
+              aria-current={(ABA_DA_TELA[tela] ?? tela) === aba.id ? 'page' : undefined}
               onClick={() => irPara(aba.id)}
             >
               {aba.nome}
@@ -286,11 +315,17 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
         >
           <Monitor aria-hidden size={24} />
         </button>
-        <Menu nome="Avisos" icone={<Bell aria-hidden size={24} />} aviso={etapa !== null || pedidos.length > 0}>
+        <Menu nome="Avisos" icone={<Bell aria-hidden size={24} />} aviso={etapa !== null || pedidos.length > 0 || precosBons.length > 0}>
           {pedidos.map((p) => (
             <button key={p.id} type="button" onClick={() => abrirPerfil('amigos')}>
               <strong>Pedido de amizade</strong>
               {p.nome}
+            </button>
+          ))}
+          {precosBons.map((a) => (
+            <button key={a.appId} type="button" onClick={() => abrirDaLoja(a)}>
+              <strong>{a.nome} chegou ao seu preço</strong>
+              {a.preco ? `${formatarPreco(a.preco.centavos)} na Steam` : 'Grátis na Steam'}
             </button>
           ))}
           {etapa ? (
@@ -299,7 +334,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
               {etapa === 'baixar' ? 'Há uma versão nova para baixar.' : 'A versão nova está pronta.'}
             </button>
           ) : (
-            pedidos.length === 0 && <p>Nenhum aviso novo.</p>
+            pedidos.length + precosBons.length === 0 && <p>Nenhum aviso novo.</p>
           )}
           <button type="button" onClick={abrirNovidades}>
             Novidades e histórico
@@ -358,7 +393,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
         adicionarServidor={adicionarServidor}
         abrirConfiguracoes={() => irPara('configuracoes')}
       />
-      <main key={tela} hidden={jogo !== undefined}>
+      <main key={tela} hidden={comPagina}>
         {tela === 'inicio' && jogos && (
           <Inicio
             jogos={jogos}
@@ -370,11 +405,17 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
         {tela === 'biblioteca' && jogos && (
           <Biblioteca
             jogos={jogos}
+            downloads={downloads}
+            abrirDownloads={() => irPara('downloads')}
             vista={vista}
             aoMudarVista={mudarVista}
             aoAbrir={abrirJogo}
+            aoAbrirDaLoja={abrirDaLoja}
             aoFalhar={setErro}
           />
+        )}
+        {tela === 'downloads' && (
+          <Downloads downloads={downloads} aoVoltar={() => irPara('biblioteca')} aoFalhar={setErro} />
         )}
         {tela === 'perfil' && jogos && (
           <Perfil
@@ -398,7 +439,9 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             amigos={conta.nome != null ? amigos : null}
             conversas={conversas}
             aberta={conversa}
-            aoAbrir={setConversa}
+            aoAbrir={conversar}
+            lugar={noSocial}
+            aoIrPara={setNoSocial}
             abrirPerfil={() => abrirPerfil()}
             aoFalhar={setErro}
           />
@@ -408,6 +451,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             key={servidor}
             entrou={conta.nome != null}
             servidor={servidores.find((s) => s.id === servidor) ?? null}
+            amigos={amigos?.amigos.map((a) => a.id) ?? []}
             lugar={servidor ? lugares[servidor] : undefined}
             aoAbrir={(lugar) => servidor && setLugares((l) => ({ ...l, [servidor]: lugar }))}
             aoAdicionar={adicionarServidor}
@@ -439,6 +483,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             abrirAtualizacao={abrirAtualizacao}
             abrirNovidades={abrirNovidades}
             conta={conta}
+            jogos={jogos ?? []}
             aoFalhar={setErro}
           />
         )}
@@ -446,6 +491,11 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
       {jogo && (
         <main key={jogo.id}>
           <Jogo jogo={jogo} aoVoltar={voltar} aoFalhar={setErro} />
+        </main>
+      )}
+      {deFora && (
+        <main key={deFora.appId}>
+          <Jogo jogo={null} deFora={deFora} aoVoltar={voltar} aoFalhar={setErro} />
         </main>
       )}
       <PainelAmigos
@@ -464,6 +514,13 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
         <PainelDeVoz aoAbrir={abrirSala} />
       </div>
       <ChamadaRecebida aoAtender={conversar} />
+      <ContarAoOverlay
+        eu={{ id: 'eu', nome: conta.nome ?? 'Você', avatar: conta.avatar }}
+        jogos={jogos}
+        colecao={colecao}
+        conversas={conversas}
+        servidores={servidores}
+      />
       {/* Nas outras telas, o aviso cobriria o campo de escrever. */}
       {tela !== 'social' && tela !== 'servidores' && <Carregando />}
       {adicionando && (
@@ -490,7 +547,9 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
         </div>
       )}
     </div>
+    </ProvedorDePartidas>
     </ProvedorDaVoz>
+    </ContextoDosAlertas>
     </ContextoDaPessoa>
     </ContextoDosServidores>
     </ContextoDosSaves>

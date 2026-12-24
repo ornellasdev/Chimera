@@ -74,7 +74,7 @@ try {
   // A sala mostra quem está nela antes de a pessoa entrar.
   const canais = pagina.getByRole('navigation', { name: 'Taverna do Farol' })
   await canais.getByText('Caio').waitFor()
-  await canais.getByRole('button', { name: /^Sala da galera/ }).click()
+  await botao(canais, 'Sala da galera').click()
   const sala = pagina.getByRole('region', { name: 'Sala da galera' })
 
   // O IP começa oculto. Sem nenhum servidor no meio, a chamada nem começa.
@@ -104,7 +104,7 @@ try {
   await foto('aparelhos')
   assert.equal(await pagina.getByRole('alert').count(), 0)
   await botao(lateral, 'Taverna do Farol').click()
-  await canais.getByRole('button', { name: /^Sala da galera/ }).click()
+  await botao(canais, 'Sala da galera').click()
   await sala.getByText('pode ver o seu IP').waitFor()
 
   await botao(sala, 'Entrar na sala').click()
@@ -166,6 +166,37 @@ try {
   await foto('multiview-iguais')
   await botao(doCaio, 'Caio em tela cheia').click()
   await botao(doCaio, 'Sair da tela cheia').click()
+
+  // O overlay mostra a mesma chamada por cima do jogo, e os botões dele valem no Kymera.
+  await botao(pagina, 'Configurações').click()
+  await botao(pagina, 'Overlay').click()
+  await foto('ajustes-do-overlay')
+  await botao(pagina, 'Experimentar agora').click()
+  const doOverlay = (nome) => app.windows().find((j) => j.url().endsWith(`#${nome}`))
+  await esperar('o painel do overlay abrir', () => Boolean(doOverlay('painel')))
+  const overlay = doOverlay('painel')
+  overlay.setDefaultTimeout(15_000)
+  overlay.on('pageerror', (e) => erros.push(e.message))
+  await overlay.getByRole('heading', { name: 'Sala da galera' }).waitFor()
+  await esperar('a imagem chegar ao overlay', () => overlay.locator('video').evaluate((v) => v.videoWidth > 2))
+  const naColuna = pagina.getByRole('complementary', { name: 'Amigos' }).locator('footer')
+  for (const titulo of ['Ligar o microfone', 'Desligar o microfone']) {
+    await botao(overlay, 'Microfone').click()
+    await naColuna.getByTitle(titulo).waitFor()
+  }
+  const chatDoOverlay = overlay.getByRole('region', { name: 'Chat' })
+  await botao(chatDoOverlay, 'Fixar no jogo').click()
+  await overlay.getByLabel('Mensagem').fill('Oi, direto do jogo')
+  await overlay.getByLabel('Mensagem').press('Enter')
+  await chatDoOverlay.getByText('Oi, direto do jogo').waitFor()
+  if (capturas) await overlay.screenshot({ path: join(capturas, 'overlay.png') })
+  assert.ok(doOverlay('fixo'))
+  // Sem um jogo aberto, as janelas somem junto com o painel.
+  await botao(overlay, 'Fechar overlay').click()
+  await esperar('o overlay sumir', () => !doOverlay('painel') && !doOverlay('fixo'))
+  assert.equal(await pagina.getByRole('switch', { name: 'Chat' }).isChecked(), true)
+  await botao(lateral, 'Taverna do Farol').click()
+  await botao(canais, 'Sala da galera').click()
 
   // A Ana transmite a própria tela, e a imagem chega do outro lado.
   await botao(sala, 'Transmitir a tela').click()

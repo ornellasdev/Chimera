@@ -1817,39 +1817,6 @@ dialog .acoes {
   color: var(--texto-suave);
 }
 
-/* Largura da página toda, com a ficha ao lado do texto. */
-.sobre-o-jogo {
-  max-width: none;
-}
-
-.sobre-o-jogo > div {
-  display: grid;
-  grid-template-columns: minmax(0, 65ch) minmax(220px, 1fr);
-  gap: 24px 56px;
-  margin-top: 10px;
-  user-select: text;
-}
-
-.sobre-o-jogo p {
-  color: #d5d9e0;
-  white-space: pre-line;
-}
-
-.sobre-o-jogo dl {
-  display: grid;
-  align-content: start;
-  gap: 8px;
-}
-
-.sobre-o-jogo dl div {
-  display: grid;
-  grid-template-columns: 130px 1fr;
-}
-
-.sobre-o-jogo dt {
-  color: var(--texto-suave);
-}
-
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
@@ -2360,4 +2327,61 @@ footer.voz.ligada {
   .modos-da-sala button {
     min-width: 0;
   }
+}
+
+/* No computador, o destaque da página do jogo encolhe fora da visão geral. */
+
+.do-jogo.baixa {
+  min-height: 210px;
+  padding-block: 24px;
+}
+
+.do-jogo.baixa h1 {
+  font-size: 2.25rem;
+}
+
+.do-jogo .voltar {
+  margin: 0 0 auto;
+  padding: 0;
+}
+
+.selo-do-jogo {
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  background: rgb(20 23 29 / 0.85);
+}
+
+.selo-do-jogo svg {
+  color: var(--destaque);
+}
+
+button.selo-do-jogo:hover {
+  border-color: var(--texto-suave);
+}
+
+.secao header .acoes {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.fora-da-biblioteca strong {
+  display: block;
+  margin-top: 8px;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fora-da-biblioteca .legenda {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
 }

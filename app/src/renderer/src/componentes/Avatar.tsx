@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { ContaNaTela } from '../../../compartilhado/api'
 import { iniciais } from '../formato'
 
-export function Avatar({ conta }: { conta: ContaNaTela }) {
+export function Avatar({ conta }: { conta: Pick<ContaNaTela, 'nome' | 'avatar'> }) {
   /** Endereço que não abriu. Uma foto nova tem outro. */
   const [falhou, setFalhou] = useState<string | null>(null)
   return (

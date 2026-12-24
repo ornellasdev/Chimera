@@ -2,6 +2,7 @@ import { Crown, Pin, PinOff, SendHorizontal, Smile, SmilePlus, Trash2 } from 'lu
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { LETRAS_POR_MENSAGEM, type MensagemNaTela, type Papel, type Resultado, type SituacaoNaTela } from '../../../compartilhado/api'
 import { convitesNoTexto } from '../../../compartilhado/convite'
+import { partidasNoTexto } from '../../../compartilhado/partida'
 import {
   corDoNome,
   formatarDia,
@@ -15,6 +16,7 @@ import {
 } from '../mensagens'
 import { usePessoa } from '../useConta'
 import { CartaoDoConvite } from './Convites'
+import { PartidaDoLink } from './Partidas'
 import { Dialogo } from './Dialogo'
 import { EscolherEmoji } from './EscolherEmoji'
 import { Foto } from './ListaAmigos'
@@ -254,6 +256,9 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
                     </p>
                     {convitesNoTexto(m.texto).slice(0, CONVITES_POR_MENSAGEM).map((codigo) => (
                       <CartaoDoConvite key={codigo} codigo={codigo} aoFalhar={aoFalhar} />
+                    ))}
+                    {partidasNoTexto(m.texto).slice(0, CONVITES_POR_MENSAGEM).map((codigo) => (
+                      <PartidaDoLink key={codigo} codigo={codigo} aoFalhar={aoFalhar} />
                     ))}
                     {m.reacoes && m.reacoes.length > 0 && (
                       <div className="reacoes">

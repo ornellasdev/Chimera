@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { criarAdministracao } from './administracao-de-mentira.mjs'
+import { criarPartidas } from './partidas-de-mentira.mjs'
+import { criarPaginas, responderDaLoja } from './paginas-de-mentira.mjs'
 import { criarServidores, reagir } from './servidores-de-mentira.mjs'
 
 const STEAM_ID = '76561197972611406'
@@ -69,6 +71,7 @@ export async function criarServidor() {
     if (nome === 'steam') Object.assign(conta, { nome: 'Ana', semNome: false, administra: true, assinatura: { plano: 'pro', ate: null } })
   }
   const administracao = criarAdministracao()
+  const paginas = criarPaginas()
   /** Jogos pedidos em cada consulta de conquistas. */
   const consultas = []
   const lista = criarAmigos()
@@ -79,6 +82,11 @@ export async function criarServidor() {
   ]
   let lida = 1
   const servidores = criarServidores('ana')
+  const receber = (minha, texto) => mensagens.push({ id: mensagens.at(-1).id + 1, minha, texto, em: new Date().toISOString() })
+  const partidas = criarPartidas('ana', async (texto, { canal, convidados }) => {
+    if (convidados.includes('bia')) receber(true, texto)
+    if (canal !== null) await servidores('POST', `/canais/${canal}/mensagens`, { texto })
+  })
   /** O que o aplicativo contou sobre a pessoa, em ordem. */
   const presencas = []
   /** Mudanças do perfil que chegaram. */
@@ -90,6 +98,7 @@ export async function criarServidor() {
     const json = (dados, status = 200) =>
       resposta.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(dados))
 
+    if (url.pathname.startsWith('/steam/')) return json(responderDaLoja(url, (id) => JOGOS.find((j) => j.appId === id)?.nome))
     if (url.pathname === `${PREFIXO}/entrar`) {
       desafio = url.searchParams.get('desafio')
       provedor = url.searchParams.get('provedor')
@@ -184,10 +193,14 @@ export async function criarServidor() {
       mensagens = mensagens.filter((m) => !url.pathname.endsWith(`/${m.id}`))
       return json({ ok: true })
     }
+    const daPagina = paginas(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), url.searchParams, corpo && JSON.parse(corpo))
+    if (daPagina) return json(daPagina)
     const daAdministracao = administracao(
       pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), url.searchParams.get('busca'), corpo && JSON.parse(corpo)
     )
     if (daAdministracao) return json(daAdministracao)
+    const dasPartidas = await partidas(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo))
+    if (dasPartidas) return json(dasPartidas, dasPartidas.erro ? 404 : 200)
     const dosServidores = await servidores(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo), url.searchParams.get('texto'))
     if (dosServidores) return json(dosServidores, dosServidores.erro ? 400 : 200)
     if (url.pathname === `${PREFIXO}/eu/presenca`) {
@@ -233,6 +246,9 @@ export async function criarServidor() {
     presencas,
     edicoes,
     ligarVoz: servidores.ligarVoz,
+    partilha: partidas.partilha,
+    /** A Bia manda uma mensagem. */
+    receber: (texto) => receber(false, texto),
     /** Deixa um caminho sem resposta até a função devolvida ser chamada. */
     segurar(caminho) {
       let soltar

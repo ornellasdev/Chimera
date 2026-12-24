@@ -54,6 +54,16 @@ export function formatarTamanho(bytes: number): string {
   return `${(bytes / 1024 ** i).toLocaleString('pt-BR', { maximumFractionDigits: i < 2 ? 0 : 1 })} ${unidades[i]}`
 }
 
+/** Quanto falta para um download terminar. */
+export function formatarFalta(segundos: number): string {
+  if (segundos < 60) return 'falta menos de 1 min'
+  const minutos = Math.round(segundos / 60)
+  if (minutos < 60) return `faltam ${minutos} min`
+  const horas = Math.floor(minutos / 60)
+  if (horas < 24) return `faltam ${horas} h ${minutos % 60} min`
+  return 'falta mais de um dia'
+}
+
 /** Tempo e última vez. A Steam pode demorar a gravar o tempo, então zero fica de fora. */
 export function formatarUso(jogo: Pick<JogoNaTela, 'origem' | 'segundosJogados' | 'ultimaVez'>) {
   const ultima = formatarUltimaVez(jogo.ultimaVez)
@@ -67,6 +77,17 @@ export const formatarResumo = (jogo: Pick<JogoNaTela, 'segundosJogados' | 'ultim
 
 export const contar = (n: number, um: string, varios: string) =>
   `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`
+
+export const formatarPreco = (centavos: number, moeda = 'BRL') =>
+  (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: moeda })
+
+/** Lê o que a pessoa digitou, como `89,90` ou `R$ 1.200`. É `null` se não for um preço. */
+export function lerPreco(texto: string): number | null {
+  const limpo = texto.replace(/[R$\s]/gi, '')
+  if (!/^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$|^\d+\.\d{1,2}$/.test(limpo)) return null
+  const emReais = /\.\d{1,2}$/.test(limpo) ? limpo : limpo.replaceAll('.', '').replace(',', '.')
+  return Math.round(Number(emReais) * 100)
+}
 
 export const formatarRaridade = (porcentagem: number) =>
   `${porcentagem.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`

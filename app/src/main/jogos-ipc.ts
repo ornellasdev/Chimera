@@ -1,11 +1,10 @@
 import { spawn } from 'node:child_process'
-import { accessSync, constants, existsSync } from 'node:fs'
+import { accessSync, chmodSync, constants, existsSync, statSync } from 'node:fs'
 import { homedir, hostname, userInfo } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, parse } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
   app,
-  BrowserWindow,
   clipboard,
   dialog,
   ipcMain,
@@ -20,6 +19,10 @@ import {
 import {
   ACOES_DA_VOZ,
   ACOES_DA_ADMINISTRACAO,
+  ACOES_DAS_PARTIDAS,
+  ACOES_DA_PAGINA,
+  ACOES_DOS_DOWNLOADS,
+  ACOES_DOS_MODS,
   ACOES_DOS_SAVES,
   ACOES_DOS_SERVIDORES,
   CANAIS,
@@ -27,31 +30,50 @@ import {
   PROVEDORES,
   type AmigosNaTela,
   type Carregamento,
+  type ComoAbrir,
   type ConquistaFeita,
   type ContaNaTela,
+  type EmuladorNaTela,
   type ExecutavelEscolhido,
+  type Jogo,
   type JogoNaTela,
+  type PartidaNaTela,
+  type PastaDeJogo,
   type Provedor,
   type Resultado,
   type ResultadoConquistas,
-  type ResultadoLogin,
-  type SobreOJogo
+  type ResultadoLogin
 } from '../compartilhado/api'
+import { ACOES_DO_OVERLAY } from '../compartilhado/overlay'
+import { partidasNoTexto } from '../compartilhado/partida'
+import { procurarProgramas } from './achados'
 import { Administracao } from './administracao'
 import { Amigos, capaDoAmigo, type JogoAberto } from './amigos'
 import { arquivoDaConta } from './arquivo-da-conta'
+import { avisarPartida, avisoDoConvite, avisoDoLembrete, fecharAvisosDePartida } from './avisos-de-partida'
 import { Conversas } from './conversas'
 import { Biblioteca } from './biblioteca'
 import { Colecao } from './colecao'
 import { limparAmbiente, montarComando, sugerirNome, type Comando } from './comando'
 import { Conta, type Cofre } from './conta'
+import { Downloads } from './downloads/downloads'
+import { MotorRemoto } from './downloads/motor-remoto'
+import { comRom, descreverEmulador, procurarEmuladores } from './emuladores'
 import { ehDeWindows, montarComandoLinux, prefixoDoJogo, procurarFerramentas } from './linux'
 import { enderecoDoIcone, LojaSteam } from './loja-steam'
 import { lerJogosDasLojas, type JogoEpic, type JogoLoja } from './lojas'
+import { Mods } from './mods/mods'
+import { Pagina } from './pagina'
 import { Catalogo, type JogoInstalado } from './saves/lugares'
 import { Saves } from './saves/saves'
+import { Partidas } from './partidas'
 import { Servidores } from './servidores'
 import { Voz } from './voz'
+import { enviarAPrincipal as enviar, janelaPrincipal, mostrarKymera } from './janela-principal'
+import { Medidor } from './overlay/desempenho'
+import { Janelas } from './overlay/janelas'
+import { Overlay } from './overlay/overlay'
+import { JanelasDeFora } from './overlay/processo'
 import { Sessoes } from './sessoes'
 import {
   encontrarSteam,
@@ -76,6 +98,9 @@ const ESPERA_AO_FECHAR_MS = 1500
 const LETRAS_NO_AVISO = 200
 const ESPERA_DOS_SAVES_MS = 10_000
 const PREFIXO_STEAM = 'steam:'
+/** As capturas, os vídeos e as capas dos mods. A interface não pode pedir mais nada por aqui. */
+const VIDEOS_STEAM = 'https://video.akamai.steamstatic.com/store_trailers/'
+const IMAGENS_DA_LOJA = /^https:\/\/([a-z0-9-]+\.)*(steamstatic\.com|images\.steamusercontent\.com)\//
 const IMAGENS_STEAM = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
 
 /** Servidor do Kymera. Com a variável vazia, o login não aparece. */
@@ -97,15 +122,37 @@ const cofre: Cofre = {
 const FILTROS: FileFilter[] =
   process.platform === 'win32' ? [{ name: 'Programas', extensions: ['exe'] }] : []
 
-function abrirExecutavel(executavel: string) {
-  if (!existsSync(executavel)) {
-    throw Object.assign(new Error('Arquivo ausente'), { code: 'ENOENT' })
-  }
-  if (process.platform !== 'linux') return iniciarProcesso(montarComando(executavel, process.platform))
+function comandoDoPrograma(executavel: string): Comando {
+  if (process.platform !== 'linux') return montarComando(executavel, process.platform)
   // O modo de desempenho abre qualquer arquivo sem avisar da falha, então a permissão é vista antes.
   if (!ehDeWindows(executavel)) accessSync(executavel, constants.X_OK)
-  const ferramentas = procurarFerramentas(limparAmbiente(process.env))
-  return iniciarProcesso(montarComandoLinux(executavel, ferramentas))
+  return montarComandoLinux(executavel, procurarFerramentas(limparAmbiente(process.env)))
+}
+
+function abrirJogoAdicionado({ executavel, emulador, nucleo }: Jogo) {
+  const conferir = (arquivo: string, code: string) => {
+    if (!existsSync(arquivo)) throw Object.assign(new Error('Arquivo ausente'), { code })
+  }
+  conferir(executavel, 'ENOENT')
+  if (!emulador) return iniciarProcesso(comandoDoPrograma(executavel))
+  conferir(emulador, 'SEM_EMULADOR')
+  return iniciarProcesso(
+    comRom(comandoDoPrograma(emulador), { emulador, rom: executavel, nucleo }, process.platform)
+  )
+}
+
+/** O que vem de um torrent ou de um arquivo compactado perde a permissão de ser executado. */
+function permitirExecutar(executavel: string): void {
+  if (process.platform !== 'linux' || ehDeWindows(executavel)) return
+  try {
+    accessSync(executavel, constants.X_OK)
+  } catch {
+    try {
+      chmodSync(executavel, statSync(executavel).mode | 0o100)
+    } catch (erro) {
+      console.error('Não foi possível dar a permissão ao jogo:', erro)
+    }
+  }
 }
 
 function iniciarProcesso({ programa, argumentos, pasta, literal, ambiente }: Comando) {
@@ -127,6 +174,10 @@ function iniciarProcesso({ programa, argumentos, pasta, literal, ambiente }: Com
 
 interface Jogos {
   algumAberto(): boolean
+  /** Abre a partida de um link, agora ou quando a pessoa entrar na conta. */
+  abrirPartida(codigo: string): void
+  /** O que aparece por cima do jogo. */
+  overlay: Overlay
   /** Avisa os amigos de que o Kymera vai fechar. Demora pouco mesmo sem internet. */
   despedir(): Promise<void>
 }
@@ -155,7 +206,9 @@ export function registrarJogos(): Jogos {
       amigos.ligar(conta.conectada)
       conversas.ligar(conta.conectada)
       servidores.ligar(conta.conectada)
+      partidas.ligar(conta.conectada)
       void saves.usarConta().then(comecarSaves)
+      abrirDownloads()
       avisar()
     }
   })
@@ -172,7 +225,7 @@ export function registrarJogos(): Jogos {
     pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
     jogoAberto,
     longe: () => powerMonitor.getSystemIdleTime() >= AUSENTE_SEGUNDOS,
-    emUso: () => BrowserWindow.getFocusedWindow() !== null,
+    emUso: () => janelaPrincipal()?.isFocused() ?? false,
     aoMudar: () => enviar(CANAIS.amigosMudaram, amigos.naTela())
   })
 
@@ -183,16 +236,38 @@ export function registrarJogos(): Jogos {
     aoOuvir: (aviso) => {
       servidores.ouvir(aviso)
       voz.ouvirAviso(aviso)
+      partidas.ouvir(aviso)
     },
-    aoConectar: () => servidores.conectou(),
+    aoConectar: () => {
+      servidores.conectou()
+      partidas.conectou()
+    },
     aoMudar: (lista) => enviar(CANAIS.conversasMudaram, lista),
-    aoReceber: ({ amigo, nome, ultima }) => {
+    aoReceber: async ({ amigo, nome, ultima }) => {
       // Quem está com o Kymera na frente vê a contagem na própria tela.
-      if (BrowserWindow.getFocusedWindow() || !Notification.isSupported()) return
+      if (janelaPrincipal()?.isFocused() || !Notification.isSupported()) return
+      const [codigo] = partidasNoTexto(ultima.texto)
+      const convite = codigo ? await partidas.ver(codigo) : null
+      // Um convite cancelado enquanto chegava vira uma mensagem comum.
+      if (convite?.ok) {
+        const { codigo } = convite.partida
+        const participar = async () => {
+          // Sem vaga ou sem internet, a pessoa vê o motivo na partida.
+          if (!(await partidas.responder(codigo, true)).ok) mostrarPartida(codigo)
+        }
+        return avisarPartida(
+          {
+            ...avisoDoConvite(nome, convite.partida),
+            acao: { nome: 'Participar', fazer: () => void participar() },
+            aoAbrir: () => abrirPartida(codigo)
+          },
+          overlay
+        )
+      }
       aviso?.close()
       aviso = new Notification({ title: nome, body: ultima.texto.slice(0, LETRAS_NO_AVISO) })
       aviso.on('click', () => {
-        const [janela] = BrowserWindow.getAllWindows()
+        const janela = janelaPrincipal()
         if (janela?.isMinimized()) janela.restore()
         janela?.focus()
         enviar(CANAIS.abrirConversa, amigo)
@@ -224,6 +299,33 @@ export function registrarJogos(): Jogos {
     capa: capaDoAmigo
   })
 
+  /** Os jogos das partidas e dos jogos em comum podem não estar na biblioteca da pessoa. */
+  const jogosDePartidas = new Set<string>()
+  const partidas = new Partidas({
+    pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
+    aoMudar: (lista) => enviar(CANAIS.partidasMudaram, lista),
+    aoMudarPartida: (codigo) => enviar(CANAIS.partidaMudou, codigo),
+    jogos: () =>
+      listar().map(({ id, origem, nome }) => ({ nome, appId: origem === 'steam' ? id.slice(PREFIXO_STEAM.length) : null })),
+    imagens: (appId) => {
+      jogosDePartidas.add(appId)
+      return { capa: `${PROTOCOLO_CAPA}://capa-de-partida/${appId}`, arte: `${PROTOCOLO_CAPA}://arte-de-partida/${appId}` }
+    },
+    foto,
+    aoLembrar: (partida: PartidaNaTela) =>
+      avisarPartida({ ...avisoDoLembrete(partida), aoAbrir: () => abrirPartida(partida.codigo) }, overlay)
+  })
+  /** A partida que a pessoa quer ver. Espera a interface pedir, porque ela pode ainda não ter aberto. */
+  let partidaAberta: string | null = null
+  const abrirPartida = (codigo: string) => {
+    partidaAberta = codigo
+    enviar(CANAIS.partidaChegou, null)
+  }
+  const mostrarPartida = (codigo: string) => {
+    mostrarKymera()
+    abrirPartida(codigo)
+  }
+
   const administracao = new Administracao({
     pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
     foto
@@ -254,12 +356,12 @@ export function registrarJogos(): Jogos {
       ...(biblioteca.lojas.ativa ? jogosDasLojas : [])
         .filter((j) => !biblioteca.lojas.ocultos.includes(j.id))
         .map(({ id, origem, nome, pasta }) => ({ id, origem, nome, pasta, prefixo: null })),
-      ...biblioteca.listar().map(({ id, nome, executavel }) => ({
+      ...biblioteca.listar().map(({ id, nome, executavel, tipo }) => ({
         id,
-        origem: 'manual' as const,
+        origem: tipo === 'emulador' ? ('emulador' as const) : ('manual' as const),
         nome,
         pasta: dirname(executavel),
-        prefixo: linux ? prefixoDoJogo(executavel, ferramentas, ambiente) : null
+        prefixo: linux && tipo !== 'emulador' ? prefixoDoJogo(executavel, ferramentas, ambiente) : null
       }))
     ]
   }
@@ -280,12 +382,12 @@ export function registrarJogos(): Jogos {
     jogos: instaladosAqui,
     raizDaSteam: () => raizSteam,
     steamId: () => conta.steamId ?? (raizSteam && ultimaConta(raizSteam)) ?? null,
-    rodando: async (id) => sessoes.rodando(id) || id === PREFIXO_STEAM + (await lerJogoAbertoNaSteam()),
+    rodando: (id) => rodandoAgora(id),
     conta,
     enderecoDoDrive: process.env.KYMERA_DRIVE || undefined,
     buscar: (url, opcoes) => fetch(url, opcoes),
     escolherPasta: async () => {
-      const [janela] = BrowserWindow.getAllWindows()
+      const janela = janelaPrincipal()
       if (!janela) return null
       const { filePaths } = await dialog.showOpenDialog(janela, {
         title: 'Escolher a pasta do save',
@@ -303,6 +405,48 @@ export function registrarJogos(): Jogos {
     // O Kymera acabou de abrir, e as listas das lojas ainda estão chegando.
     if (conta.id) setTimeout(() => void saves.comecar(), ESPERA_DOS_SAVES_MS)
   }
+
+  const rodandoAgora = async (id: string) =>
+    sessoes.rodando(id) || id === PREFIXO_STEAM + (await lerJogoAbertoNaSteam())
+
+  const pagina = new Pagina({
+    loja: lojaSteam,
+    pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
+    achar: (id) => {
+      const jogo = listar().find((j) => j.id === id)
+      return jogo ? { nome: jogo.nome, appId: buscarSteam(id)?.appId ?? null } : null
+    },
+    abrir: (endereco) => shell.openExternal(endereco),
+    noProgramaDaSteam: () => raizSteam !== null,
+    midia: (endereco) =>
+      endereco.startsWith(VIDEOS_STEAM)
+        ? `${PROTOCOLO_CAPA}://video/${endereco.slice(VIDEOS_STEAM.length)}`
+        : `${PROTOCOLO_CAPA}://loja/${encodeURIComponent(endereco)}`,
+    foto
+  })
+
+  const mods = new Mods({
+    dados: app.getPath('userData'),
+    // Em um jogo de emulador, a pasta seria a do emulador, que vale para todos os jogos dele.
+    pastaDoJogo: (id) => instaladosAqui().find((j) => j.id === id && j.origem !== 'emulador')?.pasta ?? null,
+    rodando: rodandoAgora,
+    escolherZip: async () => {
+      const janela = janelaPrincipal()
+      if (!janela) return null
+      const { filePaths } = await dialog.showOpenDialog(janela, {
+        title: 'Escolher o .zip do mod',
+        properties: ['openFile'],
+        filters: [{ name: 'Arquivos .zip', extensions: ['zip'] }]
+      })
+      return filePaths[0] ?? null
+    },
+    escolherPasta: async (title, defaultPath) => {
+      const janela = janelaPrincipal()
+      if (!janela) return null
+      const { filePaths } = await dialog.showOpenDialog(janela, { title, defaultPath, properties: ['openDirectory'] })
+      return filePaths[0] ?? null
+    }
+  })
 
   const verColecao = (): ConquistaFeita[] =>
     (conta.conectada ? jogosSteam() : []).flatMap(({ appId }) =>
@@ -352,9 +496,9 @@ export function registrarJogos(): Jogos {
     const { ocultos, abertos } = biblioteca.steam
     const favoritos = new Set(biblioteca.favoritos)
     const jogos: Omit<JogoNaTela, 'favorito'>[] = [
-      ...biblioteca.listar().map(({ executavel: _, ...jogo }) => ({
+      ...biblioteca.listar().map(({ executavel: _, emulador: _e, nucleo: _n, tipo, ...jogo }) => ({
         ...jogo,
-        origem: 'manual' as const,
+        origem: tipo ?? ('manual' as const),
         rodando: sessoes.rodando(jogo.id),
         instalado: true,
         capa: null,
@@ -462,12 +606,37 @@ export function registrarJogos(): Jogos {
     return eAvisar(biblioteca.registrarTempo(id, 0, new Date()))
   }
 
-  const enviar = (canal: string, dados: unknown) => {
-    for (const janela of BrowserWindow.getAllWindows()) {
-      if (!janela.isDestroyed()) janela.webContents.send(canal, dados)
-    }
+  // No Wayland, só o XWayland deixa uma janela ficar por cima das outras.
+  const wayland = process.platform === 'linux' && Boolean(process.env.WAYLAND_DISPLAY)
+  const medidor = new Medidor((desempenho) => overlay.medir(desempenho))
+  const overlay: Overlay = new Overlay({
+    arquivo: join(app.getPath('userData'), 'overlay.json'),
+    wayland,
+    indisponivel: wayland && !process.env.DISPLAY,
+    criarJanelas: (avisos, aoCair) => (wayland ? new JanelasDeFora(avisos, responderCapa, aoCair) : new Janelas(avisos)),
+    medidor,
+    aoMudar: (estado) => enviar(CANAIS.overlayMudou, estado),
+    aoMudarVez: (vez) => {
+      // Atrás do jogo, a interface ficaria lenta para contar quem está falando.
+      janelaPrincipal()?.webContents.setBackgroundThrottling(!vez.ativo)
+      enviar(CANAIS.overlayVez, vez)
+    },
+    aoPedir: (pedido) => enviar(CANAIS.overlayPediu, pedido),
+    aoSinalizar: (janela, sinal) => enviar(CANAIS.overlaySinalizou, { janela, sinal }),
+    mostrarKymera
+  })
+  ipcMain.handle(CANAIS.overlay, (_, pedida: unknown, ...dados: unknown[]) => {
+    const acao = ACOES_DO_OVERLAY.find((a) => a === pedida)
+    if (!acao) throw new Error('Ação desconhecida.')
+    return (overlay[acao] as (...dados: unknown[]) => unknown).apply(overlay, dados)
+  })
+
+  const avisar = () => {
+    const jogos = listar()
+    enviar(CANAIS.jogosMudaram, jogos)
+    overlay.jogoMudou(jogos.find((j) => j.rodando)?.id ?? null)
+    partidas.jogosMudaram()
   }
-  const avisar = () => enviar(CANAIS.jogosMudaram, listar())
   const sessoes = new Sessoes({
     registrar: (id, segundos, quando) => biblioteca.registrarTempo(id, segundos, quando),
     aoMudar: () => {
@@ -485,25 +654,105 @@ export function registrarJogos(): Jogos {
 
   ipcMain.handle(CANAIS.listarJogos, listar)
 
-  ipcMain.handle(CANAIS.escolherExecutavel, async (evento): Promise<ExecutavelEscolhido | null> => {
-    const janela = BrowserWindow.fromWebContents(evento.sender)
+  const escolher = async (
+    title: string,
+    propriedade: 'openFile' | 'openDirectory' = 'openFile',
+    filters: FileFilter[] = []
+  ): Promise<string | null> => {
+    const janela = janelaPrincipal()
     if (!janela) return null
-    const { filePaths } = await dialog.showOpenDialog(janela, {
-      title: 'Escolher o arquivo do jogo',
-      properties: ['openFile'],
-      filters: FILTROS
-    })
-    const caminho = filePaths[0]
-    if (!caminho) return null
-    escolhidos.add(caminho)
-    return { caminho, nomeSugerido: sugerirNome(caminho, process.platform) }
-  })
+    const { filePaths } = await dialog.showOpenDialog(janela, { title, properties: [propriedade], filters })
+    return filePaths[0] ?? null
+  }
+  const escolherArquivo = async (title: string, filters?: FileFilter[]): Promise<string | null> => {
+    const caminho = await escolher(title, 'openFile', filters)
+    if (caminho) escolhidos.add(caminho)
+    return caminho
+  }
+  const comNome = (caminho: string | null, nomear: (caminho: string) => string): ExecutavelEscolhido | null =>
+    caminho ? { caminho, nomeSugerido: nomear(caminho) } : null
+  const procurarNaPasta = async (caminho: string): Promise<PastaDeJogo> => {
+    const achado = await procurarProgramas(caminho, process.platform)
+    for (const { caminho: programa } of achado.achados) escolhidos.add(programa)
+    return achado
+  }
 
-  ipcMain.handle(CANAIS.adicionarJogo, (_, nome: unknown, executavel: unknown): Resultado => {
+  ipcMain.handle(CANAIS.escolherExecutavel, async () =>
+    comNome(await escolherArquivo('Escolher o arquivo do jogo', FILTROS), (c) => sugerirNome(c, process.platform))
+  )
+  ipcMain.handle(CANAIS.escolherPastaDoJogo, async (): Promise<PastaDeJogo | null> => {
+    const pasta = await escolher('Escolher a pasta do jogo', 'openDirectory')
+    return pasta ? procurarNaPasta(pasta) : null
+  })
+  ipcMain.handle(CANAIS.escolherRom, async () =>
+    comNome(await escolherArquivo('Escolher a ROM'), (c) => parse(c).name.replace(/_+/g, ' ').trim())
+  )
+  const lembrarEmulador = (caminho: string): EmuladorNaTela => {
+    escolhidos.add(caminho)
+    return descreverEmulador(caminho, process.platform)
+  }
+  ipcMain.handle(CANAIS.verEmuladores, (): EmuladorNaTela[] => {
+    const usados = biblioteca.listar().flatMap(({ emulador }) => (emulador && existsSync(emulador) ? [emulador] : []))
+    const instalados = process.platform === 'linux' ? procurarEmuladores(limparAmbiente(process.env)) : []
+    return [...new Set([...usados.reverse(), ...instalados.map((e) => e.caminho)])].map(lembrarEmulador)
+  })
+  ipcMain.handle(CANAIS.escolherEmulador, async (): Promise<EmuladorNaTela | null> => {
+    const caminho = await escolherArquivo('Escolher o emulador', FILTROS)
+    return caminho ? lembrarEmulador(caminho) : null
+  })
+  ipcMain.handle(CANAIS.escolherNucleo, () =>
+    escolherArquivo('Escolher o núcleo do RetroArch', [{ name: 'Núcleos', extensions: ['so', 'dll'] }])
+  )
+
+  /** Tudo o que será executado precisa ter passado por uma janela do sistema ou pela busca do Kymera. */
+  const lerComoAbrir = (pedido: unknown): ComoAbrir | undefined | null => {
+    if (pedido === undefined) return undefined
+    const { tipo, emulador, nucleo } = Object(pedido) as Record<string, unknown>
+    if (tipo === 'recomp') return { tipo }
+    if (tipo !== 'emulador' || typeof emulador !== 'string' || !escolhidos.has(emulador)) return null
+    if (!descreverEmulador(emulador, process.platform).pedeNucleo) return { tipo, emulador }
+    return typeof nucleo === 'string' && escolhidos.has(nucleo) ? { tipo, emulador, nucleo } : null
+  }
+  ipcMain.handle(CANAIS.adicionarJogo, (_, nome: unknown, executavel: unknown, pedido: unknown): Resultado => {
     if (typeof nome !== 'string' || typeof executavel !== 'string' || !escolhidos.has(executavel)) {
       return { ok: false, erro: 'Escolha o arquivo do jogo.' }
     }
-    return eAvisar(biblioteca.adicionar(nome, executavel))
+    const como = lerComoAbrir(pedido)
+    if (como === null) return { ok: false, erro: 'Escolha o emulador que abre esse jogo.' }
+    const adicionado = eAvisar(biblioteca.adicionar(nome, executavel, como))
+    if (adicionado.ok && como?.tipo !== 'emulador') permitirExecutar(executavel)
+    return adicionado
+  })
+
+  const downloads = new Downloads({
+    copias: join(app.getPath('userData'), 'torrents'),
+    pastaPadrao: app.getPath('downloads'),
+    criarMotor: (aoAvisar) => new MotorRemoto(aoAvisar),
+    escolherTorrent: () => escolher('Abrir um torrent', 'openFile', [{ name: 'Torrents', extensions: ['torrent'] }]),
+    escolherPasta: () => escolher('Escolher onde salvar', 'openDirectory'),
+    mostrarNaPasta: (caminho) => shell.showItemInFolder(caminho),
+    jogarNoLixo: (caminho) => shell.trashItem(caminho),
+    procurarJogo: procurarNaPasta,
+    aoMudar: (lista) => enviar(CANAIS.downloadsMudaram, lista),
+    aoTerminar: (nome) => {
+      if (janelaPrincipal()?.isFocused() || !Notification.isSupported()) return
+      avisoDoDownload = new Notification({ title: 'Download concluído', body: nome })
+      avisoDoDownload.on('click', () => {
+        const janela = janelaPrincipal()
+        if (janela?.isMinimized()) janela.restore()
+        janela?.focus()
+      })
+      avisoDoDownload.show()
+    }
+  })
+  let avisoDoDownload: Notification | null = null
+  /** Depois de sair da conta, os downloads param, porque ninguém mais os vê na tela. */
+  const abrirDownloads = () =>
+    void downloads.usar(SERVIDOR && !conta.conectada ? null : arquivo('downloads', conta.id))
+  ipcMain.handle(CANAIS.downloads, (_, pedida: unknown, ...dados: unknown[]) => {
+    const acao = ACOES_DOS_DOWNLOADS.find((a) => a === pedida)
+    if (!acao) throw new Error('Ação desconhecida.')
+    return (downloads[acao] as (...dados: unknown[]) => unknown).apply(downloads, dados)
   })
 
   ipcMain.handle(CANAIS.renomearJogo, (_, id: unknown, nome: unknown) =>
@@ -534,7 +783,7 @@ export function registrarJogos(): Jogos {
     if (daLoja) return sessoes.abrir(id, () => iniciarProcesso(daLoja.comando))
     const jogo = biblioteca.buscar(id)
     if (!jogo) return { ok: false, erro: 'Esse jogo não está mais na biblioteca.' }
-    return sessoes.abrir(id, () => abrirExecutavel(jogo.executavel))
+    return sessoes.abrir(id, () => abrirJogoAdicionado(jogo))
   })
 
   ipcMain.handle(CANAIS.importarJogos, async (): Promise<Resultado> => {
@@ -594,14 +843,17 @@ export function registrarJogos(): Jogos {
     }
   })
 
-  ipcMain.handle(CANAIS.verSobre, async (_, id: unknown): Promise<SobreOJogo | null> => {
-    const jogo = buscarSteam(String(id))
+  ipcMain.handle(CANAIS.pagina, (_, pedida: unknown, ...dados: unknown[]) => {
+    const acao = ACOES_DA_PAGINA.find((a) => a === pedida)
+    if (!acao) throw new Error('Ação desconhecida.')
     // Sem conta, nada é buscado na internet.
-    if (!jogo || !conta.conectada) return null
-    return lojaSteam.item(jogo.appId).then(
-      (item) => item.sobre,
-      () => null
-    )
+    if (!conta.conectada) return { ok: false, erro: 'Entre na sua conta para ver a página do jogo.' }
+    return (pagina[acao] as (...dados: unknown[]) => unknown).apply(pagina, dados)
+  })
+  ipcMain.handle(CANAIS.mods, (_, pedida: unknown, ...dados: unknown[]) => {
+    const acao = ACOES_DOS_MODS.find((a) => a === pedida)
+    if (!acao) throw new Error('Ação desconhecida.')
+    return (mods[acao] as (...dados: unknown[]) => unknown).apply(mods, dados)
   })
 
   /** Lê a conta salva. Enquanto isso, não dá para saber se é preciso entrar. */
@@ -652,6 +904,8 @@ export function registrarJogos(): Jogos {
   ipcMain.handle(CANAIS.cancelarEntrada, () => conta.cancelar())
   const sair = () => {
     aviso?.close()
+    fecharAvisosDePartida()
+    overlay.esquecerAvisos()
     conta.sair()
     pararBusca()
     colecao.apagar()
@@ -691,6 +945,16 @@ export function registrarJogos(): Jogos {
     if (!acao) throw new Error('Ação desconhecida.')
     return (administracao[acao] as (...dados: unknown[]) => unknown).apply(administracao, dados)
   })
+  ipcMain.handle(CANAIS.partidas, (_, pedida: unknown, ...dados: unknown[]) => {
+    const acao = ACOES_DAS_PARTIDAS.find((a) => a === pedida)
+    if (!acao) throw new Error('Ação desconhecida.')
+    return (partidas[acao] as (...dados: unknown[]) => unknown).apply(partidas, dados)
+  })
+  ipcMain.handle(CANAIS.pegarPartida, () => {
+    const codigo = partidaAberta
+    partidaAberta = null
+    return codigo
+  })
   ipcMain.handle(CANAIS.voz, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DA_VOZ.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
@@ -713,6 +977,7 @@ export function registrarJogos(): Jogos {
 
   ipcMain.handle(CANAIS.verColecao, verColecao)
   ipcMain.handle(CANAIS.verCarregamento, () => carregamento)
+  void carregada.then(abrirDownloads)
   void carregada
     .then(() => conta.atualizar())
     .then(atualizarConquistas)
@@ -732,8 +997,8 @@ export function registrarJogos(): Jogos {
     return atual?.ok ? atual : net.fetch(icone).catch(() => null)
   }
 
-  protocol.handle(PROTOCOLO_CAPA, async (pedido) => {
-    const { hostname, pathname } = new URL(pedido.url)
+  const responderCapa = async (endereco: string, trecho: string | null = null): Promise<Response> => {
+    const { hostname, pathname } = new URL(endereco)
     const ausente = new Response(null, { status: 404 })
     if (hostname === 'conta') {
       return conta.avatar?.startsWith('https://') ? net.fetch(conta.avatar).catch(() => ausente) : ausente
@@ -746,9 +1011,22 @@ export function registrarJogos(): Jogos {
       const foto = fotos.get(pathname.split('/')[1] ?? '')
       return foto?.startsWith('https://') ? net.fetch(foto).catch(() => ausente) : ausente
     }
+    if (hostname === 'loja' && conta.conectada) {
+      const endereco = decodeURIComponent(pathname.slice(1))
+      return IMAGENS_DA_LOJA.test(endereco) ? net.fetch(endereco).catch(() => ausente) : ausente
+    }
+    if (hostname === 'video' && conta.conectada) {
+      // O vídeo é pedido em pedaços, para dar para pular partes.
+      const headers = trecho ? { range: trecho } : undefined
+      return net.fetch(VIDEOS_STEAM + pathname.slice(1), { headers }).catch(() => ausente)
+    }
     if (hostname === 'jogo-de-amigo') {
       const appId = pathname.slice(1)
       return ((amigos.algumJoga(appId) || servidores.algumJoga(appId)) && (await buscarNaLoja(appId, false))) || ausente
+    }
+    if (hostname === 'capa-de-partida' || hostname === 'arte-de-partida') {
+      const appId = pathname.slice(1)
+      return (jogosDePartidas.has(appId) && (await buscarNaLoja(appId, hostname === 'arte-de-partida'))) || ausente
     }
     if (hostname === 'conquista') {
       const [appId = '', posicao] = pathname.slice(1).split('/')
@@ -766,7 +1044,8 @@ export function registrarJogos(): Jogos {
     if (local) return net.fetch(pathToFileURL(local).href)
     if (!jogo || !conta.conectada) return ausente
     return (await buscarNaLoja(jogo.appId, arte)) ?? ausente
-  })
+  }
+  protocol.handle(PROTOCOLO_CAPA, (pedido) => responderCapa(pedido.url, pedido.headers.get('range')))
 
   setInterval(() => sessoes.contarTodas(), INTERVALO_CONTAGEM_MS)
   app.on('before-quit', () => sessoes.contarTodas())
@@ -784,6 +1063,8 @@ export function registrarJogos(): Jogos {
 
   return {
     algumAberto: () => sessoes.algumaAberta,
+    abrirPartida,
+    overlay,
     despedir: () =>
       Promise.race([
         Promise.all([amigos.despedir(), voz.despedir()]).then(() => {}),

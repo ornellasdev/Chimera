@@ -27,6 +27,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -190,7 +191,22 @@ public class CelularPlugin extends Plugin {
         JogoService.desligar(getContext());
         new Avisos(getContext()).desligar();
         cofre().apagar();
+        try {
+            new Lembretes(getContext()).trocar(new JSONArray());
+        } catch (JSONException erro) {
+            Log.w("Kymera", "Lembretes", erro);
+        }
         chamada.resolve();
+    }
+
+    @PluginMethod
+    public void marcarLembretes(PluginCall chamada) {
+        try {
+            new Lembretes(getContext()).trocar(chamada.getArray("lembretes"));
+            chamada.resolve();
+        } catch (JSONException erro) {
+            chamada.reject("Lembretes inválidos.", erro);
+        }
     }
 
     @PluginMethod

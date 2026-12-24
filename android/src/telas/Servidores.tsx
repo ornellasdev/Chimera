@@ -4,11 +4,15 @@ import type { CanalNaTela, ServidorNaTela } from '@app/compartilhado/api'
 import { LateralDoCanal, silenciarCanal, type Lateral } from '@app/renderer/src/componentes/Canal'
 import { Conversa } from '@app/renderer/src/componentes/Conversa'
 import { Novas } from '@app/renderer/src/componentes/ListaAmigos'
+import { JogosEmComum } from '@app/renderer/src/componentes/JogosEmComum'
+import { BotaoCriarPartida, ListaDePartidas } from '@app/renderer/src/componentes/Partidas'
 import { Sala } from '@app/renderer/src/componentes/Sala'
 import {
   BotaoConvidar,
   CanaisDoServidor,
+  canaisDeTexto,
   CapaDoServidor,
+  type LugarNoServidor,
   MembrosDoServidor,
   novasDoServidor,
   OpcoesDoCanal,
@@ -64,13 +68,15 @@ export function Servidores({ servidores, aoAbrir, aoAdicionar }: PropsLista) {
 interface Props {
   /** Some se a pessoa sair, for removida ou o servidor for apagado. */
   servidor: ServidorNaTela | undefined
-  lugar?: number | 'membros'
-  aoAbrir: (lugar: number | 'membros') => void
+  /** Ids dos amigos, que são quem dá para convidar para uma partida. */
+  amigos: string[]
+  lugar?: LugarNoServidor
+  aoAbrir: (lugar: LugarNoServidor) => void
   aoVoltar: () => void
   aoFalhar: (erro: string) => void
 }
 
-export function Servidor({ servidor, lugar, aoAbrir, aoVoltar, aoFalhar }: Props) {
+export function Servidor({ servidor, amigos, lugar, aoAbrir, aoVoltar, aoFalhar }: Props) {
   const canal = servidor?.canais.find((c) => c.id === lugar)
   const membros = useMembros(servidor)
   const sumiu = !servidor || (typeof lugar === 'number' && !canal)
@@ -81,6 +87,23 @@ export function Servidor({ servidor, lugar, aoAbrir, aoVoltar, aoFalhar }: Props
   if (canal) {
     const abrirMembros = () => aoAbrir('membros')
     return <Canal servidor={servidor} canal={canal} membros={membros} abrirMembros={abrirMembros} aoVoltar={aoVoltar} aoFalhar={aoFalhar} />
+  }
+  const primeiro = canaisDeTexto(servidor)[0]?.id
+  if (lugar === 'eventos') {
+    return (
+      <>
+        <Cabecalho titulo="Eventos" detalhe={servidor.nome} aoVoltar={aoVoltar} />
+        <ListaDePartidas semTitulo servidor={servidor.id} rascunho={{ canal: primeiro }} aoFalhar={aoFalhar} />
+      </>
+    )
+  }
+  if (lugar === 'jogos') {
+    return (
+      <>
+        <Cabecalho titulo="Jogos em comum" detalhe={servidor.nome} aoVoltar={aoVoltar} />
+        <JogosEmComum semTitulo pessoas={membros.membros?.filter((m) => !m.eu) ?? null} amigos={amigos} canal={primeiro} />
+      </>
+    )
   }
   if (lugar === 'membros') {
     return (
@@ -98,7 +121,7 @@ export function Servidor({ servidor, lugar, aoAbrir, aoVoltar, aoFalhar }: Props
         <BotaoVoltar aoVoltar={aoVoltar} />
         <OpcoesDoServidor servidor={servidor} aoCriarCanal={aoAbrir} />
       </CapaDoServidor>
-      <CanaisDoServidor servidor={servidor} aoAbrir={aoAbrir} abrirMembros={() => aoAbrir('membros')} />
+      <CanaisDoServidor servidor={servidor} paginas={['eventos', 'jogos', 'membros']} aoAbrir={aoAbrir} />
     </>
   )
 }
@@ -129,6 +152,7 @@ function Canal({ servidor, canal, membros, abrirMembros, aoVoltar, aoFalhar }: P
       novas={canal.novas}
       quem={membro}
       alvo={alvo}
+      acoes={canal.tipo === 'texto' && <BotaoCriarPartida rascunho={{ canal: canal.id }} />}
       aoFalhar={aoFalhar}
     />
   )

@@ -4,6 +4,7 @@ import type { ConversaNaTela } from '@app/compartilhado/api'
 import { Conversa as Mensagens } from '@app/renderer/src/componentes/Conversa'
 import { descreverAmigo, Foto } from '@app/renderer/src/componentes/ListaAmigos'
 import { MenuDoAmigo } from '@app/renderer/src/componentes/MenuDoAmigo'
+import { BotaoCriarPartida } from '@app/renderer/src/componentes/Partidas'
 import { PerfilDoAmigo } from '@app/renderer/src/componentes/PerfilDoAmigo'
 import { Sala } from '@app/renderer/src/componentes/Sala'
 import { BotaoLigar } from '@app/renderer/src/componentes/Voz'
@@ -33,7 +34,14 @@ export function Conversa({ motor, id, conversas, aoVoltar, aoFalhar }: Props) {
   if (!amigo) return null
   const novas = conversas.find((c) => c.amigo === amigo.id)?.novas ?? 0
   const mensagens = (
-    <Mensagens key={amigo.id} lugar={conversaCom(amigo)} novas={novas} quem={(de) => (de === amigo.id ? amigo : undefined)} aoFalhar={aoFalhar} />
+    <Mensagens
+      key={amigo.id}
+      lugar={conversaCom(amigo)}
+      novas={novas}
+      quem={(de) => (de === amigo.id ? amigo : undefined)}
+      acoes={<BotaoCriarPartida rascunho={{ amigos: [amigo.id] }} />}
+      aoFalhar={aoFalhar}
+    />
   )
   const botaoVoltar = (
     <button type="button" className="icone voltar" aria-label="Voltar" onClick={aoVoltar}>

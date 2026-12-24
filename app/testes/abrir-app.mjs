@@ -3,11 +3,14 @@ import assert from 'node:assert/strict'
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { crc32 } from 'node:zlib'
 import { _electron } from 'playwright-core'
 import { criarDrive } from './drive-de-mentira.mjs'
 import { criarEpic, criarGog } from './lojas-de-mentira.mjs'
+import { desenharImagem } from './paginas-de-mentira.mjs'
 import { criarServidor } from './servidor-de-mentira.mjs'
 import { criarSteam } from './steam-de-mentira.mjs'
+import { criarTorrent } from './torrent-de-mentira.mjs'
 
 const [executavel, capturas] = process.argv.slice(2)
 const windows = process.platform === 'win32'
@@ -23,9 +26,12 @@ else {
   chmodSync(jogo, 0o755)
 }
 
+const ZIP_DO_MOD = criarZip('noite.txt', 'clara')
+
 const steam = criarSteam(pasta)
 const servidor = await criarServidor()
 const drive = await criarDrive()
+const torrent = await criarTorrent(pasta)
 const env = {
   ...process.env,
   KYMERA_PASTA_STEAM: join(pasta, 'sem-steam'),
@@ -33,6 +39,7 @@ const env = {
   KYMERA_REGISTRO_GOG: join(pasta, 'sem-gog.reg'),
   KYMERA_SERVIDOR: '',
   KYMERA_DRIVE: drive.endereco,
+  KYMERA_TORRENT_FECHADO: '1',
   KYMERA_ATUALIZACOES: ''
 }
 
@@ -52,12 +59,131 @@ async function abrir() {
   })
   return { app, pagina }
 }
+/** Um .zip com um arquivo só, sem compressão. */
+function criarZip(nome, texto) {
+  const dados = Buffer.from(texto)
+  const comum = Buffer.alloc(26)
+  comum.writeUInt16LE(20, 0)
+  comum.writeUInt32LE(crc32(dados), 10)
+  comum.writeUInt32LE(dados.length, 14)
+  comum.writeUInt32LE(dados.length, 18)
+  comum.writeUInt16LE(nome.length, 22)
+  const local = Buffer.concat([Buffer.from('PK\x03\x04'), comum, Buffer.from(nome), dados])
+  const central = Buffer.concat([Buffer.from('PK\x01\x02\x14\0'), comum, Buffer.alloc(14), Buffer.from(nome)])
+  const fim = Buffer.alloc(22)
+  fim.write('PK\x05\x06')
+  fim.writeUInt16LE(1, 8)
+  fim.writeUInt16LE(1, 10)
+  fim.writeUInt32LE(central.length, 12)
+  fim.writeUInt32LE(local.length, 16)
+  return Buffer.concat([local, central, fim])
+}
 const titulo = (pagina, nome) => pagina.getByRole('heading', { level: 1, name: nome }).waitFor()
 const botao = (pagina, nome) => pagina.getByRole('button', { name: nome, exact: true })
 /** Renomear, ocultar e remover ficam na página do jogo. */
 const abrirPagina = async (pagina, nome) => {
   await botao(pagina, `Ver ${nome}`).click()
   await titulo(pagina, nome)
+}
+
+/** As abas da página do Farol, menos as conquistas. Termina na visão geral. */
+const usarPaginaDoJogo = async () => {
+  const partes = pagina.getByRole('navigation', { name: 'Partes da página' })
+  const aberto = () => app.evaluate(() => globalThis.enderecoAberto)
+  const dialogo = pagina.getByRole('dialog')
+  await pagina.getByText('Um farol, uma ilha').waitFor()
+  await pagina.getByText('67% recomendam').waitFor()
+  await pagina.getByRole('button', { name: /^Nuuvem.*Melhor preço.*139,90/ }).click()
+  assert.equal(await aberto(), 'https://exemplo.com.br/nuuvem')
+  await foto('jogo-visao-geral')
+
+  await botao(partes, 'Onde comprar').click()
+  await pagina.getByText('Farol Edição Completa').waitFor()
+  await botao(pagina, 'Ver oferta: Steam').click()
+  assert.equal(await aberto(), 'steam://openurl/https://store.steampowered.com/app/100')
+  await botao(pagina, 'Procurar: Xbox Store').click()
+  assert.equal(await aberto(), 'https://www.xbox.com/pt-BR/search?q=Farol')
+  await botao(pagina, 'Criar alerta').click()
+  await dialogo.getByLabel('Avisar quando custar até').fill('200')
+  await botao(dialogo, 'Criar alerta').click()
+  await dialogo.getByText('Escolha um preço menor').waitFor()
+  await dialogo.getByLabel('Avisar quando custar até').fill('99,90')
+  await foto('jogo-alerta')
+  await botao(dialogo, 'Criar alerta').click()
+  await pagina.getByRole('button', { name: /^Alerta em R\$\s99,90/ }).waitFor()
+  await foto('jogo-onde-comprar')
+
+  await botao(partes, 'Análises').click()
+  const analises = pagina.locator('.analises > li')
+  await analises.nth(2).waitFor()
+  assert.equal(await pagina.getByText('O faroleiro nunca existiu').count(), 0)
+  await botao(pagina, 'Contém spoiler. Mostrar').click()
+  await pagina.getByText('O faroleiro nunca existiu').waitFor()
+  await analises.first().getByRole('button', { name: /^Útil/ }).click()
+  await analises.first().getByText('43').waitFor()
+  await botao(pagina, 'Escrever análise').click()
+  await dialogo.getByLabel('O que você achou?').fill('Terminei em duas noites e já quero voltar.')
+  await botao(dialogo, 'Publicar').click()
+  await dialogo.getByText('Diga se você recomenda').waitFor()
+  await botao(dialogo, 'Recomendo').click()
+  await foto('jogo-escrever-analise')
+  await botao(dialogo, 'Publicar').click()
+  await pagina.getByText('(você)').waitFor()
+  await foto('jogo-analises')
+  await botao(pagina, 'Editar sua análise').click()
+  await botao(dialogo, 'Não recomendo').click()
+  await botao(dialogo, 'Salvar').click()
+  await analises.first().getByText('Não recomenda').waitFor()
+  await botao(analises.first(), 'Apagar a análise de Ana').click()
+  await botao(dialogo, 'Apagar').click()
+  await botao(pagina, 'Escrever análise').waitFor()
+  await pagina.getByRole('button', { name: /^Steam 1\.250/ }).click()
+  await pagina.getByText('A ilha parece viva').waitFor()
+  await foto('jogo-analises-da-steam')
+
+  await botao(partes, 'Mídia').click()
+  await botao(pagina, 'Ampliar a captura 1').click()
+  await pagina.keyboard.press('ArrowLeft')
+  await dialogo.getByText('5 de 5').waitFor()
+  await foto('jogo-captura')
+  await pagina.keyboard.press('Escape')
+  await dialogo.waitFor({ state: 'detached' })
+  await botao(pagina, 'Tenho 18 anos ou mais, mostrar').click()
+  await botao(pagina, 'Ampliar a captura 6').waitFor()
+  await foto('jogo-midia')
+
+  await botao(partes, 'Mods').click()
+  await pagina.getByText('Mapa em português').waitFor()
+  mkdirSync(join(steam, 'steamapps/common/Jogo 100'), { recursive: true })
+  const arquivo = join(pasta, 'Noite clara.zip')
+  writeFileSync(arquivo, ZIP_DO_MOD)
+  await app.evaluate(({ dialog }, caminho) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [caminho] })
+  }, arquivo)
+  await botao(pagina, 'Incluir um .zip').click()
+  await dialogo.getByText('noite.txt').waitFor()
+  await foto('jogo-incluir-mod')
+  await botao(dialogo, 'Incluir no jogo').click()
+  const usar = pagina.getByRole('switch', { name: 'Usar Noite clara' })
+  await usar.waitFor()
+  await foto('jogo-mods')
+  await usar.click()
+  await pagina.waitForFunction(() => document.querySelector('.mods-incluidos input:not(:checked):enabled'))
+  await botao(pagina, 'Remover Noite clara').click()
+  await botao(dialogo, 'Remover').click()
+  await usar.waitFor({ state: 'detached' })
+  await botao(partes, 'Visão geral').click()
+}
+
+/** O que a próxima janela do sistema devolve. */
+const escolher = (caminho) =>
+  app.evaluate(({ dialog }, escolhido) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [escolhido] })
+  }, caminho)
+/** Abre a janela "Adicionar jogo" em uma das formas. */
+const adicionarPor = async (pagina, forma) => {
+  await botao(pagina, 'Adicionar jogo').click()
+  await pagina.getByRole('dialog', { name: 'Adicionar jogo' }).getByRole('button', { name: forma }).click()
 }
 
 /** Espera o aplicativo contar isto ao servidor por último. */
@@ -97,26 +223,40 @@ try {
 
   await botao(pagina, 'Biblioteca').click()
   await foto('biblioteca-vazia')
-  await app.evaluate(({ dialog }, caminho) => {
-    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [caminho] })
-  }, jogo)
+  await escolher(jogo)
   await botao(pagina, 'Adicionar jogo').click()
+  await pagina.getByText('Use apenas arquivos que você tem autorização').waitFor()
+  await foto('adicionar-jogo')
+  await pagina.keyboard.press('Escape')
+  await adicionarPor(pagina, 'Jogo do PC')
+  await botao(pagina, 'Escolher arquivo').click()
   assert.equal(await pagina.getByRole('textbox', { name: 'Nome' }).inputValue(), 'Jogo de Teste')
   await foto('adicionar')
   await botao(pagina, 'Adicionar').click()
   await pagina.getByText('Nunca jogado', { exact: true }).waitFor()
 
-  await botao(pagina, 'Adicionar jogo').click()
+  await adicionarPor(pagina, 'Jogo do PC')
+  await botao(pagina, 'Escolher arquivo').click()
   await botao(pagina, 'Adicionar').click()
   await pagina.getByText('já está na biblioteca').waitFor()
   await pagina.keyboard.press('Escape')
   await pagina.getByRole('dialog').waitFor({ state: 'hidden' })
 
+  const esperarOverlay = async (aberto) => {
+    const mudou = () => app.windows().some((j) => j.url().endsWith('#fixo')) === aberto
+    for (let i = 0; i < 25 && !mudou(); i++) await new Promise((pronto) => setTimeout(pronto, 100))
+    assert.ok(mudou(), aberto ? 'o overlay não abriu com o jogo' : 'o overlay ficou depois do jogo')
+  }
   await botao(pagina, 'Jogar Jogo de Teste').click()
-  if (!windows) await botao(pagina, 'Jogo de Teste está aberto').waitFor()
+  if (!windows) {
+    await botao(pagina, 'Jogo de Teste está aberto').waitFor()
+    // O overlay só existe enquanto o jogo está aberto.
+    await esperarOverlay(true)
+  }
   await pagina.getByText('Jogado hoje').waitFor()
   await foto('jogando')
   await botao(pagina, 'Jogar Jogo de Teste').waitFor()
+  await esperarOverlay(false)
 
   await abrirPagina(pagina, 'Jogo de Teste')
   await botao(pagina, 'Renomear Jogo de Teste').click()
@@ -151,18 +291,113 @@ try {
   await botao(pagina, 'Remover').click()
   await pagina.getByText('Sua biblioteca está vazia').waitFor()
 
-  await botao(pagina, 'Importar jogos').click()
+  // Um recomp, achado pela pasta.
+  const recomp = join(pasta, 'Maré Recomp')
+  mkdirSync(join(recomp, 'ferramentas'), { recursive: true })
+  const mare = join(recomp, windows ? 'MareRecomp.exe' : 'MareRecomp.sh')
+  writeFileSync(mare, '#!/bin/sh\nsleep 1\n')
+  writeFileSync(join(recomp, 'ferramentas', 'editor.exe'), 'x')
+  await escolher(recomp)
+  await adicionarPor(pagina, 'Recompilação nativa')
+  await botao(pagina, 'Escolher pasta').click()
+  await pagina.getByText('Qual destes abre o jogo?').waitFor()
+  await foto('adicionar-pasta')
+  await pagina.getByRole('textbox', { name: 'Nome' }).fill('Maré')
+  await botao(pagina, 'Adicionar').click()
+  // O arquivo não tinha permissão para ser executado.
+  if (!windows) {
+    await botao(pagina, 'Jogar Maré').click()
+    await botao(pagina, 'Maré está aberto').waitFor()
+  }
+
+  // Uma ROM, aberta por um emulador que anota o que recebeu.
+  const rom = join(pasta, 'Vale_Perdido.sfc')
+  const emulador = join(pasta, windows ? 'emulador.exe' : 'emulador')
+  const anotado = join(pasta, 'recebido.txt')
+  writeFileSync(rom, 'x')
+  writeFileSync(emulador, `#!/bin/sh\nprintf '%s' "$*" > '${anotado}'\nsleep 1\n`)
+  chmodSync(emulador, 0o755)
+  await adicionarPor(pagina, 'Emulador')
+  await escolher(rom)
+  await botao(pagina, 'Escolher: ROM').click()
+  await escolher(emulador)
+  await botao(pagina, 'Escolher outro').click()
+  await pagina.getByRole('option', { name: 'emulador' }).waitFor({ state: 'attached' })
+  await foto('adicionar-emulador')
+  await botao(pagina, 'Adicionar').click()
+  if (!windows) {
+    await botao(pagina, 'Jogar Vale Perdido').click()
+    await botao(pagina, 'Vale Perdido está aberto').waitFor()
+    await botao(pagina, 'Jogar Vale Perdido').waitFor()
+    assert.equal(readFileSync(anotado, 'utf8'), rom)
+  }
+  await pagina.getByRole('button', { name: /^Emuladores/ }).click()
+  await pagina.getByRole('status').filter({ hasText: '1 resultado' }).waitFor()
+  await pagina.getByRole('button', { name: /^Todos os jogos/ }).click()
+
+  // Um torrent pelo link: a pessoa revisa, baixa, para de compartilhar e adiciona o jogo.
+  const baixados = join(pasta, 'baixados')
+  mkdirSync(baixados)
+  await adicionarPor(pagina, 'Torrent')
+  await pagina.getByLabel('Link magnet').fill('https://exemplo.com')
+  await botao(pagina, 'Ver arquivos do link').click()
+  await pagina.getByText('Isso não parece um link magnet').waitFor()
+  await pagina.getByLabel('Link magnet').fill(torrent.link)
+  await foto('torrent-link')
+  await botao(pagina, 'Ver arquivos do link').click()
+  await pagina.getByText('Revise os arquivos antes de iniciar.').waitFor()
+  await escolher(baixados)
+  await botao(pagina, 'Alterar a pasta').click()
+  await pagina.getByText(baixados).waitFor()
+  await pagina.getByLabel('Continuar compartilhando após concluir').check()
+  await foto('torrent-revisar')
+  await botao(pagina, 'Iniciar download').click()
+  await titulo(pagina, 'Downloads')
+  await pagina.getByText('· compartilhando').waitFor()
+  await foto('downloads')
+  assert.equal(readFileSync(join(baixados, 'Barco Livre', 'dados', 'mapa.bin')).length, 3_000_000)
+  await pagina.getByLabel('Compartilhar').click()
+  await pagina.getByText('· compartilhando').waitFor({ state: 'detached' })
+  await botao(pagina, 'Adicionar Barco Livre à biblioteca').click()
+  assert.equal(await pagina.getByRole('textbox', { name: 'Nome' }).inputValue(), 'barco')
+  await botao(pagina, 'Adicionar').click()
+  await pagina.getByRole('dialog').waitFor({ state: 'detached' })
+  await botao(pagina, 'Remover Barco Livre').click()
+  await botao(pagina, 'Remover').click()
+  await pagina.getByText('Nenhum download').waitFor()
+  assert.ok(readFileSync(join(baixados, 'Barco Livre', 'dados', 'mapa.bin')).length > 0, 'os arquivos continuam na pasta')
+  // O mesmo jogo pelo arquivo .torrent não pode cobrir o que já está na pasta.
+  await escolher(torrent.arquivo)
+  await botao(pagina, 'Adicionar torrent').click()
+  await botao(pagina, 'Abrir arquivo .torrent').click()
+  await botao(pagina, 'Iniciar download').click()
+  await pagina.getByText('Já existe "Barco Livre" nessa pasta').waitFor()
+  await pagina.keyboard.press('Escape')
+  await botao(pagina, 'Minha biblioteca').click()
+  await foto('biblioteca-adicionados')
+  for (const nome of ['Maré', 'Vale Perdido', 'barco']) {
+    await abrirPagina(pagina, nome)
+    await botao(pagina, `Remover ${nome}`).click()
+    await botao(pagina, 'Remover').click()
+    await titulo(pagina, 'Minha biblioteca')
+  }
+
+  await adicionarPor(pagina, 'Importar de outro launcher')
   await pagina
     .getByText(windows ? 'Nenhum jogo da Steam, da Epic ou da GOG' : 'A Steam não foi encontrada')
     .waitFor()
+  await pagina.keyboard.press('Escape')
 
   await app.close()
   env.KYMERA_PASTA_STEAM = steam
   ;({ app, pagina } = await abrir())
   await botao(pagina, 'Biblioteca').click()
-  await botao(pagina, 'Importar jogos').click()
+  await adicionarPor(pagina, 'Importar de outro launcher')
+  await pagina.getByText('2 jogos na biblioteca').waitFor()
+  await foto('importar')
+  await botao(pagina, 'Concluir').click()
   await pagina.getByRole('heading', { name: 'Farol' }).waitFor()
-  await pagina.getByText('2 jogos').waitFor()
+  await pagina.getByText('2 jogos', { exact: true }).waitFor()
   await pagina.waitForFunction(() => document.querySelector('.capa img')?.naturalWidth === 1)
   await foto('steam')
 
@@ -176,6 +411,10 @@ try {
   await abrirPagina(pagina, 'Farol')
   await pagina.waitForFunction(() => document.querySelector('.arte img')?.naturalWidth === 1)
   await foto('jogo')
+  await botao(pagina, 'Criar partida').click()
+  const daPagina = pagina.getByRole('dialog', { name: 'Criar partida' })
+  assert.equal(await daPagina.getByLabel('Jogo', { exact: true }).inputValue(), 'Farol')
+  await botao(daPagina, 'Cancelar').click()
   await botao(pagina, 'Ocultar Farol').click()
   await foto('ocultar')
   await botao(pagina, 'Ocultar').click()
@@ -187,7 +426,8 @@ try {
   await foto('inicio-steam')
   await botao(pagina, 'Biblioteca').click()
   await pagina.getByText('1 jogo', { exact: true }).waitFor()
-  await botao(pagina, 'Importar jogos').click()
+  await adicionarPor(pagina, 'Importar de outro launcher')
+  await botao(pagina, 'Concluir').click()
   await pagina.getByRole('heading', { name: 'Farol' }).waitFor()
 
   // Sem um servidor configurado, o login não aparece.
@@ -217,13 +457,18 @@ try {
     }
   })
   // Com a Steam parada, as conquistas aparecem sem a raridade.
-  await app.evaluate(({ net }) => {
+  await app.evaluate(({ net }, { origem, imagem }) => {
     const buscar = net.fetch
+    const desenhar = (desenho) => new Response(desenho, { headers: { 'Content-Type': 'image/svg+xml' } })
     net.fetch = (url, opcoes) => {
       // O endereço atual dos ícones das conquistas.
       if (String(url) === 'https://shared.akamai.steamstatic.com/community_assets/images/apps/100/icone.jpg') {
         const desenho = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#c86"/></svg>'
-        return Promise.resolve(new Response(desenho, { headers: { 'Content-Type': 'image/svg+xml' } }))
+        return Promise.resolve(desenhar(desenho))
+      }
+      if (String(url).includes('/store_item_assets/')) return Promise.resolve(desenhar(imagem))
+      if (String(url).startsWith('https://api.steampowered.com/') && !String(url).includes('GetGameAchievements')) {
+        return buscar.call(net, String(url).replace('https://api.steampowered.com', `${origem}/steam`), opcoes)
       }
       return String(url).includes('GetGameAchievements')
         ? new Promise((_, rejeitar) =>
@@ -231,7 +476,7 @@ try {
           )
         : buscar.call(net, url, opcoes)
     }
-  })
+  }, { origem: new URL(servidor.endereco).origin, imagem: desenharImagem('farol') })
   // Quem entra por e-mail escolhe um nome e depois liga a Steam à mesma conta.
   await botao(pagina, 'Entrar com e-mail').waitFor()
   await pagina.waitForTimeout(500)
@@ -371,6 +616,58 @@ try {
   await botao(pagina.getByRole('dialog'), 'Apagar').click()
   await conversa.getByText('Hoje às 21h?').waitFor({ state: 'detached' })
   await pagina.getByRole('button', { name: 'Conversas', exact: true }).waitFor()
+
+  // Partidas: a Bia chama, a Ana aceita, marca outra e cancela.
+  servidor.receber('Bora jogar Maré? Noite na praia: https://kymera.ornsoft.com.br/partida/MARE2345')
+  await escrever.fill('Já vejo!')
+  await escrever.press('Enter')
+  const chamado = conversa.getByRole('article', { name: 'Partida Noite na praia' })
+  await chamado.getByText('1/2 jogadores').waitFor()
+  await botao(chamado, 'Participar').click()
+  await chamado.getByText('2/2 jogadores').waitFor()
+  await foto('convite-de-partida')
+  await botao(chamado, 'Desistir').click()
+  await botao(chamado, 'Participar').waitFor()
+
+  const atalhos = pagina.getByRole('navigation', { name: 'Conversas' })
+  await botao(atalhos, 'Jogos em comum').click()
+  await botao(pagina, 'Escolher o que compartilhar').click()
+  assert.deepEqual(servidor.partilha(), { com: null, jogos: [] }, 'nenhum jogo pode sair antes da escolha')
+  const compartilhar = pagina.getByRole('dialog', { name: 'Compartilhar os meus jogos' })
+  await compartilhar.getByRole('radio', { name: /^Meus amigos/ }).check()
+  await compartilhar.getByLabel('Buscar nos jogos compartilhados').fill('nebl')
+  await compartilhar.getByRole('checkbox', { name: 'Neblina' }).uncheck()
+  await foto('partilha')
+  await botao(compartilhar, 'Salvar').click()
+  const comum = pagina.getByRole('region', { name: 'Jogos em comum' })
+  await comum.getByLabel('Comparar com mais alguém').selectOption({ label: 'Bia' })
+  await comum.getByText('2 de 2 possuem').waitFor()
+  await comum.getByLabel('Comparar com mais alguém').selectOption({ label: 'Caio' })
+  await comum.getByText('Caio ainda não compartilha os jogos com você').waitFor()
+  await botao(comum, 'Criar partida de Maré').waitFor()
+  assert.equal(await comum.getByRole('button', { name: /Neblina/ }).count(), 0, 'o jogo oculto não pode aparecer')
+  await foto('jogos-em-comum')
+  await botao(comum, 'Criar partida').click()
+  const criar = pagina.getByRole('dialog', { name: 'Criar partida' })
+  assert.equal(await criar.getByLabel('Jogo', { exact: true }).inputValue(), 'Farol')
+  await criar.getByLabel('Nome da partida').fill('Vigília do farol')
+  await botao(criar, 'Tirar Caio').click()
+  await botao(criar, 'Mais uma vaga').click()
+  await foto('criar-partida')
+  await botao(criar, 'Enviar convite').click()
+  const marcada = pagina.getByRole('dialog', { name: 'Partida' })
+  await marcada.getByText('1/5 jogadores').waitFor()
+  await botao(marcada, 'Fechar').click()
+  await botao(atalhos, 'Partidas').click()
+  const minhas = pagina.getByRole('region', { name: 'Partidas' })
+  await minhas.getByRole('article', { name: 'Partida Noite na praia' }).waitFor()
+  await foto('partidas')
+  const vigilia = minhas.getByRole('article', { name: 'Partida Vigília do farol' })
+  await botao(vigilia, 'Cancelar partida').click()
+  await botao(pagina.getByRole('dialog'), 'Cancelar partida').click()
+  await vigilia.waitFor({ state: 'detached' })
+  await atalhos.getByRole('button', { name: /^Bia/ }).click()
+  await conversa.getByText('Essa partida foi cancelada').waitFor()
 
   // Servidores: a Ana entra em um com convite e lê o canal, depois cria o próprio.
   const lateral = pagina.getByRole('complementary', { name: 'Servidores' })
@@ -571,6 +868,9 @@ try {
   // Cada conquista de um jogo, com as secretas escondidas.
   await maisJogados.getByRole('button', { name: 'Ver Farol' }).click()
   await titulo(pagina, 'Farol')
+  const partes = pagina.getByRole('navigation', { name: 'Partes da página' })
+  await usarPaginaDoJogo()
+  await botao(partes, 'Conquistas').click()
   const itens = pagina.locator('.conquistas li')
   await itens.first().waitFor()
   const textos = await itens.allInnerTexts()
@@ -586,6 +886,17 @@ try {
   assert.equal(await pagina.evaluate(() => document.activeElement?.ariaLabel), 'Ver Farol')
   await botao(pagina, 'Biblioteca').click()
   await foto('conta')
+  // A busca também acha jogos da loja, que abrem a mesma página.
+  await pagina.getByLabel('Buscar jogos').fill('farol')
+  await botao(pagina, 'Ver Farol do Norte').waitFor()
+  await foto('busca-na-loja')
+  await botao(pagina, 'Ver Farol do Norte').click()
+  await titulo(pagina, 'Farol do Norte')
+  await botao(pagina, 'Ver na Steam').click()
+  await pagina.getByText('Nuuvem').waitFor()
+  await foto('jogo-de-fora')
+  await pagina.keyboard.press('Escape')
+  await pagina.getByLabel('Buscar jogos').fill('')
   await botao(pagina, 'Instalar Maré').click()
   await pagina.waitForTimeout(200)
   assert.equal(await app.evaluate(() => globalThis.enderecoAberto), 'steam://install/600')
@@ -681,8 +992,9 @@ try {
   })
   ;({ app, pagina } = await abrir())
   await botao(pagina, 'Biblioteca').click()
-  await botao(pagina, 'Importar jogos').click()
-  await pagina.getByText('3 jogos').waitFor()
+  await adicionarPor(pagina, 'Importar de outro launcher')
+  await botao(pagina, 'Concluir').click()
+  await pagina.getByText('3 jogos', { exact: true }).waitFor()
   await foto('lojas')
 
   const vale = pagina.getByRole('listitem').filter({ hasText: 'Vale É "II"' })
@@ -734,5 +1046,6 @@ try {
   await app.close()
   servidor.fechar()
   drive.fechar()
+  await torrent.fechar()
   rmSync(pasta, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 }

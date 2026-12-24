@@ -3,6 +3,7 @@ import {
   Bird,
   Cat,
   ChevronDown,
+  CalendarDays,
   Crown,
   Dog,
   Ellipsis,
@@ -316,31 +317,40 @@ export function OpcoesDoCanal({ servidor, canal, children }: PropsDasOpcoes) {
   )
 }
 
+const PAGINAS = {
+  eventos: { nome: 'Eventos', icone: CalendarDays },
+  jogos: { nome: 'Jogos em comum', icone: Gamepad2 },
+  membros: { nome: 'Membros', icone: Users }
+}
+export type PaginaDoServidor = keyof typeof PAGINAS
+/** O id do canal aberto, ou uma das páginas do servidor. */
+export type LugarNoServidor = number | PaginaDoServidor
+
 interface PropsCanais {
   servidor: ServidorNaTela
-  /** Id do canal aberto. */
-  aberto?: number
-  aoAbrir: (canal: number) => void
-  /** Onde não há uma coluna para os membros, eles abrem por aqui. */
-  abrirMembros?: () => void
+  aberto?: LugarNoServidor
+  aoAbrir: (lugar: LugarNoServidor) => void
 }
 
-/** Os canais do servidor, os de texto e depois os de voz, com quem está em cada sala. */
-export function CanaisDoServidor({ servidor, aberto, aoAbrir, abrirMembros }: PropsCanais) {
+/** As páginas do servidor e os canais, os de texto e depois os de voz, com quem está em cada sala. */
+export function CanaisDoServidor({ servidor, paginas, aberto, aoAbrir }: PropsCanais & { paginas: PaginaDoServidor[] }) {
   const { disponivel } = useVoz()
   const comuns = { servidor, aberto, aoAbrir }
   return (
     <>
-      {abrirMembros && (
-        <ul className="canais">
-          <li>
-            <button type="button" onClick={abrirMembros}>
-              <Users aria-hidden size={20} />
-              <span>Membros</span>
-            </button>
-          </li>
-        </ul>
-      )}
+      <ul className="canais">
+        {paginas.map((id) => {
+          const { nome, icone: Icone } = PAGINAS[id]
+          return (
+            <li key={id}>
+              <button type="button" aria-current={id === aberto ? 'true' : undefined} onClick={() => aoAbrir(id)}>
+                <Icone aria-hidden size={20} />
+                <span>{nome}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
       <GrupoDeCanais {...comuns} tipo="texto" titulo="Canais de texto" />
       {/* As salas só aparecem quando dá para conversar nelas. */}
       {disponivel && <GrupoDeCanais {...comuns} tipo="voz" titulo="Canais de voz" />}
