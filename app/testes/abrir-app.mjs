@@ -57,6 +57,15 @@ const abrirPagina = async (pagina, nome) => {
   await titulo(pagina, nome)
 }
 
+/** Espera o aplicativo contar isto ao servidor por último. */
+const esperarPresenca = async (esperada) => {
+  for (let i = 0; i < 50; i++) {
+    if (JSON.stringify(servidor.presencas.at(-1)) === JSON.stringify(esperada)) return
+    await new Promise((pronto) => setTimeout(pronto, 100))
+  }
+  assert.deepEqual(servidor.presencas.at(-1), esperada)
+}
+
 let { app, pagina } = await abrir()
 const foto = async (nome) => {
   if (capturas) await pagina.screenshot({ path: join(capturas, `${nome}.png`) })
@@ -219,6 +228,47 @@ try {
   await pagina.getByRole('listitem').filter({ hasText: 'Rochedo' }).waitFor()
   await botao(abas, 'Visão geral').click()
 
+  // Amigos: quem está online, um pedido recebido, um enviado e a escolha de ficar invisível.
+  const coluna = pagina.getByRole('complementary', { name: 'Amigos' })
+  const online = coluna.getByRole('region', { name: 'Online' })
+  await online.getByText('Farol').waitFor()
+  await online.getByText('Ausente').waitFor()
+  await coluna.getByText('Offline — 1').click()
+  await coluna.getByText('Davi').waitFor()
+  await foto('amigos')
+  await botao(pagina, 'Avisos').click()
+  await pagina.getByRole('button', { name: 'Pedido de amizade Eva' }).click()
+  await botao(pagina.locator('main:not([hidden])'), 'Aceitar Eva').click()
+  await online.getByText('Eva').waitFor()
+  await botao(coluna, 'Adicionar amigo').click()
+  const dialogo = pagina.getByRole('dialog')
+  await dialogo.getByText('ABCD-2345').waitFor()
+  await dialogo.getByLabel('Código do seu amigo').fill('errado')
+  await botao(dialogo, 'Enviar pedido').click()
+  await dialogo.getByText('Ninguém tem esse código').waitFor()
+  await foto('adicionar-amigo')
+  await botao(dialogo, 'Copiar').click()
+  await dialogo.getByText('Código copiado').waitFor()
+  assert.equal(await app.evaluate(({ clipboard }) => clipboard.readText()), 'ABCD2345')
+  await botao(dialogo, 'Trocar código').click()
+  await dialogo.getByText('EFGH-2345').waitFor()
+  await dialogo.getByLabel('Código do seu amigo').fill('wxyz-6789')
+  await botao(dialogo, 'Enviar pedido').click()
+  await botao(coluna, 'Cancelar pedido para Fabi').click()
+  await coluna.getByText('Fabi').waitFor({ state: 'hidden' })
+  await botao(coluna, 'Opções de Bia').click()
+  await botao(coluna, 'Desfazer amizade').click()
+  await botao(dialogo, 'Desfazer').click()
+  await coluna.getByText('Bia', { exact: true }).waitFor({ state: 'hidden' })
+  await botao(pagina, 'Menu da conta').click()
+  await foto('modos')
+  await botao(pagina, 'Ficar invisível').click()
+  await esperarPresenca({ estado: 'invisivel', jogo: null })
+  await botao(pagina, 'Menu da conta').click()
+  await botao(pagina, 'Aparecer online').click()
+  await esperarPresenca({ estado: 'online', jogo: null })
+  await botao(abas, 'Visão geral').click()
+
   // Cada conquista de um jogo, com as secretas escondidas.
   await maisJogados.getByRole('button', { name: 'Ver Farol' }).click()
   await titulo(pagina, 'Farol')
@@ -243,8 +293,13 @@ try {
   await pagina.getByRole('button', { name: /^Instalados/ }).click()
   await pagina.getByRole('heading', { name: 'Maré' }).waitFor({ state: 'hidden' })
 
+  // Fechar a janela avisa os amigos antes de o aplicativo terminar.
+  const terminou = app.waitForEvent('close')
+  await pagina.close({ runBeforeUnload: false })
+  await terminou
+  await esperarPresenca({ estado: 'invisivel', jogo: null })
+
   // A conta continua depois de fechar, mesmo com o servidor fora do ar.
-  await app.close()
   servidor.fechar()
   ;({ app, pagina } = await abrir())
   await botao(pagina, 'Perfil').click()

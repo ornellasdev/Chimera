@@ -91,9 +91,9 @@ if (!app.requestSingleInstanceLock()) {
     }
     ipcMain.handle(CANAIS.infoApp, infoApp)
     ipcMain.handle(CANAIS.telaCheia, () => janela?.setFullScreen(!janela.isFullScreen()))
-    registrarAtualizacao(registrarJogos())
+    const jogos = registrarJogos()
+    registrarAtualizacao(jogos.algumAberto)
+    app.on('window-all-closed', () => void jogos.despedir().finally(() => app.quit()))
     criarJanela()
   })
-
-  app.on('window-all-closed', () => app.quit())
 }

@@ -88,6 +88,34 @@ export interface ContaNaTela {
   jogosPrivados: boolean
 }
 
+/** Como a pessoa aparece para os amigos. */
+export const MODOS = ['visivel', 'sem-jogo', 'invisivel'] as const
+export type Modo = (typeof MODOS)[number]
+
+export interface PessoaNaTela {
+  id: string
+  nome: string
+  /** Endereço da foto, quando há uma. */
+  avatar: string | null
+}
+
+export interface AmigoNaTela extends PessoaNaTela {
+  estado: 'online' | 'ausente' | 'offline'
+  jogo: { nome: string; capa: string | null } | null
+}
+
+export interface AmigosNaTela {
+  situacao: 'carregando' | 'pronta' | 'sem-conexao'
+  modo: Modo
+  /** Código que a pessoa passa para receber pedidos. Vazio até o servidor responder. */
+  codigo: string
+  amigos: AmigoNaTela[]
+  /** Pedidos que esperam a resposta da pessoa. */
+  recebidos: PessoaNaTela[]
+  /** Pedidos que a pessoa fez. */
+  enviados: PessoaNaTela[]
+}
+
 export interface ExecutavelEscolhido {
   caminho: string
   nomeSugerido: string
@@ -153,6 +181,18 @@ export interface ApiKymera {
   cancelarEntrada(): Promise<void>
   sair(): Promise<void>
   aoMudarConta(avisar: (conta: ContaNaTela) => void): () => void
+  verAmigos(): Promise<AmigosNaTela>
+  aoMudarAmigos(avisar: (amigos: AmigosNaTela) => void): () => void
+  adicionarAmigo(codigo: string): Promise<Resultado>
+  aceitarAmigo(id: string): Promise<Resultado>
+  /** Recusa ou cancela um pedido, ou desfaz a amizade. */
+  desfazerAmigo(id: string): Promise<Resultado>
+  copiarCodigo(): Promise<void>
+  /** O código antigo deixa de valer. */
+  trocarCodigo(): Promise<Resultado>
+  mudarModo(modo: Modo): Promise<Resultado>
+  /** Apaga amigos, pedidos e código do servidor e sai da conta. */
+  apagarDadosDeAmigos(): Promise<Resultado>
   verAtualizacao(): Promise<AtualizacaoNaTela>
   procurarAtualizacao(): Promise<Resultado>
   baixarAtualizacao(): Promise<Resultado>
@@ -185,6 +225,15 @@ export const CANAIS = {
   cancelarEntrada: 'conta:cancelar',
   sair: 'conta:sair',
   contaMudou: 'conta:mudou',
+  verAmigos: 'amigos:ver',
+  amigosMudaram: 'amigos:mudaram',
+  adicionarAmigo: 'amigos:adicionar',
+  aceitarAmigo: 'amigos:aceitar',
+  desfazerAmigo: 'amigos:desfazer',
+  copiarCodigo: 'amigos:copiar-codigo',
+  trocarCodigo: 'amigos:trocar-codigo',
+  mudarModo: 'amigos:mudar-modo',
+  apagarDadosDeAmigos: 'amigos:apagar',
   verAtualizacao: 'atualizacao:ver',
   procurarAtualizacao: 'atualizacao:procurar',
   baixarAtualizacao: 'atualizacao:baixar',

@@ -1,13 +1,22 @@
-import { ChevronsLeft, ChevronsRight, Headphones, Mic, VolumeX, Users } from 'lucide-react'
+import { ChevronsLeft, ChevronsRight, Headphones, LogIn, Mic, UserPlus, Users, VolumeX } from 'lucide-react'
+import { useState } from 'react'
+import type { AmigosNaTela } from '../../../compartilhado/api'
+import { AdicionarAmigo } from './AdicionarAmigo'
+import { ListaAmigos } from './ListaAmigos'
 import { Vazio } from './Vazio'
 
 interface Props {
+  /** `null` para quem não entrou na conta. */
+  amigos: AmigosNaTela | null
+  abrirPerfil: () => void
+  aoFalhar: (erro: string) => void
   fechado: boolean
   aoAlternar: () => void
 }
 
-/** Espaço dos amigos, dos grupos e da voz. Nada aqui é inventado enquanto eles não existem. */
-export function PainelAmigos({ fechado, aoAlternar }: Props) {
+/** Amigos, e o espaço dos grupos e da voz. Nada aqui é inventado enquanto eles não existem. */
+export function PainelAmigos({ amigos, abrirPerfil, aoFalhar, fechado, aoAlternar }: Props) {
+  const [adicionando, setAdicionando] = useState(false)
   const Seta = fechado ? ChevronsLeft : ChevronsRight
   const botao = (
     <button
@@ -26,13 +35,34 @@ export function PainelAmigos({ fechado, aoAlternar }: Props) {
     <aside className="amigos" aria-labelledby="titulo-amigos">
       <header>
         <h2 id="titulo-amigos">Amigos</h2>
+        {amigos && (
+          <button
+            type="button"
+            className="icone"
+            aria-label="Adicionar amigo"
+            title="Adicionar amigo"
+            onClick={() => setAdicionando(true)}
+          >
+            <UserPlus aria-hidden size={22} />
+          </button>
+        )}
         {botao}
       </header>
-      <Vazio
-        icone={Users}
-        titulo="Nenhum amigo ainda"
-        texto="Adicionar amigos chega na próxima etapa do Kymera."
-      />
+      {amigos ? (
+        <ListaAmigos amigos={amigos} aoFalhar={aoFalhar} />
+      ) : (
+        <Vazio icone={Users} titulo="Seus amigos ficam aqui" texto="Entre com a Steam para adicionar alguém.">
+          <div className="acoes">
+            <button type="button" className="secundario" onClick={abrirPerfil}>
+              <LogIn aria-hidden size={18} />
+              Ir para o perfil
+            </button>
+          </div>
+        </Vazio>
+      )}
+      {amigos && adicionando && (
+        <AdicionarAmigo codigo={amigos.codigo} aoFechar={() => setAdicionando(false)} />
+      )}
       <section>
         <h2>Grupos</h2>
         <p>Você ainda não está em nenhum grupo.</p>

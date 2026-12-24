@@ -1,6 +1,6 @@
-import { Bell, ChevronDown, Monitor, Search, X } from 'lucide-react'
+import { Bell, Check, ChevronDown, Monitor, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { NovidadesNaTela } from '../../compartilhado/api'
+import { MODOS, type Modo, type NovidadesNaTela } from '../../compartilhado/api'
 import { useColecao } from './colecao'
 import { Avatar } from './componentes/Avatar'
 import { BarraLateral } from './componentes/BarraLateral'
@@ -8,6 +8,7 @@ import { DialogoAtualizacao, DialogoNovidades } from './componentes/DialogosVers
 import { Menu } from './componentes/Menu'
 import { PainelAmigos } from './componentes/PainelAmigos'
 import type { Filtro, Ordem } from './jogos'
+import { NOMES_DOS_MODOS } from './formato'
 import logo from './logo-pequena.svg'
 import { Biblioteca, type Vista } from './telas/Biblioteca'
 import { Configuracoes } from './telas/Configuracoes'
@@ -15,7 +16,8 @@ import { Conquistas } from './telas/Conquistas'
 import { EmBreve } from './telas/EmBreve'
 import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
-import { Perfil } from './telas/Perfil'
+import { Perfil, type AbaDoPerfil } from './telas/Perfil'
+import { useAmigos } from './useAmigos'
 import { useAtualizacao } from './useAtualizacao'
 import { useConta } from './useConta'
 import { useGuardado } from './useGuardado'
@@ -33,6 +35,7 @@ type Tela = (typeof ABAS)[number]['id'] | 'perfil' | 'configuracoes'
 
 export function App() {
   const [tela, setTela] = useState<Tela>('inicio')
+  const [abaDoPerfil, setAbaDoPerfil] = useState<AbaDoPerfil>('geral')
   /** Jogo com a página aberta por cima da tela atual. */
   const [aberto, setAberto] = useState<string | null>(null)
   const [vista, setVista] = useState<Vista>({ busca: '', filtro: 'todos', ordem: 'recentes' })
@@ -44,6 +47,7 @@ export function App() {
   const colecao = useColecao(jogos)
   const [amigosFechados, setAmigosFechados] = useGuardado('amigos-fechados')
   const conta = useConta()
+  const amigos = useAmigos()
   const atualizacao = useAtualizacao()
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
   /** Aviso que a pessoa deixou para depois. Quando o download termina, há um aviso novo. */
@@ -69,6 +73,15 @@ export function App() {
     origem.current = null
     setTela(destino)
   }
+  const abrirPerfil = (aba: AbaDoPerfil = 'geral') => {
+    setAbaDoPerfil(aba)
+    irPara('perfil')
+  }
+  const mudarModo = async (modo: Modo) => {
+    const resultado = await window.kymera.mudarModo(modo)
+    if (!resultado.ok) setErro(resultado.erro)
+  }
+  const pedidos = (conta?.nome != null && amigos?.recebidos) || []
   const mudarVista = (mudanca: Partial<Vista>) => setVista((v) => ({ ...v, ...mudanca }))
   const abrirBiblioteca = (filtro: Filtro = 'todos', ordem: Ordem = 'recentes') => {
     setVista({ busca: '', filtro, ordem })
@@ -150,14 +163,20 @@ export function App() {
         >
           <Monitor aria-hidden size={24} />
         </button>
-        <Menu nome="Avisos" icone={<Bell aria-hidden size={24} />} aviso={etapa !== null}>
+        <Menu nome="Avisos" icone={<Bell aria-hidden size={24} />} aviso={etapa !== null || pedidos.length > 0}>
+          {pedidos.map((p) => (
+            <button key={p.id} type="button" onClick={() => abrirPerfil('amigos')}>
+              <strong>Pedido de amizade</strong>
+              {p.nome}
+            </button>
+          ))}
           {etapa ? (
             <button type="button" onClick={() => setAdiado(null)}>
               <strong>Kymera {atualizacao?.versao}</strong>
               {etapa === 'baixar' ? 'Há uma versão nova para baixar.' : 'A versão nova está pronta.'}
             </button>
           ) : (
-            <p>Nenhum aviso novo.</p>
+            pedidos.length === 0 && <p>Nenhum aviso novo.</p>
           )}
           <button type="button" onClick={abrirNovidades}>
             Novidades desta versão
@@ -169,16 +188,31 @@ export function App() {
               type="button"
               aria-label="Perfil"
               aria-current={tela === 'perfil' ? 'page' : undefined}
-              onClick={() => irPara('perfil')}
+              onClick={() => abrirPerfil()}
             >
               <Avatar key={conta.nome} conta={conta} />
               <span>{conta.nome ?? 'Entrar'}</span>
             </button>
             {conta.nome !== null && (
               <Menu nome="Menu da conta" icone={<ChevronDown aria-hidden size={20} />}>
-                <button type="button" onClick={() => irPara('perfil')}>
+                <button type="button" onClick={() => abrirPerfil()}>
                   Ver perfil
                 </button>
+                {amigos && (
+                  <div className="modos" role="group" aria-label="Como você aparece">
+                    {MODOS.map((modo) => (
+                      <button
+                        key={modo}
+                        type="button"
+                        aria-pressed={amigos.modo === modo}
+                        onClick={() => void mudarModo(modo)}
+                      >
+                        <Check aria-hidden size={16} />
+                        {NOMES_DOS_MODOS[modo]}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <button type="button" onClick={() => void window.kymera.sair()}>
                   Sair
                 </button>
@@ -215,6 +249,9 @@ export function App() {
             conta={conta}
             jogos={jogos}
             colecao={colecao}
+            amigos={amigos}
+            aba={abaDoPerfil}
+            aoMudarAba={setAbaDoPerfil}
             aoAbrir={abrirJogo}
             aoFalhar={setErro}
           />
@@ -228,6 +265,7 @@ export function App() {
             atualizacao={atualizacao}
             abrirAtualizacao={() => setAdiado(null)}
             abrirNovidades={abrirNovidades}
+            conectada={conta?.nome != null}
             aoFalhar={setErro}
           />
         )}
@@ -238,6 +276,9 @@ export function App() {
         </main>
       )}
       <PainelAmigos
+        amigos={conta?.nome != null ? amigos : null}
+        abrirPerfil={() => abrirPerfil()}
+        aoFalhar={setErro}
         fechado={amigosFechados !== null}
         aoAlternar={() => setAmigosFechados(amigosFechados ? null : 'sim')}
       />

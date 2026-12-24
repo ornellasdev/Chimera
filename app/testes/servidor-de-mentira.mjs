@@ -36,6 +36,20 @@ const LISTA = [
   }
 ]
 
+const pessoa = (id, nome) => ({ id, nome, avatar: null })
+
+/** Bia joga, Caio está ausente, Davi está offline e Eva quer ser amiga. */
+const criarAmigos = () => ({
+  codigo: 'ABCD2345',
+  amigos: [
+    { ...pessoa('bia', 'Bia'), estado: 'online', jogo: { nome: 'Farol', appId: null } },
+    { ...pessoa('caio', 'Caio'), estado: 'ausente', jogo: null },
+    { ...pessoa('davi', 'Davi'), estado: 'offline', jogo: null }
+  ],
+  recebidos: [pessoa('eva', 'Eva')],
+  enviados: []
+})
+
 /** Como no Supabase, o servidor fica dentro de um caminho. */
 const PREFIXO = '/functions/v1/kymera'
 
@@ -44,6 +58,9 @@ export async function criarServidor() {
   let desafio = ''
   /** Jogos pedidos em cada consulta de conquistas. */
   const consultas = []
+  const lista = criarAmigos()
+  /** O que o aplicativo contou sobre a pessoa, em ordem. */
+  const presencas = []
   const servidor = createServer(async (pedido, resposta) => {
     const url = new URL(pedido.url, 'http://127.0.0.1')
     const json = (dados, status = 200) =>
@@ -54,9 +71,9 @@ export async function criarServidor() {
       const volta = `http://127.0.0.1:${url.searchParams.get('porta')}/?codigo=codigo-certo`
       return resposta.writeHead(302, { Location: volta }).end()
     }
+    let corpo = ''
+    for await (const parte of pedido) corpo += parte
     if (url.pathname === `${PREFIXO}/sessao`) {
-      let corpo = ''
-      for await (const parte of pedido) corpo += parte
       const { codigo, verificador } = JSON.parse(corpo)
       const certo = createHash('sha256').update(verificador).digest('base64url') === desafio
       if (codigo !== 'codigo-certo' || !certo) return json({ erro: 'O login venceu.' }, 400)
@@ -64,6 +81,30 @@ export async function criarServidor() {
     }
     if (pedido.headers.authorization !== 'Bearer sessao-certa') {
       return json({ erro: 'Entre de novo com a Steam.' }, 401)
+    }
+    if (url.pathname === `${PREFIXO}/eu/presenca`) {
+      presencas.push(JSON.parse(corpo))
+      return json(lista)
+    }
+    if (url.pathname === `${PREFIXO}/eu/amigos`) {
+      if (JSON.parse(corpo).codigo !== 'WXYZ-6789') return json({ erro: 'Ninguém tem esse código.' }, 400)
+      lista.enviados.push(pessoa('fabi', 'Fabi'))
+      return json({ resultado: 'enviado' })
+    }
+    if (url.pathname.startsWith(`${PREFIXO}/eu/amigos/`)) {
+      const id = url.pathname.split('/').pop()
+      const pedida = lista.recebidos.find((p) => p.id === id)
+      for (const nome of ['amigos', 'recebidos', 'enviados']) lista[nome] = lista[nome].filter((p) => p.id !== id)
+      if (pedido.method === 'PUT') lista.amigos.push({ ...pedida, estado: 'online', jogo: null })
+      return json({ ok: true })
+    }
+    if (url.pathname === `${PREFIXO}/eu/codigo`) {
+      lista.codigo = 'EFGH2345'
+      return json({ ok: true })
+    }
+    if (url.pathname === `${PREFIXO}/eu` && pedido.method === 'DELETE') {
+      Object.assign(lista, { amigos: [], recebidos: [], enviados: [] })
+      return json({ ok: true })
     }
     if (url.pathname === `${PREFIXO}/eu/conquistas`) {
       const pedidos = url.searchParams.get('jogos').split(',')
@@ -78,6 +119,7 @@ export async function criarServidor() {
   return {
     endereco: `http://127.0.0.1:${servidor.address().port}${PREFIXO}`,
     consultas,
+    presencas,
     fechar() {
       servidor.close()
       servidor.closeAllConnections()
