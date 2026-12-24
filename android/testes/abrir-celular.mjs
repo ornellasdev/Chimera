@@ -132,10 +132,14 @@ try {
   adb('shell', 'pm', 'grant', PACOTE, 'android.permission.POST_NOTIFICATIONS')
   adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
   // Um código que só existe no APK de teste mostra uma conversa como se ela viesse do servidor.
-  const avisar = (id) => adb('shell', 'am', 'instrument', '-w', '-e', 'id', String(id), `${PACOTE}/.TesteDeAvisos`)
+  const avisar = (id) => {
+    const resposta = adb('shell', 'am', 'instrument', '-w', '-e', 'id', String(id), `${PACOTE}/.TesteDeAvisos`)
+    if (/INSTRUMENTATION_CODE: -1/.test(resposta)) return
+    throw new Error(`O aviso ${id} não terminou: ${resposta}\n${adb('logcat', '-d', '-b', 'crash')}\n${adb('logcat', '-d', '-t', '400')}`)
+  }
   const notificacoes = () => adb('shell', 'dumpsys', 'notification', '--noredact').split('\n').filter((l) => l.includes('android.title=')).join()
   const mensagem = () => /Bia(?! ligando)/.test(notificacoes())
-  assert.match(avisar(5), /INSTRUMENTATION_CODE: -1/)
+  avisar(5)
   await ate('a notificação da Bia', () => mensagem())
   await ate('a ligação da Bia', () => notificacoes().includes('Bia ligando'))
   // Abrir o Kymera tira a notificação, e a mesma mensagem não volta.
