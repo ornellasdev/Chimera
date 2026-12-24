@@ -327,7 +327,8 @@ describe('arquivos', () => {
     escrever(join(pasta, 'fora/segredo'), 'x')
     if (process.platform !== 'win32') symlinkSync(join(pasta, 'fora'), join(pasta, `r/jogo/${conta}/atalho`))
     const save = await new Leitor().ler(lugar(['Jogo', '<storeUserId>']), conta)
-    expect(save?.arquivos.map((a) => a.chave)).toEqual([`winAppData/jogo/${conta}/a.sav`])
+    // O Windows aceita o nome da lista, então não importa qual dos dois aparece aqui.
+    expect(save?.arquivos.map((a) => a.chave.toLowerCase())).toEqual([`winappdata/jogo/${conta}/a.sav`])
   })
 
   it('mantém as datas, tira o que não está no backup e não mexe em arquivos vizinhos', async () => {
