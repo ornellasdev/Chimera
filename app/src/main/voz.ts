@@ -3,11 +3,13 @@ import type {
   ApiDaVoz,
   AvisoDaVoz,
   EstadoDaVoz,
-  FaixaDePessoa,
   PessoaNaVoz,
+  Rele,
   Resultado,
   ResultadoDaVoz,
-  Sala
+  Sala,
+  Sinal,
+  SinalRecebido
 } from '../compartilhado/api'
 import type { Resposta } from './conta'
 import type { Aviso } from './conversas'
@@ -54,7 +56,9 @@ export class Voz implements ApiDaVoz {
     this.publicar()
   }
 
-  ouvirAviso({ tipo, canal, amigo, pessoas, quando }: Aviso): void {
+  ouvirAviso(aviso: Aviso): void {
+    const { tipo, canal, amigo, pessoas, quando } = aviso
+    if (tipo === 'sinal') return this.opcoes.aoAvisar(aviso as unknown as { tipo: 'sinal' } & SinalRecebido)
     if ((tipo === 'recusada' || tipo === 'recusei') && typeof amigo === 'string') {
       return this.opcoes.aoAvisar({ tipo, amigo })
     }
@@ -71,17 +75,17 @@ export class Voz implements ApiDaVoz {
     }
   }
 
-  async entrar(sala: Sala, conexao: { oferta: string; mid: string } & Aparelhagem) {
-    const resposta = await this.opcoes.pedir<{ bilhete: string; resposta: string } & SalaNoServidor>('POST', '/voz/entrar', {
+  async entrar(sala: Sala, como: Aparelhagem & { oculto: boolean }) {
+    const resposta = await this.opcoes.pedir<{ bilhete: string; rele: Rele | null } & SalaNoServidor>('POST', '/voz/entrar', {
       ...sala,
-      ...conexao
+      ...como
     })
     if (resposta.ok) this.bilhete = resposta.dados.bilhete
     return this.comSala(resposta)
   }
 
-  async manter(bilhete: string, aparelhagem: Aparelhagem) {
-    return this.comSala(await this.opcoes.pedir<SalaNoServidor>('PUT', '/voz', { bilhete, ...aparelhagem }))
+  async manter(bilhete: string, agora: Aparelhagem & { tela: boolean }) {
+    return this.comSala(await this.opcoes.pedir<SalaNoServidor>('PUT', '/voz', { bilhete, ...agora }))
   }
 
   async sair(bilhete: string): Promise<void> {
@@ -99,20 +103,9 @@ export class Voz implements ApiDaVoz {
     return resposta.ok ? { ok: true } : resposta
   }
 
-  ouvir(bilhete: string, faixas: FaixaDePessoa[]) {
-    return this.pedir<{ oferta: string | null; faixas: (FaixaDePessoa & { mid: string })[] }>('POST', '/voz/ouvir', { bilhete, faixas })
-  }
-
-  responder(bilhete: string, sdp: string) {
-    return this.pedir<object>('PUT', '/voz/resposta', { bilhete, sdp })
-  }
-
-  transmitir(bilhete: string, tela: { oferta: string; mid: string; midDoSom: string | null }) {
-    return this.pedir<{ resposta: string }>('POST', '/voz/tela', { bilhete, ...tela })
-  }
-
-  fechar(bilhete: string, faixas: { oferta: string; mids: string[]; tela: boolean }) {
-    return this.pedir<{ resposta: string | null }>('PUT', '/voz/fechar', { bilhete, ...faixas })
+  async sinalizar(bilhete: string, para: string, entrou: number, sinal: Sinal): Promise<Resultado> {
+    const resposta = await this.opcoes.pedir('POST', '/voz/sinal', { bilhete, para, entrou, ...sinal })
+    return resposta.ok ? { ok: true } : resposta
   }
 
   naSala(pessoas: PessoaNoServidor[]): PessoaNaVoz[] {
@@ -126,11 +119,6 @@ export class Voz implements ApiDaVoz {
 
   private agora({ pessoas, quando }: SalaNoServidor) {
     return { pessoas: this.naSala(pessoas), quando }
-  }
-
-  private async pedir<T extends object>(metodo: string, caminho: string, corpo: unknown): Promise<ResultadoDaVoz<T>> {
-    const resposta = await this.opcoes.pedir<T>(metodo, caminho, corpo)
-    return resposta.ok ? { ok: true, ...resposta.dados } : this.falhar(resposta)
   }
 
   private comSala<T extends SalaNoServidor>(resposta: Resposta<T>): ResultadoDaVoz<Omit<T, 'pessoas'> & { pessoas: PessoaNaVoz[] }> {

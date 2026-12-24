@@ -5,6 +5,7 @@ import toque from '../../../../../Sons/OGG/geral.ogg'
 import { contar } from '../formato'
 import type { SalaAberta } from '../voz/chamada'
 import { useVoz } from '../voz/contexto'
+import { ipOculto } from '../voz/ip'
 import { Foto } from './ListaAmigos'
 
 const INTERVALO_DO_TOQUE_MS = 3_000
@@ -110,6 +111,7 @@ export function SalaDeVoz({ sala, pessoas }: PropsSala) {
               <span>
                 <Situacao pessoa={p} />
               </span>
+              {dentro && estado.ligando.has(p.id) && <small>Conectando…</small>}
               {dentro && p.tela && !p.eu && !estado.telas.has(p.id) && (
                 <button type="button" className="secundario" onClick={() => chamada.assistir(p.id)}>
                   <MonitorPlay aria-hidden size={18} />
@@ -149,6 +151,9 @@ export function SalaDeVoz({ sala, pessoas }: PropsSala) {
           </button>
         )}
       </div>
+      {disponivel && !dentro && !ipOculto() && (
+        <p>Quem estiver na sala pode ver o seu IP. Dá para ocultar nas Configurações.</p>
+      )}
       {!disponivel && <p>As chamadas ainda não estão ligadas no Kymera.</p>}
       {!dentro && presentes.length > 0 && <p>{contar(presentes.length, 'pessoa conversando', 'pessoas conversando')}. Cabem 8.</p>}
     </div>

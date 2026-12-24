@@ -159,7 +159,7 @@ try {
     servidores = criarServidores('ana')
     const outroLado = await contexto.newPage()
     const estudio = await criarEstudio((codigo) => outroLado.evaluate(codigo))
-    servidores.ligarVoz(estudio)
+    servidores.ligarVoz(estudio, (aviso) => pagina.evaluate((a) => window.kymera.vozAvisou.enviar(a), aviso))
     mensagens = MENSAGENS.map((texto, i) => ({
       id: i + 1,
       minha: i % 3 === 0,

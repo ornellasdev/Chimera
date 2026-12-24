@@ -293,12 +293,29 @@ export interface EstadoDaVoz {
 export type AvisoDaVoz =
   | { tipo: 'sala'; sala: Sala; pessoas: PessoaNaVoz[]; quando: number }
   | { tipo: 'recusada' | 'recusei'; amigo: string }
+  | ({ tipo: 'sinal' } & SinalRecebido)
 
-export type TipoDeFaixa = 'voz' | 'tela' | 'som'
-export interface FaixaDePessoa {
-  pessoa: string
-  faixa: TipoDeFaixa
+/** A descrição da conexão de um aparelho, para o outro se ligar a ele. */
+export interface Sinal {
+  sinal: 'oferta' | 'resposta'
+  /** Sorteada a cada tentativa. A resposta repete a da oferta. */
+  vez: string
+  sdp: string
 }
+export interface SinalRecebido extends Sinal {
+  de: string
+  /** A entrada de quem enviou e a de quem recebe. */
+  entrou: number
+  para: number
+}
+
+/** Servidor TURN, no formato que o WebRTC espera. */
+export interface Rele {
+  urls: string[]
+  username: string
+  credential: string
+}
+
 interface SalaAgora {
   pessoas: PessoaNaVoz[]
   quando: number
@@ -312,42 +329,24 @@ export type ResultadoDaVoz<T = object> = ({ ok: true } & T) | FalhaDaVoz
 
 /**
  * Combina com o servidor as conexões de uma chamada. O som não passa por aqui: vai da interface
- * direto para a Cloudflare. O bilhete identifica a chamada aberta neste aparelho.
+ * direto para os outros aparelhos. O bilhete identifica a chamada aberta neste aparelho.
  */
 export interface ApiDaVoz {
   ver(): Promise<EstadoDaVoz>
+  /** Com `oculto`, o servidor recusa se não tiver como esconder o IP. */
   entrar(
     sala: Sala,
-    conexao: { oferta: string; mid: string } & Aparelhagem
-  ): Promise<ResultadoDaVoz<{ bilhete: string; resposta: string } & SalaAgora>>
+    como: Aparelhagem & { oculto: boolean }
+  ): Promise<ResultadoDaVoz<{ bilhete: string; rele: Rele | null } & SalaAgora>>
   /** Sinal de vida. Sem ele por dois minutos e meio, a pessoa sai da sala. */
-  manter(bilhete: string, aparelhagem: Aparelhagem): Promise<ResultadoDaVoz<SalaAgora>>
+  manter(bilhete: string, agora: Aparelhagem & { tela: boolean }): Promise<ResultadoDaVoz<SalaAgora>>
   sair(bilhete: string): Promise<void>
   recusar(amigo: string): Promise<Resultado>
-  ouvir(
-    bilhete: string,
-    faixas: FaixaDePessoa[]
-  ): Promise<ResultadoDaVoz<{ oferta: string | null; faixas: (FaixaDePessoa & { mid: string })[] }>>
-  responder(bilhete: string, sdp: string): Promise<ResultadoDaVoz>
-  transmitir(
-    bilhete: string,
-    tela: { oferta: string; mid: string; midDoSom: string | null }
-  ): Promise<ResultadoDaVoz<{ resposta: string }>>
-  /** Com `tela`, o que fecha é a transmissão da própria pessoa. */
-  fechar(bilhete: string, faixas: { oferta: string; mids: string[]; tela: boolean }): Promise<ResultadoDaVoz<{ resposta: string | null }>>
+  /** Entrega a descrição da conexão a uma pessoa da sala, se a entrada dela ainda for a mesma. */
+  sinalizar(bilhete: string, para: string, entrou: number, sinal: Sinal): Promise<Resultado>
 }
 
-export const ACOES_DA_VOZ = [
-  'ver',
-  'entrar',
-  'manter',
-  'sair',
-  'recusar',
-  'ouvir',
-  'responder',
-  'transmitir',
-  'fechar'
-] as const satisfies (keyof ApiDaVoz)[]
+export const ACOES_DA_VOZ = ['ver', 'entrar', 'manter', 'sair', 'recusar', 'sinalizar'] as const satisfies (keyof ApiDaVoz)[]
 
 export interface FonteDeTela {
   id: string

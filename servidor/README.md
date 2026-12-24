@@ -23,7 +23,7 @@ Este código é público. As chaves ficam só no Supabase.
 | `EPIC_CLIENT_ID` e `EPIC_CLIENT_SECRET` | Opcionais. Ligam o login com a Epic Games. `EPIC_DEPLOYMENT_ID` só é preciso se a Epic pedir. |
 | `RESEND_KEY` | Opcional. Liga o login por e-mail, enviado pelo [Resend](https://resend.com). |
 | `EMAIL_REMETENTE` | Opcional. Vazio, vale `Kymera <entrar@kymera.ornsoft.com.br>`. |
-| `VOZ_APLICATIVO`, `VOZ_SEGREDO`, `CLOUDFLARE_CONTA` e `CLOUDFLARE_LEITURA` | Opcionais. Os quatro juntos ligam as [chamadas](#chamadas). |
+| `TURN_ENDERECO`, `TURN_USUARIO` e `TURN_SENHA` | Opcionais. Os três juntos deixam ocultar o IP nas [chamadas](#chamadas). |
 | `ENDERECO_PUBLICO` | Opcional. Troca o endereço público do servidor, sem barra no fim. Vazio, vale `https://kymera.ornsoft.com.br/api`. |
 
 Para configurar a chave da Steam:
@@ -92,15 +92,16 @@ Os avisos na hora usam um canal secreto por servidor. Quando alguém sai ou é r
 
 ## Chamadas
 
-A voz e a tela vão de cada aparelho para o [Cloudflare Realtime](https://developers.cloudflare.com/realtime/sfu/) e de lá para os outros, sem passar por este servidor. Ele confere quem pode entrar em cada sala, combina as conexões e guarda só quem está nela agora. Cabem 8 pessoas por sala. Quem fica 150 segundos sem dar sinal sai dela.
+A voz e a tela vão direto de um aparelho ao outro, por WebRTC, sem passar por este servidor. Ele confere quem pode entrar em cada sala, guarda só quem está nela agora e entrega a cada pessoa a descrição da conexão das outras, que não fica guardada. Cabem 8 pessoas por sala. Quem fica 150 segundos sem dar sinal sai dela.
 
-A Cloudflare dá 1.000 GB por mês e cobra o que passar disso, sem oferecer uma trava. A trava é do Kymera: com alguém em chamada, ele consulta o gasto a cada 10 minutos e, aos 850 GB em 31 dias, encerra todas as chamadas e não abre outras. Se passar uma hora sem conseguir consultar, ele também para. Por isso as chamadas só ligam com os quatro segredos:
+Em uma conexão direta, quem está na sala consegue ver o IP das outras pessoas. Quem liga **Ocultar meu IP** só se conecta por um servidor TURN, e os outros veem o endereço dele. Se ele falhar, a chamada não conecta. O TURN também ajuda quem está em uma rede que não deixa ligar direto. Ele precisa de três segredos:
 
-- `VOZ_APLICATIVO` e `VOZ_SEGREDO`: o identificador e o segredo de um aplicativo SFU, criado em **Realtime** no painel da Cloudflare.
-- `CLOUDFLARE_CONTA`: o identificador da conta.
-- `CLOUDFLARE_LEITURA`: um token só com a permissão **Account Analytics: Read**, para consultar o gasto.
+- `TURN_ENDERECO`: servidor e porta, como `turn.exemplo.com:3478`.
+- `TURN_USUARIO` e `TURN_SENHA`: a conta nele. Os aplicativos recebem os três ao entrar em uma chamada, então use uma conta só para isso.
 
-A resposta de `/saude` tem `"voz":true` quando os quatro estão salvos.
+Qualquer serviço TURN serve. O Kymera não mede quanto ele gasta: escolha um plano que pare no limite, em vez de cobrar.
+
+Em `/saude`, `"voz":true` diz que as chamadas estão ligadas, e `"rele":true`, que os três segredos estão salvos.
 
 ## Banco
 

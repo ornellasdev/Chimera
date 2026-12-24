@@ -7,10 +7,10 @@ import type { Banco } from './banco.ts'
 import { Contas, type NomeDoProvedor, type Variaveis } from './contas.ts'
 import { rotasDeConversas, type Campainha } from './conversas.ts'
 import type { Despertador } from './despertador.ts'
-import type { Estudio } from './estudio.ts'
 import type { Carteiro } from './email.ts'
 import { Memoria } from './memoria.ts'
 import type { Provedor } from './provedores.ts'
+import type { Rele } from './rele.ts'
 import { Selo } from './selo.ts'
 import { rotasDeServidores } from './servidores.ts'
 import { criarVoz } from './voz.ts'
@@ -50,8 +50,8 @@ export interface Configuracao {
   campainha?: Campainha | null
   /** Sem ele, o celular só sabe das mensagens com o aplicativo aberto. */
   despertador?: Despertador | null
-  /** Sem ele, não há chamadas de voz. */
-  estudio?: Estudio | null
+  /** Sem ele, as chamadas só vão direto de um aparelho ao outro. */
+  rele?: Rele | null
   buscar?: typeof fetch
 }
 
@@ -76,7 +76,7 @@ export function criarServidor({
   carteiro = null,
   campainha = null,
   despertador = null,
-  estudio = null,
+  rele = null,
   buscar = fetch
 }: Configuracao) {
   const selo = new Selo(segredo)
@@ -93,9 +93,9 @@ export function criarServidor({
   const app = new Hono<{ Variables: Variaveis }>().basePath(PREFIXO)
   app.use(secureHeaders({ referrerPolicy: 'no-referrer' }))
   const limite = bodyLimit({ maxSize: 8 * 1024 })
-  // A descrição de uma conexão com 8 vozes e telas passa de 8 KB.
-  const limiteDaVoz = bodyLimit({ maxSize: 256 * 1024 })
-  app.use((c, next) => (c.req.path.startsWith(`${PREFIXO}/eu/voz/`) ? limiteDaVoz : limite)(c, next))
+  // A descrição de uma conexão com voz e tela pode passar de 8 KB.
+  const limiteDaVoz = bodyLimit({ maxSize: 64 * 1024 })
+  app.use((c, next) => (c.req.path === `${PREFIXO}/eu/voz/sinal` ? limiteDaVoz : limite)(c, next))
   app.use(async (c, next) => {
     await next()
     c.header('Cache-Control', 'no-store')
@@ -113,7 +113,7 @@ export function criarServidor({
   /** Diz também quais chaves já foram configuradas, sem mostrá-las. */
   app.get('/saude', (c) =>
     c.json(
-      { ok: chaveSteam !== '', firebase: despertador !== null, voz: estudio !== null },
+      { ok: chaveSteam !== '', firebase: despertador !== null, voz: campainha !== null, rele: rele !== null },
       chaveSteam ? 200 : 503
     )
   )
@@ -211,10 +211,15 @@ export function criarServidor({
     return id
   }
 
+  const voz = criarVoz(banco, segredo, campainha, despertador, rele)
+  // Quem sai de um servidor, ou deixa de ser amigo, sai também da chamada.
+  app.on('DELETE', ['/eu/servidores/*', '/eu/amigos/*'], async (_, next) => {
+    await next()
+    await voz.faxina()
+  })
   app.route('/eu', contas.rotas())
   app.route('/eu', rotasDeAmigos(banco, perfil))
   app.route('/eu', rotasDeConversas(banco, segredo, campainha, despertador))
-  const voz = criarVoz(banco, segredo, campainha, despertador, estudio)
   app.route('/eu', rotasDeServidores(banco, segredo, campainha, voz))
   app.route('/eu', voz.rotas)
 

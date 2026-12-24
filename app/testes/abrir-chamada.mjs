@@ -53,7 +53,11 @@ try {
     if (capturas) await pagina.screenshot({ path: join(capturas, `${nome}.png`) })
   }
   const estudio = await criarEstudio(await janelaEscondida(app))
-  servidor.ligarVoz(estudio)
+  servidor.ligarVoz(estudio, (aviso) =>
+    app.evaluate(({ BrowserWindow }, dados) => {
+      for (const janela of BrowserWindow.getAllWindows()) janela.webContents.send('voz:avisou', dados)
+    }, aviso)
+  )
 
   await app.evaluate(({ shell }) => {
     shell.openExternal = async (endereco) => void fetch(endereco)
@@ -146,6 +150,13 @@ try {
   await botao(solta, 'Sair da chamada').click()
   await solta.waitFor({ state: 'hidden' })
 
+  // Com o IP oculto e nenhum servidor no meio, a chamada nem começa.
+  await botao(pagina, 'Configurações').click()
+  const ocultar = pagina.getByRole('checkbox', { name: 'Ocultar meu IP' })
+  await ocultar.check()
+  await foto('ocultar-ip')
+  await botao(pagina.getByRole('alertdialog', { name: 'Bia está ligando' }), 'Atender').click()
+  await pagina.getByRole('alert').getByText('não consegue ocultar o seu IP').waitFor()
   assert.deepEqual(erros, [])
   console.log('A chamada funciona do começo ao fim.')
 } catch (erro) {

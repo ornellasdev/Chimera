@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
 import type { EstadoDaVoz } from '../../../compartilhado/api'
 import { Chamada, type EstadoDaChamada, type SalaAberta } from './chamada'
+import { ipOculto } from './ip'
 
 interface Voz extends EstadoDaVoz {
   chamada: Chamada
@@ -31,6 +32,7 @@ export function ProvedorDaVoz({ aoFalhar, aoMudarSala, Transmitir, children }: P
     () =>
       new Chamada({
         api: window.kymera.voz,
+        ocultarIp: ipOculto,
         aoFalhar: (erro) => avisos.current.aoFalhar(erro),
         aoMudarSala: (sala) => avisos.current.aoMudarSala?.(sala)
       }),

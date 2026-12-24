@@ -1,9 +1,9 @@
 import { criarBanco } from './banco.ts'
 import { criarCampainha } from './conversas.ts'
 import { criarDespertador } from './despertador.ts'
-import { criarEstudio, lerChavesDoEstudio } from './estudio.ts'
 import { criarCarteiro } from './email.ts'
 import { criarEpic, criarGoogle, type Chaves } from './provedores.ts'
+import { lerRele } from './rele.ts'
 import { criarServidor } from './servidor.ts'
 
 const variavel = (nome: string): string => {
@@ -28,8 +28,6 @@ const { default: segredo } = JSON.parse(variavel('SUPABASE_SECRET_KEYS')) as Rec
 /** Chave feita para ficar nos aplicativos: sozinha, não lê nada do banco. */
 const { default: chavePublica } = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS') || '{}') as Record<string, string>
 
-const chavesDoEstudio = lerChavesDoEstudio((nome) => Deno.env.get(nome))
-
 const app = criarServidor({
   chaveSteam: Deno.env.get('STEAM_KEY') ?? '',
   segredo: segredo ?? '',
@@ -47,7 +45,7 @@ const app = criarServidor({
     : null,
   // A conta de serviço é secreta. O outro é o google-services.json, que vai dentro de qualquer aplicativo.
   despertador: criarDespertador(Deno.env.get('FIREBASE_ACCOUNT'), Deno.env.get('FIREBASE_APP')),
-  estudio: chavesDoEstudio && criarEstudio(chavesDoEstudio)
+  rele: lerRele((nome) => Deno.env.get(nome))
 })
 
 Deno.serve((pedido) => app.fetch(pedido))

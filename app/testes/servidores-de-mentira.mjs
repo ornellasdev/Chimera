@@ -2,8 +2,9 @@ const pessoa = (id, nome, papel) => ({ id, nome, avatar: null, papel })
 
 /** Imita os servidores com canais. A Ana é dona do que cria e membro da Taverna, que entra por convite. */
 export function criarServidores(ana) {
-  /** Faz o papel da Cloudflare. Sem ele, as chamadas ficam desligadas. */
+  /** O aparelho do Caio. Sem ele, as chamadas ficam desligadas. */
   let estudio = null
+  let avisar
   /** Quem está nas chamadas. O Caio já está na sala da Taverna, transmitindo a tela. */
   const naVoz = (id, nome, mais) => ({ id, nome, avatar: null, mudo: false, surdo: false, tela: false, entrou: 1, ...mais })
   const sala = [naVoz('caio', 'Caio', { tela: true })]
@@ -52,16 +53,20 @@ export function criarServidores(ana) {
   const naSala = () => ({ pessoas: minha ? [...(minha.amigo ? [] : sala), minha.pessoa] : sala, quando: ++quando })
   const voz = async (metodo, acao, corpo) => {
     if (acao === 'entrar') {
-      const resposta = await estudio.pedir('entrar', corpo)
-      minha = { amigo: corpo.amigo, pessoa: naVoz(ana, 'Ana', { mudo: corpo.mudo, surdo: corpo.surdo, entrou: quando }) }
-      return { bilhete: 'bilhete', ...resposta, ...naSala() }
+      if (corpo.oculto) return { erro: 'O Kymera ainda não consegue ocultar o seu IP.' }
+      minha = { amigo: corpo.amigo, pessoa: naVoz(ana, 'Ana', { mudo: corpo.mudo, surdo: corpo.surdo, entrou: quando + 10 }) }
+      return { bilhete: 'bilhete', rele: null, ...naSala() }
     }
     if (!acao) {
-      if (metodo === 'PUT') Object.assign(minha.pessoa, { mudo: corpo.mudo, surdo: corpo.surdo })
+      if (metodo === 'PUT') Object.assign(minha.pessoa, { mudo: corpo.mudo, surdo: corpo.surdo, tela: corpo.tela })
       else minha = null
       return naSala()
     }
-    return estudio.pedir(acao, corpo)
+    // O Caio está na sala há mais tempo, então é a Ana quem chama.
+    const { para, entrou, vez, sdp } = corpo
+    const resposta = await estudio.pedir('oferta', { sdp })
+    avisar({ tipo: 'sinal', de: para, entrou, para: minha.pessoa.entrou, sinal: 'resposta', vez, sdp: resposta })
+    return { entregue: true }
   }
 
   /** Devolve a resposta, ou nada se o caminho não for dos servidores. */
@@ -110,5 +115,5 @@ export function criarServidores(ana) {
     else servidor.canais = servidor.canais.filter((c) => c !== canal)
     return { ok: true }
   }
-  return Object.assign(responder, { ligarVoz: (novo) => void (estudio = novo) })
+  return Object.assign(responder, { ligarVoz: (novo, aoAvisar) => void ([estudio, avisar] = [novo, aoAvisar]) })
 }

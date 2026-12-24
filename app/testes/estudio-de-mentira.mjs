@@ -1,7 +1,6 @@
 /**
- * Faz o papel da Cloudflare nas chamadas, dentro de uma página à parte: recebe a voz de quem usa o
- * aplicativo e devolve a voz e a tela de uma pessoa de mentira, por WebRTC de verdade. `rodar` executa
- * um código nessa página.
+ * O aparelho de outra pessoa da chamada, dentro de uma página à parte: recebe a voz e a tela de quem usa
+ * o aplicativo e devolve as suas, por WebRTC de verdade. `rodar` executa um código nessa página.
  */
 export async function criarEstudio(rodar) {
   await rodar(`(${preparar})()`)
@@ -21,11 +20,6 @@ function preparar() {
   let pc
   /** A última trilha de som que chegou. */
   let ultima
-  const completa = async (tipo) => {
-    await pc.setLocalDescription(await pc[tipo]())
-    while (pc.iceGatheringState !== 'complete') await new Promise((pronto) => setTimeout(pronto, 20))
-    return pc.localDescription.sdp
-  }
   const som = () => {
     const contexto = new AudioContext()
     const tom = contexto.createOscillator()
@@ -46,14 +40,12 @@ function preparar() {
     }, 100)
     return quadro.captureStream(10).getVideoTracks()[0]
   }
-  const aceitar = async (oferta) => {
-    await pc.setRemoteDescription({ type: 'offer', sdp: oferta })
-    return { resposta: await completa('createAnswer') }
-  }
   window.estudio = {
-    entrar({ oferta }) {
+    /** Responde a quem chama, com a voz de um tom, e pede a tela dele. */
+    async oferta({ sdp }) {
       pc?.close()
       pc = new RTCPeerConnection()
+      const canal = pc.createDataChannel('kymera', { negotiated: true, id: 0 })
       // O navegador só decodifica o que alguém usa.
       pc.ontrack = ({ track }) => {
         if (track.kind === 'audio') ultima = track
@@ -61,25 +53,18 @@ function preparar() {
         saida.srcObject = new MediaStream([track])
         void saida.play()
       }
-      return aceitar(oferta)
+      await pc.setRemoteDescription({ type: 'offer', sdp })
+      const [voz, tela] = pc.getTransceivers().map((faixa) => Object.assign(faixa, { direction: 'sendrecv' }))
+      await voz.sender.replaceTrack(som())
+      canal.onopen = () => canal.send('{"ver":true}')
+      canal.onmessage = ({ data }) => void tela.sender.replaceTrack(JSON.parse(data).ver ? imagem() : null)
+      await pc.setLocalDescription()
+      while (pc.iceGatheringState !== 'complete') await new Promise((pronto) => setTimeout(pronto, 20))
+      return pc.localDescription.sdp
     },
-    async ouvir({ faixas }) {
-      const envios = faixas.map((faixa) => ({
-        ...faixa,
-        envio: pc.addTransceiver(faixa.faixa === 'tela' ? imagem() : som(), { direction: 'sendonly' })
-      }))
-      const oferta = await completa('createOffer')
-      return { oferta, faixas: envios.map(({ envio, ...faixa }) => ({ ...faixa, mid: envio.mid })) }
-    },
-    async resposta({ sdp }) {
-      await pc.setRemoteDescription({ type: 'answer', sdp })
-      return { ok: true }
-    },
-    tela: ({ oferta }) => aceitar(oferta),
-    fechar: ({ oferta }) => aceitar(oferta),
     /** Quanto som e quantos quadros chegaram de quem usa o aplicativo. */
     async recebido() {
-      const dados = [...(await pc.getStats()).values()].filter((d) => d.type === 'inbound-rtp')
+      const dados = [...((await pc?.getStats()) ?? new Map()).values()].filter((d) => d.type === 'inbound-rtp')
       const somar = (campo) => dados.reduce((total, d) => total + (d[campo] ?? 0), 0)
       return { som: somar('totalAudioEnergy'), quadros: somar('framesDecoded') }
     },
