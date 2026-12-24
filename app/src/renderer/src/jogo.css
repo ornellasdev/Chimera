@@ -131,6 +131,7 @@
 }
 
 .sobre-o-jogo > p {
+  white-space: pre-line;
   color: #d5d9e0;
   user-select: text;
 }

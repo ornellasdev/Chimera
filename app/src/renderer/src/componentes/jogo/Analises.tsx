@@ -13,6 +13,7 @@ import { useConta } from '../../useConta'
 import { useGuardado } from '../../useGuardado'
 import { Avatar } from '../Avatar'
 import { Dialogo } from '../Dialogo'
+import { IconeLoja } from '../Loja'
 
 interface Props {
   pagina: PaginaNaTela
@@ -282,7 +283,7 @@ function Analise({ analise, daSteam, ocultarSpoiler, aoVotar, aoEditar, aoApagar
   return (
     <li>
       <header>
-        <Avatar conta={{ nome, avatar: daSteam ? null : (autor?.avatar ?? null) }} />
+        {daSteam ? <IconeLoja origem="steam" size={36} /> : <Avatar conta={{ nome, avatar: autor?.avatar ?? null }} />}
         <p>
           <strong>{minha ? `${nome} (você)` : nome}</strong>
           <span>

@@ -7,7 +7,7 @@ import { compararOfertas } from '../../ofertas'
 import { useAlertas, type EstadoDaPagina } from '../../usePagina'
 import { Dialogo } from '../Dialogo'
 
-const NO_RESUMO = 3
+const NO_RESUMO = 2
 const CONSOLES = [
   { tipo: 'xbox', loja: 'Xbox Store', plataforma: 'Xbox' },
   { tipo: 'playstation', loja: 'PlayStation Store', plataforma: 'PS4 / PS5' }
@@ -91,6 +91,19 @@ export function ResumoDosPrecos({ estado, abrirFora, verMais }: Props & { verMai
             </button>
           </li>
         )}
+        {CONSOLES.map(({ tipo, loja, plataforma }) => (
+          <li key={tipo}>
+            <button type="button" onClick={() => abrirFora({ tipo, nome: pagina.nome })}>
+              <IconeDaOferta loja={loja} />
+              <span>
+                <strong>{plataforma}</strong>
+                {loja}
+              </span>
+              <span className="preco sem-preco">Veja na loja</span>
+              <ExternalLink aria-hidden size={18} />
+            </button>
+          </li>
+        ))}
       </ul>
       <footer>
         <BotaoDoAlerta pagina={pagina} />

@@ -21,6 +21,7 @@ Este código é público. As chaves ficam só no Supabase.
 | `SUPABASE_SECRET_KEYS` | Assinar os logins e chegar ao banco. O Supabase cria e preenche sozinho; trocar a chave `default` desconecta todo mundo. |
 | `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` | Opcionais. Ligam o login com o Google. |
 | `EPIC_CLIENT_ID` e `EPIC_CLIENT_SECRET` | Opcionais. Ligam o login com a Epic Games. `EPIC_DEPLOYMENT_ID` só é preciso se a Epic pedir. |
+| `ITAD_KEY` | Opcional. Compara os preços das lojas de PC pelo [IsThereAnyDeal](https://isthereanydeal.com/apps/my/). Sem ela, a página do jogo mostra só o preço da Steam. |
 | `RESEND_KEY` | Opcional. Liga o login por e-mail, enviado pelo [Resend](https://resend.com). |
 | `EMAIL_REMETENTE` | Opcional. Vazio, vale `Kymera <entrar@kymera.ornsoft.com.br>`. |
 | `TURN_ENDERECO`, `TURN_USERNAME` e `TURN_PASSWORD` | Os três juntos ocultam o IP nas [chamadas](#chamadas). Sem eles, só entra em uma chamada quem desligar essa opção. |
@@ -138,6 +139,15 @@ Em uma conexão direta, quem está na sala consegue ver o IP das outras pessoas.
 Qualquer serviço TURN serve. O Kymera não mede quanto ele gasta: escolha um plano que pare no limite, em vez de cobrar.
 
 Em `/saude`, `"voz":true` diz que as chamadas estão ligadas, e `"rele":true`, que os três segredos estão salvos.
+
+## Página do jogo
+
+- `GET /eu/jogos/:jogo/analises`, `PUT /eu/jogos/:jogo/analise`, `DELETE /eu/analises/:id` e `PUT /eu/analises/:id/voto`: análises escritas no Kymera. Cada conta tem uma por jogo e um voto por análise, e não vota na própria. A administração pode apagar qualquer uma.
+- `GET /eu/alertas`, `PUT` e `DELETE /eu/jogos/:jogo/alerta`: até 50 alertas de preço por conta. O servidor só guarda o valor; quem confere o preço é o aplicativo.
+- `GET /eu/jogos/:jogo/precos`: preços de outras lojas no Brasil, guardados por 30 minutos. `ofertas` é `null` sem a `ITAD_KEY`. Em `/saude`, `"precos":true` diz que ela está salva.
+- `GET /eu/jogos/:jogo/mods`: mods da Oficina da Steam, com a `STEAM_KEY`.
+
+`:jogo` é o número do jogo na loja da Steam.
 
 ## Banco
 
