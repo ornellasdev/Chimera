@@ -30,6 +30,16 @@ export interface ConfigDoOverlay {
   jogos: Record<string, AjustesDoOverlay>
 }
 
+/** Como instalar o MangoHud, com os jogos de 32 bits quando o sistema tem o pacote: https://github.com/flightlessmango/MangoHud#installation---pre-packaged-binaries */
+export const SISTEMAS_LINUX = {
+  arch: { nome: 'Arch, CachyOS, Manjaro e parecidos', comando: 'sudo pacman -S mangohud lib32-mangohud' },
+  debian: { nome: 'Ubuntu, Debian, Mint e parecidos', comando: 'sudo apt install mangohud' },
+  fedora: { nome: 'Fedora e parecidos', comando: 'sudo dnf install mangohud' },
+  suse: { nome: 'openSUSE', comando: 'sudo zypper in mangohud mangohud-32bit' },
+  solus: { nome: 'Solus', comando: 'sudo eopkg it mangohud' }
+} as const
+export type SistemaLinux = keyof typeof SISTEMAS_LINUX
+
 export interface OverlayNaTela {
   config: ConfigDoOverlay
   /** Há um jogo aberto, ou a pessoa está experimentando. */
@@ -41,7 +51,7 @@ export interface OverlayNaTela {
   /** O sistema não tem como mostrar uma janela por cima dos jogos. */
   indisponivel: boolean
   /** Só o Linux conta os FPS. */
-  fps: { instalado: boolean; opcoesDaSteam: string } | null
+  fps: { instalado: boolean; opcoesDaSteam: string; sistema: SistemaLinux | null } | null
 }
 
 export interface PessoaNoOverlay extends PessoaNaTela {

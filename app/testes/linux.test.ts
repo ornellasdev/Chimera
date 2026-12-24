@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path/posix'
 import { describe, expect, it } from 'vitest'
 import {
+  descobrirSistema,
   descreverFerramentas,
   montarComandoLinux,
   procurarFerramentas,
@@ -76,6 +77,21 @@ describe('montarComandoLinux', () => {
 describe.skipIf(process.platform === 'win32')('procurarFerramentas', () => {
   it('não encontra nada em um sistema vazio', () => {
     expect(procurarFerramentas({ PATH: novaPasta() }, [novaPasta()])).toEqual(NADA)
+  })
+
+  it('descobre a família do sistema', () => {
+    const arquivo = join(mkdtempSync(join(tmpdir(), 'sistema-')), 'os-release')
+    const ler = (texto: string) => {
+      writeFileSync(arquivo, texto)
+      return descobrirSistema(arquivo)
+    }
+    expect(ler('NAME="CachyOS Linux"\nID=cachyos\nID_LIKE=arch\n')).toBe('arch')
+    expect(ler('ID=linuxmint\nID_LIKE="ubuntu debian"\nVERSION_ID="22"\n')).toBe('debian')
+    expect(ler('ID=ubuntu\n')).toBe('debian')
+    expect(ler('ID=fedora\n')).toBe('fedora')
+    expect(ler('ID="opensuse-tumbleweed"\nID_LIKE="opensuse suse"\n')).toBe('suse')
+    expect(ler('ID=nixos\n')).toBeNull()
+    expect(descobrirSistema('/nao/existe')).toBeNull()
   })
 
   it('abre com o MangoHud só quando a pessoa pediu e ele existe', () => {

@@ -54,7 +54,7 @@ import { Conta, type Cofre } from './conta'
 import { Downloads } from './downloads/downloads'
 import { MotorRemoto } from './downloads/motor-remoto'
 import { comRom, descreverEmulador, procurarEmuladores } from './emuladores'
-import { ehDeWindows, montarComandoLinux, prefixoDoJogo, procurarFerramentas } from './linux'
+import { descobrirSistema, ehDeWindows, montarComandoLinux, prefixoDoJogo, procurarFerramentas } from './linux'
 import { enderecoDoIcone, LojaSteam } from './loja-steam'
 import { lerJogosDasLojas, type JogoEpic, type JogoLoja } from './lojas'
 import { Catalogo, type JogoInstalado } from './saves/lugares'
@@ -521,7 +521,8 @@ export function registrarJogos(): Jogos {
     verFps: () =>
       mangohud && {
         instalado: procurarFerramentas(limparAmbiente(process.env), []).mangohud,
-        opcoesDaSteam: mangohud.opcoesDaSteam
+        opcoesDaSteam: mangohud.opcoesDaSteam,
+        sistema: descobrirSistema()
       },
     aoMudar: (estado) => enviar(CANAIS.overlayMudou, estado),
     aoGuardar: ({ ligado, geral, jogos }) => mangohud?.preparar(ligado && [geral, ...Object.values(jogos)].some((a) => a.fps)),

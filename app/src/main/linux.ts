@@ -1,7 +1,8 @@
-import { accessSync, constants, existsSync, readdirSync, statSync } from 'node:fs'
+import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { posix } from 'node:path'
 import type { InfoApp } from '../compartilhado/api'
+import { SISTEMAS_LINUX, type SistemaLinux } from '../compartilhado/overlay'
 import { montarComando, type Comando } from './comando'
 
 /** O que existe neste computador para abrir jogos. */
@@ -65,6 +66,19 @@ export function procurarFerramentas(
     desempenho: existe('game-performance') && (existe('powerprofilesctl') || existe('tlpctl')),
     mangohud: existe('mangohud')
   }
+}
+
+/** A família do sistema, pelo arquivo que toda distribuição traz: https://www.freedesktop.org/software/systemd/man/os-release.html */
+export function descobrirSistema(arquivo = '/etc/os-release'): SistemaLinux | null {
+  let texto: string
+  try {
+    texto = readFileSync(arquivo, 'utf8')
+  } catch {
+    return null
+  }
+  const ler = (campo: string) => new RegExp(`^${campo}=["']?([^"'\\n]*)`, 'm').exec(texto)?.[1]?.toLowerCase().split(' ') ?? []
+  const nomes = [...ler('ID'), ...ler('ID_LIKE')].map((n) => (n === 'ubuntu' ? 'debian' : n.startsWith('opensuse') ? 'suse' : n))
+  return (Object.keys(SISTEMAS_LINUX) as SistemaLinux[]).find((s) => nomes.includes(s)) ?? null
 }
 
 /** Sem um Proton instalado, o umu baixaria um. Por isso o Wine, se existir, vem antes. */
