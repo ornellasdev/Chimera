@@ -31,6 +31,7 @@ import { Atualizacao, type Motor as MotorDeAtualizacao } from '@app/main/atualiz
 import type { Resposta } from '@app/main/conta'
 import { Conversas } from '@app/main/conversas'
 import { enderecoDoIcone, LojaSteam } from '@app/main/loja-steam'
+import { Pagina } from '@app/main/pagina'
 import { Servidores } from '@app/main/servidores'
 import { Voz } from '@app/main/voz'
 import type { Celular, JogoAbertoNoCelular, JogoDaPlayStore } from './celular'
@@ -70,7 +71,6 @@ export type ApiDoCelular = Pick<
   | 'aoMudarColecao'
   | 'verCarregamento'
   | 'aoMudarCarregamento'
-  | 'verSobre'
   | 'verConta'
   | 'aoMudarConta'
   | 'entrar'
@@ -97,6 +97,7 @@ export type ApiDoCelular = Pick<
   | 'apagarMensagem'
   | 'servidores'
   | 'administracao'
+  | 'pagina'
   | 'aoMudarServidores'
   | 'pegarConvite'
   | 'aoReceberConvite'
@@ -250,6 +251,7 @@ export class Motor implements ApiDoCelular {
   private readonly conversas: Conversas
   readonly servidores: Servidores
   readonly administracao: Administracao
+  readonly pagina: Pagina
   readonly saves: Saves
   readonly voz: Voz
   /** Durante uma chamada, os avisos continuam chegando em segundo plano. */
@@ -349,6 +351,16 @@ export class Motor implements ApiDoCelular {
     })
     this.administracao = new Administracao({
       pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo)
+    })
+    this.pagina = new Pagina({
+      loja: this.loja,
+      pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
+      achar: (id) => {
+        const jogo = this.jogosNaTela().find((j) => j.id === id)
+        return jogo ? { nome: jogo.nome, appId: this.appId(id) } : null
+      },
+      // As páginas da Steam abrem no aplicativo dela, se a pessoa o tiver.
+      abrir: (endereco) => opcoes.celular.abrirFora({ endereco })
     })
     this.saves = new Saves({
       guarda: opcoes.guarda,
@@ -650,13 +662,6 @@ export class Motor implements ApiDoCelular {
     } catch {
       return { ok: false, erro: 'Não foi possível abrir a Steam.' }
     }
-  }
-
-  async verSobre(id: string) {
-    return this.loja.item(this.appId(id)).then(
-      (item) => item.sobre,
-      () => null
-    )
   }
 
   // Conquistas

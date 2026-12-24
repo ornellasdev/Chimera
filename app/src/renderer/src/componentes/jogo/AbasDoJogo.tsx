@@ -1,5 +1,5 @@
 import { ArrowRight, Store } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { AnalisesNaTela, JogoNaTela, LugarFora, PaginaNaTela } from '../../../../compartilhado/api'
 import type { EstadoDaPagina } from '../../usePagina'
 import { ListaConquistas } from '../ListaConquistas'
@@ -39,6 +39,11 @@ export function AbasDoJogo({ jogo, estado, aba, aoMudarAba, aoFalhar }: Props) {
     return pagina !== null || id === 'geral' || id === 'mods'
   })
   const aberta = abas.some((a) => a.id === aba) ? aba : 'geral'
+  const nav = useRef<HTMLElement>(null)
+  useEffect(() => {
+    // No celular, as abas passam da largura da tela.
+    nav.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+  }, [aberta])
   const abrirFora = async (lugar: LugarFora) => {
     const resultado = await window.kymera.pagina.abrirFora(lugar)
     if (!resultado.ok) aoFalhar(resultado.erro)
@@ -65,7 +70,7 @@ export function AbasDoJogo({ jogo, estado, aba, aoMudarAba, aoFalhar }: Props) {
   )
   return (
     <>
-      <nav className="abas abas-do-jogo" aria-label="Partes da página">
+      <nav ref={nav} className="abas abas-do-jogo" aria-label="Partes da página">
         {abas.map(({ id, nome }) => (
           <button key={id} type="button" aria-current={aberta === id ? 'page' : undefined} onClick={() => aoMudarAba(id)}>
             {nome}
