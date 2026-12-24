@@ -1,49 +1,26 @@
 package br.com.ornsoft.kymera;
 
 import android.content.ActivityNotFoundException;
-import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.net.Uri;
-import android.security.keystore.KeyGenParameterSpec;
-import android.security.keystore.KeyProperties;
-import android.util.Base64;
-import android.util.Log;
+import android.provider.Settings;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
-import java.security.KeyStore;
-import javax.crypto.Cipher;
-import javax.crypto.KeyGenerator;
-import javax.crypto.SecretKey;
-import javax.crypto.spec.GCMParameterSpec;
+import java.io.IOException;
 import org.json.JSONObject;
 
 /** O que só o Android faz. A interface está em src/motor/celular.ts. */
 @CapacitorPlugin(name = "Celular")
 public class CelularPlugin extends Plugin {
 
-    private static final String COFRE = "AndroidKeyStore";
-    private static final String CHAVE = "sessao";
-    private static final String CIFRA = "AES/GCM/NoPadding";
+    private static final String VERSOES = "https://github.com/ornellasdev/KymeraLauncher/releases/download/";
 
     @PluginMethod
     public void lerSessao(PluginCall chamada) {
-        String guardada = preferencias().getString(CHAVE, null);
-        String sessao = null;
-        if (guardada != null) {
-            try {
-                sessao = decifrar(guardada);
-            } catch (Exception erro) {
-                // A chave some se o aparelho for restaurado. Basta entrar de novo.
-                Log.w("Kymera", "Sessão ilegível", erro);
-                preferencias().edit().remove(CHAVE).apply();
-            }
-        }
+        String sessao = cofre().ler();
         chamada.resolve(new JSObject().put("sessao", sessao == null ? JSONObject.NULL : sessao));
     }
 
@@ -55,7 +32,7 @@ public class CelularPlugin extends Plugin {
             return;
         }
         try {
-            preferencias().edit().putString(CHAVE, cifrar(sessao)).apply();
+            cofre().gravar(sessao);
             chamada.resolve();
         } catch (Exception erro) {
             chamada.reject("Não foi possível guardar a sessão.", erro);
@@ -64,7 +41,9 @@ public class CelularPlugin extends Plugin {
 
     @PluginMethod
     public void apagarSessao(PluginCall chamada) {
-        preferencias().edit().remove(CHAVE).apply();
+        // Quem entrar depois decide de novo se quer mostrar o jogo.
+        JogoService.desligar(getContext());
+        cofre().apagar();
         chamada.resolve();
     }
 
@@ -83,41 +62,112 @@ public class CelularPlugin extends Plugin {
         }
     }
 
-    private SharedPreferences preferencias() {
-        return getContext().getSharedPreferences("conta", Context.MODE_PRIVATE);
+    @PluginMethod
+    public void listarJogos(PluginCall chamada) {
+        chamada.resolve(new JSObject().put("jogos", new JogosDaPlayStore(getContext()).listar()));
     }
 
-    private String cifrar(String texto) throws Exception {
-        Cipher cifra = Cipher.getInstance(CIFRA);
-        cifra.init(Cipher.ENCRYPT_MODE, chave());
-        byte[] cifrado = cifra.doFinal(texto.getBytes(StandardCharsets.UTF_8));
-        return base64(cifra.getIV()) + "." + base64(cifrado);
+    @PluginMethod
+    public void abrirJogo(PluginCall chamada) {
+        Intent jogo = new JogosDaPlayStore(getContext()).abertura(chamada.getString("pacote", ""));
+        if (jogo == null) {
+            chamada.reject("Esse jogo não está mais no celular.");
+            return;
+        }
+        getActivity().startActivity(jogo);
+        chamada.resolve();
     }
 
-    private String decifrar(String guardada) throws Exception {
-        String[] partes = guardada.split("\\.");
-        if (partes.length != 2) throw new GeneralSecurityException("Formato inesperado");
-        Cipher cifra = Cipher.getInstance(CIFRA);
-        cifra.init(Cipher.DECRYPT_MODE, chave(), new GCMParameterSpec(128, Base64.decode(partes[0], Base64.NO_WRAP)));
-        return new String(cifra.doFinal(Base64.decode(partes[1], Base64.NO_WRAP)), StandardCharsets.UTF_8);
+    @PluginMethod
+    public void baixarVersao(PluginCall chamada) {
+        String endereco = chamada.getString("endereco", "");
+        if (!endereco.startsWith(VERSOES)) {
+            chamada.reject("Endereço inválido.");
+            return;
+        }
+        // Fora da linha das telas, que continuam respondendo durante o download.
+        new Thread(() -> {
+            try {
+                new Atualizador(getContext()).baixar(endereco, (porcento) ->
+                    notifyListeners("progresso", new JSObject().put("porcento", porcento))
+                );
+                chamada.resolve();
+            } catch (IOException erro) {
+                chamada.reject("O download falhou.", erro);
+            }
+        }).start();
     }
 
-    private static String base64(byte[] dados) {
-        return Base64.encodeToString(dados, Base64.NO_WRAP);
+    @PluginMethod
+    public void podeInstalar(PluginCall chamada) {
+        boolean pode = getContext().getPackageManager().canRequestPackageInstalls();
+        chamada.resolve(new JSObject().put("pode", pode));
     }
 
-    /** Criada na primeira vez. Ela nunca sai do cofre do aparelho. */
-    private static SecretKey chave() throws Exception {
-        KeyStore cofre = KeyStore.getInstance(COFRE);
-        cofre.load(null);
-        if (cofre.getKey(CHAVE, null) instanceof SecretKey existente) return existente;
-        KeyGenerator gerador = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, COFRE);
-        gerador.init(
-            new KeyGenParameterSpec.Builder(CHAVE, KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
-                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .build()
+    /** Abre a tela em que a pessoa deixa o Kymera instalar aplicativos. */
+    @PluginMethod
+    public void pedirParaInstalar(PluginCall chamada) {
+        Uri kymera = Uri.fromParts("package", getContext().getPackageName(), null);
+        getActivity().startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, kymera));
+        chamada.resolve();
+    }
+
+    /** Só responde se a instalação falhar, porque o Android fecha o Kymera quando ela dá certo. */
+    @PluginMethod
+    public void instalarVersao(PluginCall chamada) {
+        try {
+            new Atualizador(getContext()).instalar(chamada::reject);
+        } catch (IOException erro) {
+            chamada.reject("Não foi possível abrir a atualização. Tente de novo.", erro);
+        }
+    }
+
+    /** Como está a opção de mostrar o jogo aberto no celular. */
+    @PluginMethod
+    public void verJogoAberto(PluginCall chamada) {
+        chamada.resolve(
+            new JSObject()
+                .put("ligado", JogoService.ligado(getContext()))
+                .put("permitido", JogoService.permitido(getContext()))
+                .put("invisivel", JogoService.invisivel(getContext()))
         );
-        return gerador.generateKey();
+    }
+
+    @PluginMethod
+    public void ligarJogoAberto(PluginCall chamada) {
+        String servidor = chamada.getString("servidor", "");
+        if (!servidor.startsWith("https://")) {
+            chamada.reject("Endereço inválido.");
+            return;
+        }
+        JogoService.ligar(getContext(), servidor);
+        chamada.resolve();
+    }
+
+    @PluginMethod
+    public void desligarJogoAberto(PluginCall chamada) {
+        JogoService.desligar(getContext());
+        chamada.resolve();
+    }
+
+    /** Abre a lista do "Acesso ao uso", de preferência já no Kymera. */
+    @PluginMethod
+    public void pedirAcessoAoUso(PluginCall chamada) {
+        Intent lista = new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS);
+        Intent doKymera = new Intent(lista).setData(Uri.fromParts("package", getContext().getPackageName(), null));
+        for (Intent tela : new Intent[] { doKymera, lista }) {
+            try {
+                getActivity().startActivity(tela);
+                chamada.resolve();
+                return;
+            } catch (ActivityNotFoundException erro) {
+                // Nem todo aparelho abre direto no aplicativo.
+            }
+        }
+        chamada.reject("Este aparelho não tem a tela de acesso ao uso.");
+    }
+
+    private Cofre cofre() {
+        return new Cofre(getContext());
     }
 }

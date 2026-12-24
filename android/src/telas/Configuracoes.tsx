@@ -1,19 +1,38 @@
-import { useState } from 'react'
-import { version } from '../../package.json'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { version } from '../../../app/package.json'
+import type { AtualizacaoNaTela, ContaNaTela } from '@app/compartilhado/api'
+import { DialogoNome } from '@app/renderer/src/componentes/Entrar'
+import { FormasDeEntrar } from '@app/renderer/src/componentes/MinhaConta'
 import { Dialogo } from '@app/renderer/src/componentes/Dialogo'
+import { SITUACAO } from '@app/renderer/src/telas/Configuracoes'
 import { Cabecalho } from '../Cabecalho'
 import { mudarFundo, pretoPuro } from '../fundo'
+import type { JogoAbertoNoCelular } from '../motor/celular'
+import type { Motor } from '../motor/motor'
 
 interface Props {
-  nome: string
+  motor: Motor
+  conta: ContaNaTela & { nome: string }
+  atualizacao: AtualizacaoNaTela | null
+  abrirAtualizacao: () => void
+  abrirNovidades: () => void
   aoVoltar: () => void
   aoSair: () => void
+  aoFalhar: (erro: string) => void
 }
 
-export function Configuracoes({ nome, aoVoltar, aoSair }: Props) {
+export function Configuracoes(props: Props) {
+  const { motor, conta, atualizacao, abrirAtualizacao, abrirNovidades, aoVoltar, aoSair, aoFalhar } = props
+  // Só esta tela mostra as formas de entrar que faltam ligar.
+  useEffect(() => void motor.buscarProvedores(), [motor])
   const [preto, setPreto] = useState(pretoPuro)
-  const [dialogo, setDialogo] = useState<'sair' | 'apagar' | null>(null)
+  const [dialogo, setDialogo] = useState<'nome' | 'sair' | 'apagar' | null>(null)
   const fechar = () => setDialogo(null)
+  const temVersao = ['disponivel', 'baixando', 'pronta'].includes(atualizacao?.estado ?? '')
+  const procurar = async () => {
+    const resultado = await motor.procurarAtualizacao()
+    if (!resultado.ok) aoFalhar(resultado.erro)
+  }
   const sair = async () => {
     await window.kymera.sair()
     aoSair()
@@ -42,20 +61,39 @@ export function Configuracoes({ nome, aoVoltar, aoSair }: Props) {
           }}
         />
       </label>
+      <MostrarJogo motor={motor} />
       <div className="opcao">
         <span>
           <strong>Conta</strong>
-          <small>{nome}</small>
+          <small>{conta.nome}</small>
         </span>
+        <button type="button" className="secundario" aria-label="Mudar nome" onClick={() => setDialogo('nome')}>
+          Mudar
+        </button>
         <button type="button" className="secundario" onClick={() => setDialogo('sair')}>
           Sair
         </button>
       </div>
+      <section className="opcao formas-de-entrar" aria-label="Formas de entrar">
+        <h2>Formas de entrar</h2>
+        <FormasDeEntrar conta={conta} aoFalhar={aoFalhar} />
+      </section>
       <div className="opcao">
         <span>
-          <strong>Versão</strong>
-          <small>{version} para Android</small>
+          <strong>Versão {version}</strong>
+          <small>{atualizacao && SITUACAO[atualizacao.estado]}</small>
+          <button type="button" className="mais" onClick={abrirNovidades}>
+            Novidades desta versão
+          </button>
         </span>
+        <button
+          type="button"
+          className="secundario"
+          disabled={atualizacao?.estado === 'procurando' || atualizacao?.estado === 'instalando'}
+          onClick={temVersao ? abrirAtualizacao : () => void procurar()}
+        >
+          {temVersao ? 'Ver' : 'Procurar'}
+        </button>
       </div>
       <div className="opcao">
         <span>
@@ -66,6 +104,7 @@ export function Configuracoes({ nome, aoVoltar, aoSair }: Props) {
           Apagar
         </button>
       </div>
+      {dialogo === 'nome' && <DialogoNome atual={conta.nome} aoFechar={fechar} />}
       {dialogo === 'sair' && (
         <Dialogo titulo="Sair da conta?" confirmar="Sair" perigo aoConfirmar={sair} aoFechar={fechar}>
           <p>Os favoritos marcados neste celular também são apagados.</p>
@@ -80,5 +119,87 @@ export function Configuracoes({ nome, aoVoltar, aoSair }: Props) {
         </Dialogo>
       )}
     </div>
+  )
+}
+
+/** Mostra aos amigos o jogo aberto no celular. Começa desligado e depende de uma permissão do Android. */
+function MostrarJogo({ motor }: { motor: Motor }) {
+  const [jogo, setJogo] = useState<JogoAbertoNoCelular | null>(null)
+  const [explicando, setExplicando] = useState(false)
+  const esperandoAcesso = useRef(false)
+
+  const mudar = useCallback(
+    async (mostrar: boolean) => {
+      await motor.mostrarJogoAberto(mostrar)
+      setJogo(await motor.verJogoAberto())
+    },
+    [motor]
+  )
+  useEffect(() => {
+    // A permissão é dada fora do Kymera, então a volta precisa olhar de novo.
+    const olhar = async () => {
+      if (document.visibilityState !== 'visible') return
+      const atual = await motor.verJogoAberto()
+      setJogo(atual)
+      if (!esperandoAcesso.current) return
+      esperandoAcesso.current = false
+      if (atual.permitido) await mudar(true)
+    }
+    void olhar()
+    document.addEventListener('visibilitychange', olhar)
+    return () => document.removeEventListener('visibilitychange', olhar)
+  }, [motor, mudar])
+
+  const pedirAcesso = async () => {
+    try {
+      esperandoAcesso.current = true
+      await motor.pedirAcessoAoUso()
+      return { ok: true as const }
+    } catch {
+      esperandoAcesso.current = false
+      return { ok: false as const, erro: 'Não foi possível abrir as configurações do Android.' }
+    }
+  }
+  if (!jogo) return null
+  const ligado = jogo.ligado && jogo.permitido
+  return (
+    <>
+      <label className="opcao">
+        <span>
+          <strong>Mostrar o jogo aberto no celular</strong>
+          <small>
+            {ligado && jogo.invisivel
+              ? 'Você está invisível no computador, então os amigos não veem.'
+              : 'Seus amigos veem o nome do jogo da Play Store enquanto você joga.'}
+          </small>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={ligado}
+          onChange={(e) => {
+            if (e.target.checked && !jogo.permitido) setExplicando(true)
+            else void mudar(e.target.checked)
+          }}
+        />
+      </label>
+      {explicando && (
+        <Dialogo
+          titulo="Permitir o acesso ao uso"
+          confirmar="Abrir configurações"
+          aoConfirmar={pedirAcesso}
+          aoFechar={() => setExplicando(false)}
+        >
+          <p>
+            O Android só diz qual jogo está aberto a quem tem o acesso ao uso. Na próxima tela, escolha o Kymera e
+            permita.
+          </p>
+          <p>
+            O Kymera envia só o nome de jogos da Play Store, e nunca o de outros aplicativos. Um aviso discreto fica nas
+            notificações enquanto a opção está ligada.
+          </p>
+        </Dialogo>
+      )}
+    </>
   )
 }

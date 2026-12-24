@@ -4,15 +4,19 @@ import { DadosDoJogo } from '@app/renderer/src/telas/Inicio'
 import { jogadosRecentemente, maisJogados, pertoDeCompletar } from '@app/renderer/src/jogos'
 import { Cabecalho } from '../Cabecalho'
 import { Fileira } from '../Cartao'
+import { JogosDoCelular } from '../JogosDoCelular'
+import type { Motor } from '../motor/motor'
 
 interface Props {
+  motor: Motor
   jogos: JogoNaTela[]
   aoAbrir: (id: string) => void
+  aoFalhar: (erro: string) => void
   aoAtualizar: () => Promise<void>
   abrirBiblioteca: () => void
 }
 
-export function Inicio({ jogos, aoAbrir, aoAtualizar, abrirBiblioteca }: Props) {
+export function Inicio({ motor, jogos, aoAbrir, aoFalhar, aoAtualizar, abrirBiblioteca }: Props) {
   const [ultimo, ...recentes] = jogadosRecentemente(jogos)
   return (
     <>
@@ -27,9 +31,10 @@ export function Inicio({ jogos, aoAbrir, aoAtualizar, abrirBiblioteca }: Props) 
       ) : (
         <p className="nota">
           O último jogo que você abrir na Steam aparece aqui. Se você entrou de outra forma, ligue a Steam à
-          sua conta no Kymera do computador.
+          sua conta em Configurações.
         </p>
       )}
+      <JogosDoCelular motor={motor} aoFalhar={aoFalhar} />
       <Fileira titulo="Jogados recentemente" jogos={recentes} mais={abrirBiblioteca} aoAbrir={aoAbrir} />
       <Fileira titulo="Favoritos" jogos={jogos.filter((j) => j.favorito)} aoAbrir={aoAbrir} />
       <Fileira titulo="Perto dos 100%" jogos={pertoDeCompletar(jogos)} legenda="conquistas" aoAbrir={aoAbrir} />

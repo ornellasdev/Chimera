@@ -67,7 +67,7 @@ O banco guarda, de cada conta: nome, foto da Steam, formas de entrar (SteamID, n
 
 - **Pedidos:** só com o código da pessoa, que ela pode trocar. Antes do aceite, os dois lados veem apenas nome e foto.
 - **Situação e jogo:** só para amigos aceitos. Quem está invisível fica no banco como quem fechou o Kymera, sem hora nem jogo.
-- **Celular:** lê a lista por `GET /eu/amigos`, que não muda a situação nem apaga o jogo aberto no computador.
+- **Celular:** lê a lista por `GET /eu/amigos`, que não muda a situação, e diz o jogo aberto nele por `POST /eu/celular`. O jogo do computador vem primeiro, e quem está invisível no computador também fica no celular.
 - **SteamID, e-mail e outros logins:** nunca vão para os amigos. Cada pessoa tem um número próprio no Kymera.
 
 As tabelas e funções ficam em `supabase/migrations`. A sessão do Kymera não é do Supabase Auth, então os papéis públicos do banco (`anon` e `authenticated`) não têm acesso a nada, e um teste confere isso. Só a função `kymera` chega ao banco, com a chave secreta. Toda função nova em `public` precisa do mesmo `revoke`.

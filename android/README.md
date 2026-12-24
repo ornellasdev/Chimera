@@ -1,6 +1,6 @@
 # Kymera para Android
 
-Versão do Kymera para celular, ajustada para os Samsung Galaxy. Mostra o início, a biblioteca da Steam, as conquistas, os amigos e o perfil. Os jogos continuam no computador: aqui, "Abrir na Steam" abre a página do jogo.
+Versão do Kymera para celular, ajustada para os Samsung Galaxy. Mostra o início, a biblioteca da Steam, as conquistas, os amigos e o perfil. Os jogos do computador continuam nele: aqui, "Abrir na Steam" abre a página do jogo. O celular só abre os jogos instalados pela Play Store.
 
 As telas são em React e reaproveitam componentes e regras de [`app/`](../app/README.md) pelo atalho `@app`. O [Capacitor](https://capacitorjs.com) coloca essas telas em um aplicativo Android.
 
@@ -11,7 +11,7 @@ As telas são em React e reaproveitam componentes e regras de [`app/`](../app/RE
 - **Fold, tablets, DeX e celular deitado:** a navegação vai para o lado, e a lista usa mais colunas. Abrir ou fechar o aparelho não reinicia o aplicativo.
 - **Tela de fora do Flip:** as telas cabem em 480 px de altura ou menos.
 - **120 Hz:** só o que aparece na lista é desenhado, e não há desfoque.
-- **Bateria:** nada roda com o aplicativo fechado.
+- **Bateria:** nada roda com o aplicativo fechado, a não ser que a pessoa ligue "Mostrar o jogo aberto no celular". Mesmo assim, nada roda com a tela apagada.
 - **Acessibilidade:** botões de 48 px ou mais, e as telas aceitam a letra grande do sistema.
 - **Ícone:** acompanha as cores do tema.
 
@@ -22,6 +22,10 @@ As telas são em React e reaproveitam componentes e regras de [`app/`](../app/RE
 - `nativo/`: projeto Android. `CelularPlugin.java` cifra a sessão com uma chave do Android Keystore.
 
 O login volta por `br.com.ornsoft.kymera:/entrar`, porque o Android congela o aplicativo enquanto a pessoa está no navegador. O código que volta só vale com o verificador, que não sai do celular. O celular lê os amigos por `GET /eu/amigos`, que não muda a situação nem o jogo mostrado pelo computador.
+
+## Jogo aberto no celular
+
+A opção começa desligada e pede o "Acesso ao uso" do Android. `JogoService.java` olha a cada 20 segundos qual aplicativo está na frente e só informa o nome dos jogos instalados pela Play Store. O nome vai para `POST /eu/celular` quando muda e a cada 3 minutos.
 
 ## Desenvolver
 
@@ -35,4 +39,8 @@ npm run teste:telas   # precisa de KYMERA_NAVEGADOR com o caminho do Chrome
 npm run apk           # nativo/app/build/outputs/apk/debug
 ```
 
-A versão sai de `package.json`. O APK final (`./gradlew assembleRelease` em `nativo/`) é assinado quando `KYMERA_CHAVE` tem o caminho da chave e `KYMERA_CHAVE_SENHA` tem a senha. A chave nunca entra no repositório, e toda versão nova precisa da mesma para atualizar a anterior.
+## Versões
+
+O celular e o computador têm a mesma versão, a de `app/package.json`, e saem na mesma Release do GitHub. O fluxo "Publicar versão" gera o APK assinado e o anexa. O aplicativo procura a versão nova ali, mostra as novidades, baixa o APK e o entrega ao Android, que pede a confirmação da pessoa.
+
+A assinatura usa os segredos `KYMERA_KEY_BASE64` (o arquivo da chave em base64) e `KYMERA_KEY_SENHA` do repositório. A chave nunca entra no código, e toda versão precisa da mesma: o Android recusa a atualização assinada por outra. Fora do GitHub, `./gradlew assembleRelease` em `nativo/` assina quando `KYMERA_CHAVE` tem o caminho da chave e `KYMERA_CHAVE_SENHA` tem a senha.

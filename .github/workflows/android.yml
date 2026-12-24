@@ -2,15 +2,26 @@ name: Android
 
 on:
   pull_request:
-    paths: ['android/**', 'app/src/**', '.github/workflows/android.yml']
+    paths: ['android/**', 'app/src/**', 'app/package.json', 'app/build/novidades.md', '.github/workflows/android.yml']
   workflow_dispatch:
+  # Ao publicar uma versão, o APK sai assinado.
+  workflow_call:
+    secrets:
+      KYMERA_KEY_BASE64:
+        required: true
+      KYMERA_KEY_SENHA:
+        required: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-${{ github.ref }}
+  group: android-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  # O Android só atualiza quem instalou um APK assinado por esta mesma chave.
+  CERTIFICADO: 87595bd3565208342ec0e1643aa34339f777519f3276134d382f6416249e4166
 
 jobs:
   apk:
@@ -31,6 +42,23 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
+      # Um segredo errado aparece aqui, e não só na hora de publicar. PRs de fora não recebem os segredos.
+      - name: Conferir a chave de assinatura
+        if: github.event.pull_request.head.repo.fork != true
+        env:
+          KYMERA_CHAVE: ${{ runner.temp }}/conferir.jks
+          KYMERA_CHAVE_BASE64: ${{ secrets.KYMERA_KEY_BASE64 }}
+          KYMERA_CHAVE_SENHA: ${{ secrets.KYMERA_KEY_SENHA }}
+        run: |
+          trap 'rm -f "$KYMERA_CHAVE"' EXIT
+          base64 -d <<< "$KYMERA_CHAVE_BASE64" > "$KYMERA_CHAVE"
+          # Copiar a senha de um arquivo costuma trazer junto a quebra de linha do fim.
+          KYMERA_CHAVE_SENHA=$(tr -d '[:space:]' <<< "$KYMERA_CHAVE_SENHA")
+          echo "Arquivo da chave: $(stat -c %s "$KYMERA_CHAVE") bytes"
+          # O keytool escreve os erros na saída comum.
+          keytool -exportcert -keystore "$KYMERA_CHAVE" -storepass:env KYMERA_CHAVE_SENHA -alias kymera > "$RUNNER_TEMP/certificado" ||
+            { cat "$RUNNER_TEMP/certificado"; exit 1; }
+          sha256sum "$RUNNER_TEMP/certificado" | grep "$CERTIFICADO"
       - run: npm ci
       - run: npm run tipos
       - run: npm run teste
@@ -38,5 +66,54 @@ jobs:
         env:
           KYMERA_NAVEGADOR: /usr/bin/google-chrome
       - run: npm run sincronizar
-      - run: ./gradlew assembleRelease
+      - name: Gerar o APK sem assinatura
+        if: github.workflow == 'Android'
         working-directory: android/nativo
+        run: ./gradlew assembleRelease
+      - name: Gerar o APK assinado
+        if: github.workflow != 'Android'
+        env:
+          KYMERA_CHAVE: ${{ runner.temp }}/kymera.jks
+          KYMERA_CHAVE_BASE64: ${{ secrets.KYMERA_KEY_BASE64 }}
+          KYMERA_CHAVE_SENHA: ${{ secrets.KYMERA_KEY_SENHA }}
+        run: |
+          trap 'rm -f "$KYMERA_CHAVE"' EXIT
+          base64 -d <<< "$KYMERA_CHAVE_BASE64" > "$KYMERA_CHAVE"
+          # Copiar a senha de um arquivo costuma trazer junto a quebra de linha do fim.
+          KYMERA_CHAVE_SENHA=$(tr -d '[:space:]' <<< "$KYMERA_CHAVE_SENHA")
+          (cd nativo && ./gradlew assembleRelease)
+          mkdir pacote
+          apk="pacote/Kymera-Launcher-$(jq -r .version ../app/package.json).apk"
+          cp nativo/app/build/outputs/apk/release/app-release.apk "$apk"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$apk" | tee certificado.txt
+          grep -q "$CERTIFICADO" certificado.txt
+      - uses: actions/upload-artifact@v7
+        if: github.workflow != 'Android'
+        with:
+          name: kymera-android
+          retention-days: 3
+          if-no-files-found: error
+          path: android/pacote/*.apk
+      - name: Ligar um Android simulado
+        if: github.workflow == 'Android'
+        run: |
+          # O avdmanager e o emulador procuram em pastas diferentes nas máquinas do GitHub.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          trap 'tail -n 40 "$RUNNER_TEMP/emulador.log"' ERR
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ferramentas="$ANDROID_HOME/cmdline-tools/latest/bin"
+          imagem='system-images;android-36;google_apis;x86_64'
+          (yes || true) | "$ferramentas/sdkmanager" --install emulator platform-tools "$imagem" > /dev/null
+          echo no | "$ferramentas/avdmanager" create avd -n galaxy -k "$imagem" -d pixel_7
+          nohup "$ANDROID_HOME/emulator/emulator" -avd galaxy -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect > "$RUNNER_TEMP/emulador.log" 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
+            'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - name: Abrir o aplicativo no Android
+        if: github.workflow == 'Android'
+        run: |
+          (cd nativo && ./gradlew assembleDebug)
+          node testes/abrir-celular.mjs nativo/app/build/outputs/apk/debug/app-debug.apk

@@ -1,5 +1,5 @@
 import type { AtualizacaoNaTela, Resultado } from '../compartilhado/api'
-import { lerItens } from './novidades'
+import { lerItens } from '../compartilhado/novidades'
 
 export interface VersaoNova {
   versao: string

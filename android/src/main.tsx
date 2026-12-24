@@ -5,7 +5,11 @@ import { Browser } from '@capacitor/browser'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { ApiKymera } from '@app/compartilhado/api'
+import { version } from '../../app/package.json'
+import notas from '../../app/build/novidades.md?raw'
+import { lerItens } from '@app/compartilhado/novidades'
 import { App } from './App'
+import { criarMotorDeAtualizacao } from './motor/atualizacao'
 import { celular } from './motor/celular'
 import { criarGuarda } from './motor/guarda'
 import { Motor } from './motor/motor'
@@ -15,6 +19,7 @@ import { aplicarFundo } from './fundo'
 aplicarFundo()
 
 let falhar: (erro: string) => void = () => {}
+let pedirParaJuntar: () => void = () => {}
 const motor = new Motor({
   servidor: 'https://kymera.ornsoft.com.br/api',
   guarda: criarGuarda(),
@@ -22,6 +27,10 @@ const motor = new Motor({
   buscar,
   abrirPagina: (url) => Browser.open({ url, toolbarColor: '#0c0e13' }),
   aoFalhar: (erro) => falhar(erro),
+  aoPrecisarJuntar: () => pedirParaJuntar(),
+  versao: version,
+  novidades: lerItens(notas),
+  atualizador: criarMotorDeAtualizacao({ versao: version, celular, buscar }),
   visivel: () => document.visibilityState === 'visible'
 })
 
@@ -40,6 +49,10 @@ void motor.aoVoltar()
 
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>
-    <App motor={motor} aoOuvirFalhas={(ouvir) => (falhar = ouvir)} />
+    <App
+      motor={motor}
+      aoOuvirFalhas={(ouvir) => (falhar = ouvir)}
+      aoOuvirJuntar={(ouvir) => (pedirParaJuntar = ouvir)}
+    />
   </StrictMode>
 )

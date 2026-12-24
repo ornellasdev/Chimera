@@ -117,7 +117,7 @@ export interface PessoaNaTela {
 
 export interface AmigoNaTela extends PessoaNaTela {
   estado: 'online' | 'ausente' | 'offline'
-  jogo: { nome: string; capa: string | null } | null
+  jogo: { nome: string; capa: string | null; noCelular?: boolean } | null
 }
 
 export interface AmigosNaTela {

@@ -1,4 +1,19 @@
-import { registerPlugin } from '@capacitor/core'
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+
+export interface JogoAbertoNoCelular {
+  ligado: boolean
+  /** A pessoa deu o "Acesso ao uso" ao Kymera nas configurações do Android. */
+  permitido: boolean
+  /** Está invisível no computador, então os amigos não veem o jogo. */
+  invisivel: boolean
+}
+
+export interface JogoDaPlayStore {
+  pacote: string
+  nome: string
+  /** Imagem em `data:`. */
+  icone: string
+}
 
 /** O que só o Android faz. A parte nativa está em `nativo/`, em `CelularPlugin.java`. */
 export interface Celular {
@@ -8,6 +23,21 @@ export interface Celular {
   apagarSessao(): Promise<void>
   /** Abre no aplicativo dono do endereço, ou no navegador. */
   abrirFora(dados: { endereco: string }): Promise<void>
+  /** Só os jogos instalados pela Play Store. */
+  listarJogos(): Promise<{ jogos: JogoDaPlayStore[] }>
+  abrirJogo(dados: { pacote: string }): Promise<void>
+  verJogoAberto(): Promise<JogoAbertoNoCelular>
+  /** Um serviço nativo passa a dizer ao servidor qual jogo está aberto. */
+  ligarJogoAberto(dados: { servidor: string }): Promise<void>
+  desligarJogoAberto(): Promise<void>
+  pedirAcessoAoUso(): Promise<void>
+  /** Baixa o APK da versão nova e avisa o andamento em `progresso`. */
+  baixarVersao(dados: { endereco: string }): Promise<void>
+  addListener(evento: 'progresso', avisar: (dados: { porcento: number }) => void): Promise<PluginListenerHandle>
+  podeInstalar(): Promise<{ pode: boolean }>
+  pedirParaInstalar(): Promise<void>
+  /** Só termina se falhar. Quando dá certo, o Android fecha o Kymera. */
+  instalarVersao(): Promise<void>
 }
 
 const CHAVE_DE_TESTE = 'sessao-de-teste'
@@ -18,6 +48,17 @@ export const celular = registerPlugin<Celular>('Celular', {
     lerSessao: async () => ({ sessao: localStorage.getItem(CHAVE_DE_TESTE) }),
     gravarSessao: async ({ sessao }: { sessao: string }) => localStorage.setItem(CHAVE_DE_TESTE, sessao),
     apagarSessao: async () => localStorage.removeItem(CHAVE_DE_TESTE),
-    abrirFora: async ({ endereco }: { endereco: string }) => void window.open(endereco)
+    abrirFora: async ({ endereco }: { endereco: string }) => void window.open(endereco),
+    listarJogos: async () => ({ jogos: JSON.parse(localStorage.getItem('jogos-de-teste') ?? '[]') }),
+    abrirJogo: async () => {},
+    verJogoAberto: async () => ({ ligado: false, permitido: false, invisivel: false }),
+    ligarJogoAberto: async () => {},
+    desligarJogoAberto: async () => {},
+    pedirAcessoAoUso: async () => {},
+    baixarVersao: async () => {},
+    addListener: async () => ({ remove: async () => {} }),
+    podeInstalar: async () => ({ pode: true }),
+    pedirParaInstalar: async () => {},
+    instalarVersao: async () => {}
   })
 })
