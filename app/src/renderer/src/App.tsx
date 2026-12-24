@@ -9,6 +9,7 @@ import { DialogoAtualizacao, DialogoNovidades } from './componentes/DialogosVers
 import { Menu } from './componentes/Menu'
 import { PainelAmigos } from './componentes/PainelAmigos'
 import type { Filtro, Ordem } from './jogos'
+import { calcularNivel, coresDaFaixa, faixaDoNivel } from './nivel'
 import { NOMES_DOS_MODOS } from './formato'
 import logo from './logo-pequena.svg'
 import { Biblioteca, type Vista } from './telas/Biblioteca'
@@ -50,6 +51,7 @@ export function App() {
   const colecao = useColecao(jogos)
   const [amigosFechados, setAmigosFechados] = useGuardado('amigos-fechados')
   const conta = useConta()
+  const faixa = conta?.nome && jogos ? faixaDoNivel(calcularNivel(jogos).numero) : null
   const amigos = useAmigos()
   const conversas = useConversas()
   /** Amigo da conversa aberta em Social. */
@@ -202,6 +204,7 @@ export function App() {
             <button
               type="button"
               aria-label="Perfil"
+              style={faixa ? coresDaFaixa(faixa) : undefined}
               aria-current={tela === 'perfil' ? 'page' : undefined}
               onClick={() => abrirPerfil()}
             >
