@@ -29,7 +29,8 @@ interface Pessoa {
 
 interface Lista {
   codigo: string
-  amigos: (Pessoa & { estado: 'online' | 'ausente' | 'offline'; jogo: JogoAberto | null })[]
+  /** A descrição falta nos servidores mais antigos. */
+  amigos: (Pessoa & { descricao?: string; estado: 'online' | 'ausente' | 'offline'; jogo: JogoAberto | null })[]
   recebidos: Pessoa[]
   enviados: Pessoa[]
 }
@@ -77,6 +78,7 @@ export class Amigos {
       codigo,
       amigos: amigos.map((a) => ({
         ...pessoa(a),
+        descricao: a.descricao ?? '',
         // Sem conexão, não dá para saber quem está online.
         estado: this.falhou ? 'offline' : a.estado,
         jogo:

@@ -194,7 +194,8 @@ export function registrarJogos(): Jogos {
   const fotos = new Map<string, string>()
   const foto = (pessoa: string, avatar: string) => {
     fotos.set(pessoa, avatar)
-    return `${PROTOCOLO_CAPA}://membro/${pessoa}`
+    // O fim muda junto com a foto, para a interface não mostrar a antiga.
+    return `${PROTOCOLO_CAPA}://membro/${pessoa}/${encodeURIComponent(avatar.split('/').pop()!)}`
   }
   const voz = new Voz({
     pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
@@ -534,6 +535,7 @@ export function registrarJogos(): Jogos {
     return mudarConta(() => conta.desligarLogin(provedor))
   })
   ipcMain.handle(CANAIS.escolherNome, (_, nome: unknown) => conta.escolherNome(String(nome)))
+  ipcMain.handle(CANAIS.editarPerfil, (_, mudancas: unknown) => conta.editarPerfil(Object(mudancas)))
   ipcMain.handle(CANAIS.cancelarEntrada, () => conta.cancelar())
   const sair = () => {
     aviso?.close()
@@ -597,14 +599,14 @@ export function registrarJogos(): Jogos {
     const { hostname, pathname } = new URL(pedido.url)
     const ausente = new Response(null, { status: 404 })
     if (hostname === 'conta') {
-      return conta.avatar?.startsWith('https://') ? net.fetch(conta.avatar) : ausente
+      return conta.avatar?.startsWith('https://') ? net.fetch(conta.avatar).catch(() => ausente) : ausente
     }
     if (hostname === 'amigo') {
       const foto = amigos.avatar(pathname.split('/')[1] ?? '')
       return foto?.startsWith('https://') ? net.fetch(foto).catch(() => ausente) : ausente
     }
     if (hostname === 'membro') {
-      const foto = fotos.get(pathname.slice(1))
+      const foto = fotos.get(pathname.split('/')[1] ?? '')
       return foto?.startsWith('https://') ? net.fetch(foto).catch(() => ausente) : ausente
     }
     if (hostname === 'jogo-de-amigo') {

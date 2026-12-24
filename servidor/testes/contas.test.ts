@@ -287,6 +287,74 @@ describe('código por e-mail', () => {
   })
 })
 
+describe('perfil', () => {
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, ...Array(200).fill(7)])
+  const editar = (token: string, mudancas: object) => pedir('PUT', '/eu/perfil', mudancas, token)
+
+  it('guarda nome, descrição, arte e foto, e só muda o que veio', async () => {
+    const gil = await sessao(await codigoDe('google', 'g1'))
+    assert.partialDeepStrictEqual(await verPerfil(gil), { fotoEscolhida: false, descricao: '', fundo: null, semNome: true })
+    const descricao = ` Jogo à noite.\u0000\n\n\n\nSó coop 👩‍💻\u202e `
+    assert.equal((await editar(gil, { descricao, fundo: 'steam:100', foto: JPEG.toString('base64') })).status, 200)
+    const perfil = await verPerfil(gil)
+    assert.partialDeepStrictEqual(perfil, {
+      nome: 'Gil', semNome: true, descricao: 'Jogo à noite.\n\nSó coop 👩‍💻', fundo: 'steam:100', fotoEscolhida: true
+    })
+    await editar(gil, { nome: 'Gigi', fundo: null })
+    assert.deepEqual(await verPerfil(gil), { ...perfil, nome: 'Gigi', semNome: false, fundo: null })
+    await editar(gil, { descricao: '😀'.repeat(300) })
+    assert.equal((await verPerfil(gil)).descricao, '😀'.repeat(190))
+  })
+
+  it('entrega a foto só enquanto ela vale', async () => {
+    const gil = await sessao(await codigoDe('google', 'g1'))
+    const abrir = async () => {
+      const { avatar } = await verPerfil(gil)
+      return avatar.replace('https://kymera.exemplo/api', '/kymera') as string
+    }
+    await editar(gil, { foto: JPEG.toString('base64') })
+    const primeira = await abrir()
+    const resposta = await app.request(primeira)
+    assert.deepEqual(Buffer.from(await resposta.arrayBuffer()), JPEG)
+    assert.equal(resposta.headers.get('Content-Type'), 'image/jpeg')
+    assert.equal(resposta.headers.get('Cache-Control'), 'public, max-age=86400')
+    assert.equal(resposta.headers.get('Cross-Origin-Resource-Policy'), 'cross-origin')
+
+    await editar(gil, { foto: Buffer.concat([JPEG, JPEG]).toString('base64') })
+    const segunda = await abrir()
+    assert.deepEqual([(await app.request(primeira)).status, (await app.request(segunda)).status], [404, 200])
+    await pedir('DELETE', '/eu', undefined, gil)
+    const sumiu = await app.request(segunda)
+    assert.deepEqual([sumiu.status, sumiu.headers.get('Cache-Control')], [404, 'no-store'])
+    assert.equal((await app.request('/kymera/foto/x')).status, 404)
+  })
+
+  it('recusa o que não serve, sem mudar nada', async () => {
+    const gil = await sessao(await codigoDe('google', 'g1'))
+    const grande = Buffer.alloc(80 * 1024 + 1, JPEG.subarray(0, 3)).toString('base64')
+    for (const ruim of [{ nome: ' ' }, { fundo: 'gog:1' }, { fundo: 7 }, { foto: 'PHN2Zz4=' }, { foto: grande }, { foto: 7 }]) {
+      assert.equal((await editar(gil, { descricao: 'Oi', ...ruim })).status, 400, JSON.stringify(ruim).slice(0, 40))
+    }
+    assert.equal((await verPerfil(gil)).descricao, '')
+  })
+
+  it('a Steam não troca a foto enviada, e volta quando a pessoa tira', async () => {
+    const [ana, bia] = [sessaoAntiga(ANA), sessaoAntiga(BIA)]
+    await ficarAmigos(ana, bia)
+    await editar(ana, { foto: JPEG.toString('base64'), descricao: 'Oi!' })
+    const { avatar } = await verPerfil(ana)
+    assert.match(avatar, /\/foto\//)
+    await pg.exec(`update public.pessoas set perfil_em = now() - interval '2 days'`)
+    await pedir('POST', '/eu/presenca', { estado: 'online', jogo: null }, ana)
+    const [amiga] = (await verAmigos(bia)).amigos
+    assert.deepEqual([amiga.avatar, amiga.descricao], [avatar, 'Oi!'])
+
+    await editar(ana, { foto: null })
+    assert.equal((await verAmigos(bia)).amigos[0].avatar, `https://a/${ANA}.jpg`)
+    assert.partialDeepStrictEqual(await verPerfil(ana), { avatar: `https://a/${ANA}.jpg`, fotoEscolhida: false })
+  })
+})
+
 describe('uma conta, vários logins', () => {
   it('liga e desliga logins, mas nunca o último', async () => {
     // Quem já usava a Steam liga o Google sem trocar de conta.

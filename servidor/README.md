@@ -62,12 +62,16 @@ Se o login já for de outra conta, o servidor recusa e o aplicativo pergunta se 
 
 As sessões das versões até a 0.15.0 só dizem o SteamID. Elas continuam valendo e levam à conta que tem essa Steam.
 
+## Perfil
+
+`PUT /eu/perfil` muda nome, descrição (até 190 letras), jogo da capa e foto, e só o que vier no pedido. A foto é um JPEG de até 80 KB, que os aplicativos recortam e reduzem para 320 por 320 pixels antes de enviar. Ela fica no próprio banco, uma por conta, e `/foto/<id>` a entrega a quem tiver o endereço, que não dá para adivinhar e muda a cada foto. Os aparelhos a guardam por até um dia. Quem não enviou uma foto usa a da Steam.
+
 ## Amigos
 
-O banco guarda, de cada conta: nome, foto da Steam, formas de entrar (SteamID, número da conta Google ou Epic, e-mail), código de convite, situação, jogo aberto, hora do último aviso, pedidos e amizades. Não há histórico: cada aviso substitui o anterior. `DELETE /eu` apaga tudo.
+O banco guarda, de cada conta: nome, foto, descrição, jogo da capa, formas de entrar (SteamID, número da conta Google ou Epic, e-mail), código de convite, situação, jogo aberto, hora do último aviso, pedidos e amizades. Não há histórico: cada aviso substitui o anterior. `DELETE /eu` apaga tudo.
 
 - **Pedidos:** só com o código da pessoa, que ela pode trocar. Antes do aceite, os dois lados veem apenas nome e foto.
-- **Situação e jogo:** só para amigos aceitos. Quem está invisível fica no banco como quem fechou o Kymera, sem hora nem jogo.
+- **Situação, jogo e descrição:** só para amigos aceitos. Quem está invisível fica no banco como quem fechou o Kymera, sem hora nem jogo.
 - **Celular:** lê a lista por `GET /eu/amigos`, que não muda a situação, e diz o jogo aberto nele por `POST /eu/celular`. O jogo do computador vem primeiro, e quem está invisível no computador também fica no celular.
 - **SteamID, e-mail e outros logins:** nunca vão para os amigos. Cada pessoa tem um número próprio no Kymera.
 

@@ -70,7 +70,9 @@ function PerfilConectado(props: Props & { nome: string }) {
   const { conta, nome, jogos, colecao, amigos, conversas, aoConversar, aba, aoMudarAba: setAba, aoAbrir, aoFalhar } = props
   const [adicionando, setAdicionando] = useState(false)
   const [editando, setEditando] = useState(false)
-  const [fundo, setFundo] = useGuardado(daConta('perfil-fundo', conta.id))
+  // Até a 0.20.0, a arte escolhida ficava só neste aparelho. Ela vai para a conta quando a pessoa salvar o perfil.
+  const [antigo, setAntigo] = useGuardado(daConta('perfil-fundo', conta.id))
+  const fundo = conta.fundo ?? antigo
   const jogados = maisJogados(jogos)
   const capa = jogos.find((j) => j.id === fundo) ?? jogados[0]
   const nivel = calcularNivel(jogos)
@@ -88,14 +90,13 @@ function PerfilConectado(props: Props & { nome: string }) {
         <div>
           <h1>{nome}</h1>
           <Situacao jogos={jogos} />
+          {conta.descricao && <p className="descricao">{conta.descricao}</p>}
           <Lojas jogos={jogos} />
         </div>
-        {jogados.length > 0 && (
-          <button type="button" className="secundario" onClick={() => setEditando(true)}>
-            <Pencil aria-hidden size={18} />
-            Editar perfil
-          </button>
-        )}
+        <button type="button" className="secundario" onClick={() => setEditando(true)}>
+          <Pencil aria-hidden size={18} />
+          Editar perfil
+        </button>
       </header>
       <Numeros jogos={jogos} nivel={nivel} />
       {conta.jogosPrivados && (
@@ -170,9 +171,10 @@ function PerfilConectado(props: Props & { nome: string }) {
       )}
       {editando && (
         <EditarPerfil
+          conta={{ ...conta, nome }}
           jogos={jogados}
-          atual={fundo}
-          aoEscolher={setFundo}
+          fundo={fundo}
+          aoSalvar={() => setAntigo(null)}
           aoFechar={() => setEditando(false)}
         />
       )}

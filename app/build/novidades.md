@@ -1,7 +1,6 @@
-# 0.20.0
+# 0.21.0
 
-- O Kymera ganhou uma tela de login só dele. Sem entrar na conta, nenhum jogo, amigo ou menu aparece, no computador e no celular.
-- Cada conta tem a própria biblioteca neste computador. Quem entra depois de você não vê os seus jogos, e tudo volta quando você entra de novo.
-- Nas Configurações, escolha e teste o microfone, a saída de som e a câmera. A troca vale até no meio de uma chamada.
-- Agora dá para ligar a câmera nas chamadas. Ela e a tela vão uma por vez, e quem está na sala escolhe assistir.
-- No celular, o microfone e o som da chamada usam sempre o mesmo aparelho, então a escolha é uma só.
+- Em Editar perfil, agora você muda também a sua foto, o seu nome e uma descrição. Dá para arrastar a foto e usar o zoom para escolher a parte que aparece.
+- Tudo fica guardado na sua conta, inclusive o jogo da capa: o que você muda no computador aparece no celular, e o contrário também.
+- Seus amigos veem a sua foto e a sua descrição. Para ver o perfil de um amigo, clique no nome dele no alto da conversa ou em "Ver perfil" no menu ao lado dele.
+- Quem usa a foto da Steam continua com ela até escolher outra, e pode voltar a ela quando quiser.

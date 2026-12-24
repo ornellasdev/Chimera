@@ -4,11 +4,13 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { dirname } from 'node:path'
 import {
+  PROTOCOLO_CAPA,
   PROVEDORES,
   type ConquistaNaTela,
   type Conquistas,
   type ContaNaTela,
   type LoginNaTela,
+  type MudancasDoPerfil,
   type Provedor,
   type Resultado,
   type ResultadoConquistas,
@@ -37,6 +39,10 @@ interface Perfil {
   /** Faltam nas contas salvas até a versão 0.15.0. */
   logins?: LoginNaTela[]
   semNome?: boolean
+  /** Faltam nas contas salvas até a versão 0.20.0. */
+  fotoEscolhida?: boolean
+  descricao?: string
+  fundo?: string | null
 }
 
 /** Login que o servidor já confirmou. Só vira sessão junto com o verificador. */
@@ -155,7 +161,11 @@ export class Conta {
       logins: perfil?.logins ?? (perfil?.steamId ? [{ provedor: 'steam', rotulo: perfil.nome }] : []),
       semNome: perfil?.semNome ?? false,
       nome: perfil?.nome ?? null,
-      temAvatar: this.avatar !== null,
+      // A interface não acessa a internet. O fim do endereço muda junto com a foto.
+      avatar: this.avatar && `${PROTOCOLO_CAPA}://conta/${encodeURIComponent(this.avatar.split('/').pop()!)}`,
+      fotoEscolhida: perfil?.fotoEscolhida ?? false,
+      descricao: perfil?.descricao ?? '',
+      fundo: perfil?.fundo ?? null,
       jogosPrivados: this.guardado?.jogos === null
     }
   }
@@ -234,6 +244,11 @@ export class Conta {
 
   async escolherNome(nome: string): Promise<Resultado> {
     const resposta = await this.pedirComSessao('PUT', '/nome', { nome })
+    return resposta.ok ? this.atualizar() : resposta
+  }
+
+  async editarPerfil(mudancas: MudancasDoPerfil): Promise<Resultado> {
+    const resposta = await this.pedirComSessao('PUT', '/perfil', mudancas)
     return resposta.ok ? this.atualizar() : resposta
   }
 

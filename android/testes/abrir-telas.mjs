@@ -40,6 +40,9 @@ let publicada = 'v0.0.1'
 let mensagens = []
 const MENSAGENS = ['Você viu o final do farol?', 'Vi! Chorei um pouco, mas valeu cada hora.', 'Hoje tem mais?', 'Entro às 21h. Leva o mapa que a gente achou na ilha, senão vamos dar volta de novo.']
 
+/** O que a pessoa mudou no próprio perfil. */
+let perfil = {}
+
 let servidores
 
 async function responder(url, metodo, corpo) {
@@ -67,7 +70,12 @@ async function responder(url, metodo, corpo) {
   if (pathname.endsWith('/releases/latest')) {
     return { tag_name: publicada, body: '- Uma novidade.', assets: [{ name: 'k.apk', browser_download_url: 'x' }] }
   }
-  if (pathname.endsWith('/eu/perfil')) return { steamId: '1', nome: 'Ana', avatar: null, logins: [{ provedor: 'steam', rotulo: 'Ana' }, { provedor: 'email', rotulo: 'ana@exemplo.com' }] }
+  if (pathname.endsWith('/eu/perfil') && metodo === 'PUT') {
+    const { foto, ...resto } = corpo
+    perfil = { ...perfil, ...resto, ...(foto && { avatar: `data:image/jpeg;base64,${foto}`, fotoEscolhida: true }) }
+    return { ok: true }
+  }
+  if (pathname.endsWith('/eu/perfil')) return { steamId: '1', nome: 'Ana', avatar: null, logins: [{ provedor: 'steam', rotulo: 'Ana' }, { provedor: 'email', rotulo: 'ana@exemplo.com' }], ...perfil }
   if (pathname.endsWith('/entrar/opcoes')) return { provedores: ['steam', 'google', 'epic', 'email'] }
   if (pathname.endsWith('/eu/amigos')) {
     const pessoa = (nome, i) => ({ id: String(i), nome, avatar: null })
@@ -75,6 +83,7 @@ async function responder(url, metodo, corpo) {
       codigo: 'ABCD2345',
       amigos: ['Bia', 'Caio', 'Duda'].map((nome, i) => ({
         ...pessoa(nome, i),
+        descricao: i === 0 ? 'Só jogo de história.\nChame depois das 21h.' : '',
         estado: ['online', 'ausente', 'offline'][i],
         jogo: i === 0 ? { nome: 'Farol', appId: null, noCelular: true } : null
       })),
@@ -163,6 +172,7 @@ try {
     const outroLado = await contexto.newPage()
     const estudio = await criarEstudio((codigo) => outroLado.evaluate(codigo))
     servidores.ligarVoz(estudio, (aviso) => pagina.evaluate((a) => window.kymera.vozAvisou.enviar(a), aviso))
+    perfil = {}
     mensagens = MENSAGENS.map((texto, i) => ({
       id: i + 1,
       minha: i % 3 === 0,
@@ -291,6 +301,10 @@ try {
     await abas.getByText('2 mensagens novas').waitFor({ state: 'attached' })
     await pagina.getByRole('button', { name: 'Bia', exact: true }).click()
     await pagina.getByText('Entro às 21h').waitFor()
+    await pagina.getByTitle('Ver perfil').click()
+    await pagina.getByRole('dialog', { name: 'Bia' }).getByText('Chame depois das 21h.').waitFor()
+    await conferir('perfil-do-amigo')
+    await pagina.getByRole('button', { name: 'Fechar' }).click()
     await pagina.getByRole('textbox', { name: 'Mensagem para Bia' }).fill('Levo sim!\nAté já.')
     await pagina.getByRole('button', { name: 'Enviar' }).click()
     await pagina.getByText('Levo sim!').waitFor()
@@ -315,8 +329,14 @@ try {
     await conferir('conquistas')
     await pagina.getByRole('button', { name: 'Voltar' }).click()
     await pagina.getByRole('button', { name: 'Editar perfil' }).click()
+    await pagina.getByLabel('Arquivo da foto').setInputFiles('../app/build/icon.png')
+    await pagina.getByLabel('Descrição').fill('Coop à noite, farol de dia. Se eu sumir, estou procurando a última conquista.')
+    await pagina.getByLabel('Zoom').fill('1.4')
     await conferir('editar')
-    await pagina.getByRole('button', { name: 'Cancelar' }).click()
+    await pagina.getByRole('button', { name: 'Salvar' }).click()
+    await pagina.getByText('Coop à noite').waitFor()
+    await pagina.waitForFunction(() => document.querySelector('.foto-perfil img')?.naturalWidth === 320)
+    await conferir('perfil-editado')
     await pagina.getByRole('button', { name: 'Configurações' }).click()
     await pagina.getByRole('switch', { name: 'Fundo preto puro' }).click()
     assert.equal(await pagina.evaluate(() => document.documentElement.dataset.fundo), 'grafite')

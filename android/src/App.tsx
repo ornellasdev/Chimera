@@ -171,7 +171,6 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
             {...comum}
             conta={conta}
             nome={conta.nome}
-            avatar={motor.avatar}
             colecao={colecao}
             abrirConfiguracoes={abrirConfiguracoes}
             abrirConquistas={() => irPara('conquistas')}

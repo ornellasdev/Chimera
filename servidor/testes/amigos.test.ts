@@ -81,6 +81,7 @@ describe('amigos', () => {
       id: recebida.recebidos[0].id,
       nome: 'Bia',
       avatar: `https://a/${BIA}.jpg`,
+      descricao: '',
       estado: 'online',
       jogo: { nome: 'Farol', appId: '100' }
     })

@@ -66,6 +66,18 @@ it('entra com um código por e-mail, escolhe o nome e liga a Steam sem trocar de
   expect(conta.conquistas('100')).toBeNull()
 })
 
+it('muda o perfil na conta e troca o endereço da foto', async () => {
+  const conta = criar()
+  await conta.entrar('steam')
+  expect(conta.naTela()).toMatchObject({ avatar: null, fotoEscolhida: false, descricao: '', fundo: null })
+  expect(await conta.editarPerfil({ descricao: 'Oi', fundo: 'steam:100', foto: 'abc' })).toEqual({ ok: true })
+  expect(conta.naTela()).toMatchObject({ nome: 'Ana', avatar: 'capa://conta/1', fotoEscolhida: true, descricao: 'Oi', fundo: 'steam:100' })
+  expect(conta.avatar).toBe('https://foto.exemplo/foto/1')
+  expect(await conta.editarPerfil({ nome: 'falhe' })).toMatchObject({ ok: false, erro: 'Não deu.' })
+  await conta.editarPerfil({ foto: null })
+  expect(conta.naTela()).toMatchObject({ avatar: null, fotoEscolhida: false, descricao: 'Oi' })
+})
+
 it('só junta duas contas depois de a pessoa confirmar', async () => {
   const conta = criar()
   await conta.entrar('steam')

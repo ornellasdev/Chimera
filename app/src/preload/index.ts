@@ -54,6 +54,7 @@ const api: ApiKymera = {
   juntarContas: () => ipcRenderer.invoke(CANAIS.juntarContas),
   desligarLogin: (provedor) => ipcRenderer.invoke(CANAIS.desligarLogin, provedor),
   escolherNome: (nome) => ipcRenderer.invoke(CANAIS.escolherNome, nome),
+  editarPerfil: (mudancas) => ipcRenderer.invoke(CANAIS.editarPerfil, mudancas),
   cancelarEntrada: () => ipcRenderer.invoke(CANAIS.cancelarEntrada),
   sair: () => ipcRenderer.invoke(CANAIS.sair),
   aoMudarConta: (avisar) => ouvir(CANAIS.contaMudou, avisar),

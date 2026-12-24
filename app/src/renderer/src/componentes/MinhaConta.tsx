@@ -30,8 +30,8 @@ export function MinhaConta({ conta, aoFalhar }: Props) {
       <FormasDeEntrar conta={conta} aoFalhar={aoFalhar} />
       <h3 className="subtitulo">Seus dados</h3>
       <p className="nota">
-        O servidor do Kymera guarda seu nome, sua foto da Steam, suas formas de entrar, sua lista de amigos,
-        se você está online e o jogo aberto. Só amigos que você aceitou veem sua situação e o jogo, e ninguém
+        O servidor do Kymera guarda seu perfil (nome, foto, descrição e arte), suas formas de entrar, sua lista de amigos,
+        se você está online e o jogo aberto. Só amigos que você aceitou veem sua descrição, sua situação e o jogo, e ninguém
         vê suas formas de entrar.
       </p>
       <div className="botoes">
@@ -50,7 +50,7 @@ export function MinhaConta({ conta, aoFalhar }: Props) {
           aoFechar={fechar}
         >
           <p>
-            Seu nome, suas formas de entrar, seus amigos, pedidos e código são apagados do servidor, e você sai
+            Seu perfil, suas formas de entrar, seus amigos, pedidos e código são apagados do servidor, e você sai
             da conta. Não dá para desfazer. Os jogos e as horas deste computador continuam aqui.
           </p>
         </Dialogo>

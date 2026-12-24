@@ -101,9 +101,27 @@ export interface ContaNaTela {
   semNome: boolean
   /** Nome no Kymera, ou `null` se ninguém entrou. */
   nome: string | null
-  temAvatar: boolean
+  /** Endereço da foto, quando há uma. */
+  avatar: string | null
+  /** A foto foi enviada pela pessoa, e não veio da Steam. */
+  fotoEscolhida: boolean
+  /** Pode ter mais de uma linha. Vazia se a pessoa não escreveu nada. */
+  descricao: string
+  /** Id do jogo da arte do perfil, ou `null` para o mais jogado. */
+  fundo: string | null
   /** A conta não deixa os detalhes de jogos públicos, então eles não aparecem. */
   jogosPrivados: boolean
+}
+
+export const LETRAS_NA_DESCRICAO = 190
+
+/** O que faltar continua como está. */
+export interface MudancasDoPerfil {
+  nome?: string
+  descricao?: string
+  fundo?: string | null
+  /** JPEG em base64. `null` tira a foto enviada e volta à da Steam, se houver. */
+  foto?: string | null
 }
 
 /** Como a pessoa aparece para os amigos. */
@@ -118,6 +136,7 @@ export interface PessoaNaTela {
 }
 
 export interface AmigoNaTela extends PessoaNaTela {
+  descricao: string
   estado: 'online' | 'ausente' | 'offline'
   jogo: { nome: string; capa: string | null; noCelular?: boolean } | null
 }
@@ -437,6 +456,7 @@ export interface ApiKymera {
   juntarContas(): Promise<ResultadoLogin>
   desligarLogin(provedor: Provedor): Promise<Resultado>
   escolherNome(nome: string): Promise<Resultado>
+  editarPerfil(mudancas: MudancasDoPerfil): Promise<Resultado>
   cancelarEntrada(): Promise<void>
   sair(): Promise<void>
   aoMudarConta(avisar: (conta: ContaNaTela) => void): () => void
@@ -508,6 +528,7 @@ export const CANAIS = {
   juntarContas: 'conta:juntar',
   desligarLogin: 'conta:desligar-login',
   escolherNome: 'conta:escolher-nome',
+  editarPerfil: 'conta:editar-perfil',
   cancelarEntrada: 'conta:cancelar',
   sair: 'conta:sair',
   contaMudou: 'conta:mudou',
@@ -546,4 +567,3 @@ export const CANAIS = {
 
 /** Protocolo interno que entrega imagens à interface, que não acessa a internet. */
 export const PROTOCOLO_CAPA = 'capa'
-export const ENDERECO_AVATAR = `${PROTOCOLO_CAPA}://conta/avatar`
