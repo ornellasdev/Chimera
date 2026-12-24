@@ -40,6 +40,7 @@ function criarCelular() {
     comecarChamada: vi.fn(async () => {}),
     terminarChamada: vi.fn(async () => {}),
     capturarTela: vi.fn(async () => ({ aceitou: false })),
+    mudarTela: async () => {},
     pararTela: vi.fn(async () => {}),
     instalarVersao: vi.fn(async () => {})
   } satisfies Celular

@@ -121,6 +121,10 @@ Ficam de fora os saves no registro do Windows, as pastas com mais de 200 MB ou 5
 
 A câmera usa o mesmo caminho da tela, então as duas vão uma por vez, e versões antigas também a recebem. `src/renderer/src/voz/aparelhos.ts` guarda o microfone, a saída de som e a câmera escolhidos em cada aparelho. No Android, o navegador interno só deixa escolher o microfone, e o som sai pelo mesmo lugar.
 
+A qualidade da tela tem dois limites, e vale o menor: o de quem transmite, guardado no aparelho, e o que cada pessoa que assiste pede. O pedido vai pela própria conexão, e as versões até a 0.22.0 o ignoram. Cada pessoa recebe uma cópia da imagem, e todas juntas usam até 12 Mbps. `qualidade.ts` faz essas contas e mede, a cada segundo, o que está passando.
+
+Os links `kymera://convite/CÓDIGO` abrem o Kymera na confirmação de um convite. No Windows, o próprio aplicativo os registra, e no Linux, o pacote instalado.
+
 Ao transmitir a tela, o som do computador vai junto, sem as vozes da chamada:
 
 - **Windows:** o Electron captura o som e deixa o próprio Kymera de fora.

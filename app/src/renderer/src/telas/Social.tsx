@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { AmigosNaTela, ConversaNaTela } from '../../../compartilhado/api'
 import { Conversa } from '../componentes/Conversa'
 import { descreverAmigo, Foto, Novas } from '../componentes/ListaAmigos'
+import { MenuDoAmigo } from '../componentes/MenuDoAmigo'
 import { PerfilDoAmigo } from '../componentes/PerfilDoAmigo'
 import { conversaCom } from '../mensagens'
 import { Vazio } from '../componentes/Vazio'
@@ -72,6 +73,7 @@ export function Social({ amigos, conversas, aberta, aoAbrir, abrirPerfil, aoFalh
                 </span>
                 <Novas quantas={conversa?.novas ?? 0} />
               </button>
+              <MenuDoAmigo amigo={amigo} aoConversar={() => aoAbrir(amigo.id)} naLinha semBotao />
             </li>
           ))}
         </ul>
@@ -87,6 +89,7 @@ export function Social({ amigos, conversas, aberta, aoAbrir, abrirPerfil, aoFalh
               </div>
             </button>
             <BotaoLigar amigo={atual.amigo} />
+            <MenuDoAmigo key={atual.amigo.id} amigo={atual.amigo} aoConversar={() => {}} />
           </header>
           <ChamadaComAmigo amigo={atual.amigo} />
           <ChatComAmigo amigo={atual.amigo}>

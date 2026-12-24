@@ -1,6 +1,7 @@
 import { LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
 import type { ContaNaTela } from '../../../compartilhado/api'
+import { SeloAlpha } from '../componentes/Alpha'
 import { BotoesDeLogin } from '../componentes/Entrar'
 import desenho from '../logo.svg?raw'
 
@@ -28,7 +29,9 @@ export function Entrada({ conta, erro = null }: Props) {
       <div className="quimera" aria-hidden dangerouslySetInnerHTML={{ __html: QUIMERA }} />
       {conta && (
         <main>
-          <p className="nome">KYMERA</p>
+          <p className="nome">
+            KYMERA <SeloAlpha />
+          </p>
           {conta.abrindo && (
             <>
               <h1>Abrindo a sua biblioteca</h1>

@@ -5,6 +5,7 @@ import { DialogoNome } from '@app/renderer/src/componentes/Entrar'
 import { Aparelhos } from '@app/renderer/src/componentes/Aparelhos'
 import { FormasDeEntrar } from '@app/renderer/src/componentes/MinhaConta'
 import { Dialogo } from '@app/renderer/src/componentes/Dialogo'
+import { SOBRE_O_ALPHA } from '@app/renderer/src/componentes/Alpha'
 import { SITUACAO } from '@app/renderer/src/telas/Configuracoes'
 import { EXPLICACAO_DO_IP, useIpOculto } from '@app/renderer/src/voz/ip'
 import { Cabecalho } from '../Cabecalho'
@@ -95,7 +96,8 @@ export function Configuracoes(props: Props) {
       </section>
       <div className="opcao">
         <span>
-          <strong>Versão {version}</strong>
+          <strong>Versão {version} Alpha</strong>
+          <small>{SOBRE_O_ALPHA}</small>
           <small>{atualizacao && SITUACAO[atualizacao.estado]}</small>
           <button type="button" className="mais" onClick={abrirNovidades}>
             Novidades e histórico

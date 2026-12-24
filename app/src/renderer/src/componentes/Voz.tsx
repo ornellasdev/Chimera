@@ -26,7 +26,7 @@ import type { SalaAberta } from '../voz/chamada'
 import { useVoz } from '../voz/contexto'
 import { usarSaida } from '../voz/aparelhos'
 import { ipOculto } from '../voz/ip'
-import { ALTURAS, ALTURAS_DE_QUEM_VE, descreverMedida, SEM_LIMITE } from '../voz/qualidade'
+import { ALTURAS_DE_QUEM_VE, descreverMedida, SEM_LIMITE } from '../voz/qualidade'
 import { EscolherQualidade } from './EscolherQualidade'
 import { Foto } from './ListaAmigos'
 
@@ -301,7 +301,7 @@ const LIMITES = {
 
 /** A prévia do que a pessoa transmite, para quem vai e com que qualidade. */
 function MinhaTransmissao({ imagem, pessoas }: { imagem: MediaStream; pessoas: PessoaNaVoz[] }) {
-  const { chamada, estado } = useVoz()
+  const { chamada, estado, escolhas } = useVoz()
   const { comCamera, enviando, qualidade } = estado
   const limite = [...enviando.values()].find((m) => m?.limite)?.limite
   return (
@@ -327,8 +327,8 @@ function MinhaTransmissao({ imagem, pessoas }: { imagem: MediaStream; pessoas: P
           <EscolherQualidade
             de="da sua tela"
             valor={qualidade}
-            alturas={ALTURAS}
-            semLimite="Original"
+            alturas={escolhas.alturas}
+            semLimite={escolhas.semLimite}
             aoMudar={(q) => void chamada.mudarQualidade(q)}
           />
         )}

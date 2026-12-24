@@ -2,7 +2,7 @@ import { AppWindow, Monitor } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FonteDeTela, Resultado } from '../../../compartilhado/api'
 import { useVoz } from '../voz/contexto'
-import { ALTURAS, pedidoDeCaptura, type Qualidade } from '../voz/qualidade'
+import { pedidoDeCaptura, type Qualidade } from '../voz/qualidade'
 import { Dialogo } from './Dialogo'
 import { EscolherQualidade } from './EscolherQualidade'
 
@@ -51,7 +51,7 @@ async function procurarSom(nome: string): Promise<string | undefined> {
 
 /** Escolhe a tela ou a janela e começa a transmitir. */
 export function TransmitirTela({ aoFechar, aoFalhar }: { aoFechar: () => void; aoFalhar: (erro: string) => void }) {
-  const { chamada, estado } = useVoz()
+  const { chamada, estado, escolhas } = useVoz()
   const { qualidade } = estado
   /** Indefinida enquanto carrega, e nula quando o sistema pergunta. */
   const [fontes, setFontes] = useState<FonteDeTela[] | null>()
@@ -114,8 +114,8 @@ export function TransmitirTela({ aoFechar, aoFalhar }: { aoFechar: () => void; a
       <EscolherQualidade
         de="da sua tela"
         valor={qualidade}
-        alturas={ALTURAS}
-        semLimite="Original"
+        alturas={escolhas.alturas}
+        semLimite={escolhas.semLimite}
         aoMudar={(q) => void chamada.mudarQualidade(q)}
       />
       <p className="dica">Mais qualidade gasta mais internet. Dá para mudar durante a transmissão.</p>

@@ -16,6 +16,12 @@ export interface JogoDaPlayStore {
   icone: string
 }
 
+export interface QualidadeDaCaptura {
+  /** O lado menor da imagem, em pontos. */
+  altura: number
+  quadros: number
+}
+
 /** O que só o Android faz. A parte nativa está em `nativo/`, em `CelularPlugin.java`. */
 export interface Celular {
   /** A sessão fica cifrada com uma chave do Android Keystore. */
@@ -43,7 +49,8 @@ export interface Celular {
   comecarChamada(dados: { sala: string }): Promise<void>
   terminarChamada(): Promise<void>
   /** O Android pergunta o que transmitir. As imagens chegam por `window.telaDoCelular`. */
-  capturarTela(): Promise<{ aceitou: boolean }>
+  capturarTela(qualidade: QualidadeDaCaptura): Promise<{ aceitou: boolean }>
+  mudarTela(qualidade: QualidadeDaCaptura): Promise<void>
   pararTela(): Promise<void>
   /** A pessoa tocou em "Sair" na notificação da chamada. */
   addListener(evento: 'sairDaChamada', avisar: () => void): Promise<PluginListenerHandle>
@@ -80,6 +87,7 @@ export const celular = registerPlugin<Celular>('Celular', {
     comecarChamada: async () => {},
     terminarChamada: async () => {},
     capturarTela: async () => ({ aceitou: false }),
+    mudarTela: async () => {},
     pararTela: async () => {},
     baixarVersao: async () => {},
     addListener: async () => ({ remove: async () => {} }),

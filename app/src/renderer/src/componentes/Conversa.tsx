@@ -1,7 +1,9 @@
 import { SendHorizontal, Trash2 } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { LETRAS_POR_MENSAGEM, type MensagemNaTela } from '../../../compartilhado/api'
+import { convitesNoTexto } from '../../../compartilhado/convite'
 import { formatarDia, formatarHora, receberAntigas, receberNovas, separar, type Historico, type Lugar } from '../mensagens'
+import { CartaoDoConvite } from './Convites'
 import { Dialogo } from './Dialogo'
 import { Foto } from './ListaAmigos'
 
@@ -11,6 +13,9 @@ interface Pendente {
   texto: string
   erro: string | null
 }
+
+/** Cada convite é uma consulta ao servidor. */
+const CONVITES_POR_MENSAGEM = 3
 
 /** O que a pessoa escreveu e não enviou, em cada lugar. */
 const rascunhos = new Map<string, string>()
@@ -150,6 +155,12 @@ export function Conversa({ lugar, novas, aoFalhar }: Props) {
                     <time dateTime={m.em}>{formatarHora(m.em)}</time>
                   </p>
                 </li>
+                {convitesNoTexto(m.texto).slice(0, CONVITES_POR_MENSAGEM).map((codigo) => (
+                  <li key={codigo} className={m.minha ? 'minha' : 'dele'}>
+                    {autor && <span className="foto" />}
+                    <CartaoDoConvite codigo={codigo} aoFalhar={aoFalhar} />
+                  </li>
+                ))}
               </Fragment>
             )
           })}

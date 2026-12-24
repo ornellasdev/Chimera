@@ -1,3 +1,4 @@
+import { DO_CELULAR, type Qualidade } from '@app/renderer/src/voz/qualidade'
 import { celular } from './motor/celular'
 
 /** O que o `TelaService` põe no primeiro byte de cada pacote. */
@@ -7,7 +8,15 @@ const CHAVE = 1
 const CABECALHO = 9
 /** Com mais imagens na fila, o celular não está dando conta, e as novas esperam a próxima imagem inteira. */
 const FILA_MAXIMA = 8
-const FORMATO: VideoDecoderConfig = { codec: 'avc1.42E02A', optimizeForLatency: true }
+/** O nível 4.2 do H.264 não chega a 1080p em uma tela comprida, e nem todo celular abre o 5.1. */
+const formato = ({ altura }: { altura: number }): VideoDecoderConfig => ({
+  codec: altura > 720 ? 'avc1.42E033' : 'avc1.42E02A',
+  optimizeForLatency: true
+})
+const completar = ({ altura, quadros }: Qualidade) => ({
+  altura: altura ?? DO_CELULAR.padrao.altura,
+  quadros: quadros ?? DO_CELULAR.padrao.quadros
+})
 
 interface Canal {
   onmessage: ((evento: { data: ArrayBuffer }) => void) | null
@@ -23,6 +32,12 @@ declare global {
   }
 }
 
+interface Captura {
+  tela: MediaStream
+  mudar: (qualidade: Qualidade) => void
+  parar: () => void
+}
+
 /** Diz se este Android consegue. O navegador interno dele não captura a tela, então a captura é nativa. */
 export const daParaTransmitir = () =>
   window.telaDoCelular !== undefined && 'VideoDecoder' in window && 'MediaStreamTrackGenerator' in window
@@ -31,9 +46,10 @@ export const daParaTransmitir = () =>
  * Captura a tela em H.264 na parte nativa e devolve as imagens como uma trilha, que funciona mesmo com
  * o Kymera em segundo plano. Nula se a pessoa recusar.
  */
-export async function capturarTela(): Promise<{ tela: MediaStream; parar: () => void } | null> {
+export async function capturarTela(escolhida: Qualidade): Promise<Captura | null> {
+  let qualidade = completar(escolhida)
   const canal = window.telaDoCelular!
-  const { aceitou } = await celular.capturarTela()
+  const { aceitou } = await celular.capturarTela(qualidade)
   if (!aceitou) return null
   const trilha = new MediaStreamTrackGenerator({ kind: 'video' })
   const escritor = trilha.writable.getWriter()
@@ -51,7 +67,7 @@ export async function capturarTela(): Promise<{ tela: MediaStream; parar: () => 
         if (decodificador === novo) recomecar()
       }
     })
-    novo.configure(FORMATO)
+    novo.configure(formato(qualidade))
     return novo
   }
   function recomecar() {
@@ -82,6 +98,12 @@ export async function capturarTela(): Promise<{ tela: MediaStream; parar: () => 
   }
   canal.postMessage('comecar')
 
+  // A parte nativa manda um recomeço quando troca, e o decodificador novo já nasce no formato certo.
+  const mudar = (nova: Qualidade) => {
+    qualidade = completar(nova)
+    void celular.mudarTela(qualidade)
+  }
+
   const parar = () => {
     canal.onmessage = null
     if (decodificador.state !== 'closed') decodificador.close()
@@ -91,5 +113,5 @@ export async function capturarTela(): Promise<{ tela: MediaStream; parar: () => 
   }
   // `stop` não avisa ninguém, e quem transmite espera este aviso para encerrar.
   const ouvinte = celular.addListener('telaParou', () => trilha.dispatchEvent(new Event('ended')))
-  return { tela: new MediaStream([trilha]), parar }
+  return { tela: new MediaStream([trilha]), mudar, parar }
 }

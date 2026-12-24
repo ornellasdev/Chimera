@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AtualizacaoNaTela, ContaNaTela, InfoApp } from '../../../compartilhado/api'
+import { SOBRE_O_ALPHA } from '../componentes/Alpha'
 import { Aparelhos } from '../componentes/Aparelhos'
 import { MinhaConta } from '../componentes/MinhaConta'
 import { EXPLICACAO_DO_IP, useIpOculto } from '../voz/ip'
@@ -51,11 +52,14 @@ export function Configuracoes(props: Props) {
       <dl className="sobre">
         <dt>Versão</dt>
         <dd data-testid="versao">{info?.versao ?? '…'}</dd>
+        <dt>Fase</dt>
+        <dd>Alpha</dd>
         <dt>Sistema</dt>
         <dd>{info ? NOMES[info.sistema] : '…'}</dd>
         <dt>Atualizações</dt>
         <dd>{SITUACAO[estado]}</dd>
       </dl>
+      <p className="nota">{SOBRE_O_ALPHA}</p>
       <div className="botoes">
         {temNova ? (
           <button type="button" className="principal" onClick={abrirAtualizacao}>

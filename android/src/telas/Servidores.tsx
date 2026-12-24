@@ -1,12 +1,10 @@
-import { ArrowLeft, Hash, Plus, Server, Ticket, Volume2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ArrowLeft, Hash, Plus, Server, Volume2 } from 'lucide-react'
+import { useEffect } from 'react'
 import type { ServidorNaTela } from '@app/compartilhado/api'
 import { Conversa } from '@app/renderer/src/componentes/Conversa'
 import { Novas } from '@app/renderer/src/componentes/ListaAmigos'
 import {
   CanaisDoServidor,
-  DialogoConviteRecebido,
-  DialogoServidor,
   novasDoServidor,
   OpcoesDoCanal,
   OpcoesDoServidor,
@@ -19,21 +17,29 @@ import { SalaDeVoz } from '@app/renderer/src/componentes/Voz'
 import { mensagensDoCanal } from '@app/renderer/src/mensagens'
 import { Cabecalho } from '../Cabecalho'
 
-export function Servidores({ servidores, aoAbrir }: { servidores: ServidorNaTela[]; aoAbrir: (id: string) => void }) {
-  const [novo, setNovo] = useState<'criar' | 'entrar' | null>(null)
-  const fechar = () => setNovo(null)
+interface PropsLista {
+  servidores: ServidorNaTela[]
+  aoAbrir: (id: string) => void
+  aoAdicionar: () => void
+}
+
+export function Servidores({ servidores, aoAbrir, aoAdicionar }: PropsLista) {
   return (
     <>
       <Cabecalho titulo="Servidores">
-        <button type="button" className="icone" aria-label="Entrar com um convite" onClick={() => setNovo('entrar')}>
-          <Ticket aria-hidden size={24} />
-        </button>
-        <button type="button" className="icone" aria-label="Criar servidor" onClick={() => setNovo('criar')}>
+        <button type="button" className="icone" aria-label="Adicionar servidor" onClick={aoAdicionar}>
           <Plus aria-hidden size={26} />
         </button>
       </Cabecalho>
       {servidores.length === 0 ? (
-        <Vazio icone={Server} titulo="Reúna a galera" texto="Crie um servidor ou entre com o convite de alguém." />
+        <Vazio icone={Server} titulo="Reúna a galera" texto="Crie um servidor, ou entre em um com o código ou o link do convite.">
+          <div className="acoes">
+            <button type="button" className="principal" onClick={aoAdicionar}>
+              <Plus aria-hidden size={20} />
+              Adicionar servidor
+            </button>
+          </div>
+        </Vazio>
       ) : (
         <ul className="lista-servidores">
           {servidores.map((s) => (
@@ -47,8 +53,6 @@ export function Servidores({ servidores, aoAbrir }: { servidores: ServidorNaTela
           ))}
         </ul>
       )}
-      {novo === 'criar' && <DialogoServidor aoCriar={aoAbrir} aoFechar={fechar} />}
-      {novo === 'entrar' && <DialogoConviteRecebido aoEntrar={aoAbrir} aoFechar={fechar} />}
     </>
   )
 }

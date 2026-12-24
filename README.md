@@ -6,8 +6,8 @@ Kymera Launcher, ou só Kymera, é a proposta de um launcher social para PC, jun
 
 O projeto já se chamou Chimera e Kimera. O nome antigo e a logo antiga ainda aparecem nas imagens das telas e no endereço do repositório.
 
-> **Estado atual**
-> Este repositório guarda conceitos visuais, sons originais e o início do aplicativo. A base do aplicativo está em [`app/`](app/README.md); as integrações e a infraestrutura ainda não foram implementadas. Os prints são mockups: números, nomes, estados e preços exibidos neles são exemplos ilustrativos.
+> **Estado atual: Alpha**
+> O Kymera já funciona no Windows, no Linux e no Android, mas ainda está em construção, com partes que podem falhar ou mudar. O aplicativo de computador está em [`app/`](app/README.md), o de celular em [`android/`](android/README.md) e o servidor em [`servidor/`](servidor/README.md). Os prints desta página são mockups: números, nomes, estados e preços exibidos neles são exemplos ilustrativos.
 
 ## Visão rápida
 

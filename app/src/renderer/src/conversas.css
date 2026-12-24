@@ -1,3 +1,29 @@
+/* A fase do projeto, ao lado do nome dele. */
+
+.alpha {
+  flex: none;
+  padding: 3px 9px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  color: #ffc46b;
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  line-height: 1.3;
+}
+
+/* O menu aberto com o botão direito fica embaixo do ponteiro, por cima de todas as linhas. */
+
+.menu > .quadro.no-ponto {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+}
+
+.menu:has(> .no-ponto) {
+  z-index: 5;
+}
+
 /* Conversas */
 
 .novas {
@@ -111,6 +137,181 @@
 
 .mensagens .minha > p {
   background: #1d4a3a;
+}
+
+/* Os convites de servidor. */
+
+.resumo-do-convite {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.resumo-do-convite p {
+  min-width: 0;
+}
+
+.resumo-do-convite p > * {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.resumo-do-convite p span {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.cartao-do-convite {
+  display: grid;
+  gap: 12px;
+  width: min(78%, 320px);
+  padding: 12px 14px;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--superficie);
+  color: var(--texto-suave);
+}
+
+.cartao-do-convite :is(strong, .secundario) {
+  color: var(--texto);
+}
+
+dialog .resumo-do-convite {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--elevada);
+}
+
+.convites {
+  display: grid;
+  gap: 8px;
+  max-height: 34vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.convites li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px 10px 14px;
+  border-radius: 12px;
+  background: var(--elevada);
+}
+
+.convites li p {
+  flex: 1 1 130px;
+}
+
+.convites p > * {
+  display: block;
+}
+
+.convites output {
+  color: var(--texto);
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  user-select: text;
+}
+
+.convites p span {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+/* Uma opção entre poucas, lado a lado. */
+
+.partes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fundo);
+}
+
+.partes label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  color: var(--texto-suave);
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.partes label:has(:checked) {
+  background: var(--elevada);
+  color: var(--texto);
+}
+
+.partes label:has(:focus-visible) {
+  outline: 2px solid var(--destaque);
+}
+
+.partes svg {
+  flex: none;
+}
+
+.partes input,
+.lista-de-escolha input {
+  position: absolute;
+  opacity: 0;
+}
+
+.lista-de-escolha {
+  display: grid;
+  gap: 6px;
+  max-height: 40vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+}
+
+.lista-de-escolha legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 500;
+}
+
+.lista-de-escolha label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.lista-de-escolha label:has(:checked) {
+  border-color: var(--destaque);
+  background: var(--elevada);
+}
+
+.lista-de-escolha label:has(:focus-visible) {
+  outline: 2px solid var(--destaque);
+  outline-offset: -4px;
+}
+
+:is(.convites, .lista-de-escolha, .resumo-do-convite) .simbolo {
+  width: 40px;
+  height: 40px;
 }
 
 .mensagens time {

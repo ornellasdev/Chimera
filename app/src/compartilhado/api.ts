@@ -198,6 +198,29 @@ export interface CaraDoServidor {
   cor: Cor
 }
 
+/** O servidor de um convite, para a pessoa ver antes de aceitar. */
+export interface ConviteNaTela extends CaraDoServidor {
+  /** Id do servidor. */
+  id: string
+  pessoas: number
+  /** Data em ISO 8601, ou `null` se o convite não tem prazo. */
+  venceEm: string | null
+  /** A pessoa já está no servidor. */
+  dentro: boolean
+}
+
+/** Convite com prazo. */
+export interface LinkDeConvite {
+  codigo: string
+  venceEm: string
+  /** Nome da única pessoa que pode usar o convite, ou `null` se vale para quem tiver o link. */
+  para: string | null
+}
+
+/** Uma hora, um dia e uma semana. */
+export const HORAS_DOS_LINKS = [1, 24, 168] as const
+export type HorasDoLink = (typeof HORAS_DOS_LINKS)[number]
+
 export type Papel = 'dono' | 'moderador' | 'membro'
 
 export interface CanalNaTela {
@@ -292,11 +315,15 @@ export interface ApiDosServidores {
   sair(servidor: string): Promise<Resultado>
   /** Entra no servidor do convite. */
   aceitarConvite(convite: string): Promise<ResultadoCom<{ id: string }>>
-  /** `null` se não houver um convite valendo. */
-  verConvite(servidor: string): Promise<ResultadoCom<{ convite: string | null }>>
-  /** O convite antigo deixa de valer. */
-  criarConvite(servidor: string): Promise<ResultadoCom<{ convite: string | null }>>
+  espiarConvite(convite: string): Promise<ResultadoCom<{ convite: ConviteNaTela }>>
+  /** O convite sem prazo, ou `null` se não houver um, e os que têm prazo. */
+  verConvite(servidor: string): Promise<ResultadoCom<{ convite: string | null; links: LinkDeConvite[] }>>
+  /** Cria o convite sem prazo. O antigo deixa de valer. */
+  criarConvite(servidor: string): Promise<ResultadoCom<{ convite: string | null; links: LinkDeConvite[] }>>
   cancelarConvite(servidor: string): Promise<Resultado>
+  /** Cria um convite com prazo. Com `para`, só esse amigo pode usar. */
+  criarLink(servidor: string, horas: HorasDoLink, para?: string): Promise<ResultadoCom<{ codigo: string }>>
+  cancelarLink(servidor: string, codigo: string): Promise<Resultado>
   verMembros(servidor: string): Promise<ResultadoCom<{ membros: MembroNaTela[] }>>
   mudarPapel(servidor: string, pessoa: string, papel: Papel): Promise<Resultado>
   /** Quem é removido não volta com o convite antigo. */
@@ -416,9 +443,12 @@ export const ACOES_DOS_SERVIDORES = [
   'apagar',
   'sair',
   'aceitarConvite',
+  'espiarConvite',
   'verConvite',
   'criarConvite',
   'cancelarConvite',
+  'criarLink',
+  'cancelarLink',
   'verMembros',
   'mudarPapel',
   'removerMembro',
@@ -600,6 +630,10 @@ export interface ApiKymera {
   apagarMensagem(id: number): Promise<Resultado>
   servidores: ApiDosServidores
   aoMudarServidores(avisar: (servidores: ServidorNaTela[]) => void): () => void
+  /** O código do link de convite que abriu o Kymera, uma vez só. */
+  pegarConvite(): Promise<string | null>
+  /** Avisa que há um convite para pegar. */
+  aoReceberConvite(avisar: () => void): () => void
   /** Avisa qual canal recebeu ou perdeu mensagens. */
   aoMudarCanal(avisar: (canal: number) => void): () => void
   voz: ApiDaVoz
@@ -670,6 +704,8 @@ export const CANAIS = {
   servidores: 'servidores:pedir',
   servidoresMudaram: 'servidores:mudaram',
   canalMudou: 'servidores:canal-mudou',
+  pegarConvite: 'servidores:pegar-convite',
+  conviteChegou: 'servidores:convite-chegou',
   voz: 'voz:pedir',
   tela: 'tela:pedir',
   vozMudou: 'voz:mudou',

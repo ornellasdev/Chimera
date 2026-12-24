@@ -17,14 +17,27 @@ export interface Medida extends Qualidade {
 }
 
 export const SEM_LIMITE: Qualidade = { altura: null, quadros: null }
-/** O que quem transmite pode escolher. */
-export const ALTURAS = [1440, 1080, 720, 480]
+
+/** O que quem transmite pode escolher neste aparelho. */
+export interface EscolhasDaTela {
+  alturas: number[]
+  /** Nome da opção de não reduzir a imagem, onde ela existe. */
+  semLimite?: string
+  padrao: { altura: number; quadros: number }
+}
+export const DO_COMPUTADOR: EscolhasDaTela = {
+  alturas: [1440, 1080, 720, 480],
+  semLimite: 'Original',
+  padrao: { altura: 1080, quadros: 30 }
+}
+/** O celular comprime a tela duas vezes, uma ao capturar e outra na chamada, então vai com mais calma. */
+export const DO_CELULAR: EscolhasDaTela = { alturas: [1080, 720, 480], padrao: { altura: 720, quadros: 30 } }
+
 export const QUADROS = [60, 30, 15]
 /** O que quem assiste pode escolher, para cada pessoa. */
 export const ALTURAS_DE_QUEM_VE = [1080, 720, 480, 360]
 
 const CHAVE = 'qualidade-da-tela'
-const PADRAO: Qualidade = { altura: 1080, quadros: 30 }
 export const DA_CAMERA: Qualidade = { altura: 720, quadros: 30 }
 
 /** Cada pessoa recebe a sua cópia da tela, então todas juntas dividem este limite. */
@@ -47,12 +60,12 @@ export function lerQualidade(valor: unknown): Qualidade {
 }
 
 /** A qualidade que a pessoa usou da última vez que transmitiu neste aparelho. */
-export function qualidadeEscolhida(): Qualidade {
+export function qualidadeEscolhida(padrao: Qualidade): Qualidade {
   try {
     const salva = localStorage.getItem(CHAVE)
-    return salva ? lerQualidade(JSON.parse(salva)) : PADRAO
+    return salva ? lerQualidade(JSON.parse(salva)) : padrao
   } catch {
-    return PADRAO
+    return padrao
   }
 }
 export const guardarQualidade = (qualidade: Qualidade) => localStorage.setItem(CHAVE, JSON.stringify(qualidade))

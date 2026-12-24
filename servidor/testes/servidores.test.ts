@@ -108,6 +108,60 @@ describe('servidores', () => {
     assert.equal((await ana.pedir('GET', `/servidores/${id}/convite`)).corpo.convite, null)
   })
 
+  const venceTudo = () => pg.exec("reset role; update public.links_de_convite set vence_em = now(); set role service_role")
+
+  it('o link deixa entrar até vencer ou ser cancelado', async () => {
+    const criar = (p: Pessoa, corpo: unknown) => p.pedir('POST', `/servidores/${id}/links`, corpo)
+    assert.equal((await criar(bia, { horas: 24 })).status, 403)
+    for (const corpo of [{}, { horas: 5 }, { horas: 1, para: 'x' }]) assert.equal((await criar(ana, corpo)).status, 400)
+    const link = (await criar(ana, { horas: 24 })).corpo
+    assert.ok(Math.abs(Date.parse(link.venceEm) - Date.now() - 24 * 3600_000) < 60_000)
+
+    // Quem recebeu vê o servidor antes de entrar.
+    const espiar = (p: Pessoa, codigo: string) => p.pedir('GET', `/convites/${codigo}`)
+    assert.deepEqual((await espiar(bia, link.codigo)).corpo.convite, { id, ...CARA, pessoas: 1, venceEm: link.venceEm, dentro: false })
+    assert.equal((await espiar(ana, convite)).corpo.convite.venceEm, null)
+    assert.equal((await espiar(ana, convite)).corpo.convite.dentro, true)
+    assert.equal((await espiar(bia, 'NAOEXIST')).status, 404)
+
+    const aceitar = (p: Pessoa, codigo: string) => p.pedir('POST', '/convites', { convite: codigo })
+    assert.equal((await aceitar(bia, link.codigo)).corpo.id, id)
+    const outro = (await criar(ana, { horas: 1 })).corpo.codigo
+    const valendo = async () => (await ana.pedir('GET', `/servidores/${id}/convite`)).corpo
+    assert.deepEqual((await valendo()).links.map((l: any) => [l.codigo, l.para]), [[outro, null], [link.codigo, null]])
+    assert.equal((await valendo()).convite, convite)
+
+    assert.equal((await bia.pedir('DELETE', `/servidores/${id}/links/${outro}`)).status, 403)
+    assert.equal((await ana.pedir('DELETE', `/servidores/${id}/links/${outro}`)).status, 200)
+    assert.equal((await aceitar(caio, outro)).status, 400)
+    await venceTudo()
+    assert.equal((await aceitar(caio, link.codigo)).status, 400)
+    assert.equal((await espiar(caio, link.codigo)).status, 404)
+    assert.deepEqual((await valendo()).links, [])
+  })
+
+  it('o convite de um amigo só serve para ele, uma vez', async () => {
+    const [idAna, idBia] = [await ana.id(), await bia.id()]
+    const convidar = () => ana.pedir('POST', `/servidores/${id}/links`, { horas: 168, para: idBia })
+    assert.equal((await convidar()).corpo.erro, 'Só dá para convidar os seus amigos.')
+    await pg.exec(`reset role; insert into public.amizades (de, para, aceita_em) values ('${idAna}', '${idBia}', now()); set role service_role`)
+    const antigo = (await convidar()).corpo.codigo
+    const { codigo } = (await convidar()).corpo
+    const aceitar = (p: Pessoa, qual: string) => p.pedir('POST', '/convites', { convite: qual })
+    assert.equal((await aceitar(bia, antigo)).status, 400)
+    assert.equal((await aceitar(caio, codigo)).status, 400)
+    assert.equal((await caio.pedir('GET', `/convites/${codigo}`)).status, 404)
+    // Quem convidou também vê o convite na conversa.
+    assert.equal((await ana.pedir('GET', `/convites/${codigo}`)).corpo.convite.dentro, true)
+    assert.equal((await aceitar(bia, codigo)).corpo.id, id)
+    // Depois de usado, ele ainda leva ao servidor quem está nele, e some da lista dos que valem.
+    assert.equal((await bia.pedir('GET', `/convites/${codigo}`)).corpo.convite.dentro, true)
+    assert.deepEqual((await ana.pedir('GET', `/servidores/${id}/convite`)).corpo.links, [])
+    assert.equal((await convidar()).corpo.erro, 'Essa pessoa já está no servidor.')
+    await bia.pedir('DELETE', `/servidores/${id}/membros/eu`)
+    assert.equal((await aceitar(bia, codigo)).status, 400)
+  })
+
   it('entrega a mensagem com o autor e conta só o que chegou depois de a pessoa entrar', async () => {
     await ana.dizer(geral, 'antes')
     await juntar(bia)
@@ -174,6 +228,7 @@ describe('servidores', () => {
   })
 
   it('quem é removido para de ouvir e não volta com o convite antigo', async () => {
+    const link = (await ana.pedir('POST', `/servidores/${id}/links`, { horas: 24 })).corpo.codigo
     await juntar(bia)
     await juntar(caio)
     const [idBia, idCaio] = [await bia.id(), await caio.id()]
@@ -187,6 +242,7 @@ describe('servidores', () => {
     assert.notEqual((await bia.servidores())[0].avisos, avisos)
     assert.deepEqual(await caio.servidores(), [])
     assert.equal((await juntar(caio)).status, 400)
+    assert.equal((await caio.pedir('POST', '/convites', { convite: link })).status, 400)
   })
 
   it('o dono só sai depois de passar o servidor adiante', async () => {

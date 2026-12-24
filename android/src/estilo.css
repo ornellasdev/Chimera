@@ -1130,11 +1130,16 @@ dialog::backdrop {
 
 dialog form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
+dialog .acoes {
+  flex-wrap: wrap;
+}
+
 dialog .acoes > * {
-  flex: 1;
+  flex: 1 1 auto;
 }
 
 dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
@@ -1425,8 +1430,12 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
   padding: 8px 0;
 }
 
-.com-conversa > header > div {
+.com-conversa > header > div:not(.menu) {
   flex: 1;
+  min-width: 0;
+}
+
+.com-conversa > header .abrir-perfil > div {
   min-width: 0;
 }
 
@@ -1570,10 +1579,11 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
 }
 
 /* A conversa deixa as fotos do alto menores. */
-.presentes .foto {
-  width: 76px;
-  height: 76px;
-  font-size: 1.375rem;
+.presentes .foto,
+.presentes .foto .avatar {
+  width: 40px;
+  height: 40px;
+  font-size: 0.9375rem;
 }
 
 .na-sala .foto {
@@ -1591,10 +1601,58 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
   bottom: calc(148px + var(--base));
 }
 
-/* As mensagens usam o espaço que sobrar da chamada. */
+/* Uma área embaixo da outra, e a tela toda rola quando não cabe. */
+.com-conversa .sala-de-voz {
+  --video: 46vh;
+  gap: 10px;
+  padding: 8px 0;
+}
+
 .com-conversa > .sala-de-voz:not(:last-child) {
-  max-height: 45%;
-  overflow-y: auto;
+  flex: 0 1 auto;
+  max-height: 62%;
+}
+
+.com-conversa > .sala-de-voz:has(+ .escondido) {
+  max-height: none;
+}
+
+.com-conversa > .chat.area {
+  margin-bottom: 8px;
+}
+
+.com-conversa > .chat.area > .conversa {
+  padding: 0 10px 8px;
+}
+
+.area > header .icone {
+  width: 48px;
+  height: 48px;
+  margin: -10px -10px -10px auto;
+}
+
+/* O microfone, o som e a saída já estão na barra de baixo. */
+.sala-de-voz .acoes:not(:has(> .principal)) > :is(.controle, .perigo) {
+  display: none;
+}
+
+.sala-de-voz .acoes > * {
+  flex: 1;
+  gap: 6px;
+  padding-inline: 10px;
+  font-size: 0.875rem;
+}
+
+.presentes {
+  gap: 8px;
+}
+
+.presentes li {
+  padding: 6px 12px;
+}
+
+.transmissoes .tela {
+  flex-basis: 260px;
 }
 
 @media (min-width: 600px) {
@@ -1608,18 +1666,20 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
   }
 }
 
-.com-conversa > .sala-de-voz:not(:last-child) {
-  gap: 10px;
-  padding: 6px 0 12px;
-}
-
-.com-conversa > .sala-de-voz:not(:last-child) .presentes .foto {
-  width: 52px;
-  height: 52px;
-  font-size: 1rem;
-}
-
 :is(.presentes, .na-sala) .foto {
   overflow: visible;
   border: 0;
+}
+
+.cabecalho > .alpha {
+  margin-bottom: 12px;
+}
+
+/* Os rótulos cabem em uma linha sem os desenhos. */
+.partes svg {
+  display: none;
+}
+
+.convites .icone {
+  background: none;
 }

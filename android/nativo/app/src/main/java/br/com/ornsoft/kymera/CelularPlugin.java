@@ -117,8 +117,18 @@ public class CelularPlugin extends Plugin {
     private void telaRespondida(PluginCall chamada, ActivityResult resposta) {
         if (chamada == null) return;
         boolean aceitou = resposta.getResultCode() == Activity.RESULT_OK && resposta.getData() != null;
-        if (aceitou) ChamadaService.capturar(getContext(), resposta.getData());
+        if (aceitou) {
+            ChamadaService.capturar(getContext(), resposta.getData(), chamada.getInt("altura", 720), chamada.getInt("quadros", 30));
+        }
         chamada.resolve(new JSObject().put("aceitou", aceitou));
+    }
+
+    /** Muda a qualidade no meio da transmissão, sem o Android perguntar de novo. */
+    @PluginMethod
+    public void mudarTela(PluginCall chamada) {
+        TelaCapturada tela = ChamadaService.tela;
+        if (tela != null) tela.mudarQualidade(chamada.getInt("altura", 720), chamada.getInt("quadros", 30));
+        chamada.resolve();
     }
 
     @PluginMethod

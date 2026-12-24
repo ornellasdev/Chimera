@@ -14,6 +14,10 @@ files:
   - out/**
   - package.json
 electronLanguages: [pt-BR, en-US]
+# Os links de convite dos servidores.
+protocols:
+  - name: Kymera Launcher
+    schemes: [kymera]
 extraFiles:
   - from: ../LICENSE
     to: LICENSE.Kymera.txt

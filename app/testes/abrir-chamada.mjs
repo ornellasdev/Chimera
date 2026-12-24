@@ -66,8 +66,9 @@ try {
   await botao(pagina, 'Perfil').click()
   await pagina.getByRole('heading', { level: 1, name: 'Ana' }).waitFor()
   const lateral = pagina.getByRole('complementary', { name: 'Servidores' })
-  await botao(lateral, 'Entrar com um convite').click()
-  await pagina.getByLabel('Convite que você recebeu').fill('tave-2345')
+  await botao(lateral, 'Adicionar servidor').click()
+  await pagina.getByText('Usar convite').click()
+  await pagina.getByLabel('Código ou link do convite').fill('tave-2345')
   await botao(pagina.getByRole('dialog'), 'Entrar').click()
 
   // A sala mostra quem está nela antes de a pessoa entrar.

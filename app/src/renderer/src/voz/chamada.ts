@@ -77,6 +77,8 @@ interface Opcoes {
   api: ApiDaVoz
   /** Diz, a cada entrada, se os outros não podem ver o IP deste aparelho. */
   ocultarIp(): boolean
+  /** Com que qualidade transmitir até a pessoa escolher outra. */
+  qualidade: Qualidade
   aoFalhar(erro: string): void
   /** Entrou em uma sala, ou saiu dela. A chamada espera, porque no celular a pessoa responde às permissões. */
   aoMudarSala?(sala: SalaAberta | null): Promise<void> | void
@@ -102,7 +104,7 @@ function criarSilencio(): MediaStream {
 
 /** A chamada aberta neste aparelho. Só existe uma por vez, e ela continua ao trocar de tela. */
 export class Chamada {
-  estado: EstadoDaChamada = { ...PARADA, mudo: false, surdo: false, qualidade: qualidadeEscolhida() }
+  estado: EstadoDaChamada
   private readonly ouvintes = new Set<() => void>()
   /** Muda ao entrar e ao sair, para o que ficou para trás não valer. */
   private vez = 0
@@ -127,7 +129,9 @@ export class Chamada {
   private aoPararTela: (() => void) | undefined
   private aoMudarCaptura: ((qualidade: Qualidade) => void) | undefined
 
-  constructor(private readonly opcoes: Opcoes) {}
+  constructor(private readonly opcoes: Opcoes) {
+    this.estado = { ...PARADA, mudo: false, surdo: false, qualidade: qualidadeEscolhida(opcoes.qualidade) }
+  }
 
   readonly ouvir = (avisar: () => void) => {
     this.ouvintes.add(avisar)

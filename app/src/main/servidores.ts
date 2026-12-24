@@ -2,6 +2,9 @@ import type {
   ApiDosServidores,
   CanalNaTela,
   CaraDoServidor,
+  ConviteNaTela,
+  HorasDoLink,
+  LinkDeConvite,
   MembroNaTela,
   MensagemNaTela,
   Papel,
@@ -149,6 +152,10 @@ export class Servidores implements ApiDosServidores {
     return this.mudarLista(await this.opcoes.pedir<{ id: string }>('POST', '/convites', { convite }))
   }
 
+  async espiarConvite(convite: string) {
+    return comDados(await this.opcoes.pedir<{ convite: ConviteNaTela }>('GET', `/convites/${parte(convite)}`), ({ convite }) => ({ convite }))
+  }
+
   verConvite(servidor: string) {
     return this.convite('GET', servidor)
   }
@@ -159,6 +166,16 @@ export class Servidores implements ApiDosServidores {
 
   async cancelarConvite(servidor: string) {
     return semDados(await this.opcoes.pedir('DELETE', `/servidores/${parte(servidor)}/convite`))
+  }
+
+  async criarLink(servidor: string, horas: HorasDoLink, para?: string) {
+    const pedido = { horas, ...(para && { para }) }
+    const resposta = await this.opcoes.pedir<{ codigo: string }>('POST', `/servidores/${parte(servidor)}/links`, pedido)
+    return comDados(resposta, ({ codigo }) => ({ codigo }))
+  }
+
+  async cancelarLink(servidor: string, codigo: string) {
+    return semDados(await this.opcoes.pedir('DELETE', `/servidores/${parte(servidor)}/links/${parte(codigo)}`))
   }
 
   async verMembros(servidor: string) {
@@ -214,7 +231,8 @@ export class Servidores implements ApiDosServidores {
 
   private async convite(metodo: string, servidor: string) {
     const caminho = `/servidores/${parte(servidor)}/convite`
-    return comDados(await this.opcoes.pedir<{ convite: string | null }>(metodo, caminho), ({ convite }) => ({ convite }))
+    const resposta = await this.opcoes.pedir<{ convite: string | null; links?: LinkDeConvite[] }>(metodo, caminho)
+    return comDados(resposta, ({ convite, links = [] }) => ({ convite, links }))
   }
 
   /** Espera a lista nova, para a tela já encontrar o que acabou de ser criado. */

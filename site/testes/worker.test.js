@@ -59,6 +59,27 @@ test('fora de /api/ responde 404 sem chamar o servidor', async () => {
   assert.equal(pedidos.length, 0)
 })
 
+test('a página do convite leva ao aplicativo, sem chamar o servidor', async () => {
+  const pedidos = servidorFalso(new Response('ok'))
+  for (const caminho of ['/convite/TAVE2345', '/convite/tave-2345', '/convite/TAVE2345/']) {
+    const resposta = await worker.fetch(new Request(`https://kymera.ornsoft.com.br${caminho}`))
+    assert.equal(resposta.status, 200, caminho)
+    assert.match(resposta.headers.get('Content-Security-Policy'), /default-src 'none'/)
+    assert.equal(resposta.headers.get('X-Robots-Tag'), 'noindex')
+    const pagina = await resposta.text()
+    assert.match(pagina, /href="kymera:\/\/convite\/TAVE2345"/)
+    assert.match(pagina, /TAVE-2345/)
+  }
+  assert.equal(pedidos.length, 0)
+})
+
+test('só abre a página para um código de convite', async () => {
+  for (const caminho of ['/convite/', '/convite/TAVE23456', '/convite/%3Cscript%3E', '/convite/TAVE2345/mais']) {
+    const resposta = await worker.fetch(new Request(`https://kymera.ornsoft.com.br${caminho}`))
+    assert.equal(resposta.status, 404, caminho)
+  }
+})
+
 test('avisa quando o servidor não responde', async (t) => {
   t.mock.method(console, 'error', () => {})
   globalThis.fetch = async () => {

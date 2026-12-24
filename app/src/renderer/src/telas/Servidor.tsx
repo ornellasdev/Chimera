@@ -1,4 +1,4 @@
-import { Hash, LogIn, Plus, Server, Ticket, Users, Volume2 } from 'lucide-react'
+import { Hash, LogIn, Plus, Server, Users, Volume2 } from 'lucide-react'
 import type { ServidorNaTela } from '../../../compartilhado/api'
 import { Conversa } from '../componentes/Conversa'
 import {
@@ -23,13 +23,12 @@ interface Props {
   servidor: ServidorNaTela | null
   lugar?: LugarNoServidor
   aoAbrir: (lugar: LugarNoServidor) => void
-  aoCriar: () => void
-  aoEntrar: () => void
+  aoAdicionar: () => void
   abrirPerfil: () => void
   aoFalhar: (erro: string) => void
 }
 
-export function Servidor({ entrou, servidor, lugar, aoAbrir, aoCriar, aoEntrar, abrirPerfil, aoFalhar }: Props) {
+export function Servidor({ entrou, servidor, lugar, aoAbrir, aoAdicionar, abrirPerfil, aoFalhar }: Props) {
   if (!entrou) {
     return (
       <Vazio icone={Server} titulo="Reúna a galera em um servidor" texto="Entre na sua conta para criar um ou aceitar um convite.">
@@ -44,15 +43,11 @@ export function Servidor({ entrou, servidor, lugar, aoAbrir, aoCriar, aoEntrar, 
   }
   if (!servidor) {
     return (
-      <Vazio icone={Server} titulo="Escolha um servidor" texto="Seus servidores ficam na barra da esquerda. Só entra quem tem convite.">
+      <Vazio icone={Server} titulo="Escolha um servidor" texto="Eles ficam na barra da esquerda. Crie o seu, ou entre em um com o código ou o link do convite.">
         <div className="acoes">
-          <button type="button" className="principal" onClick={aoCriar}>
+          <button type="button" className="principal" onClick={aoAdicionar}>
             <Plus aria-hidden size={18} />
-            Criar servidor
-          </button>
-          <button type="button" className="secundario" onClick={aoEntrar}>
-            <Ticket aria-hidden size={18} />
-            Tenho um convite
+            Adicionar servidor
           </button>
         </div>
       </Vazio>

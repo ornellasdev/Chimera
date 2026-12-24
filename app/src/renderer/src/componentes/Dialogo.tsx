@@ -1,5 +1,6 @@
 import { LoaderCircle } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { Resultado } from '../../../compartilhado/api'
 
 interface Props {
@@ -49,7 +50,8 @@ export function Dialogo({
     else if (fecharAoConfirmar) aoFechar()
   }
 
-  return (
+  // Fora do lugar que o abriu, para não herdar os estilos de uma lista ou de um menu.
+  return createPortal(
     <dialog
       ref={ref}
       aria-labelledby={idTitulo}
@@ -58,7 +60,8 @@ export function Dialogo({
         aoFechar()
       }}
     >
-      <form onSubmit={enviar}>
+      {/* Quem corrige o que digitou não precisa mais do aviso de antes. */}
+      <form onSubmit={enviar} onChange={() => setErro(null)}>
         <h2 id={idTitulo}>{titulo}</h2>
         {children}
         {erro && (
@@ -78,6 +81,7 @@ export function Dialogo({
           </button>
         </div>
       </form>
-    </dialog>
+    </dialog>,
+    document.body
   )
 }

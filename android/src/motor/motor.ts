@@ -95,6 +95,8 @@ export type ApiDoCelular = Pick<
   | 'apagarMensagem'
   | 'servidores'
   | 'aoMudarServidores'
+  | 'pegarConvite'
+  | 'aoReceberConvite'
   | 'aoMudarSaves'
   | 'aoMudarCanal'
   | 'voz'
@@ -289,6 +291,10 @@ export class Motor implements ApiDoCelular {
   private readonly savesMudaram = new Avisos<SavesNaTela>()
   readonly aoMudarSaves = this.savesMudaram.ouvir
   readonly aoMudarServidores = this.servidoresMudaram.ouvir
+  private readonly conviteChegou = new Avisos<void>()
+  readonly aoReceberConvite = this.conviteChegou.ouvir
+  /** O link de convite que abriu o Kymera. */
+  private convite: string | null = null
   readonly aoMudarCanal = this.canalMudou.ouvir
   readonly aoMudarConversas = this.conversasMudaram.ouvir
   readonly aoMudarJogos = this.jogosMudaram.ouvir
@@ -457,6 +463,18 @@ export class Motor implements ApiDoCelular {
     if (this.trocandoCodigo) return
     this.mudarEntrando(false)
     this.saves.mudarLigando(false)
+  }
+
+  /** Um link de convite abriu o Kymera. Ele espera as telas pedirem, porque elas podem ainda não existir. */
+  receberConvite(codigo: string): void {
+    this.convite = codigo
+    this.conviteChegou.enviar()
+  }
+
+  async pegarConvite(): Promise<string | null> {
+    const convite = this.convite
+    this.convite = null
+    return convite
   }
 
   /** Endereço com que o navegador devolve a pessoa ao aplicativo. */

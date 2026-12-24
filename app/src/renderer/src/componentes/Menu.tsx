@@ -1,17 +1,46 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+
+/** Distância mínima entre o quadro e a borda da janela. */
+const MARGEM = 8
 
 interface Props {
   nome: string
   icone: ReactNode
   /** Mostra um ponto quando há algo novo para ver. */
   aviso?: boolean
+  /** Também abre com o botão direito em qualquer ponto da linha da lista, embaixo do ponteiro. */
+  naLinha?: boolean
+  /** Esconde o botão, onde o botão direito basta. */
+  semBotao?: boolean
   children: ReactNode
 }
 
 /** Botão que abre um quadro embaixo dele. Escolher algo ou clicar fora fecha. */
-export function Menu({ nome, icone, aviso = false, children }: Props) {
+export function Menu({ nome, icone, aviso = false, naLinha = false, semBotao = false, children }: Props) {
   const [aberto, setAberto] = useState(false)
+  /** Onde o botão direito foi usado. Nulo com o quadro embaixo do botão. */
+  const [ponto, setPonto] = useState<{ x: number; y: number } | null>(null)
   const caixa = useRef<HTMLDivElement>(null)
+  const quadro = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const linha = naLinha ? caixa.current?.closest('li') : null
+    if (!linha) return
+    const abrir = (e: MouseEvent) => {
+      e.preventDefault()
+      setPonto({ x: e.clientX, y: e.clientY })
+      setAberto(true)
+    }
+    linha.addEventListener('contextmenu', abrir)
+    return () => linha.removeEventListener('contextmenu', abrir)
+  }, [naLinha])
+
+  useLayoutEffect(() => {
+    if (!aberto || !ponto || !quadro.current) return
+    const { offsetWidth, offsetHeight, style } = quadro.current
+    style.left = `${Math.max(MARGEM, Math.min(ponto.x, innerWidth - offsetWidth - MARGEM))}px`
+    style.top = `${Math.max(MARGEM, Math.min(ponto.y, innerHeight - offsetHeight - MARGEM))}px`
+  }, [aberto, ponto])
 
   useEffect(() => {
     if (!aberto) return
@@ -35,19 +64,32 @@ export function Menu({ nome, icone, aviso = false, children }: Props) {
 
   return (
     <div className="menu" ref={caixa}>
-      <button
-        type="button"
-        className="icone"
-        aria-label={nome}
-        title={nome}
-        aria-expanded={aberto}
-        onClick={() => setAberto(!aberto)}
-      >
-        {icone}
-        {aviso && <span className="ponto" />}
-      </button>
+      {!semBotao && (
+        <button
+          type="button"
+          className="icone"
+          aria-label={nome}
+          title={nome}
+          aria-expanded={aberto}
+          onClick={() => {
+            setPonto(null)
+            setAberto(!aberto)
+          }}
+        >
+          {icone}
+          {aviso && <span className="ponto" />}
+        </button>
+      )}
       {aberto && (
-        <div className="quadro" onClick={(e) => (e.target as Element).closest('button') && setAberto(false)}>
+        <div
+          ref={quadro}
+          // Com outra chave, o lugar de antes não fica para trás.
+          key={ponto ? 'ponto' : 'botao'}
+          className={ponto ? 'quadro no-ponto' : 'quadro'}
+          role="group"
+          aria-label={nome}
+          onClick={(e) => (e.target as Element).closest('button') && setAberto(false)}
+        >
           {children}
         </div>
       )}
