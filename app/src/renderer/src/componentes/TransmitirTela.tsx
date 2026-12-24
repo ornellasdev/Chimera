@@ -2,19 +2,21 @@ import { AppWindow, Monitor } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { FonteDeTela, Resultado } from '../../../compartilhado/api'
 import { useVoz } from '../voz/contexto'
+import { ALTURAS, pedidoDeCaptura, type Qualidade } from '../voz/qualidade'
 import { Dialogo } from './Dialogo'
+import { EscolherQualidade } from './EscolherQualidade'
 
 const SEM_AJUSTES = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 }
 
 /** A imagem da fonte escolhida, com o som do computador. Nula se a pessoa desistir na janela do sistema. */
-async function capturar(fonte: string | null, som: boolean): Promise<{ tela: MediaStream; faltouSom: boolean } | null> {
+async function capturar(fonte: string | null, som: boolean, qualidade: Qualidade): Promise<{ tela: MediaStream; faltouSom: boolean } | null> {
   const { tela } = window.kymera
   const { sistema } = await window.kymera.infoApp()
   await tela.escolher(fonte, som)
   let imagem: MediaStream
   try {
     imagem = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: { max: 30 }, width: { max: 1920 }, height: { max: 1080 } },
+      video: pedidoDeCaptura(qualidade),
       // Sem `restrictOwnAudio`, quem está na chamada ouviria a própria voz de volta.
       audio: som && sistema === 'windows' && ({ ...SEM_AJUSTES, restrictOwnAudio: true } as MediaTrackConstraints)
     })
@@ -23,7 +25,7 @@ async function capturar(fonte: string | null, som: boolean): Promise<{ tela: Med
     // Um Windows antigo, ou sem aparelho de som, ainda pode transmitir a imagem.
     if (!som || sistema !== 'windows') throw erro
     console.warn('Tela com som:', erro)
-    const captura = await capturar(fonte, false)
+    const captura = await capturar(fonte, false, qualidade)
     return captura && { ...captura, faltouSom: true }
   }
   if (som && sistema === 'linux') {
@@ -49,7 +51,8 @@ async function procurarSom(nome: string): Promise<string | undefined> {
 
 /** Escolhe a tela ou a janela e começa a transmitir. */
 export function TransmitirTela({ aoFechar, aoFalhar }: { aoFechar: () => void; aoFalhar: (erro: string) => void }) {
-  const { chamada } = useVoz()
+  const { chamada, estado } = useVoz()
+  const { qualidade } = estado
   /** Indefinida enquanto carrega, e nula quando o sistema pergunta. */
   const [fontes, setFontes] = useState<FonteDeTela[] | null>()
   const [som, setSom] = useState(true)
@@ -69,9 +72,9 @@ export function TransmitirTela({ aoFechar, aoFalhar }: { aoFechar: () => void; a
 
   const transmitir = async (): Promise<Resultado> => {
     try {
-      const captura = await capturar(fonte, som)
+      const captura = await capturar(fonte, som, qualidade)
       if (captura) {
-        void chamada.transmitir(captura.tela, () => void window.kymera.tela.desligarSom())
+        void chamada.transmitir(captura.tela, { aoParar: () => void window.kymera.tela.desligarSom() })
         if (captura.faltouSom) aoFalhar('A tela está sendo transmitida, mas sem o som do computador.')
       }
       return { ok: true }
@@ -108,6 +111,14 @@ export function TransmitirTela({ aoFechar, aoFalhar }: { aoFechar: () => void; a
           ))}
         </fieldset>
       )}
+      <EscolherQualidade
+        de="da sua tela"
+        valor={qualidade}
+        alturas={ALTURAS}
+        semLimite="Original"
+        aoMudar={(q) => void chamada.mudarQualidade(q)}
+      />
+      <p className="dica">Mais qualidade gasta mais internet. Dá para mudar durante a transmissão.</p>
       <label className="com-som">
         <input type="checkbox" checked={som} onChange={(e) => setSom(e.target.checked)} />
         <span>

@@ -50,7 +50,7 @@ export function criarServidores(ana) {
     }))
   })
 
-  const naSala = () => ({ pessoas: minha ? [...(minha.amigo ? [] : sala), minha.pessoa] : sala, quando: ++quando })
+  const naSala = () => ({ pessoas: minha ? [...(minha.amigo ? [naVoz('bia', 'Bia', { tela: true })] : sala), minha.pessoa] : sala, quando: ++quando })
   const voz = async (metodo, acao, corpo) => {
     if (acao === 'entrar') {
       if (corpo.oculto) return { erro: 'O Kymera ainda não consegue ocultar o seu IP.' }

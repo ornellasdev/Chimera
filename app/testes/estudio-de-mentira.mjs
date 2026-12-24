@@ -18,8 +18,11 @@ export async function janelaEscondida(app) {
 
 function preparar() {
   let pc
+  let canal
   /** A última trilha de som que chegou. */
   let ultima
+  /** A última qualidade que a outra pessoa pediu. */
+  let pedida = null
   const som = () => {
     const contexto = new AudioContext()
     const tom = contexto.createOscillator()
@@ -45,7 +48,7 @@ function preparar() {
     async oferta({ sdp }) {
       pc?.close()
       pc = new RTCPeerConnection()
-      const canal = pc.createDataChannel('kymera', { negotiated: true, id: 0 })
+      canal = pc.createDataChannel('kymera', { negotiated: true, id: 0 })
       // O navegador só decodifica o que alguém usa.
       pc.ontrack = ({ track }) => {
         if (track.kind === 'audio') ultima = track
@@ -57,7 +60,11 @@ function preparar() {
       const [voz, tela] = pc.getTransceivers().map((faixa) => Object.assign(faixa, { direction: 'sendrecv' }))
       await voz.sender.replaceTrack(som())
       canal.onopen = () => canal.send('{"ver":true}')
-      canal.onmessage = ({ data }) => void tela.sender.replaceTrack(JSON.parse(data).ver ? imagem() : null)
+      canal.onmessage = ({ data }) => {
+        const { ver, qualidade } = JSON.parse(data)
+        if (qualidade) pedida = qualidade
+        if (ver !== undefined) void tela.sender.replaceTrack(ver ? imagem() : null)
+      }
       await pc.setLocalDescription()
       while (pc.iceGatheringState !== 'complete') await new Promise((pronto) => setTimeout(pronto, 20))
       return pc.localDescription.sdp
@@ -66,7 +73,16 @@ function preparar() {
     async recebido() {
       const dados = [...((await pc?.getStats()) ?? new Map()).values()].filter((d) => d.type === 'inbound-rtp')
       const somar = (campo) => dados.reduce((total, d) => total + (d[campo] ?? 0), 0)
-      return { som: somar('totalAudioEnergy'), quadros: somar('framesDecoded') }
+      const altura = Math.max(0, ...dados.map((d) => Math.min(d.frameWidth ?? 0, d.frameHeight ?? 0)))
+      return { som: somar('totalAudioEnergy'), quadros: somar('framesDecoded'), altura, fps: somar('framesPerSecond') }
+    },
+    async pedida() {
+      return pedida
+    },
+    /** Pede a tela com outra qualidade, como quem assiste. */
+    async pedirQualidade(qualidade) {
+      canal.send(JSON.stringify({ qualidade }))
+      canal.send('{"ver":true}')
     },
     /** O volume de um tom na última trilha de som, em decibéis. */
     async ultimoSom({ tom }) {
