@@ -1,3 +1,18 @@
+# 0.26.0
+
+- O overlay chegou: com um jogo aberto, veja por cima dele quem está falando, a transmissão que você assiste e o uso do computador.
+- Ctrl+Shift+O abre um painel sobre o jogo, com a chamada, a transmissão, o chat e as conquistas. O que você fixar continua na tela depois de fechar o painel.
+- Em Configurações, a nova parte Overlay muda o atalho, a opacidade, o que fica fixado e o lugar de cada coisa, para todos os jogos ou só para um.
+- O overlay é uma janela por cima do jogo e não mexe nele. No Windows, use o jogo em janela sem bordas, porque a tela cheia exclusiva cobre o overlay. Ele é só do computador.
+
+# 0.25.0
+
+- O botão "Adicionar jogo", no computador, agora reúne todas as formas de trazer um jogo: um arquivo ou uma pasta do PC, outro launcher, um emulador, uma recompilação nativa ou um torrent.
+- Associe uma ROM ao emulador que você usa e jogue direto da biblioteca. No Linux, o Kymera já encontra os emuladores instalados pelo sistema ou pelo Flatpak.
+- Baixe com um arquivo .torrent ou link magnet seu. Antes de começar, você vê os arquivos, escolhe a pasta e decide se continua compartilhando depois. Outros participantes de um torrent podem ver o seu IP.
+- A tela de Downloads mostra o andamento e deixa pausar, continuar e adicionar o jogo à biblioteca quando ele termina. Nada é executado sozinho.
+- "Importar jogos" ficou dentro de "Adicionar jogo", em "Importar de outro launcher".
+
 # 0.24.0
 
 - As assinaturas do Kymera chegaram ao perfil: quem tem Kymera+ Lite, Kymera+ ou Kymera Pro vê o plano e até quando ele vale, no computador e no celular. Os benefícios de cada plano ainda estão em construção.

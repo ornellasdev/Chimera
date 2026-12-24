@@ -1,0 +1,239 @@
+/* As partes das Configurações, à esquerda. */
+
+.configuracoes {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 28px;
+}
+
+.configuracoes > nav {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+
+.configuracoes > nav button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.configuracoes > nav button[aria-current] {
+  background: rgb(123 243 187 / 0.2);
+  color: var(--destaque);
+}
+
+.configuracoes > nav button::after {
+  display: none;
+}
+
+.ajustes-do-overlay,
+.ajustes-do-overlay section {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.ajustes-do-overlay > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--linha);
+}
+
+.perfil-do-jogo {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.perfil-do-jogo select {
+  width: 240px;
+  min-width: 0;
+}
+
+.ajustes-do-overlay .lados {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(250px, 1fr);
+  gap: 30px;
+}
+
+@container (max-width: 900px) {
+  .configuracoes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .configuracoes > nav {
+    grid-auto-flow: column;
+    justify-content: start;
+  }
+
+  .ajustes-do-overlay .lados {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ajustes-do-overlay .linha {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--linha);
+}
+
+.ajustes-do-overlay .linha > span {
+  flex: 1;
+}
+
+.ajustes-do-overlay .linha input[type='range'] {
+  flex: 1;
+  margin-left: 24px;
+  padding: 0;
+  accent-color: var(--destaque);
+}
+
+.ajustes-do-overlay output {
+  min-width: 3em;
+  text-align: right;
+}
+
+.ajustes-do-overlay .nota {
+  display: flex;
+  gap: 10px;
+  max-width: 80ch;
+  margin: 0;
+}
+
+.ajustes-do-overlay > footer {
+  position: sticky;
+  bottom: -40px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 0;
+  background: var(--fundo);
+}
+
+.ajustes-do-overlay > footer :first-child {
+  margin-right: auto;
+}
+
+.ajustes-do-overlay button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.chave {
+  flex: none;
+  width: 50px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: #4a505c;
+  appearance: none;
+  cursor: pointer;
+}
+
+.chave::before {
+  content: '';
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: 3px;
+  border-radius: 50%;
+  background: #fff;
+  transition: translate 0.15s;
+}
+
+.chave:checked {
+  background: var(--destaque);
+}
+
+.chave:checked::before {
+  translate: 22px;
+}
+
+.chave:focus-visible {
+  border-radius: 14px;
+}
+
+.atalho {
+  display: flex;
+  gap: 8px;
+  padding: 6px;
+  border-radius: 8px;
+}
+
+.atalho kbd {
+  min-width: 40px;
+  padding: 4px 12px;
+  border: 1px solid #596070;
+  border-radius: 6px;
+  background: var(--superficie);
+  font: inherit;
+}
+
+.previa {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  background: linear-gradient(160deg, #1d3a44, #17231f 55%, #40371c);
+}
+
+.previa img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.previa > div {
+  position: absolute;
+  inset: 14px;
+}
+
+.previa button {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: max-content;
+  padding: 5px 12px;
+  border: 1px solid rgb(255 255 255 / 0.25);
+  border-radius: 8px;
+  background: rgb(12 14 19 / 0.86);
+  font-size: 0.8125rem;
+  cursor: grab;
+  touch-action: none;
+}
+
+.previa button:active {
+  cursor: grabbing;
+}
+
+.previa .voz {
+  padding: 10px 16px;
+  border-radius: 999px;
+}
+
+.previa .transmissao {
+  width: 30%;
+  aspect-ratio: 16 / 9;
+}
+
+.previa .chat {
+  width: 30%;
+  aspect-ratio: 16 / 9;
+}

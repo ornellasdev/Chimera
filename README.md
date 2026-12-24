@@ -46,7 +46,7 @@ O jogador poderá adicionar um jogo instalado ou associar um executável externo
 
 <p align="center"><img src="conceitos/Chimera-Adicionar-Jogo.png" alt="Adicionar jogo à biblioteca" width="760"></p>
 
-Existe um conceito de formulário para adicionar torrent. A proposta é o usuário inserir suas próprias referências, arquivos ou links; Kymera não hospeda jogos nem fornece mirrors.
+O jogador também pode abrir o próprio arquivo .torrent ou link magnet. O Kymera não hospeda jogos, não fornece mirrors e não tem busca nem catálogo de downloads.
 
 <p align="center"><img src="conceitos/Chimera-Adicionar-Torrent.png" alt="Adicionar uma referência de torrent" width="760"></p>
 
@@ -98,7 +98,7 @@ Em servidores, os emojis personalizados serão um benefício exclusivo do Kymera
 
 ### Kymera Overlay
 
-O overlay planejado permite acessar funções sociais sem sair do jogo: chat, chamada, transmissões, conquistas e estatísticas. Também deverá ter visual compacto e ajustes para cada pessoa.
+O overlay deixa usar chat, chamada, transmissões e conquistas sem sair do jogo, com `Ctrl+Shift+O`. O que a pessoa fixar continua por cima do jogo, e cada jogo pode ter os próprios ajustes. Os detalhes e os limites estão no [README do aplicativo](app/README.md#overlay). As imagens abaixo são os conceitos.
 
 <p align="center"><img src="conceitos/Chimera-Overlay-Aberto.png" alt="Overlay aberto durante o jogo" width="900"></p>
 

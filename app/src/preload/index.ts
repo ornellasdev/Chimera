@@ -4,6 +4,7 @@ import {
   ACOES_DA_PAGINA,
   ACOES_DA_TELA,
   ACOES_DA_VOZ,
+  ACOES_DOS_DOWNLOADS,
   ACOES_DOS_MODS,
   ACOES_DOS_SAVES,
   ACOES_DOS_SERVIDORES,
@@ -12,11 +13,13 @@ import {
   type ApiDaPagina,
   type ApiDaTela,
   type ApiDaVoz,
+  type ApiDosDownloads,
   type ApiDosMods,
   type ApiDosSaves,
   type ApiDosServidores,
   type ApiKymera
 } from '../compartilhado/api'
+import { ACOES_DO_OVERLAY, type ApiDoOverlay } from '../compartilhado/overlay'
 
 function ouvir<T>(canal: string, avisar: (dados: T) => void): () => void {
   const receber = (_: IpcRendererEvent, dados: T) => avisar(dados)
@@ -39,6 +42,10 @@ const tela = Object.fromEntries(
   ACOES_DA_TELA.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.tela, acao, ...dados)])
 ) as unknown as ApiDaTela
 
+const overlay = Object.fromEntries(
+  ACOES_DO_OVERLAY.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.overlay, acao, ...dados)])
+) as unknown as ApiDoOverlay
+
 const saves = Object.fromEntries(
   ACOES_DOS_SAVES.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.saves, acao, ...dados)])
 ) as unknown as ApiDosSaves
@@ -50,6 +57,13 @@ const pagina = Object.fromEntries(
 const mods = Object.fromEntries(
   ACOES_DOS_MODS.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.mods, acao, ...dados)])
 ) as unknown as ApiDosMods
+
+const downloads = Object.fromEntries(
+  ACOES_DOS_DOWNLOADS.map((acao) => [
+    acao,
+    (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.downloads, acao, ...dados)
+  ])
+) as unknown as ApiDosDownloads
 
 const administracao = Object.fromEntries(
   ACOES_DA_ADMINISTRACAO.map((acao) => [
@@ -63,7 +77,12 @@ const api: ApiKymera = {
   alternarTelaCheia: () => ipcRenderer.invoke(CANAIS.telaCheia),
   listarJogos: () => ipcRenderer.invoke(CANAIS.listarJogos),
   escolherExecutavel: () => ipcRenderer.invoke(CANAIS.escolherExecutavel),
-  adicionarJogo: (nome, executavel) => ipcRenderer.invoke(CANAIS.adicionarJogo, nome, executavel),
+  escolherPastaDoJogo: () => ipcRenderer.invoke(CANAIS.escolherPastaDoJogo),
+  escolherRom: () => ipcRenderer.invoke(CANAIS.escolherRom),
+  verEmuladores: () => ipcRenderer.invoke(CANAIS.verEmuladores),
+  escolherEmulador: () => ipcRenderer.invoke(CANAIS.escolherEmulador),
+  escolherNucleo: () => ipcRenderer.invoke(CANAIS.escolherNucleo),
+  adicionarJogo: (nome, executavel, como) => ipcRenderer.invoke(CANAIS.adicionarJogo, nome, executavel, como),
   renomearJogo: (id, nome) => ipcRenderer.invoke(CANAIS.renomearJogo, id, nome),
   removerJogo: (id) => ipcRenderer.invoke(CANAIS.removerJogo, id),
   favoritarJogo: (id, favorito) => ipcRenderer.invoke(CANAIS.favoritarJogo, id, favorito),
@@ -110,12 +129,19 @@ const api: ApiKymera = {
   tela,
   aoMudarVoz: (avisar) => ouvir(CANAIS.vozMudou, avisar),
   aoAvisarVoz: (avisar) => ouvir(CANAIS.vozAvisou, avisar),
+  overlay,
+  aoMudarOverlay: (avisar) => ouvir(CANAIS.overlayMudou, avisar),
+  aoMudarVezDoOverlay: (avisar) => ouvir(CANAIS.overlayVez, avisar),
+  aoPedirNoOverlay: (avisar) => ouvir(CANAIS.overlayPediu, avisar),
+  aoSinalizarOverlay: (avisar) => ouvir(CANAIS.overlaySinalizou, avisar),
   copiarTexto: (texto) => ipcRenderer.invoke(CANAIS.copiarTexto, texto),
   administracao,
   pagina,
   mods,
   saves,
   aoMudarSaves: (avisar) => ouvir(CANAIS.savesMudaram, avisar),
+  downloads,
+  aoMudarDownloads: (avisar) => ouvir(CANAIS.downloadsMudaram, avisar),
   aoAbrirConversa: (avisar) => ouvir(CANAIS.abrirConversa, avisar),
   verAtualizacao: () => ipcRenderer.invoke(CANAIS.verAtualizacao),
   procurarAtualizacao: () => ipcRenderer.invoke(CANAIS.procurarAtualizacao),

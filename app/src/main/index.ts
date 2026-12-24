@@ -5,9 +5,11 @@ import { convitesNoTexto } from '../compartilhado/convite'
 import { registrarAtualizacao } from './atualizacao-ipc'
 import { limparAmbiente } from './comando'
 import { NOMES_ANTIGOS, trazerDadosAntigos } from './dados-antigos'
+import { guardarPrincipal } from './janela-principal'
 import { registrarJogos } from './jogos-ipc'
 import { gravarJanela, lerJanela, TAMANHO_MINIMO } from './janela-salva'
 import { descreverFerramentas, procurarFerramentas } from './linux'
+import { ehProcessoDoOverlay, rodarProcessoDoOverlay } from './overlay/processo'
 import { Tela } from './tela'
 
 let janela: BrowserWindow | null = null
@@ -22,7 +24,7 @@ protocol.registerSchemesAsPrivileged([
   { scheme: PROTOCOLO_CAPA, privileges: { standard: true, secure: true, stream: true } }
 ])
 
-function criarJanela(): void {
+function criarJanela(aoFecharJanela: () => void): void {
   const arquivo = join(app.getPath('userData'), 'janela.json')
   const { maximizada, ...limites } = lerJanela(
     arquivo,
@@ -46,6 +48,8 @@ function criarJanela(): void {
     }
   })
 
+  guardarPrincipal(janela)
+
   janela.once('ready-to-show', () => {
     if (maximizada) janela?.maximize()
     janela?.show()
@@ -56,6 +60,8 @@ function criarJanela(): void {
   })
   janela.on('closed', () => {
     janela = null
+    guardarPrincipal(null)
+    aoFecharJanela()
   })
 
   // A interface nunca abre outras janelas nem sai do próprio aplicativo.
@@ -81,19 +87,25 @@ function infoApp(): InfoApp {
   }
 }
 
-if (!app.requestSingleInstanceLock()) {
+if (ehProcessoDoOverlay()) {
+  void rodarProcessoDoOverlay()
+} else if (!app.requestSingleInstanceLock()) {
   app.quit()
 } else {
   convite = lerArgumentos(process.argv)
   // No Linux, quem registra os links é o pacote instalado.
   if (app.isPackaged && process.platform === 'win32') app.setAsDefaultProtocolClient('kymera')
   app.on('second-instance', (_, argumentos) => {
+    // Para quem prefere criar o atalho no próprio sistema.
+    if (argumentos.includes('--overlay')) return alternarOverlay()
     convite = lerArgumentos(argumentos) ?? convite
     if (!janela) return
     if (convite) janela.webContents.send(CANAIS.conviteChegou)
     if (janela.isMinimized()) janela.restore()
     janela.focus()
   })
+
+  let alternarOverlay = () => {}
 
   void app.whenReady().then(() => {
     if (app.isPackaged) Menu.setApplicationMenu(null)
@@ -122,8 +134,10 @@ if (!app.requestSingleInstanceLock()) {
     })
     ipcMain.handle(CANAIS.telaCheia, () => janela?.setFullScreen(!janela.isFullScreen()))
     const jogos = registrarJogos()
+    alternarOverlay = () => jogos.overlay.alternar()
     registrarAtualizacao(jogos.algumAberto)
     app.on('window-all-closed', () => void jogos.despedir().finally(() => app.quit()))
-    criarJanela()
+    // Sem isto, as janelas do overlay manteriam o Kymera aberto.
+    criarJanela(() => jogos.overlay.desligar())
   })
 }

@@ -90,7 +90,11 @@ function NoComputador({ api, jogo, aoFalhar }: { api: ApiDosMods; jogo: JogoNaTe
         )}
       </header>
       {!instalado && mods.length === 0 ? (
-        <p className="nota">Instale o jogo neste computador para incluir mods.</p>
+        <p className="nota">
+          {jogo.origem === 'emulador'
+            ? 'Em jogos de emulador, os mods são incluídos pelo próprio emulador.'
+            : 'Instale o jogo neste computador para incluir mods.'}
+        </p>
       ) : mods.length === 0 ? (
         <p className="nota">
           Escolha um mod que você baixou. O Kymera copia os arquivos para a pasta do jogo e guarda os originais,

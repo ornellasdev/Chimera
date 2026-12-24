@@ -167,6 +167,11 @@ export class Ligacao {
     if (som.sender.track !== trilhaDoSom) await som.sender.replaceTrack(trilhaDoSom)
   }
 
+  /** O volume do som da tela. A voz não muda. */
+  mudarVolume(volume: number): void {
+    this.sons[1]!.volume = volume
+  }
+
   emudecer(surdo: boolean): void {
     for (const som of this.sons) som.muted = surdo
   }
