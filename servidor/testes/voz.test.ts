@@ -227,13 +227,13 @@ describe('chamadas de voz', () => {
 })
 
 it('lê o servidor TURN só com os três dados', () => {
-  const chaves: Record<string, string> = { TURN_ENDERECO: ' turn:rele.exemplo:3480 ', TURN_USUARIO: 'u', TURN_SENHA: 'c' }
+  const chaves: Record<string, string> = { TURN_ENDERECO: ' turn:rele.exemplo:3480 ', TURN_USERNAME: 'u', TURN_PASSWORD: 'c' }
   assert.deepEqual(lerRele((nome) => chaves[nome]), {
     urls: ['turn:rele.exemplo:3480?transport=udp', 'turn:rele.exemplo:3480?transport=tcp'],
     username: 'u',
     credential: 'c'
   })
   assert.equal(lerRele((nome) => ({ ...chaves, TURN_ENDERECO: 'rele.exemplo' })[nome])!.urls[0], 'turn:rele.exemplo:3478?transport=udp')
-  assert.equal(lerRele((nome) => (nome === 'TURN_SENHA' ? undefined : chaves[nome])), null)
+  assert.equal(lerRele((nome) => (nome === 'TURN_PASSWORD' ? undefined : chaves[nome])), null)
   assert.equal(lerRele((nome) => ({ ...chaves, TURN_ENDERECO: 'https://rele.exemplo/x' })[nome]), null)
 })

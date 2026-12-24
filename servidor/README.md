@@ -23,7 +23,7 @@ Este código é público. As chaves ficam só no Supabase.
 | `EPIC_CLIENT_ID` e `EPIC_CLIENT_SECRET` | Opcionais. Ligam o login com a Epic Games. `EPIC_DEPLOYMENT_ID` só é preciso se a Epic pedir. |
 | `RESEND_KEY` | Opcional. Liga o login por e-mail, enviado pelo [Resend](https://resend.com). |
 | `EMAIL_REMETENTE` | Opcional. Vazio, vale `Kymera <entrar@kymera.ornsoft.com.br>`. |
-| `TURN_ENDERECO`, `TURN_USUARIO` e `TURN_SENHA` | Opcionais. Os três juntos deixam ocultar o IP nas [chamadas](#chamadas). |
+| `TURN_ENDERECO`, `TURN_USERNAME` e `TURN_PASSWORD` | Opcionais. Os três juntos deixam ocultar o IP nas [chamadas](#chamadas). |
 | `ENDERECO_PUBLICO` | Opcional. Troca o endereço público do servidor, sem barra no fim. Vazio, vale `https://kymera.ornsoft.com.br/api`. |
 
 Para configurar a chave da Steam:
@@ -97,7 +97,7 @@ A voz e a tela vão direto de um aparelho ao outro, por WebRTC, sem passar por e
 Em uma conexão direta, quem está na sala consegue ver o IP das outras pessoas. Quem liga **Ocultar meu IP** só se conecta por um servidor TURN, e os outros veem o endereço dele. Se ele falhar, a chamada não conecta. O TURN também ajuda quem está em uma rede que não deixa ligar direto. Ele precisa de três segredos:
 
 - `TURN_ENDERECO`: servidor e porta, como `turn.exemplo.com:3478`.
-- `TURN_USUARIO` e `TURN_SENHA`: a conta nele. Os aplicativos recebem os três ao entrar em uma chamada, então use uma conta só para isso.
+- `TURN_USERNAME` e `TURN_PASSWORD`: a conta nele. Os aplicativos recebem os três ao entrar em uma chamada, então use uma conta só para isso.
 
 Qualquer serviço TURN serve. O Kymera não mede quanto ele gasta: escolha um plano que pare no limite, em vez de cobrar.
 
