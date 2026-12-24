@@ -38,8 +38,16 @@ jobs:
     if: needs.conferir.outputs.nova == 'sim'
     uses: ./.github/workflows/app.yml
 
+  android:
+    needs: conferir
+    if: needs.conferir.outputs.nova == 'sim'
+    uses: ./.github/workflows/android.yml
+    secrets:
+      KYMERA_KEY_BASE64: ${{ secrets.KYMERA_KEY_BASE64 }}
+      KYMERA_KEY_SENHA: ${{ secrets.KYMERA_KEY_SENHA }}
+
   publicar:
-    needs: [conferir, pacote]
+    needs: [conferir, pacote, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -58,6 +66,7 @@ jobs:
           rm -f pacotes/*.appx
           ls -l pacotes
           test -f pacotes/latest.yml && test -f pacotes/latest-linux.yml
+          test -f "pacotes/Kymera-Launcher-$VERSAO.apk"
           tail -n +2 app/build/novidades.md > notas.md
           gh release create "v$VERSAO" pacotes/* --target "$GITHUB_SHA" \
             --title "Kymera Launcher $VERSAO" --notes-file notas.md --latest

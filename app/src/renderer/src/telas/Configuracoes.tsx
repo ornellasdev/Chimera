@@ -4,7 +4,7 @@ import { MinhaConta } from '../componentes/MinhaConta'
 
 const NOMES = { windows: 'Windows', linux: 'Linux', outro: 'Outro' } as const
 
-const SITUACAO: Record<AtualizacaoNaTela['estado'], string> = {
+export const SITUACAO: Record<AtualizacaoNaTela['estado'], string> = {
   indisponivel: 'Esta cópia não se atualiza sozinha.',
   parada: 'Ainda não verificado.',
   procurando: 'Procurando…',

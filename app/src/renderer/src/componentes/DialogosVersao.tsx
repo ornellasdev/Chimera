@@ -33,9 +33,11 @@ export function DialogoNovidades({
 
 export function DialogoAtualizacao({
   atualizacao: { estado, versao, novidades, progresso, pedeSenha },
+  noCelular = false,
   aoFechar
 }: {
   atualizacao: AtualizacaoNaTela
+  noCelular?: boolean
   aoFechar: () => void
 }) {
   if (estado === 'pronta' || estado === 'instalando') {
@@ -43,13 +45,15 @@ export function DialogoAtualizacao({
       <Dialogo
         key="instalar"
         titulo={`Kymera ${versao} pronto para instalar`}
-        confirmar={estado === 'instalando' ? 'Instalando…' : 'Reiniciar e instalar'}
+        confirmar={estado === 'instalando' ? 'Instalando…' : noCelular ? 'Instalar' : 'Reiniciar e instalar'}
         cancelar="Depois"
         aoConfirmar={() => window.kymera.instalarAtualizacao()}
         aoFechar={aoFechar}
       >
         <p>
-          O Kymera fecha e abre de novo na versão nova.
+          {noCelular
+            ? 'O Android pede a sua confirmação e fecha o Kymera. Depois, é só abrir de novo.'
+            : 'O Kymera fecha e abre de novo na versão nova.'}
           {pedeSenha && ' O sistema vai pedir a sua senha.'}
         </p>
       </Dialogo>

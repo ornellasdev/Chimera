@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Ellipsis, Gamepad2, Search, UserPlus, Users, WifiOff, X } from 'lucide-react'
+import { Check, ChevronDown, Ellipsis, Gamepad2, Search, Smartphone, UserPlus, Users, WifiOff, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { AmigoNaTela, AmigosNaTela, PessoaNaTela, Resultado } from '../../../compartilhado/api'
 import { iniciais, normalizar } from '../formato'
@@ -191,8 +191,8 @@ function Amigo({ amigo, aoDesfazer }: { amigo: AmigoNaTela; aoDesfazer: () => vo
       <div>
         <strong title={nome}>{nome}</strong>
         <p title={jogo?.nome}>
-          {jogo && <Gamepad2 aria-hidden size={16} />}
-          {jogo && <span className="so-leitor">Jogando </span>}
+          {jogo && (jogo.noCelular ? <Smartphone aria-hidden size={16} /> : <Gamepad2 aria-hidden size={16} />)}
+          {jogo && <span className="so-leitor">Jogando {jogo.noCelular && 'no celular '}</span>}
           <span>{jogo?.nome ?? ESTADOS[estado]}</span>
         </p>
       </div>

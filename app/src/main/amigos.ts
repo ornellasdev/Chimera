@@ -17,6 +17,8 @@ export interface JogoAberto {
   nome: string
   /** Número do jogo na Steam, quando é de lá. */
   appId: string | null
+  /** Só nos amigos: o jogo está aberto no celular. */
+  noCelular?: boolean
 }
 
 interface Pessoa {
@@ -78,7 +80,11 @@ export class Amigos {
         estado: this.falhou ? 'offline' : a.estado,
         jogo:
           a.jogo && !this.falhou
-            ? { nome: a.jogo.nome, capa: a.jogo.appId && `${PROTOCOLO_CAPA}://jogo-de-amigo/${a.jogo.appId}` }
+            ? {
+                nome: a.jogo.nome,
+                capa: a.jogo.appId && `${PROTOCOLO_CAPA}://jogo-de-amigo/${a.jogo.appId}`,
+                ...(a.jogo.noCelular && { noCelular: true })
+              }
             : null
       })),
       recebidos: recebidos.map(pessoa),

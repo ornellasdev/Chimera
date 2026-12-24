@@ -6,6 +6,8 @@ import { contar } from '@app/renderer/src/formato'
 import { escolherJogos, passaNoFiltro, type Filtro, type Ordem } from '@app/renderer/src/jogos'
 import { Cabecalho } from '../Cabecalho'
 import { Cartao } from '../Cartao'
+import { JogosDoCelular } from '../JogosDoCelular'
+import type { Motor } from '../motor/motor'
 
 const FILTROS: { id: Filtro; nome: string }[] = [
   { id: 'todos', nome: 'Todos' },
@@ -15,12 +17,14 @@ const FILTROS: { id: Filtro; nome: string }[] = [
 ]
 
 interface Props {
+  motor: Motor
   jogos: JogoNaTela[]
   aoAbrir: (id: string) => void
+  aoFalhar: (erro: string) => void
   aoAtualizar: () => Promise<void>
 }
 
-export function Biblioteca({ jogos, aoAbrir, aoAtualizar }: Props) {
+export function Biblioteca({ motor, jogos, aoAbrir, aoFalhar, aoAtualizar }: Props) {
   const [busca, setBusca] = useState('')
   const [filtro, setFiltro] = useState<Filtro>('todos')
   const [ordem, setOrdem] = useState<Ordem>('recentes')
@@ -30,6 +34,7 @@ export function Biblioteca({ jogos, aoAbrir, aoAtualizar }: Props) {
   return (
     <>
       <Cabecalho titulo="Biblioteca" detalhe={contar(jogos.length, 'jogo', 'jogos')} aoAtualizar={aoAtualizar} />
+      <JogosDoCelular motor={motor} aoFalhar={aoFalhar} />
       <div className="ferramentas">
         <label className="busca">
           <Search aria-hidden size={20} />

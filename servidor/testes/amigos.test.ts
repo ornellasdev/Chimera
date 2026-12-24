@@ -98,6 +98,36 @@ describe('amigos', () => {
     assert.deepEqual(amiga.jogo, { nome: 'Farol', appId: '100' })
   })
 
+  it('mostra o jogo do celular sem perder o do computador', async () => {
+    const { ana, bia } = await ficarAmigas()
+    const verBia = async () => (await ana.ver()).amigos[0]
+    const noCelular = { nome: 'Vila', appId: null, noCelular: true }
+
+    await bia.ver('ausente')
+    assert.deepEqual((await bia.pedir('POST', '/celular', { jogo: 'Vila' })).corpo, { invisivel: false })
+    await bia.ver('ausente')
+    assert.equal((await verBia()).estado, 'online')
+    assert.deepEqual((await verBia()).jogo, noCelular)
+
+    await bia.ver('online', { nome: 'Farol', appId: '100' })
+    assert.deepEqual((await verBia()).jogo, { nome: 'Farol', appId: '100' })
+    await bia.ver('online')
+    assert.deepEqual((await verBia()).jogo, noCelular)
+
+    await bia.pedir('POST', '/celular', { jogo: null })
+    assert.equal((await verBia()).jogo, null)
+  })
+
+  it('invisível no computador também esconde o jogo do celular', async () => {
+    const { ana, bia } = await ficarAmigas()
+    await bia.pedir('POST', '/celular', { jogo: 'Vila' })
+    await bia.ver('invisivel')
+    assert.deepEqual((await bia.pedir('POST', '/celular', { jogo: 'Vila' })).corpo, { invisivel: true })
+    const [amiga] = (await ana.ver()).amigos
+    assert.equal(amiga.estado, 'offline')
+    assert.equal(amiga.jogo, null)
+  })
+
   it('só quem recebeu o pedido aceita, e ninguém mexe na amizade dos outros', async () => {
     const [ana, bia, caio] = [entrar(ANA), entrar(BIA), entrar(CAIO)]
     await ana.ver()

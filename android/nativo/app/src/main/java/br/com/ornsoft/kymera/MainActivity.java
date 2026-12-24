@@ -12,4 +12,10 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(CelularPlugin.class);
         super.onCreate(estado);
     }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        JogoService.comecar(this);
+    }
 }

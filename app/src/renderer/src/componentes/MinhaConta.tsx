@@ -11,16 +11,8 @@ interface Props {
 
 /** Nome e formas de entrar da conta aberta. */
 export function MinhaConta({ conta, aoFalhar }: Props) {
-  const [aberto, setAberto] = useState<'nome' | 'juntar' | 'apagar' | null>(null)
-  const [desligando, setDesligando] = useState<Provedor | null>(null)
+  const [aberto, setAberto] = useState<'nome' | 'apagar' | null>(null)
   const fechar = () => setAberto(null)
-  const faltam = conta.provedores.filter((p) => !conta.logins.some((l) => l.provedor === p))
-
-  const aoTerminar = (resultado: ResultadoLogin) => {
-    if (resultado.ok) return
-    if (resultado.juntar) setAberto('juntar')
-    else aoFalhar(resultado.erro)
-  }
 
   return (
     <>
@@ -35,6 +27,52 @@ export function MinhaConta({ conta, aoFalhar }: Props) {
         </dd>
       </dl>
       <h3 className="subtitulo">Formas de entrar</h3>
+      <FormasDeEntrar conta={conta} aoFalhar={aoFalhar} />
+      <h3 className="subtitulo">Seus dados</h3>
+      <p className="nota">
+        O servidor do Kymera guarda seu nome, sua foto da Steam, suas formas de entrar, sua lista de amigos,
+        se você está online e o jogo aberto. Só amigos que você aceitou veem sua situação e o jogo, e ninguém
+        vê suas formas de entrar.
+      </p>
+      <div className="botoes">
+        <button type="button" className="secundario" onClick={() => setAberto('apagar')}>
+          Apagar minha conta
+        </button>
+      </div>
+
+      {aberto === 'nome' && <DialogoNome atual={conta.nome} aoFechar={fechar} />}
+      {aberto === 'apagar' && (
+        <Dialogo
+          titulo="Apagar minha conta?"
+          confirmar="Apagar e sair"
+          perigo
+          aoConfirmar={() => window.kymera.apagarDadosDeAmigos()}
+          aoFechar={fechar}
+        >
+          <p>
+            Seu nome, suas formas de entrar, seus amigos, pedidos e código são apagados do servidor, e você sai
+            da conta. Não dá para desfazer. Os jogos e as horas deste computador continuam aqui.
+          </p>
+        </Dialogo>
+      )}
+    </>
+  )
+}
+
+/** Logins da conta aberta, com os botões de ligar e desligar. */
+export function FormasDeEntrar({ conta, aoFalhar }: Props) {
+  const [juntando, setJuntando] = useState(false)
+  const [desligando, setDesligando] = useState<Provedor | null>(null)
+  const faltam = conta.provedores.filter((p) => !conta.logins.some((l) => l.provedor === p))
+
+  const aoTerminar = (resultado: ResultadoLogin) => {
+    if (resultado.ok) return
+    if (resultado.juntar) setJuntando(true)
+    else aoFalhar(resultado.erro)
+  }
+
+  return (
+    <>
       <ul className="logins-ligados" aria-label="Formas de entrar">
         {conta.logins.map(({ provedor, rotulo }) => (
           <li key={provedor}>
@@ -65,32 +103,7 @@ export function MinhaConta({ conta, aoFalhar }: Props) {
           </>
         )
       )}
-      <h3 className="subtitulo">Seus dados</h3>
-      <p className="nota">
-        O servidor do Kymera guarda seu nome, sua foto da Steam, suas formas de entrar, sua lista de amigos,
-        se você está online e o jogo aberto. Só amigos que você aceitou veem sua situação e o jogo, e ninguém
-        vê suas formas de entrar.
-      </p>
-      <div className="botoes">
-        <button type="button" className="secundario" onClick={() => setAberto('apagar')}>
-          Apagar minha conta
-        </button>
-      </div>
-
-      {aberto === 'nome' && <DialogoNome atual={conta.nome} aoFechar={fechar} />}
-      {aberto === 'juntar' && (
-        <Dialogo
-          titulo="Juntar as duas contas?"
-          confirmar="Juntar"
-          aoConfirmar={() => window.kymera.juntarContas()}
-          aoFechar={fechar}
-        >
-          <p>
-            Esse login já é de outra conta do Kymera. Se as duas são suas, os amigos e as formas de entrar da
-            outra vêm para esta, e a outra deixa de existir. Não dá para desfazer.
-          </p>
-        </Dialogo>
-      )}
+      {juntando && <DialogoJuntar aoFechar={() => setJuntando(false)} />}
       {desligando && (
         <Dialogo
           titulo={`Desligar ${NOMES_DOS_LOGINS[desligando]}?`}
@@ -106,20 +119,23 @@ export function MinhaConta({ conta, aoFalhar }: Props) {
           </p>
         </Dialogo>
       )}
-      {aberto === 'apagar' && (
-        <Dialogo
-          titulo="Apagar minha conta?"
-          confirmar="Apagar e sair"
-          perigo
-          aoConfirmar={() => window.kymera.apagarDadosDeAmigos()}
-          aoFechar={fechar}
-        >
-          <p>
-            Seu nome, suas formas de entrar, seus amigos, pedidos e código são apagados do servidor, e você sai
-            da conta. Não dá para desfazer. Os jogos e as horas deste computador continuam aqui.
-          </p>
-        </Dialogo>
-      )}
     </>
+  )
+}
+
+/** O último login é de outra conta da pessoa. */
+export function DialogoJuntar({ aoFechar }: { aoFechar: () => void }) {
+  return (
+    <Dialogo
+      titulo="Juntar as duas contas?"
+      confirmar="Juntar"
+      aoConfirmar={() => window.kymera.juntarContas()}
+      aoFechar={aoFechar}
+    >
+      <p>
+        Esse login já é de outra conta do Kymera. Se as duas são suas, os amigos e as formas de entrar da
+        outra vêm para esta, e a outra deixa de existir. Não dá para desfazer.
+      </p>
+    </Dialogo>
   )
 }

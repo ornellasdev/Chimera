@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Kymera</string>
+    <string name="canal_do_jogo">Jogo aberto</string>
+    <string name="aviso_do_jogo">Mostrando seu jogo aos amigos</string>
 </resources>

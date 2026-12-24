@@ -653,6 +653,31 @@ input::placeholder {
   gap: 20px 12px;
 }
 
+.do-celular :is(img, .loja) {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 24%;
+}
+
+.do-celular .loja {
+  background: var(--superficie);
+  color: var(--destaque);
+}
+
+.fileira.do-celular {
+  margin-bottom: 20px;
+}
+
+.fileira.do-celular > ul {
+  grid-auto-columns: 84px;
+}
+
+.do-celular .cartao {
+  contain-intrinsic-size: auto 84px auto 114px;
+}
+
 .fileira {
   margin-top: 20px;
 }
@@ -1119,6 +1144,42 @@ dialog :is(input, .secundario) {
 .opcao small {
   color: var(--texto-suave);
   font-size: 0.875rem;
+}
+
+/* Formas de entrar, com os componentes do computador. */
+.formas-de-entrar {
+  display: block;
+}
+
+.formas-de-entrar h2 {
+  margin-bottom: 8px;
+  font-size: 1rem;
+}
+
+.logins-ligados {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.logins-ligados li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+}
+
+.logins-ligados li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.logins-ligados strong {
+  color: var(--texto);
+  font-size: 1rem;
 }
 
 [role='switch'] {
