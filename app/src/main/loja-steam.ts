@@ -4,6 +4,8 @@ const API = 'https://api.steampowered.com/IStoreBrowseService/GetItems/v1/'
 const CONQUISTAS = 'https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/'
 const IMAGENS = 'https://shared.akamai.steamstatic.com/store_item_assets/'
 const ESPERA_MS = 15_000
+/** As conquistas só aparecem depois da raridade, então ela não pode demorar. */
+const ESPERA_DA_RARIDADE_MS = 5_000
 const ESPERA_DA_FILA_MS = 20
 const JOGOS_POR_CONSULTA = 50
 
@@ -77,7 +79,7 @@ export class LojaSteam {
    * jogo ficam de fora, porque não dá para saber de qual conquista se trata.
    */
   async raridades(appId: string): Promise<Map<string, number>> {
-    const dados = await this.pedir(CONQUISTAS, { appid: appId, language: 'brazilian' })
+    const dados = await this.pedir(CONQUISTAS, { appid: appId, language: 'brazilian' }, ESPERA_DA_RARIDADE_MS)
     const lista: any[] = dados?.response?.achievements ?? []
     const nomes = lista.map((c) => c.localized_name)
     return new Map(
@@ -87,9 +89,13 @@ export class LojaSteam {
     )
   }
 
-  private async pedir(endereco: string, parametros: Record<string, string>): Promise<any> {
+  private async pedir(
+    endereco: string,
+    parametros: Record<string, string>,
+    espera = ESPERA_MS
+  ): Promise<any> {
     const url = `${endereco}?${new URLSearchParams(parametros)}`
-    const resposta = await this.buscar(url, { signal: AbortSignal.timeout(ESPERA_MS) })
+    const resposta = await this.buscar(url, { signal: AbortSignal.timeout(espera) })
     if (!resposta.ok) throw new Error(`Loja da Steam: resposta ${resposta.status}`)
     return resposta.json()
   }

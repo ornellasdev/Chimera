@@ -200,6 +200,16 @@ try {
       if (endereco.startsWith('http')) void fetch(endereco)
     }
   })
+  // Com a Steam parada, as conquistas aparecem sem a raridade.
+  await app.evaluate(({ net }) => {
+    const buscar = net.fetch
+    net.fetch = (url, opcoes) =>
+      String(url).includes('GetGameAchievements')
+        ? new Promise((_, rejeitar) =>
+            opcoes.signal.addEventListener('abort', () => rejeitar(opcoes.signal.reason))
+          )
+        : buscar.call(net, url, opcoes)
+  })
   await botao(pagina, 'Entrar com a Steam').click()
   await titulo(pagina, 'Ana')
   const numeros = pagina.locator('.numeros')
