@@ -11,7 +11,7 @@ import { Progresso } from '@app/renderer/src/componentes/Progresso'
 import { iniciais } from '@app/renderer/src/formato'
 import { estaCompleto, maisJogados } from '@app/renderer/src/jogos'
 import { calcularNivel, coresDaFaixa, faixaDoNivel, raioInterno, REGRA_DO_NIVEL, type Nivel } from '@app/renderer/src/nivel'
-import { useGuardado } from '@app/renderer/src/useGuardado'
+import { daConta, useGuardado } from '@app/renderer/src/useGuardado'
 import { Fileira } from '../Cartao'
 
 interface Props {
@@ -28,7 +28,7 @@ interface Props {
 export function Perfil(props: Props) {
   const { conta, nome, avatar, jogos, colecao, aoAbrir, abrirConfiguracoes, abrirConquistas } = props
   const [editando, setEditando] = useState(false)
-  const [fundo, setFundo] = useGuardado('perfil-fundo')
+  const [fundo, setFundo] = useGuardado(daConta('perfil-fundo', conta.id))
   const jogados = maisJogados(jogos)
   const nivel = calcularNivel(jogos)
   const faixa = faixaDoNivel(nivel.numero)

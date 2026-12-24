@@ -95,6 +95,12 @@ export class Sessoes {
     this.opcoes.aoMudar()
   }
 
+  /** Grava o tempo até aqui e para de contar. Os jogos continuam abertos. */
+  esquecer(): void {
+    this.contarTodas()
+    this.abertas.clear()
+  }
+
   private contar(id: string): void {
     const sessao = this.abertas.get(id)
     if (!sessao) return

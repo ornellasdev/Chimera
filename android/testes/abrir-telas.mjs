@@ -121,8 +121,10 @@ try {
       deviceScaleFactor: Number(process.env.KYMERA_ESCALA ?? 1),
       hasTouch: nome !== 'dex',
       locale: 'pt-BR',
-      permissions: ['microphone']
+      permissions: ['microphone', 'camera']
     })
+    // Como no Android, que não deixa escolher por onde sai o som.
+    await contexto.addInitScript(() => delete HTMLMediaElement.prototype.setSinkId)
     const pagina = await contexto.newPage()
     const erros = []
     pagina.on('pageerror', (e) => erros.push(String(e)))
@@ -173,6 +175,7 @@ try {
     await pagina.goto(endereco)
     await pagina.getByRole('button', { name: 'Entrar com a Steam' }).waitFor()
     await pagina.getByRole('button', { name: /e-mail/ }).waitFor()
+    await pagina.waitForTimeout(900)
     await conferir('entrada')
 
     await pagina.evaluate(() => {
@@ -260,7 +263,11 @@ try {
     await pagina.getByText('Voz conectada').waitFor()
     await pagina.locator('.presentes .falando').filter({ hasText: 'Caio' }).waitFor()
     await conferir('sala-de-voz')
-    await pagina.getByRole('button', { name: 'Ver a tela' }).click()
+    await pagina.getByRole('button', { name: 'Ligar a câmera' }).click()
+    await pagina.waitForFunction(() => document.querySelector('.tela.minha video')?.videoWidth > 2)
+    await conferir('com-camera')
+    await pagina.getByRole('button', { name: 'Desligar a câmera' }).click()
+    await pagina.getByRole('button', { name: 'Assistir' }).click()
     await pagina.waitForFunction(() => document.querySelector('.tela video')?.videoWidth > 2)
     await conferir('vendo-a-tela')
     await pagina.getByRole('button', { name: 'Voltar' }).click()
@@ -316,6 +323,11 @@ try {
     await pagina.getByRole('button', { name: 'Ligar Google' }).waitFor()
     await pagina.getByText('Ligado, mesmo com o Kymera fechado.').waitFor()
     await conferir('configuracoes')
+    await pagina.getByRole('button', { name: 'Ver a câmera' }).click()
+    await pagina.waitForFunction(() => document.querySelector('.teste video')?.videoWidth > 2)
+    await pagina.getByLabel('Sua câmera').scrollIntoViewIfNeeded()
+    await conferir('aparelhos')
+    await pagina.getByRole('button', { name: 'Fechar a câmera' }).click()
     await pagina.getByRole('button', { name: 'Novidades e histórico' }).click()
     await conferir('novidades')
     await pagina.getByText('Versões anteriores').click()

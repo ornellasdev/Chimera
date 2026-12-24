@@ -28,6 +28,8 @@ export interface JogoDaConta {
 }
 
 interface Perfil {
+  /** Falta nas contas salvas até a versão 0.16.0. */
+  id?: string
   /** `null` para quem não ligou a Steam. */
   steamId: string | null
   nome: string
@@ -130,6 +132,10 @@ export class Conta {
     return this.guardado?.perfil.avatar ?? null
   }
 
+  get id(): string | null {
+    return this.guardado?.perfil.id ?? null
+  }
+
   get steamId(): string | null {
     return this.guardado?.perfil.steamId ?? null
   }
@@ -141,6 +147,7 @@ export class Conta {
   naTela(): ContaNaTela {
     const perfil = this.guardado?.perfil
     return {
+      id: this.id,
       disponivel: this.opcoes.servidor !== '',
       entrando: this.cancelarLogin !== null,
       // Os servidores mais antigos só têm a Steam.

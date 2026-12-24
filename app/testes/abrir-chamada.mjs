@@ -62,8 +62,8 @@ try {
   await app.evaluate(({ shell }) => {
     shell.openExternal = async (endereco) => void fetch(endereco)
   })
-  await botao(pagina, 'Perfil').click()
   await botao(pagina, 'Entrar com a Steam').click()
+  await botao(pagina, 'Perfil').click()
   await pagina.getByRole('heading', { level: 1, name: 'Ana' }).waitFor()
   const lateral = pagina.getByRole('complementary', { name: 'Servidores' })
   await botao(lateral, 'Entrar com um convite').click()
@@ -85,6 +85,23 @@ try {
   assert.ok(await ocultar.isChecked())
   await foto('ocultar-ip')
   await ocultar.uncheck()
+  // A escolha dos aparelhos, com os de mentira do navegador.
+  const microfones = pagina.getByRole('combobox', { name: 'Microfone' })
+  await botao(pagina, 'Testar microfone').click()
+  await esperar('a barra do microfone se mexer', () => pagina.getByLabel('Volume do microfone').evaluate((m) => m.value > 0.02))
+  if (!somDeVerdade) {
+    await microfones.selectOption('Fake Audio Input 2')
+    await esperar('o teste seguir no outro microfone', () => pagina.getByLabel('Volume do microfone').evaluate((m) => m.value > 0.02))
+    await pagina.getByLabel('Saída de som').selectOption('Fake Audio Output 2')
+    await botao(pagina, 'Tocar um som').click()
+    await pagina.getByLabel('Câmera', { exact: true }).selectOption({ index: 1 })
+  }
+  await botao(pagina, 'Ver a câmera').click()
+  const espelho = pagina.getByLabel('Sua câmera')
+  await esperar('a câmera aparecer', () => espelho.evaluate((v) => v.videoWidth > 2))
+  await espelho.scrollIntoViewIfNeeded()
+  await foto('aparelhos')
+  assert.equal(await pagina.getByRole('alert').count(), 0)
   await botao(lateral, 'Taverna do Farol').click()
   await canais.getByRole('button', { name: /^Sala da galera/ }).click()
   await sala.getByText('pode ver o seu IP').waitFor()
@@ -97,12 +114,12 @@ try {
   await sala.locator('.falando').filter({ hasText: 'Caio' }).waitFor()
   await foto('sala-de-voz')
 
-  await botao(sala, 'Ver a tela').click()
-  const video = sala.getByLabel('Tela de Caio', { exact: true })
+  await botao(sala, 'Assistir').click()
+  const video = sala.getByLabel('Vídeo de Caio', { exact: true })
   await video.waitFor()
   await esperar('a imagem aparecer', () => video.evaluate((v) => v.videoWidth > 2))
   await foto('vendo-a-tela')
-  await botao(sala, 'Parar de ver a tela de Caio').click()
+  await botao(sala, 'Parar de ver Caio').click()
   await video.waitFor({ state: 'detached' })
 
   // A Ana transmite a própria tela, e a imagem chega do outro lado.
@@ -125,6 +142,27 @@ try {
   }
   await botao(sala, 'Parar de transmitir').click()
   await botao(sala, 'Transmitir a tela').waitFor()
+
+  // A câmera vai no lugar da tela, e a troca de aparelho vale no meio da chamada.
+  const quadros = (await estudio.pedir('recebido')).quadros
+  await botao(sala, 'Ligar a câmera').click()
+  await sala.getByLabel('Sua câmera').waitFor()
+  await esperar('a câmera chegar do outro lado', async () => (await estudio.pedir('recebido')).quadros > quadros + 3)
+  await foto('com-camera')
+  if (!somDeVerdade) {
+    await botao(pagina, 'Configurações').click()
+    await microfones.selectOption('Fake Audio Input 1')
+    await pagina.getByLabel('Saída de som').selectOption('Fake Audio Output 1')
+    await pagina.getByLabel('Câmera', { exact: true }).selectOption('')
+    await painel.getByRole('button', { name: /Sala da galera/ }).click()
+    const trocado = await estudio.pedir('recebido')
+    await esperar('a voz e a câmera continuarem', async () => {
+      const agora = await estudio.pedir('recebido')
+      return agora.som > trocado.som && agora.quadros > trocado.quadros + 3
+    })
+  }
+  await botao(sala, 'Desligar a câmera').click()
+  await botao(sala, 'Ligar a câmera').waitFor()
 
   // Sem microfone, nada é dito.
   await botao(painel, 'Microfone').click()

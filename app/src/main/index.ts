@@ -91,10 +91,10 @@ if (!app.requestSingleInstanceLock()) {
       if (!acao) throw new Error('Ação desconhecida.')
       return (tela[acao] as (...dados: unknown[]) => unknown).apply(tela, dados)
     })
-    // Das permissões do navegador, a interface só usa o microfone e a tela, nas chamadas.
+    // Das permissões do navegador, a interface só usa o microfone, a câmera e a tela, nas chamadas.
     session.defaultSession.setPermissionRequestHandler((_, permissao, responder, pedido) =>
       responder(
-        (permissao === 'media' && (pedido as MediaAccessPermissionRequest).mediaTypes?.join() === 'audio') ||
+        (permissao === 'media' && ['audio', 'video'].includes((pedido as MediaAccessPermissionRequest).mediaTypes?.join() ?? '')) ||
           (permissao === 'display-capture' && tela.esperando())
       )
     )

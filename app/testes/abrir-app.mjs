@@ -194,7 +194,13 @@ try {
   await app.close()
   env.KYMERA_SERVIDOR = servidor.endereco
   ;({ app, pagina } = await abrir())
-  await botao(pagina, 'Perfil').click()
+  // Sem conta, só a tela de login. Os jogos deste computador ficam guardados.
+  const soLogin = async () => {
+    await titulo(pagina, 'Seus jogos e seus amigos, juntos.')
+    assert.equal(await pagina.locator('nav, header, aside').count(), 0)
+    assert.deepEqual(await pagina.evaluate(() => window.kymera.listarJogos()), [])
+  }
+  await soLogin()
   await app.evaluate(({ shell }) => {
     shell.openExternal = async () => {}
   })
@@ -219,6 +225,7 @@ try {
   })
   // Quem entra por e-mail escolhe um nome e depois liga a Steam à mesma conta.
   await botao(pagina, 'Entrar com e-mail').waitFor()
+  await pagina.waitForTimeout(500)
   await foto('entrar')
   await botao(pagina, 'Entrar com e-mail').click()
   await pagina.getByRole('textbox', { name: 'E-mail' }).fill('ana@exemplo.com')
@@ -231,6 +238,7 @@ try {
   await botao(pagina, 'Continuar').click()
   await pagina.getByLabel('Nome no Kymera').fill('Aninha')
   await botao(pagina, 'Salvar').click()
+  await botao(pagina, 'Perfil').click()
   await titulo(pagina, 'Aninha')
   await pagina.getByText('Ligue a Steam em Configurações').waitFor()
   await botao(pagina, 'Configurações').click()
@@ -248,9 +256,10 @@ try {
   await logins.getByText('e-mail', { exact: true }).waitFor({ state: 'hidden' })
   await botao(pagina, 'Menu da conta').click()
   await botao(pagina, 'Sair').click()
+  await soLogin()
 
-  await botao(pagina, 'Perfil').click()
   await botao(pagina, 'Entrar com a Steam').click()
+  await botao(pagina, 'Perfil').click()
   await titulo(pagina, 'Ana')
   const numeros = pagina.locator('.numeros')
   await numeros.getByText('8 Jogos').waitFor()
@@ -258,6 +267,9 @@ try {
   await numeros.getByText('1 Platina').waitFor()
   const maisJogados = pagina.getByRole('region', { name: 'Mais jogados' })
   await maisJogados.getByRole('listitem').first().getByText('3 h').waitFor()
+  // Quem jogou Dunas hoje foi a outra conta.
+  const vistos = await pagina.evaluate(() => window.kymera.listarJogos())
+  assert.ok(vistos.every((j) => !j.ultimaVez || j.ultimaVez < '2026-02-02'), 'os jogos da outra conta não podem aparecer')
   // 1.245 conquistas, a platina de um jogo com 1.230 e 7 horas dão 247.850 XP.
   await pagina.getByText('Nível 238', { exact: true }).waitFor()
   await pagina.getByRole('region', { name: 'Vitrine de conquistas' }).getByText('Primeira noite').waitFor()
@@ -430,18 +442,18 @@ try {
   await botao(pagina, 'Menu da conta').click()
   await botao(pagina, 'Sair').click()
   await botao(pagina, 'Entrar com a Steam').waitFor()
-  await botao(pagina, 'Biblioteca').click()
-  await pagina.getByText('2 jogos').waitFor()
+  await soLogin()
 
   // Quem usou o aplicativo com um nome antigo continua com a biblioteca. Só o Linux deixa trocar a pasta padrão.
   if (!windows) {
     args.shift()
+    env.KYMERA_SERVIDOR = ''
     for (const nome of ['Chimera', 'Kimera']) {
       await app.close()
       env.XDG_CONFIG_HOME = join(pasta, `config-${nome}`)
       const antiga = join(env.XDG_CONFIG_HOME, nome)
       mkdirSync(antiga, { recursive: true })
-      copyFileSync(join(pasta, 'dados/biblioteca.json'), join(antiga, 'biblioteca.json'))
+      copyFileSync(join(pasta, 'dados/biblioteca-conta-email.json'), join(antiga, 'biblioteca.json'))
       ;({ app, pagina } = await abrir())
       await titulo(pagina, 'Dunas "II"')
     }

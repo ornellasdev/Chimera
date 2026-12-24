@@ -1,0 +1,59 @@
+import { useState } from 'react'
+import type { ContaNaTela } from '../../../compartilhado/api'
+import { BotoesDeLogin } from '../componentes/Entrar'
+import desenho from '../logo.svg?raw'
+
+/** A logo, com a luz do Kymera no lugar do branco. */
+const QUIMERA = desenho.replace('fill="#fff"', 'fill="url(#luz-da-quimera)"').replace(
+  '</desc>',
+  `</desc><defs><radialGradient id="luz-da-quimera" gradientUnits="userSpaceOnUse" cx="400" cy="70" r="520">
+    <stop offset="0" stop-color="#fff"/><stop offset="0.32" stop-color="#c9fbe3"/>
+    <stop offset="0.62" stop-color="#4fbf94"/><stop offset="1" stop-color="#123c33"/>
+  </radialGradient></defs>`
+)
+
+interface Props {
+  /** `null` enquanto a conta salva é lida. */
+  conta: ContaNaTela | null
+  /** O que não deu certo fora daqui, como a volta do navegador no celular. */
+  erro?: string | null
+}
+
+/** A única tela de quem não entrou na conta, no computador e no celular. */
+export function Entrada({ conta, erro = null }: Props) {
+  const [falha, setFalha] = useState<string | null>(null)
+  return (
+    <div className="entrada">
+      <div className="quimera" aria-hidden dangerouslySetInnerHTML={{ __html: QUIMERA }} />
+      {conta && (
+        <main>
+          <p className="nome">KYMERA</p>
+          {conta.entrando ? (
+            <>
+              <h1>Continue no navegador</h1>
+              <p role="status">Entre na sua conta pela página que abriu. Depois, volte para cá.</p>
+              <button type="button" className="secundario" onClick={() => void window.kymera.cancelarEntrada()}>
+                Cancelar
+              </button>
+            </>
+          ) : (
+            <>
+              <h1>Seus jogos e seus amigos, juntos.</h1>
+              <p>Entre para abrir a sua biblioteca. Na primeira vez, a conta é criada na hora.</p>
+              <BotoesDeLogin
+                provedores={conta.provedores}
+                verbo="Entrar com"
+                aoTerminar={(resultado) => setFalha(resultado.ok ? null : resultado.erro)}
+              />
+              {(falha ?? erro) && (
+                <p className="erro" role="alert">
+                  {falha ?? erro}
+                </p>
+              )}
+            </>
+          )}
+        </main>
+      )}
+    </div>
+  )
+}

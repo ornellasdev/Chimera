@@ -34,6 +34,7 @@ import {
   type SobreOJogo
 } from '../compartilhado/api'
 import { Amigos, type JogoAberto } from './amigos'
+import { arquivoDaConta } from './arquivo-da-conta'
 import { Conversas } from './conversas'
 import { Biblioteca } from './biblioteca'
 import { Colecao } from './colecao'
@@ -121,7 +122,8 @@ interface Jogos {
 }
 
 export function registrarJogos(): Jogos {
-  const biblioteca = new Biblioteca(join(app.getPath('userData'), 'biblioteca.json'))
+  const arquivo = (nome: string, conta: string | null) => arquivoDaConta(app.getPath('userData'), nome, conta)
+  const biblioteca = new Biblioteca(arquivo('biblioteca', null))
   /** Só entram na biblioteca arquivos que a pessoa escolheu na janela do sistema. */
   const escolhidos = new Set<string>()
 
@@ -138,6 +140,7 @@ export function registrarJogos(): Jogos {
     cofre,
     abrirNavegador: (endereco) => shell.openExternal(endereco),
     aoMudar: () => {
+      trocarBiblioteca()
       enviar(CANAIS.contaMudou, conta.naTela())
       amigos.ligar(conta.conectada)
       conversas.ligar(conta.conectada)
@@ -154,7 +157,7 @@ export function registrarJogos(): Jogos {
   }
 
   const amigos = new Amigos({
-    arquivo: join(app.getPath('userData'), 'amigos.json'),
+    arquivo: () => arquivo('amigos', conta.id),
     pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
     jogoAberto,
     longe: () => powerMonitor.getSystemIdleTime() >= AUSENTE_SEGUNDOS,
@@ -238,6 +241,8 @@ export function registrarJogos(): Jogos {
     biblioteca.steam.ativa ? juntarJogosSteam(instalados, conta.jogos) : []
 
   const listar = (): JogoNaTela[] => {
+    // Sem ninguém na conta, os jogos de quem saiu não aparecem.
+    if (SERVIDOR && !conta.conectada) return []
     const { ocultos, abertos } = biblioteca.steam
     const favoritos = new Set(biblioteca.favoritos)
     const jogos: Omit<JogoNaTela, 'favorito'>[] = [
@@ -289,13 +294,25 @@ export function registrarJogos(): Jogos {
   const atualizarSteam = (): boolean => {
     if (!raizSteam || !existsSync(raizSteam)) raizSteam = encontrarSteam()
     try {
-      instalados = raizSteam ? lerJogosSteam(raizSteam) : []
+      instalados = raizSteam ? lerJogosSteam(raizSteam, conta.steamId ?? undefined) : []
     } catch (erro) {
       console.error('Não foi possível ler os jogos da Steam:', erro)
     }
     return raizSteam !== null
   }
   if (biblioteca.steam.ativa) atualizarSteam()
+
+  /** Conta dona da biblioteca aberta. Continua a mesma depois de sair, até alguém entrar. */
+  let dono: string | null = null
+  const trocarBiblioteca = () => {
+    if (!conta.id || conta.id === dono) return
+    // O tempo do jogo que ficou aberto é de quem o abriu.
+    if (dono) sessoes.esquecer()
+    dono = conta.id
+    biblioteca.usar(arquivo('biblioteca', dono))
+    if (biblioteca.steam.ativa) atualizarSteam()
+    if (biblioteca.lojas.ativa) void atualizarLojas().then((mudou) => mudou && avisar())
+  }
 
   /** Lê de novo os jogos da Epic e da GOG. Devolve `true` se algo mudou. */
   const atualizarLojas = async (): Promise<boolean> => {
@@ -438,6 +455,8 @@ export function registrarJogos(): Jogos {
 
   // Quem volta para o Kymera pode ter instalado, removido ou jogado algo nas lojas.
   app.on('browser-window-focus', () => {
+    // A tela de login pode ter aberto sem internet.
+    if (!conta.conectada) void conta.buscarProvedores()
     amigos.voltou()
     if (biblioteca.lojas.ativa) void atualizarLojas().then((mudou) => mudou && avisar())
     if (!biblioteca.steam.ativa) return
@@ -477,7 +496,10 @@ export function registrarJogos(): Jogos {
     )
   })
 
-  ipcMain.handle(CANAIS.verConta, (): ContaNaTela => {
+  /** Lê a conta salva. Enquanto isso, não dá para saber se é preciso entrar. */
+  const carregada = conta.carregar()
+  ipcMain.handle(CANAIS.verConta, async (): Promise<ContaNaTela> => {
+    await carregada
     void conta.buscarProvedores()
     return conta.naTela()
   })
@@ -488,10 +510,11 @@ export function registrarJogos(): Jogos {
     if (conta.steamId === antes) return resultado
     // A coleção é da conta anterior.
     colecao.apagar()
+    atualizarSteam()
+    avisar()
     if (!conta.steamId) return resultado
     void atualizarConquistas()
     if (biblioteca.steam.ativa) return resultado
-    atualizarSteam()
     const ativada = eAvisar(biblioteca.ativarSteam())
     return resultado.ok ? ativada : resultado
   }
@@ -513,6 +536,7 @@ export function registrarJogos(): Jogos {
   ipcMain.handle(CANAIS.escolherNome, (_, nome: unknown) => conta.escolherNome(String(nome)))
   ipcMain.handle(CANAIS.cancelarEntrada, () => conta.cancelar())
   const sair = () => {
+    aviso?.close()
     conta.sair()
     colecao.apagar()
   }
@@ -556,8 +580,7 @@ export function registrarJogos(): Jogos {
   })
 
   ipcMain.handle(CANAIS.verColecao, verColecao)
-  void conta
-    .carregar()
+  void carregada
     .then(() => conta.atualizar())
     .then(atualizarConquistas)
 

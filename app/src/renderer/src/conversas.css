@@ -572,3 +572,84 @@
 .fontes svg {
   flex: none;
 }
+
+/* A própria câmera, espelhada como em um espelho de verdade. */
+
+.espelho {
+  scale: -1 1;
+}
+
+.sala-de-voz .tela.minha {
+  width: min(100%, 280px);
+}
+
+/* Microfone, saída de som e câmera, nas Configurações. */
+
+.aparelhos {
+  display: grid;
+  gap: 14px;
+  max-width: 640px;
+  margin-top: 12px;
+}
+
+.aparelho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+
+.aparelho .campo {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.aparelho select {
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+
+.aparelho .secundario {
+  flex: 0 1 170px;
+}
+
+.aparelhos .nota {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.teste {
+  display: grid;
+  gap: 8px;
+}
+
+.teste video {
+  width: min(100%, 420px);
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  background: #000;
+  object-fit: cover;
+}
+
+.teste meter {
+  width: 100%;
+  height: 10px;
+  appearance: none;
+}
+
+.teste meter::-webkit-meter-inner-element {
+  display: block;
+}
+
+.teste meter::-webkit-meter-bar {
+  height: 10px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--elevada);
+}
+
+.teste meter::-webkit-meter-optimum-value {
+  border-radius: 5px;
+  background: var(--destaque);
+}

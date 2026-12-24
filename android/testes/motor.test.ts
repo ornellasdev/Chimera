@@ -101,7 +101,7 @@ function criarCelular() {
       const canais = [{ id: 1, tipo: 'texto', nome: 'geral', novas: 2, ultima: 5 }]
       return { eu: 'a', servidores: [{ id: 's', nome: 'Galera', simbolo: 'gato', cor: 'roxo', papel: 'membro', canais, avisos: 'galera' }] }
     }
-    if (caminho === '/eu/perfil') return { steamId: estado.steamId, nome: 'Ana', avatar: null }
+    if (caminho === '/eu/perfil') return { id: `conta-${estado.steamId}`, steamId: estado.steamId, nome: 'Ana', avatar: null }
     if (caminho === '/eu/jogos') {
       return {
         jogos: [
@@ -405,7 +405,7 @@ describe('saída', () => {
     await entrar(motor)
     await motor.sair()
     expect(aparelho.cofre.sessao).toBeNull()
-    expect([...aparelho.disco.keys()]).toEqual([])
+    expect([...aparelho.disco.keys()]).toEqual(['favoritos-conta-1'])
     expect(await motor.listarJogos()).toEqual([])
   })
 
@@ -417,7 +417,7 @@ describe('saída', () => {
     expect((await motor.verConta()).nome).toBeNull()
   })
 
-  it('não mistura os dados de duas contas', async () => {
+  it('não mistura os dados de duas contas, e devolve os favoritos a quem volta', async () => {
     const motor = aparelho.abrir()
     await entrar(motor)
     await motor.favoritarJogo('steam:10', true)
@@ -425,6 +425,10 @@ describe('saída', () => {
     aparelho.estado.steamId = '2'
     await entrar(motor)
     expect((await motor.listarJogos())[0]!.favorito).toBe(false)
+    await motor.sair()
+    aparelho.estado.steamId = '1'
+    await entrar(motor)
+    expect((await motor.listarJogos())[0]!.favorito).toBe(true)
   })
 })
 

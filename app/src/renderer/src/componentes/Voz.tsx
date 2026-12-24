@@ -1,10 +1,11 @@
-import { Headphones, HeadphoneOff, Mic, MicOff, MonitorPlay, MonitorUp, MonitorX, Phone, PhoneOff, Volume2, VolumeX, X } from 'lucide-react'
+import { Camera, CameraOff, Headphones, HeadphoneOff, Mic, MicOff, MonitorPlay, MonitorUp, MonitorX, Phone, PhoneOff, Volume2, VolumeX, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import type { AmigoNaTela, PessoaNaVoz, Sala } from '../../../compartilhado/api'
 import toque from '../../../../../Sons/OGG/geral.ogg'
 import { contar } from '../formato'
 import type { SalaAberta } from '../voz/chamada'
 import { useVoz } from '../voz/contexto'
+import { usarSaida } from '../voz/aparelhos'
 import { ipOculto } from '../voz/ip'
 import { Foto } from './ListaAmigos'
 
@@ -78,7 +79,7 @@ export function PessoasNaSala({ pessoas }: { pessoas: PessoaNaVoz[] }) {
 function Situacao({ pessoa: { mudo, surdo, tela } }: { pessoa: PessoaNaVoz }) {
   return (
     <>
-      {tela && <MonitorPlay role="img" aria-label="Transmitindo a tela" size={16} />}
+      {tela && <MonitorPlay role="img" aria-label="Transmitindo" size={16} />}
       {surdo ? (
         <HeadphoneOff role="img" aria-label="Sem ouvir" size={16} />
       ) : (
@@ -102,6 +103,11 @@ export function SalaDeVoz({ sala, pessoas }: PropsSala) {
   return (
     <div className="sala-de-voz">
       {dentro && <Telas pessoas={presentes} />}
+      {dentro && estado.comCamera && estado.minhaTela && (
+        <figure className="tela minha">
+          <Video imagem={estado.minhaTela} rotulo="Sua câmera" espelho />
+        </figure>
+      )}
       {presentes.length > 0 ? (
         <ul className="presentes">
           {presentes.map((p) => (
@@ -115,7 +121,7 @@ export function SalaDeVoz({ sala, pessoas }: PropsSala) {
               {dentro && p.tela && !p.eu && !estado.telas.has(p.id) && (
                 <button type="button" className="secundario" onClick={() => chamada.assistir(p.id)}>
                   <MonitorPlay aria-hidden size={18} />
-                  Ver a tela
+                  Assistir
                 </button>
               )}
             </li>
@@ -134,8 +140,19 @@ export function SalaDeVoz({ sala, pessoas }: PropsSala) {
         )}
         {dentro && estado.minhaTela && (
           <button type="button" className="secundario" onClick={() => void chamada.pararTela()}>
-            <MonitorX aria-hidden size={18} />
-            Parar de transmitir
+            {estado.comCamera ? <CameraOff aria-hidden size={18} /> : <MonitorX aria-hidden size={18} />}
+            {estado.comCamera ? 'Desligar a câmera' : 'Parar de transmitir'}
+          </button>
+        )}
+        {dentro && !estado.minhaTela && (
+          <button
+            type="button"
+            className="secundario"
+            disabled={estado.situacao !== 'conectada'}
+            onClick={() => void chamada.ligarCamera()}
+          >
+            <Camera aria-hidden size={18} />
+            Ligar a câmera
           </button>
         )}
         {dentro && !estado.minhaTela && (
@@ -166,8 +183,8 @@ function Telas({ pessoas }: { pessoas: PessoaNaVoz[] }) {
     const nome = pessoas.find((p) => p.id === id)?.nome ?? ''
     return (
       <figure key={id} className="tela">
-        {imagem ? <Video imagem={imagem} nome={nome} /> : <p role="status">Abrindo a tela de {nome}…</p>}
-        <button type="button" className="icone" aria-label={`Parar de ver a tela de ${nome}`} title="Parar de ver" onClick={() => chamada.pararDeAssistir(id)}>
+        {imagem ? <Video imagem={imagem} rotulo={`Vídeo de ${nome}`} /> : <p role="status">Abrindo o vídeo de {nome}…</p>}
+        <button type="button" className="icone" aria-label={`Parar de ver ${nome}`} title="Parar de ver" onClick={() => chamada.pararDeAssistir(id)}>
           <X aria-hidden size={20} />
         </button>
       </figure>
@@ -175,7 +192,7 @@ function Telas({ pessoas }: { pessoas: PessoaNaVoz[] }) {
   })
 }
 
-function Video({ imagem, nome }: { imagem: MediaStream; nome: string }) {
+function Video({ imagem, rotulo, espelho }: { imagem: MediaStream; rotulo: string; espelho?: boolean }) {
   const video = useRef<HTMLVideoElement>(null)
   useEffect(() => {
     video.current!.srcObject = imagem
@@ -186,7 +203,8 @@ function Video({ imagem, nome }: { imagem: MediaStream; nome: string }) {
       autoPlay
       playsInline
       muted
-      aria-label={`Tela de ${nome}`}
+      className={espelho ? 'espelho' : undefined}
+      aria-label={rotulo}
       title="Clique duas vezes para ocupar a tela toda"
       onDoubleClick={() => void (document.fullscreenElement ? document.exitFullscreen() : video.current?.requestFullscreen())}
     />
@@ -228,7 +246,7 @@ export function ChamadaRecebida({ aoAtender }: { aoAtender: (amigo: string) => v
     if (!tocando) return
     const som = new Audio(toque)
     const tocar = () => void som.play().catch(() => {})
-    tocar()
+    void usarSaida(som).catch(() => {}).then(tocar)
     const repetir = setInterval(tocar, INTERVALO_DO_TOQUE_MS)
     return () => {
       clearInterval(repetir)

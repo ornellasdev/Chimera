@@ -299,28 +299,6 @@ input::placeholder {
 
 /* Entrada */
 
-.entrada {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  min-height: 100%;
-  padding: calc(24px + var(--topo)) 32px calc(24px + var(--base));
-  overflow-y: auto;
-  text-align: center;
-}
-
-.entrada > img {
-  width: min(40vw, 32vh, 168px);
-}
-
-.entrada p {
-  max-width: 30ch;
-  color: var(--texto-suave);
-  text-wrap: balance;
-}
-
 .logins {
   display: grid;
   gap: 10px;
@@ -1202,12 +1180,12 @@ dialog :is(input, .secundario) {
   font-size: 0.875rem;
 }
 
-/* Formas de entrar, com os componentes do computador. */
-.formas-de-entrar {
+/* Partes maiores, com os componentes do computador. */
+.opcao.grupo {
   display: block;
 }
 
-.formas-de-entrar h2 {
+.opcao.grupo h2 {
   margin-bottom: 8px;
   font-size: 1rem;
 }

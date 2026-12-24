@@ -17,7 +17,6 @@ import { Avatar } from '../componentes/Avatar'
 import { BordaNivel } from '../componentes/BordaNivel'
 import { CartaoJogo } from '../componentes/CartaoJogo'
 import { ListaVitrine, TodasAsConquistas } from '../componentes/Conquistas'
-import { BotoesDeLogin, NoNavegador } from '../componentes/Entrar'
 import { EditarPerfil } from '../componentes/EditarPerfil'
 import { Fileira } from '../componentes/Fileira'
 import { Arte } from '../componentes/Imagens'
@@ -29,7 +28,7 @@ import { Vazio } from '../componentes/Vazio'
 import { NOMES_DAS_LOJAS } from '../formato'
 import { estaCompleto, jogadosRecentemente, maisJogados } from '../jogos'
 import { calcularNivel, coresDaFaixa, faixaDoNivel, raioInterno, REGRA_DO_NIVEL, type Nivel } from '../nivel'
-import { useGuardado } from '../useGuardado'
+import { daConta, useGuardado } from '../useGuardado'
 
 interface Props {
   conta: ContaNaTela
@@ -45,36 +44,14 @@ interface Props {
 }
 
 export function Perfil(props: Props) {
-  const { conta, aoFalhar } = props
+  const { conta } = props
   if (conta.nome !== null) return <PerfilConectado {...props} nome={conta.nome} />
   return (
     <>
       <header className="cabecalho">
         <h1>Perfil</h1>
       </header>
-      {conta.entrando ? (
-        <NoNavegador />
-      ) : (
-        <Vazio
-          icone={UserRound}
-          titulo="Você ainda não entrou"
-          texto={
-            conta.disponivel
-              ? 'Entre para ter seu perfil e seus amigos. Com a Steam, seus jogos e conquistas vêm junto.'
-              : 'O login chega em uma próxima versão.'
-          }
-        >
-          {conta.disponivel && (
-            <BotoesDeLogin
-              provedores={conta.provedores}
-              verbo="Entrar com"
-              aoTerminar={(resultado) => {
-                if (!resultado.ok) aoFalhar(resultado.erro)
-              }}
-            />
-          )}
-        </Vazio>
-      )}
+      <Vazio icone={UserRound} titulo="Você ainda não entrou" texto="O login chega em uma próxima versão." />
     </>
   )
 }
@@ -93,7 +70,7 @@ function PerfilConectado(props: Props & { nome: string }) {
   const { conta, nome, jogos, colecao, amigos, conversas, aoConversar, aba, aoMudarAba: setAba, aoAbrir, aoFalhar } = props
   const [adicionando, setAdicionando] = useState(false)
   const [editando, setEditando] = useState(false)
-  const [fundo, setFundo] = useGuardado('perfil-fundo')
+  const [fundo, setFundo] = useGuardado(daConta('perfil-fundo', conta.id))
   const jogados = maisJogados(jogos)
   const capa = jogos.find((j) => j.id === fundo) ?? jogados[0]
   const nivel = calcularNivel(jogos)

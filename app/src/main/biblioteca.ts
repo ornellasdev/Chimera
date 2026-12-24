@@ -102,7 +102,14 @@ function lerFavoritos(v: unknown): string[] {
 export class Biblioteca {
   private estado: Estado
 
-  constructor(private readonly arquivo: string) {
+  constructor(private arquivo: string) {
+    this.estado = this.ler()
+  }
+
+  /** Troca para a biblioteca guardada em outro arquivo. */
+  usar(arquivo: string): void {
+    if (arquivo === this.arquivo) return
+    this.arquivo = arquivo
     this.estado = this.ler()
   }
 

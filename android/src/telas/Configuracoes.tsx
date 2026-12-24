@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { version } from '../../../app/package.json'
 import type { AtualizacaoNaTela, ContaNaTela } from '@app/compartilhado/api'
 import { DialogoNome } from '@app/renderer/src/componentes/Entrar'
+import { Aparelhos } from '@app/renderer/src/componentes/Aparelhos'
 import { FormasDeEntrar } from '@app/renderer/src/componentes/MinhaConta'
 import { Dialogo } from '@app/renderer/src/componentes/Dialogo'
 import { SITUACAO } from '@app/renderer/src/telas/Configuracoes'
@@ -72,6 +73,10 @@ export function Configuracoes(props: Props) {
         </span>
         <input type="checkbox" role="switch" checked={ocultar} onChange={(e) => setOcultar(e.target.checked)} />
       </label>
+      <section className="opcao grupo" aria-label="Microfone, som e câmera">
+        <h2>Microfone, som e câmera</h2>
+        <Aparelhos />
+      </section>
       <div className="opcao">
         <span>
           <strong>Conta</strong>
@@ -84,7 +89,7 @@ export function Configuracoes(props: Props) {
           Sair
         </button>
       </div>
-      <section className="opcao formas-de-entrar" aria-label="Formas de entrar">
+      <section className="opcao grupo" aria-label="Formas de entrar">
         <h2>Formas de entrar</h2>
         <FormasDeEntrar conta={conta} aoFalhar={aoFalhar} />
       </section>
@@ -117,7 +122,7 @@ export function Configuracoes(props: Props) {
       {dialogo === 'nome' && <DialogoNome atual={conta.nome} aoFechar={fechar} />}
       {dialogo === 'sair' && (
         <Dialogo titulo="Sair da conta?" confirmar="Sair" perigo aoConfirmar={sair} aoFechar={fechar}>
-          <p>Os favoritos marcados neste celular também são apagados.</p>
+          <p>Seus favoritos ficam guardados neste celular para quando você voltar.</p>
         </Dialogo>
       )}
       {dialogo === 'apagar' && (
