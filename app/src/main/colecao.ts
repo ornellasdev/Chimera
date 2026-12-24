@@ -1,7 +1,9 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { ConquistaFeita, ResultadoConquistas } from '../compartilhado/api'
+import { emParalelo } from '../compartilhado/paralelo'
 
+const JOGOS_JUNTOS = 6
 const JOGOS_POR_AVISO = 10
 /** Com tantas falhas seguidas, o servidor ou a Steam está fora do ar, e a busca fica para depois. */
 const FALHAS_SEGUIDAS = 3
@@ -40,28 +42,31 @@ export class Colecao {
     return this.jogos[appId]?.lista ?? []
   }
 
-  /** Busca, um jogo por vez, os que têm conquistas novas. */
-  async sincronizar(jogos: JogoComConquistas[]): Promise<void> {
+  /** Busca, alguns jogos por vez, os que têm conquistas novas. */
+  async sincronizar(
+    jogos: JogoComConquistas[],
+    aoProgredir: (feitos: number, total: number) => void = () => {}
+  ): Promise<void> {
     const { sessao } = this
     if (this.buscando === sessao) return
     this.buscando = sessao
+    const faltam = jogos.filter(({ appId, feitas }) => feitas > 0 && this.jogos[appId]?.feitas !== feitas)
+    let feitos = 0
     let falhas = 0
     let novos = 0
     let semRaridade = 0
+    aoProgredir(feitos, faltam.length)
     try {
-      for (const { appId, feitas } of jogos) {
-        if (feitas === 0 || this.jogos[appId]?.feitas === feitas) continue
+      await emParalelo(faltam, JOGOS_JUNTOS, async ({ appId, feitas }) => {
         const [resultado, raridades] = await Promise.all([
           this.opcoes.listar(appId),
           semRaridade < FALHAS_SEGUIDAS ? this.opcoes.raridades(appId).catch(() => null) : null
         ])
+        if (this.sessao !== sessao) return false
         // Cada falha pode ser uma espera longa, então os outros jogos seguem sem a raridade.
         semRaridade = raridades ? 0 : semRaridade + 1
-        if (this.sessao !== sessao) return
-        if (!resultado.ok) {
-          if (++falhas === FALHAS_SEGUIDAS) break
-          continue
-        }
+        aoProgredir(++feitos, faltam.length)
+        if (!resultado.ok) return ++falhas < FALHAS_SEGUIDAS
         falhas = 0
         const lista = resultado.conquistas.flatMap(({ nome, descricao, icone, feita, feitaEm }) =>
           feita && nome !== null
@@ -72,8 +77,9 @@ export class Colecao {
         this.jogos = { ...this.jogos, [appId]: { feitas: raridades ? feitas : -1, lista } }
         // O primeiro aparece logo, para a tela não ficar vazia.
         if (++novos === 1 || novos % JOGOS_POR_AVISO === 0) this.guardar()
-      }
-      if (novos % JOGOS_POR_AVISO !== 0) this.guardar()
+        return true
+      })
+      if (this.sessao === sessao && novos % JOGOS_POR_AVISO !== 0) this.guardar()
     } finally {
       if (this.buscando === sessao) this.buscando = null
     }

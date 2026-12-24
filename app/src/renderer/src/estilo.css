@@ -1355,7 +1355,7 @@ dialog .acoes {
 .perfil .avatar {
   width: 164px;
   height: 164px;
-  border: 4px solid var(--nivel);
+  border: 4px solid var(--nivel, var(--linha));
   font-size: 3rem;
 }
 

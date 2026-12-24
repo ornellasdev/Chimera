@@ -23,6 +23,7 @@ import {
   PROTOCOLO_CAPA,
   PROVEDORES,
   type AmigosNaTela,
+  type Carregamento,
   type ConquistaFeita,
   type ContaNaTela,
   type ExecutavelEscolhido,
@@ -41,7 +42,7 @@ import { Colecao } from './colecao'
 import { limparAmbiente, montarComando, sugerirNome, type Comando } from './comando'
 import { Conta, type Cofre } from './conta'
 import { ehDeWindows, montarComandoLinux, procurarFerramentas } from './linux'
-import { LojaSteam } from './loja-steam'
+import { enderecoDoIcone, LojaSteam } from './loja-steam'
 import { lerJogosDasLojas, type JogoEpic, type JogoLoja } from './lojas'
 import { Servidores } from './servidores'
 import { Voz } from './voz'
@@ -228,13 +229,33 @@ export function registrarJogos(): Jogos {
       }))
     )
 
+  let carregamento: Carregamento | null = null
+  const mudarCarregamento = (novo: Carregamento | null) => {
+    carregamento = novo
+    enviar(CANAIS.carregamentoMudou, novo)
+  }
+  /** Busca de conquistas em andamento. Quem entra ou muda de login começa outra. */
+  let busca: object | null = null
+  const pararBusca = () => {
+    if (!busca) return
+    busca = null
+    mudarCarregamento(null)
+  }
   /** As contagens primeiro, porque são elas que dizem quais jogos têm conquistas novas. */
   const atualizarConquistas = async () => {
-    await conta.atualizarConquistas()
+    if (busca) return
+    const esta = (busca = {})
+    const mostrar = (etapa: Carregamento['etapa']) => (feitos: number, total: number) => {
+      if (busca === esta && total > 0) mudarCarregamento({ etapa, feitos, total })
+    }
+    await conta.atualizarConquistas(mostrar('contagem'))
+    if (busca !== esta) return
     const jogos = [...conta.jogos].sort((a, b) => b.minutosJogados - a.minutosJogados)
     await colecao.sincronizar(
-      jogos.map(({ appId }) => ({ appId, feitas: conta.conquistas(appId)?.feitas ?? 0 }))
+      jogos.map(({ appId }) => ({ appId, feitas: conta.conquistas(appId)?.feitas ?? 0 })),
+      mostrar('detalhes')
     )
+    if (busca === esta) pararBusca()
   }
 
   const jogosSteam = (): JogoSteamNaLista[] =>
@@ -505,9 +526,15 @@ export function registrarJogos(): Jogos {
   })
   /** Faz algo que pode trocar a conta da Steam e deixa a biblioteca de acordo com ela. */
   const mudarConta = async <R extends ResultadoLogin>(mudar: () => Promise<R>): Promise<R | Resultado> => {
-    const antes = conta.steamId
+    const { sessao, steamId } = conta
     const resultado = await mudar()
-    if (conta.steamId === antes) return resultado
+    if (conta.sessao === sessao && conta.steamId === steamId) return resultado
+    // A busca em andamento era da sessão anterior.
+    pararBusca()
+    if (conta.steamId === steamId) {
+      void atualizarConquistas()
+      return resultado
+    }
     // A coleção é da conta anterior.
     colecao.apagar()
     atualizarSteam()
@@ -538,6 +565,7 @@ export function registrarJogos(): Jogos {
   const sair = () => {
     aviso?.close()
     conta.sair()
+    pararBusca()
     colecao.apagar()
   }
   ipcMain.handle(CANAIS.sair, () => {
@@ -580,6 +608,7 @@ export function registrarJogos(): Jogos {
   })
 
   ipcMain.handle(CANAIS.verColecao, verColecao)
+  ipcMain.handle(CANAIS.verCarregamento, () => carregamento)
   void carregada
     .then(() => conta.atualizar())
     .then(atualizarConquistas)
@@ -591,6 +620,12 @@ export function registrarJogos(): Jogos {
     // O endereço fixo serve aos jogos que saíram da loja. Nos mais novos, ele falta ou está vencido.
     const endereco = (arte ? naLoja?.arte : naLoja?.capa) ?? `${IMAGENS_STEAM}/${appId}/${arquivo}`
     return net.fetch(endereco).catch(() => null)
+  }
+
+  const buscarIcone = async (appId: string, icone: string | null | undefined): Promise<Response | null> => {
+    if (!icone?.startsWith('https://')) return null
+    const atual = await net.fetch(enderecoDoIcone(appId, icone)).catch(() => null)
+    return atual?.ok ? atual : net.fetch(icone).catch(() => null)
   }
 
   protocol.handle(PROTOCOLO_CAPA, async (pedido) => {
@@ -612,14 +647,14 @@ export function registrarJogos(): Jogos {
       return (amigos.algumJoga(appId) && (await buscarNaLoja(appId, false))) || ausente
     }
     if (hostname === 'conquista') {
-      const [appId, posicao] = pathname.slice(1).split('/')
+      const [appId = '', posicao] = pathname.slice(1).split('/')
       const icone = appId === icones.appId ? icones.enderecos[Number(posicao)] : null
-      return icone?.startsWith('https://') ? net.fetch(icone).catch(() => ausente) : ausente
+      return (await buscarIcone(appId, icone)) ?? ausente
     }
     if (hostname === 'feita') {
       const [appId = '', arquivo = ''] = pathname.slice(1).split('/')
       const icone = colecao.doJogo(appId).find((c) => c.icone?.endsWith(`/${arquivo}`))?.icone
-      return icone?.startsWith('https://') ? net.fetch(icone).catch(() => ausente) : ausente
+      return (await buscarIcone(appId, icone)) ?? ausente
     }
     const jogo = jogosSteam().find((j) => j.appId === pathname.slice(1))
     const arte = hostname === 'arte'

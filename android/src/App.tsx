@@ -9,6 +9,7 @@ import { useJogos } from '@app/renderer/src/useJogos'
 import { useServidores } from '@app/renderer/src/useServidores'
 import { ProvedorDaVoz, useVoz } from '@app/renderer/src/voz/contexto'
 import type { SalaAberta } from '@app/renderer/src/voz/chamada'
+import { Carregando } from '@app/renderer/src/componentes/Carregando'
 import { ChamadaRecebida, PainelDeVoz } from '@app/renderer/src/componentes/Voz'
 import { Entrada } from '@app/renderer/src/telas/Entrada'
 import { Novas } from '@app/renderer/src/componentes/ListaAmigos'
@@ -215,6 +216,8 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
       )}
       <VozNoCelular atendendo={atendendo} aoTerminar={() => setAtendendo(null)} aoAbrir={abrirSala} aoFalhar={setErro} />
       <ChamadaRecebida aoAtender={abrirConversa} />
+      {/* Nas conversas, o aviso cobriria o campo de escrever. */}
+      {!lendo && <Carregando />}
       <nav className="abas-do-app" aria-label="Principal" hidden={lendo}>
         {ABAS.map(({ id, nome, icone: Icone }) => (
           <button

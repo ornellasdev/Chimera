@@ -14,11 +14,13 @@ import {
   type ResultadoConquistas,
   type ResultadoLogin
 } from '../compartilhado/api'
+import { emParalelo, emPartes } from '../compartilhado/paralelo'
 
 const PRAZO_LOGIN_MS = 10 * 60_000
 const ESPERA_SERVIDOR_MS = 40_000
 /** O máximo de jogos que o servidor aceita por pedido de conquistas. */
 const JOGOS_POR_PEDIDO = 20
+const PEDIDOS_JUNTOS = 3
 
 export interface JogoDaConta {
   appId: string
@@ -101,6 +103,8 @@ function criarDesafio(): { verificador: string; desafio: string } {
 export class Conta {
   private guardado: Guardado | null = null
   private cancelarLogin: (() => void) | null = null
+  private abrindo = false
+  private nivelPronto = false
   /** Sessão que está buscando conquistas agora. */
   private buscandoConquistas: string | null = null
   /** `null` até o servidor responder. */
@@ -116,7 +120,9 @@ export class Conta {
   /** Traz a conta salva na última vez. */
   async carregar(): Promise<void> {
     this.guardado = await this.ler()
-    if (this.guardado) this.opcoes.aoMudar()
+    if (!this.guardado) return
+    this.nivelPronto = Object.keys(this.guardado.conquistas).length > 0
+    this.opcoes.aoMudar()
   }
 
   get jogos(): JogoDaConta[] {
@@ -140,6 +146,11 @@ export class Conta {
     return this.guardado?.perfil.steamId ?? null
   }
 
+  /** Muda a cada login, mesmo na mesma conta. */
+  get sessao(): string | null {
+    return this.guardado?.token ?? null
+  }
+
   get conectada(): boolean {
     return this.guardado !== null
   }
@@ -150,13 +161,16 @@ export class Conta {
       id: this.id,
       disponivel: this.opcoes.servidor !== '',
       entrando: this.cancelarLogin !== null,
+      abrindo: this.abrindo,
       // Os servidores mais antigos só têm a Steam.
       provedores: this.provedores ?? ['steam'],
       logins: perfil?.logins ?? (perfil?.steamId ? [{ provedor: 'steam', rotulo: perfil.nome }] : []),
       semNome: perfil?.semNome ?? false,
       nome: perfil?.nome ?? null,
       temAvatar: this.avatar !== null,
-      jogosPrivados: this.guardado?.jogos === null
+      jogosPrivados: this.guardado?.jogos === null,
+      // Sem a Steam, não há conquistas para contar.
+      nivelPronto: this.nivelPronto || !perfil?.steamId
     }
   }
 
@@ -242,10 +256,7 @@ export class Conta {
     this.aJuntar = null
     const antes = this.guardado
     const pedido = { method: 'POST', body: JSON.stringify({ ...comprovante, ...(juntar && { juntar }) }) }
-    if (!antes) {
-      const { token } = await this.pedir<{ token: string }>('/sessao', pedido)
-      return this.guardar(await this.buscar(token))
-    }
+    if (!antes) return this.abrir(pedido)
     try {
       const { token } = await this.pedir<{ token: string }>('/eu/logins', {
         ...pedido,
@@ -256,6 +267,22 @@ export class Conta {
     } catch (erro) {
       if (erro instanceof ErroConta && erro.juntar) this.aJuntar = comprovante
       if (erro instanceof ErroConta && erro.sessaoVencida && this.guardado?.token === antes.token) this.sair()
+      throw erro
+    }
+  }
+
+  private async abrir(pedido: RequestInit): Promise<void> {
+    this.abrindo = true
+    this.opcoes.aoMudar()
+    try {
+      const { token } = await this.pedir<{ token: string }>('/sessao', pedido)
+      const novo = await this.buscar(token)
+      this.abrindo = false
+      this.nivelPronto = false
+      await this.guardar(novo)
+    } catch (erro) {
+      this.abrindo = false
+      this.opcoes.aoMudar()
       throw erro
     }
   }
@@ -288,6 +315,7 @@ export class Conta {
       if (this.guardado?.token === token) {
         // As conquistas são da conta da Steam, que pode ter mudado.
         const mesmaSteam = novo.perfil.steamId === this.guardado.perfil.steamId
+        if (!mesmaSteam) this.nivelPronto = false
         await this.guardar({ ...novo, conquistas: mesmaSteam ? this.guardado.conquistas : {} })
       }
       return { ok: true }
@@ -297,8 +325,11 @@ export class Conta {
     }
   }
 
-  /** Busca, aos poucos, as conquistas dos jogos que ganharam horas desde a última consulta. */
-  async atualizarConquistas(): Promise<void> {
+  /**
+   * Conta as conquistas dos jogos que ganharam horas desde a última consulta. Elas aparecem juntas no
+   * fim, para o nível não ir subindo na tela.
+   */
+  async atualizarConquistas(aoProgredir: (feitos: number, total: number) => void = () => {}): Promise<void> {
     if (!this.guardado) return
     const { token, conquistas } = this.guardado
     if (this.buscandoConquistas === token) return
@@ -306,33 +337,47 @@ export class Conta {
       .filter((j) => j.minutosJogados > 0 && conquistas[j.appId]?.minutosJogados !== j.minutosJogados)
       .sort((a, b) => b.minutosJogados - a.minutosJogados)
     const headers = { Authorization: `Bearer ${token}` }
-    this.buscandoConquistas = token
-    try {
-      for (let i = 0; i < pendentes.length; i += JOGOS_POR_PEDIDO) {
-        const parte = pendentes.slice(i, i + JOGOS_POR_PEDIDO)
-        const lista = parte.map((j) => j.appId).join(',')
+    const novas: Guardado['conquistas'] = {}
+    let falhou = false
+    const consultar = async (parte: JogoDaConta[]): Promise<boolean> => {
+      try {
         const recebido = await this.pedir<{ conquistas: Record<string, Conquistas | null> }>(
-          `/eu/conquistas?jogos=${lista}`,
+          `/eu/conquistas?jogos=${parte.map((j) => j.appId).join(',')}`,
           { headers }
         )
-        // A pessoa pode ter saído enquanto o servidor respondia.
-        if (this.guardado?.token !== token) return
-        const novas = { ...this.guardado.conquistas }
         for (const { appId, minutosJogados } of parte) {
-          // Quem ficou de fora da resposta é consultado de novo na próxima vez.
+          // Quem ficou de fora da resposta é consultado de novo.
           const doJogo = recebido.conquistas[appId]
           if (doJogo !== undefined) {
             novas[appId] = { minutosJogados, feitas: doJogo?.feitas ?? 0, total: doJogo?.total ?? 0 }
           }
         }
-        await this.guardar({ ...this.guardado, conquistas: novas })
+        aoProgredir(Object.keys(novas).length, pendentes.length)
+      } catch (erro) {
+        // O perfil funciona sem as conquistas, então a falha não vira aviso.
+        console.error('Conquistas:', erro)
+        falhou = true
       }
-    } catch (erro) {
-      // O perfil funciona sem as conquistas, então a falha não vira aviso.
-      console.error('Conquistas:', erro)
-    } finally {
-      if (this.buscandoConquistas === token) this.buscandoConquistas = null
+      // A pessoa pode ter saído enquanto o servidor respondia.
+      return !falhou && this.guardado?.token === token
     }
+    this.buscandoConquistas = token
+    aoProgredir(0, pendentes.length)
+    await emParalelo(emPartes(pendentes, JOGOS_POR_PEDIDO), PEDIDOS_JUNTOS, consultar)
+    // A Steam às vezes falha em alguns jogos. Sem eles, o nível apareceria menor.
+    const semResposta = pendentes.filter(({ appId }) => !novas[appId])
+    if (!falhou && this.guardado?.token === token) {
+      await emParalelo(emPartes(semResposta, JOGOS_POR_PEDIDO), PEDIDOS_JUNTOS, consultar)
+    }
+    if (this.buscandoConquistas === token) this.buscandoConquistas = null
+    if (this.guardado?.token !== token) return
+    if (Object.keys(novas).length > 0) {
+      await this.guardar({ ...this.guardado, conquistas: { ...this.guardado.conquistas, ...novas } })
+    }
+    if (this.nivelPronto || this.guardado?.token !== token) return
+    // Só depois de os jogos chegarem à tela com as contagens.
+    this.nivelPronto = true
+    this.opcoes.aoMudar()
   }
 
   /** Cada conquista de um jogo, com o ícone no endereço da Steam. Elas não ficam guardadas. */

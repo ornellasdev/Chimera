@@ -79,6 +79,8 @@ export async function criarServidor() {
   const servidores = criarServidores('ana')
   /** O que o aplicativo contou sobre a pessoa, em ordem. */
   const presencas = []
+  /** Começos de caminho que só respondem depois de soltos. */
+  const presos = new Map()
   const servidor = createServer(async (pedido, resposta) => {
     const url = new URL(pedido.url, 'http://127.0.0.1')
     const json = (dados, status = 200) =>
@@ -92,6 +94,7 @@ export async function criarServidor() {
     }
     let corpo = ''
     for await (const parte of pedido) corpo += parte
+    for (const [caminho, solto] of presos) if (url.pathname.startsWith(PREFIXO + caminho)) await solto
     if (url.pathname === `${PREFIXO}/entrar/opcoes`) {
       return json({ provedores: ['steam', 'google', 'epic', 'email', 'futuro'] })
     }
@@ -192,6 +195,15 @@ export async function criarServidor() {
     consultas,
     presencas,
     ligarVoz: servidores.ligarVoz,
+    /** Deixa um caminho sem resposta até a função devolvida ser chamada. */
+    segurar(caminho) {
+      let soltar
+      presos.set(caminho, new Promise((pronto) => (soltar = pronto)))
+      return () => {
+        presos.delete(caminho)
+        soltar()
+      }
+    },
     fechar() {
       servidor.close()
       servidor.closeAllConnections()

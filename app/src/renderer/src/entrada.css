@@ -56,7 +56,11 @@
   text-wrap: balance;
 }
 
-.entrada main > p:not(.nome, .erro) {
+.entrada .formas:not([hidden]) {
+  display: contents;
+}
+
+.entrada main p:not(.nome, .erro) {
   max-width: 38ch;
   color: var(--texto-suave);
   font-size: 1.0625rem;
