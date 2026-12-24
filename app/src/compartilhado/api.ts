@@ -589,7 +589,7 @@ export interface PartilhaNaTela {
 
 /** Partidas marcadas e jogos em comum. O computador e o celular usam a mesma implementação. */
 export interface ApiDasPartidas {
-  /** As que ainda vão acontecer e as que começaram há pouco, para as quais a pessoa vai ou foi convidada. */
+  /** As que ainda vão acontecer e as que começaram há pouco: as da pessoa, os convites e as dos servidores dela. */
   listar(): Promise<PartidaNaTela[]>
   ver(codigo: string): Promise<ResultadoCom<{ partida: PartidaNaTela }>>
   criar(partida: NovaPartida): Promise<ResultadoCom<{ codigo: string }>>

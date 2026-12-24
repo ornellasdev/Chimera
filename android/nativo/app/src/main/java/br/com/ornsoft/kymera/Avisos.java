@@ -142,6 +142,19 @@ final class Avisos {
         }
     }
 
+    /** Falso se a partida foi cancelada ou a pessoa desistiu em outro aparelho. Sem internet, vale o que já se sabia. */
+    boolean vaiAPartida(String codigo) {
+        try {
+            JSONObject resposta = pedir("GET", "/eu/partidas/" + codigo, null);
+            return resposta != null && resposta.getJSONObject("partida").getBoolean("vai");
+        } catch (Servidor.NaoExiste | Servidor.SessaoVencida erro) {
+            return false;
+        } catch (IOException | JSONException erro) {
+            Log.w("Kymera", "Partida", erro);
+            return true;
+        }
+    }
+
     void tocar(String eu, JSONArray chamadas) throws JSONException {
         for (int i = 0; i < chamadas.length(); i++) {
             JSONObject chamada = chamadas.getJSONObject(i);

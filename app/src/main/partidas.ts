@@ -57,6 +57,8 @@ export class Partidas implements ApiDasPartidas {
   private vez = 0
   private buscando: Promise<void> | null = null
   private buscarDeNovo = false
+  /** Alguma partida mudou depois da última busca. */
+  private velha = false
   /** Falso até a primeira lista chegar. Só nela um lembrete atrasado ainda vale. */
   private chegou = false
   private readonly lembretes = new Map<string, { quando: string; prazo: ReturnType<typeof setTimeout> }>()
@@ -100,7 +102,9 @@ export class Partidas implements ApiDasPartidas {
 
   ouvir({ tipo, partida, minha }: Aviso): void {
     if (tipo !== 'partida' || typeof partida !== 'string') return
+    this.velha = true
     this.avisarMudanca(partida)
+    // As dos servidores que não são da pessoa esperam ela abrir a lista.
     if (minha) void this.buscar()
   }
 
@@ -112,6 +116,7 @@ export class Partidas implements ApiDasPartidas {
   }
 
   async listar(): Promise<PartidaNaTela[]> {
+    if (this.velha) await this.buscar()
     return this.lista
   }
 
@@ -239,6 +244,7 @@ export class Partidas implements ApiDasPartidas {
   private async buscarAteAcabar(): Promise<void> {
     do {
       this.buscarDeNovo = false
+      this.velha = false
       const { vez } = this
       const resposta = await this.opcoes.pedir<{ partidas: Partida[] }>('GET', '/partidas')
       const partidas = resposta.ok ? await Promise.all(resposta.dados.partidas.map((p) => this.comTudo(p))) : null

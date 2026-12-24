@@ -7,6 +7,7 @@ import { preview } from 'vite'
 import { criarAdministracao } from '../../app/testes/administracao-de-mentira.mjs'
 import { criarDrive } from '../../app/testes/drive-de-mentira.mjs'
 import { criarEstudio } from '../../app/testes/estudio-de-mentira.mjs'
+import { criarPartidas } from '../../app/testes/partidas-de-mentira.mjs'
 import { criarServidores } from '../../app/testes/servidores-de-mentira.mjs'
 
 /** Tamanhos em pixels de CSS. O último valor é a altura do furo da câmera. */
@@ -47,6 +48,7 @@ let perfil = {}
 
 let servidores
 let administracao
+let partidas
 /** Enquanto não termina, as contagens de conquistas ficam sem resposta. */
 let contagens
 
@@ -54,6 +56,8 @@ async function responder(url, metodo, corpo) {
   const { pathname, searchParams } = url
   const daAdministracao = administracao(metodo, pathname.split('/eu')[1] ?? '', searchParams.get('busca'), corpo)
   if (daAdministracao) return daAdministracao
+  const dasPartidas = await partidas(metodo, pathname.split('/eu')[1] ?? '', corpo)
+  if (dasPartidas) return dasPartidas
   const dosServidores = await servidores(metodo, pathname.split('/eu')[1] ?? '', corpo)
   if (dosServidores) return dosServidores
   if (pathname.endsWith('/eu/canal')) return { canal: null, firebase: { projeto: 'p', remetente: '1', app: 'a', chave: 'c' } }
@@ -193,6 +197,10 @@ try {
 
     servidores = criarServidores('ana')
     administracao = criarAdministracao()
+    // Aqui o número da Bia é zero, e o convite vai pela conversa dela.
+    partidas = criarPartidas('ana', async (texto) => {
+      mensagens.push({ id: mensagens.length + 1, minha: true, texto, em: new Date().toISOString() })
+    }, '0')
     const outroLado = await contexto.newPage()
     const estudio = await criarEstudio((codigo) => outroLado.evaluate(codigo))
     servidores.ligarVoz(estudio, (aviso) => pagina.evaluate((a) => window.kymera.vozAvisou.enviar(a), aviso))
@@ -345,6 +353,43 @@ try {
     await pagina.getByRole('button', { name: 'Bia', exact: true }).click({ button: 'right' })
     await conferir('toque-longo')
     await pagina.keyboard.press('Escape')
+
+    // Compartilhar, comparar com a Bia e marcar uma partida com ela.
+    await pagina.getByRole('button', { name: 'Jogos em comum' }).click()
+    await conferir('sem-partilha')
+    await pagina.getByRole('button', { name: 'Escolher o que compartilhar' }).click()
+    await pagina.getByRole('radio', { name: /^Meus amigos/ }).check()
+    await conferir('partilha')
+    await pagina.getByRole('button', { name: 'Salvar' }).click()
+    await pagina.getByLabel('Comparar com mais alguém').selectOption({ label: 'Bia' })
+    await pagina.getByText('2 de 2 possuem').waitFor()
+    await pagina.getByLabel('Comparar com mais alguém').selectOption({ label: 'Caio' })
+    await pagina.getByText('Caio ainda não compartilha').waitFor()
+    await conferir('jogos-em-comum')
+    await pagina.getByRole('button', { name: 'Criar partida', exact: true }).click()
+    await pagina.getByLabel('Nome da partida').fill('Vigília do farol')
+    await conferir('criar-partida')
+    await pagina.getByRole('button', { name: 'Enviar convite' }).click()
+    await pagina.getByRole('dialog', { name: 'Partida' }).getByText('1/4 jogadores').waitFor()
+    await conferir('partida')
+    await pagina.getByRole('button', { name: 'Fechar', exact: true }).click()
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await pagina.getByRole('button', { name: 'Partidas' }).click()
+    const praia = pagina.getByRole('article', { name: 'Partida Noite na praia' })
+    await praia.getByRole('button', { name: 'Participar' }).click()
+    await praia.getByText('2/2 jogadores').waitFor()
+    await conferir('partidas')
+    await pagina.getByRole('button', { name: 'Cancelar partida' }).click()
+    await pagina.getByRole('dialog').getByRole('button', { name: 'Cancelar partida' }).click()
+    await pagina.getByText('Vigília do farol').first().waitFor({ state: 'detached' })
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    // O link de uma partida abre o cartão dela.
+    await pagina.evaluate(() => window.kymera.receberPartida('MARE2345'))
+    await pagina.getByRole('dialog', { name: 'Partida' }).getByText('Noite na praia').waitFor()
+    await pagina.getByRole('button', { name: 'Fechar', exact: true }).click()
+    // O convite sai da conversa, para o resto do teste começar igual.
+    mensagens.splice(MENSAGENS.length)
+
     await pagina.getByRole('button', { name: 'Adicionar amigo' }).click()
     await pagina.getByText('ABCD-2345').waitFor()
     await conferir('adicionar')

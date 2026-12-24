@@ -1,13 +1,18 @@
-import { LogIn, MessagesSquare, Users } from 'lucide-react'
+import { CalendarDays, Gamepad2, LogIn, MessagesSquare, Users } from 'lucide-react'
 import { useState } from 'react'
 import type { AmigosNaTela, ConversaNaTela } from '../../../compartilhado/api'
 import { Conversa } from '../componentes/Conversa'
 import { descreverAmigo, Foto, Novas } from '../componentes/ListaAmigos'
+import { JogosEmComum } from '../componentes/JogosEmComum'
 import { MenuDoAmigo } from '../componentes/MenuDoAmigo'
+import { ListaDePartidas } from '../componentes/Partidas'
 import { PerfilDoAmigo } from '../componentes/PerfilDoAmigo'
 import { conversaCom } from '../mensagens'
 import { Vazio } from '../componentes/Vazio'
 import { BotaoLigar, ChamadaComAmigo, ChatComAmigo } from '../componentes/Voz'
+
+/** O que a tela mostra no lugar de uma conversa. */
+export type LugarNoSocial = 'partidas' | 'jogos'
 
 interface Props {
   /** `null` para quem não entrou na conta. */
@@ -16,11 +21,18 @@ interface Props {
   /** Id do amigo da conversa aberta. */
   aberta: string | null
   aoAbrir: (amigo: string) => void
+  lugar: LugarNoSocial | null
+  aoIrPara: (lugar: LugarNoSocial) => void
   abrirPerfil: () => void
   aoFalhar: (erro: string) => void
 }
 
-export function Social({ amigos, conversas, aberta, aoAbrir, abrirPerfil, aoFalhar }: Props) {
+const ATALHOS = [
+  { id: 'partidas', nome: 'Partidas', icone: CalendarDays },
+  { id: 'jogos', nome: 'Jogos em comum', icone: Gamepad2 }
+] as const
+
+export function Social({ amigos, conversas, aberta, aoAbrir, lugar, aoIrPara, abrirPerfil, aoFalhar }: Props) {
   const [vendo, setVendo] = useState(false)
   if (!amigos) {
     return (
@@ -34,7 +46,7 @@ export function Social({ amigos, conversas, aberta, aoAbrir, abrirPerfil, aoFalh
       </Vazio>
     )
   }
-  if (amigos.amigos.length === 0) {
+  if (amigos.amigos.length === 0 && !lugar) {
     return amigos.situacao === 'pronta' ? (
       <Vazio icone={Users} titulo="Nenhum amigo ainda" texto="As conversas aparecem aqui quando alguém aceitar o seu pedido.">
         <div className="acoes">
@@ -55,15 +67,25 @@ export function Social({ amigos, conversas, aberta, aoAbrir, abrirPerfil, aoFalh
       return { amigo, conversa: conversas[lugar], lugar: lugar < 0 ? conversas.length : lugar }
     })
     .sort((a, b) => a.lugar - b.lugar)
-  const atual = linhas.find(({ amigo }) => amigo.id === aberta)
+  const atual = lugar ? undefined : linhas.find(({ amigo }) => amigo.id === aberta)
   return (
     <div className="social">
       <nav aria-label="Conversas">
+        <ul className="atalhos">
+          {ATALHOS.map(({ id, nome, icone: Icone }) => (
+            <li key={id}>
+              <button type="button" aria-current={lugar === id ? 'true' : undefined} onClick={() => aoIrPara(id)}>
+                <Icone aria-hidden size={20} />
+                {nome}
+              </button>
+            </li>
+          ))}
+        </ul>
         <h1>Conversas</h1>
         <ul>
           {linhas.map(({ amigo, conversa }) => (
             <li key={amigo.id}>
-              <button type="button" aria-current={amigo.id === aberta ? 'true' : undefined} onClick={() => aoAbrir(amigo.id)}>
+              <button type="button" aria-current={amigo.id === atual?.amigo.id ? 'true' : undefined} onClick={() => aoAbrir(amigo.id)}>
                 <Foto key={amigo.avatar} pessoa={amigo} estado={amigo.estado} />
                 <span>
                   <strong>{amigo.nome}</strong>
@@ -78,7 +100,17 @@ export function Social({ amigos, conversas, aberta, aoAbrir, abrirPerfil, aoFalh
           ))}
         </ul>
       </nav>
-      {atual ? (
+      {lugar === 'partidas' && (
+        <section className="com-partidas" aria-label="Partidas">
+          <ListaDePartidas aoFalhar={aoFalhar} />
+        </section>
+      )}
+      {lugar === 'jogos' && (
+        <section className="com-partidas" aria-label="Jogos em comum">
+          <JogosEmComum pessoas={amigos.amigos} amigos={amigos.amigos.map((a) => a.id)} />
+        </section>
+      )}
+      {lugar ? null : atual ? (
         <section aria-label={atual.amigo.nome}>
           <header>
             <button type="button" className="abrir-perfil" title="Ver perfil" onClick={() => setVendo(true)}>

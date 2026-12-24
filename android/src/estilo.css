@@ -1683,3 +1683,16 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
 .convites .icone {
   background: none;
 }
+
+/* Partidas e jogos em comum, no alto da lista de amigos */
+
+.atalhos-dos-amigos {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.atalhos-dos-amigos button {
+  flex: 1;
+  padding: 11px 8px;
+}

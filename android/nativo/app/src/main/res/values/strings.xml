@@ -11,4 +11,6 @@
     <string name="esta_ligando">está ligando para você</string>
     <string name="atender">Atender</string>
     <string name="recusar">Recusar</string>
+    <string name="canal_das_partidas">Lembretes de partidas</string>
+    <string name="partida_comeca">%1$s começa às %2$s</string>
 </resources>

@@ -5,12 +5,14 @@ export type Tela = 'inicio' | 'biblioteca' | 'conquistas' | 'servidores' | 'amig
 
 export interface Lugar {
   tela: Tela
-  /** Página aberta por cima da tela: um jogo, uma conversa, um servidor, os saves, as configurações ou a administração. */
+  /** Página aberta por cima da tela: um jogo, uma conversa, um servidor, os saves, as configurações, a administração, as partidas ou os jogos em comum. */
   aberto:
     | { tipo: 'jogo'; id: string }
     | { tipo: 'configuracoes' }
     | { tipo: 'saves' }
     | { tipo: 'administracao' }
+    | { tipo: 'partidas' }
+    | { tipo: 'comuns' }
     | { tipo: 'conversa'; amigo: string }
     /** Sem `canal`, mostra os canais do servidor. */
     | { tipo: 'servidor'; id: string; canal?: number | 'pessoas' }
@@ -71,6 +73,8 @@ export function useNavegacao() {
     ),
     abrirConfiguracoes: () => setLugar((l) => ({ ...l, aberto: { tipo: 'configuracoes' } })),
     abrirAdministracao: () => setLugar((l) => ({ ...l, aberto: { tipo: 'administracao' } })),
+    abrirPartidas: () => setLugar((l) => ({ ...l, aberto: { tipo: 'partidas' } })),
+    abrirComuns: () => setLugar((l) => ({ ...l, aberto: { tipo: 'comuns' } })),
     abrirSaves: () => setLugar((l) => ({ ...l, aberto: { tipo: 'saves' } }))
   }
 }

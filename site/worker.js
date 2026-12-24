@@ -4,6 +4,8 @@ const API = '/api/'
 
 /** O código de um convite de servidor, com ou sem o traço. */
 const CONVITE = /^\/convite\/([A-Z0-9]{4})-?([A-Z0-9]{4})\/?$/i
+/** O código de uma partida marcada. */
+const PARTIDA = /^\/partida\/([A-Z0-9]{8})\/?$/i
 const DOWNLOADS = 'https://github.com/ornellasdev/KymeraLauncher/releases/latest'
 /** Os mesmos de `publico/_headers`, que não vale para o que sai daqui. */
 const CABECALHOS = {
@@ -16,14 +18,14 @@ const CABECALHOS = {
   'X-Robots-Tag': 'noindex'
 }
 
-/** Leva ao aplicativo quem abriu o link de um convite. Só ele mostra o servidor, depois do login. */
-const paginaDoConvite = (inicio, fim) => `<!doctype html>
+/** Leva ao aplicativo quem abriu um link. Só ele mostra o que há nele, depois do login. */
+const pagina = ({ titulo, resumo, endereco, codigo, ajuda }) => `<!doctype html>
 <html lang="pt-BR">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Convite para um servidor · Kymera Launcher</title>
-    <meta name="description" content="Abra no Kymera para ver o servidor e entrar.">
+    <title>${titulo} · Kymera Launcher</title>
+    <meta name="description" content="${resumo}">
     <meta name="theme-color" content="#0c0e13">
     <link rel="icon" href="/icone.svg" type="image/svg+xml">
     <link rel="stylesheet" href="/estilo.css">
@@ -31,19 +33,35 @@ const paginaDoConvite = (inicio, fim) => `<!doctype html>
   <body>
     <main>
       <img class="logo" src="/logo.svg" width="1482" height="512" alt="Kymera Launcher">
-      <h1>Convite para um servidor</h1>
-      <p class="resumo">Abra no Kymera para ver qual é o servidor e entrar.</p>
-      <p><a class="botao" href="kymera://convite/${inicio}${fim}">Abrir no Kymera</a></p>
-      <p class="codigo">Código do convite <strong>${inicio}-${fim}</strong></p>
-      <p class="detalhe">Ainda não tem o Kymera? <a href="${DOWNLOADS}">Baixe para Windows, Linux ou Android</a>, entre na sua conta e abra este link de novo. Se o botão não funcionar, use o código em Adicionar servidor.</p>
+      <h1>${titulo}</h1>
+      <p class="resumo">${resumo}</p>
+      <p><a class="botao" href="kymera://${endereco}">Abrir no Kymera</a></p>
+${codigo ? `      <p class="codigo">Código do convite <strong>${codigo}</strong></p>\n` : ''}      <p class="detalhe">Ainda não tem o Kymera? <a href="${DOWNLOADS}">Baixe para Windows, Linux ou Android</a>, entre na sua conta e abra este link de novo. ${ajuda}</p>
     </main>
     <footer>O Kymera está em Alpha: ainda em construção, com partes que podem falhar ou mudar.</footer>
   </body>
 </html>
 `
 
+const paginaDoConvite = (inicio, fim) =>
+  pagina({
+    titulo: 'Convite para um servidor',
+    resumo: 'Abra no Kymera para ver qual é o servidor e entrar.',
+    endereco: `convite/${inicio}${fim}`,
+    codigo: `${inicio}-${fim}`,
+    ajuda: 'Se o botão não funcionar, use o código em Adicionar servidor.'
+  })
+
+const paginaDaPartida = (codigo) =>
+  pagina({
+    titulo: 'Convite para uma partida',
+    resumo: 'Abra no Kymera para ver o jogo, a hora e quem vai.',
+    endereco: `partida/${codigo}`,
+    ajuda: 'Só quem foi convidado, ou está no servidor da partida, consegue ver.'
+  })
+
 export default {
-  /** Repassa /api/* ao servidor e mostra os convites. As outras páginas saem de `publico/` sem passar por aqui. */
+  /** Repassa /api/* ao servidor e mostra os convites de servidores e partidas. As outras páginas saem de `publico/` sem passar por aqui. */
   async fetch(pedido) {
     const { pathname, search } = new URL(pedido.url)
     const convite = CONVITE.exec(pathname)
@@ -51,6 +69,8 @@ export default {
       const [, inicio, fim] = convite
       return new Response(paginaDoConvite(inicio.toUpperCase(), fim.toUpperCase()), { headers: CABECALHOS })
     }
+    const partida = PARTIDA.exec(pathname)
+    if (partida) return new Response(paginaDaPartida(partida[1].toUpperCase()), { headers: CABECALHOS })
     if (!pathname.startsWith(API)) return new Response('Página não encontrada.', { status: 404 })
 
     const repasse = new Request(`${SERVIDOR}/${pathname.slice(API.length)}${search}`, pedido)
