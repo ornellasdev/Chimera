@@ -2,7 +2,8 @@ import { createHmac } from 'node:crypto'
 import { Hono } from 'hono'
 import type { Banco } from './banco.ts'
 import { limpar, sortearCodigo, type Variaveis } from './contas.ts'
-import { canalDaPessoa, lerReacao, lerTexto, NUMERO, RECUSAS_DAS_REACOES, TEXTO_MAXIMO, UUID, type Aviso, type Campainha } from './conversas.ts'
+import { canalDaPessoa, IMAGEM_PERDIDA, lerMensagem, lerReacao, NUMERO, RECUSAS_DAS_REACOES, UUID, type Aviso, type Campainha } from './conversas.ts'
+import type { Album } from './imagens.ts'
 import type { Faxina } from './voz.ts'
 
 const NOME_MAXIMO = 40
@@ -26,6 +27,7 @@ const RECUSAS: Record<string, string> = {
   canal: 'Esse canal não existe mais.',
   limite: 'Você enviou mensagens demais. Espere um minuto.',
   muitas_fixadas: 'O canal já tem 50 mensagens fixadas, que é o limite. Solte alguma.',
+  imagem: IMAGEM_PERDIDA,
   ...RECUSAS_DAS_REACOES
 }
 const SEM_ACESSO = 'Esse servidor não existe mais, ou você não está nele.'
@@ -43,7 +45,13 @@ export const canalDoServidor = (segredo: string, servidor: string, giro: number)
   createHmac('sha256', segredo).update(`servidor:${servidor}:${giro}`).digest('base64url')
 
 /** Servidores com canais. Todas as rotas valem para quem está na sessão. */
-export function rotasDeServidores(banco: Banco, segredo: string, campainha: Campainha | null, voz: { faxina: Faxina; disponivel: boolean }) {
+export function rotasDeServidores({ banco, segredo, campainha, voz, album }: {
+  banco: Banco
+  segredo: string
+  campainha: Campainha | null
+  voz: { faxina: Faxina; disponivel: boolean }
+  album: Album
+}) {
   const app = new Hono<{ Variables: Variaveis }>()
 
   const canal = (servidor: string, giro: number) => canalDoServidor(segredo, servidor, giro)
@@ -260,12 +268,12 @@ export function rotasDeServidores(banco: Banco, segredo: string, campainha: Camp
       p_canal: c.req.param('canal'),
       p_antes: NUMERO.test(antes) ? antes : null
     })
-    return lido ? c.json(lido) : c.json({ erro: RECUSAS.canal }, 404)
+    return lido ? c.json(await album.completar(lido)) : c.json({ erro: RECUSAS.canal }, 404)
   })
 
   app.get('/canais/:canal/fixadas', async (c) => {
     const lido = await banco('ver_fixadas', { p_eu: (await c.get('conta')()).id, p_canal: c.req.param('canal') })
-    return lido ? c.json(lido) : c.json({ erro: RECUSAS.canal }, 404)
+    return lido ? c.json(await album.completar(lido)) : c.json({ erro: RECUSAS.canal }, 404)
   })
 
   app.get('/canais/:canal/busca', async (c) => {
@@ -273,7 +281,7 @@ export function rotasDeServidores(banco: Banco, segredo: string, campainha: Camp
     if (!busca) return c.json({ erro: 'Digite o que procurar.' }, 400)
     const pedido = { p_eu: (await c.get('conta')()).id, p_canal: c.req.param('canal'), p_busca: busca }
     const lido = await banco('buscar_no_canal', pedido)
-    return lido ? c.json(lido) : c.json({ erro: RECUSAS.canal }, 404)
+    return lido ? c.json(await album.completar(lido)) : c.json({ erro: RECUSAS.canal }, 404)
   })
 
   /** Vale só para quem pediu, em todos os aparelhos dela. */
@@ -287,15 +295,11 @@ export function rotasDeServidores(banco: Banco, segredo: string, campainha: Camp
   })
 
   app.post('/canais/:canal/mensagens', async (c) => {
-    const corpo: any = await c.req.json().catch(() => null)
-    const texto = lerTexto(corpo?.texto)
-    if (!texto || !UUID.test(corpo.chave)) {
-      return c.json({ erro: `A mensagem precisa ter de 1 a ${TEXTO_MAXIMO} letras.` }, 400)
-    }
+    const mensagem = lerMensagem(await c.req.json().catch(() => null))
+    if ('erro' in mensagem) return c.json(mensagem, 400)
     const eu = (await c.get('conta')()).id
     const onde = c.req.param('canal')
-    const pedido = { p_eu: eu, p_canal: onde, p_texto: texto, p_chave: corpo.chave }
-    const { id, servidor, giro, recusa } = await banco('enviar_no_canal', pedido)
+    const { id, servidor, giro, recusa } = await banco('enviar_no_canal', { p_eu: eu, p_canal: onde, ...mensagem })
     if (recusa) return c.json({ erro: RECUSAS[recusa] }, 400)
     await avisar(servidor, giro, { tipo: 'mensagem', canal: Number(onde), id, de: eu })
     return c.json({ id })

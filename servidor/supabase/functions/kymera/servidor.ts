@@ -10,6 +10,7 @@ import { rotasDeConversas, type Campainha } from './conversas.ts'
 import type { Despertador } from './despertador.ts'
 import { criarDrive, type GoogleDrive } from './drive.ts'
 import type { Carteiro } from './email.ts'
+import { criarAlbum, type Deposito } from './imagens.ts'
 import { rotasDeJogos } from './jogos.ts'
 import { Memoria } from './memoria.ts'
 import type { Precos } from './precos.ts'
@@ -61,6 +62,10 @@ export interface Configuracao {
   rele?: Rele | null
   /** Sem ele, os aplicativos só mostram os preços da Steam. */
   precos?: Precos | null
+  /** Sem ele, não dá para enviar imagens. */
+  deposito?: Deposito | null
+  /** Chave do KLIPY. Sem ela, não dá para procurar GIFs. */
+  gifs?: string | null
   buscar?: typeof fetch
 }
 
@@ -88,6 +93,8 @@ export function criarServidor({
   despertador = null,
   rele = null,
   precos = null,
+  deposito = null,
+  gifs = null,
   buscar = fetch
 }: Configuracao) {
   const selo = new Selo(segredo)
@@ -117,7 +124,10 @@ export function criarServidor({
   const limiteDoPerfil = bodyLimit({ maxSize: 128 * 1024 })
   // Nome e número de até 3.000 jogos.
   const limiteDosJogos = bodyLimit({ maxSize: 768 * 1024 })
+  // Uma imagem de 3 MB e a cópia menor, em base64.
+  const limiteDasImagens = bodyLimit({ maxSize: 4.5 * 1024 * 1024 })
   const limites: Record<string, typeof limite> = {
+    [`${PREFIXO}/eu/imagens`]: limiteDasImagens,
     [`${PREFIXO}/eu/voz/sinal`]: limiteDaVoz,
     [`${PREFIXO}/eu/perfil`]: limiteDoPerfil,
     [`${PREFIXO}/eu/partilha`]: limiteDosJogos,
@@ -141,7 +151,15 @@ export function criarServidor({
   /** Diz também quais chaves já foram configuradas, sem mostrá-las. */
   app.get('/saude', (c) =>
     c.json(
-      { ok: chaveSteam !== '', firebase: despertador !== null, voz: campainha !== null, rele: rele !== null, precos: precos !== null },
+      {
+        ok: chaveSteam !== '',
+        firebase: despertador !== null,
+        voz: campainha !== null,
+        rele: rele !== null,
+        precos: precos !== null,
+        imagens: deposito !== null,
+        gifs: gifs !== null
+      },
       chaveSteam ? 200 : 503
     )
   )
@@ -266,10 +284,17 @@ export function criarServidor({
     await next()
     await voz.faxina()
   })
+  const album = criarAlbum(banco, deposito)
+  // Apagar uma mensagem, um canal, um servidor, uma amizade ou a conta apaga também os arquivos.
+  app.on('DELETE', '/eu/*', async (_, next) => {
+    await next()
+    await album.faxina()
+  })
   app.route('/eu', contas.rotas())
   app.route('/eu', rotasDeAmigos(banco, perfil))
-  app.route('/eu', rotasDeConversas(banco, segredo, campainha, despertador))
-  app.route('/eu', rotasDeServidores(banco, segredo, campainha, voz))
+  app.route('/eu', rotasDeConversas({ banco, segredo, campainha, despertador, album, gifs }))
+  app.route('/eu', album.rotas)
+  app.route('/eu', rotasDeServidores({ banco, segredo, campainha, voz, album }))
   app.route('/eu', voz.rotas)
   app.route('/eu', rotasDePartidas(banco, segredo, campainha, despertador))
   app.route('/eu', rotasDeAdministracao(banco, segredo, campainha, voz.faxina))
