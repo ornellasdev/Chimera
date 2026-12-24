@@ -200,6 +200,16 @@ try {
       if (endereco.startsWith('http')) void fetch(endereco)
     }
   })
+  // Com a Steam parada, as conquistas aparecem sem a raridade.
+  await app.evaluate(({ net }) => {
+    const buscar = net.fetch
+    net.fetch = (url, opcoes) =>
+      String(url).includes('GetGameAchievements')
+        ? new Promise((_, rejeitar) =>
+            opcoes.signal.addEventListener('abort', () => rejeitar(opcoes.signal.reason))
+          )
+        : buscar.call(net, url, opcoes)
+  })
   // Quem entra por e-mail escolhe um nome e depois liga a Steam à mesma conta.
   await botao(pagina, 'Entrar com e-mail').waitFor()
   await foto('entrar')
