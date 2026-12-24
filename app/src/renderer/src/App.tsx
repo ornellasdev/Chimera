@@ -15,13 +15,15 @@ import { DialogoAdicionarServidor } from './componentes/AdicionarServidor'
 import { PainelAmigos } from './componentes/PainelAmigos'
 import type { Filtro, Ordem } from './jogos'
 import { calcularNivel, coresDaFaixa, faixaDoNivel } from './nivel'
-import { NOMES_DOS_MODOS } from './formato'
+import { formatarPreco, NOMES_DOS_MODOS } from './formato'
 import logo from './logo-pequena.svg'
 import { Biblioteca, type Vista } from './telas/Biblioteca'
 import { Configuracoes } from './telas/Configuracoes'
 import { Conquistas } from './telas/Conquistas'
 import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
+import type { JogoDeFora } from './componentes/jogo/ForaDaBiblioteca'
+import { ContextoDosAlertas, useAlertasDaConta } from './usePagina'
 import { Saves } from './telas/Saves'
 import { Servidor, type LugarNoServidor } from './telas/Servidor'
 import { Social } from './telas/Social'
@@ -131,13 +133,15 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   const [tela, setTela] = useState<Tela>('inicio')
   const [abaDoPerfil, setAbaDoPerfil] = useState<AbaDoPerfil>('geral')
   /** Jogo com a página aberta por cima da tela atual. */
-  const [aberto, setAberto] = useState<string | null>(null)
+  const [aberto, setAberto] = useState<string | JogoDeFora | null>(null)
   const [vista, setVista] = useState<Vista>({ busca: '', filtro: 'todos', ordem: 'recentes' })
   const busca = useRef<HTMLInputElement>(null)
   /** Botão que abriu o jogo, para o foco voltar a ele. */
   const origem = useRef<HTMLElement | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const jogos = useJogos()
+  const alertas = useAlertasDaConta(conta.nome != null)
+  const precosBons = alertas.alertas?.filter((a) => a.chegou) ?? []
   const colecao = useColecao(jogos)
   const [amigosFechados, setAmigosFechados] = useGuardado('amigos-fechados')
   const faixa = conta.nome && conta.nivelPronto && jogos ? faixaDoNivel(calcularNivel(jogos).numero) : null
@@ -209,16 +213,24 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
     origem.current = document.activeElement as HTMLElement | null
     setAberto(id)
   }
+  /** Um jogo da loja, que abre a página da biblioteca se a pessoa já o tiver. */
+  const abrirDaLoja = ({ appId, nome }: JogoDeFora) => {
+    const id = `steam:${appId}`
+    abrirJogo(id)
+    if (!jogos?.some((j) => j.id === id)) setAberto({ appId, nome })
+  }
   const voltar = useCallback(() => setAberto(null), [])
 
   // Um jogo removido ou oculto fecha a própria página.
   const jogo = jogos?.find((j) => j.id === aberto)
+  const deFora = typeof aberto === 'object' ? aberto : null
+  const comPagina = jogo !== undefined || deFora !== null
   useEffect(() => {
-    if (aberto && jogos && !jogo) setAberto(null)
+    if (typeof aberto === 'string' && jogos && !jogo) setAberto(null)
   }, [aberto, jogos, jogo])
   useLayoutEffect(() => {
-    if (!jogo) origem.current?.focus({ preventScroll: true })
-  }, [!jogo])
+    if (!comPagina) origem.current?.focus({ preventScroll: true })
+  }, [comPagina])
 
   useEffect(() => {
     const atalho = (e: KeyboardEvent) => {
@@ -233,6 +245,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   return (
     <ContextoDosSaves value={saves}>
     <ContextoDosServidores value={{ servidores, abrirServidor }}>
+    <ContextoDosAlertas value={alertas}>
     <ProvedorDaVoz aoFalhar={setErro} Transmitir={TransmitirTela}>
     <div className={amigosFechados ? 'app sem-amigos' : 'app'}>
       <header className="barra">
@@ -285,11 +298,17 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
         >
           <Monitor aria-hidden size={24} />
         </button>
-        <Menu nome="Avisos" icone={<Bell aria-hidden size={24} />} aviso={etapa !== null || pedidos.length > 0}>
+        <Menu nome="Avisos" icone={<Bell aria-hidden size={24} />} aviso={etapa !== null || pedidos.length > 0 || precosBons.length > 0}>
           {pedidos.map((p) => (
             <button key={p.id} type="button" onClick={() => abrirPerfil('amigos')}>
               <strong>Pedido de amizade</strong>
               {p.nome}
+            </button>
+          ))}
+          {precosBons.map((a) => (
+            <button key={a.appId} type="button" onClick={() => abrirDaLoja(a)}>
+              <strong>{a.nome} chegou ao seu preço</strong>
+              {a.preco ? `${formatarPreco(a.preco.centavos)} na Steam` : 'Grátis na Steam'}
             </button>
           ))}
           {etapa ? (
@@ -298,7 +317,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
               {etapa === 'baixar' ? 'Há uma versão nova para baixar.' : 'A versão nova está pronta.'}
             </button>
           ) : (
-            pedidos.length === 0 && <p>Nenhum aviso novo.</p>
+            pedidos.length + precosBons.length === 0 && <p>Nenhum aviso novo.</p>
           )}
           <button type="button" onClick={abrirNovidades}>
             Novidades e histórico
@@ -357,7 +376,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
         adicionarServidor={adicionarServidor}
         abrirConfiguracoes={() => irPara('configuracoes')}
       />
-      <main key={tela} hidden={jogo !== undefined}>
+      <main key={tela} hidden={comPagina}>
         {tela === 'inicio' && jogos && (
           <Inicio
             jogos={jogos}
@@ -372,6 +391,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             vista={vista}
             aoMudarVista={mudarVista}
             aoAbrir={abrirJogo}
+            aoAbrirDaLoja={abrirDaLoja}
             aoFalhar={setErro}
           />
         )}
@@ -446,6 +466,11 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
           <Jogo jogo={jogo} aoVoltar={voltar} aoFalhar={setErro} />
         </main>
       )}
+      {deFora && (
+        <main key={deFora.appId}>
+          <Jogo jogo={null} deFora={deFora} aoVoltar={voltar} aoFalhar={setErro} />
+        </main>
+      )}
       <PainelAmigos
         amigos={conta.nome != null ? amigos : null}
         conversas={conversas}
@@ -489,6 +514,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
       )}
     </div>
     </ProvedorDaVoz>
+    </ContextoDosAlertas>
     </ContextoDosServidores>
     </ContextoDosSaves>
   )

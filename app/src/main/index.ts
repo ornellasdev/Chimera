@@ -19,7 +19,7 @@ const lerArgumentos = (argumentos: string[]) =>
   argumentos.filter((a) => a.toLowerCase().startsWith('kymera://')).flatMap(convitesNoTexto)[0] ?? null
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: PROTOCOLO_CAPA, privileges: { standard: true, secure: true } }
+  { scheme: PROTOCOLO_CAPA, privileges: { standard: true, secure: true, stream: true } }
 ])
 
 function criarJanela(): void {

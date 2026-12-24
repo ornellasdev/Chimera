@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { criarAdministracao } from './administracao-de-mentira.mjs'
+import { criarPaginas, responderDaLoja } from './paginas-de-mentira.mjs'
 import { criarServidores } from './servidores-de-mentira.mjs'
 
 const STEAM_ID = '76561197972611406'
@@ -69,6 +70,7 @@ export async function criarServidor() {
     if (nome === 'steam') Object.assign(conta, { nome: 'Ana', semNome: false, administra: true, assinatura: { plano: 'pro', ate: null } })
   }
   const administracao = criarAdministracao()
+  const paginas = criarPaginas()
   /** Jogos pedidos em cada consulta de conquistas. */
   const consultas = []
   const lista = criarAmigos()
@@ -90,6 +92,7 @@ export async function criarServidor() {
     const json = (dados, status = 200) =>
       resposta.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(dados))
 
+    if (url.pathname.startsWith('/steam/')) return json(responderDaLoja(url, (id) => JOGOS.find((j) => j.appId === id)?.nome))
     if (url.pathname === `${PREFIXO}/entrar`) {
       desafio = url.searchParams.get('desafio')
       provedor = url.searchParams.get('provedor')
@@ -180,6 +183,8 @@ export async function criarServidor() {
       mensagens = mensagens.filter((m) => !url.pathname.endsWith(`/${m.id}`))
       return json({ ok: true })
     }
+    const daPagina = paginas(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), url.searchParams, corpo && JSON.parse(corpo))
+    if (daPagina) return json(daPagina)
     const daAdministracao = administracao(
       pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), url.searchParams.get('busca'), corpo && JSON.parse(corpo)
     )

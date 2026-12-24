@@ -1235,38 +1235,6 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
   font-size: 1rem;
 }
 
-[role='switch'] {
-  position: relative;
-  flex: none;
-  width: 52px;
-  min-height: 0;
-  height: 30px;
-  padding: 0;
-  border-radius: 15px;
-  background: #4a505c;
-  appearance: none;
-  transition: background 0.15s;
-}
-
-[role='switch']::before {
-  content: '';
-  position: absolute;
-  inset: 4px auto auto 4px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: #fff;
-  transition: translate 0.15s;
-}
-
-[role='switch']:checked {
-  background: #1f9d68;
-}
-
-[role='switch']:checked::before {
-  translate: 22px;
-}
-
 /* Tela de fora do Flip e celular deitado: pouca altura */
 
 @media (max-height: 480px) {

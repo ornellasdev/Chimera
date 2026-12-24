@@ -3,9 +3,11 @@ import assert from 'node:assert/strict'
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { crc32 } from 'node:zlib'
 import { _electron } from 'playwright-core'
 import { criarDrive } from './drive-de-mentira.mjs'
 import { criarEpic, criarGog } from './lojas-de-mentira.mjs'
+import { desenharImagem } from './paginas-de-mentira.mjs'
 import { criarServidor } from './servidor-de-mentira.mjs'
 import { criarSteam } from './steam-de-mentira.mjs'
 
@@ -22,6 +24,8 @@ else {
   writeFileSync(jogo, '#!/bin/sh\nsleep 3\n')
   chmodSync(jogo, 0o755)
 }
+
+const ZIP_DO_MOD = criarZip('noite.txt', 'clara')
 
 const steam = criarSteam(pasta)
 const servidor = await criarServidor()
@@ -52,12 +56,120 @@ async function abrir() {
   })
   return { app, pagina }
 }
+/** Um .zip com um arquivo só, sem compressão. */
+function criarZip(nome, texto) {
+  const dados = Buffer.from(texto)
+  const comum = Buffer.alloc(26)
+  comum.writeUInt16LE(20, 0)
+  comum.writeUInt32LE(crc32(dados), 10)
+  comum.writeUInt32LE(dados.length, 14)
+  comum.writeUInt32LE(dados.length, 18)
+  comum.writeUInt16LE(nome.length, 22)
+  const local = Buffer.concat([Buffer.from('PK\x03\x04'), comum, Buffer.from(nome), dados])
+  const central = Buffer.concat([Buffer.from('PK\x01\x02\x14\0'), comum, Buffer.alloc(14), Buffer.from(nome)])
+  const fim = Buffer.alloc(22)
+  fim.write('PK\x05\x06')
+  fim.writeUInt16LE(1, 8)
+  fim.writeUInt16LE(1, 10)
+  fim.writeUInt32LE(central.length, 12)
+  fim.writeUInt32LE(local.length, 16)
+  return Buffer.concat([local, central, fim])
+}
 const titulo = (pagina, nome) => pagina.getByRole('heading', { level: 1, name: nome }).waitFor()
 const botao = (pagina, nome) => pagina.getByRole('button', { name: nome, exact: true })
 /** Renomear, ocultar e remover ficam na página do jogo. */
 const abrirPagina = async (pagina, nome) => {
   await botao(pagina, `Ver ${nome}`).click()
   await titulo(pagina, nome)
+}
+
+/** As abas da página do Farol, menos as conquistas. Termina na visão geral. */
+const usarPaginaDoJogo = async () => {
+  const partes = pagina.getByRole('navigation', { name: 'Partes da página' })
+  const aberto = () => app.evaluate(() => globalThis.enderecoAberto)
+  const dialogo = pagina.getByRole('dialog')
+  await pagina.getByText('Um farol, uma ilha').waitFor()
+  await pagina.getByText('67% recomendam').waitFor()
+  await pagina.getByRole('button', { name: /^Nuuvem.*Melhor preço.*139,90/ }).click()
+  assert.equal(await aberto(), 'https://exemplo.com.br/nuuvem')
+  await foto('jogo-visao-geral')
+
+  await botao(partes, 'Onde comprar').click()
+  await pagina.getByText('Farol Edição Completa').waitFor()
+  await botao(pagina, 'Ver oferta: Steam').click()
+  assert.equal(await aberto(), 'steam://openurl/https://store.steampowered.com/app/100')
+  await botao(pagina, 'Procurar: Xbox Store').click()
+  assert.equal(await aberto(), 'https://www.xbox.com/pt-BR/search?q=Farol')
+  await botao(pagina, 'Criar alerta').click()
+  await dialogo.getByLabel('Avisar quando custar até').fill('200')
+  await botao(dialogo, 'Criar alerta').click()
+  await dialogo.getByText('Escolha um preço menor').waitFor()
+  await dialogo.getByLabel('Avisar quando custar até').fill('99,90')
+  await foto('jogo-alerta')
+  await botao(dialogo, 'Criar alerta').click()
+  await pagina.getByRole('button', { name: /^Alerta em R\$\s99,90/ }).waitFor()
+  await foto('jogo-onde-comprar')
+
+  await botao(partes, 'Análises').click()
+  const analises = pagina.locator('.analises > li')
+  await analises.nth(2).waitFor()
+  assert.equal(await pagina.getByText('O faroleiro nunca existiu').count(), 0)
+  await botao(pagina, 'Contém spoiler. Mostrar').click()
+  await pagina.getByText('O faroleiro nunca existiu').waitFor()
+  await analises.first().getByRole('button', { name: /^Útil/ }).click()
+  await analises.first().getByText('43').waitFor()
+  await botao(pagina, 'Escrever análise').click()
+  await dialogo.getByLabel('O que você achou?').fill('Terminei em duas noites e já quero voltar.')
+  await botao(dialogo, 'Publicar').click()
+  await dialogo.getByText('Diga se você recomenda').waitFor()
+  await botao(dialogo, 'Recomendo').click()
+  await foto('jogo-escrever-analise')
+  await botao(dialogo, 'Publicar').click()
+  await pagina.getByText('(você)').waitFor()
+  await foto('jogo-analises')
+  await botao(pagina, 'Editar sua análise').click()
+  await botao(dialogo, 'Não recomendo').click()
+  await botao(dialogo, 'Salvar').click()
+  await analises.first().getByText('Não recomenda').waitFor()
+  await botao(analises.first(), 'Apagar a análise de Ana').click()
+  await botao(dialogo, 'Apagar').click()
+  await botao(pagina, 'Escrever análise').waitFor()
+  await pagina.getByRole('button', { name: /^Steam 1\.250/ }).click()
+  await pagina.getByText('A ilha parece viva').waitFor()
+  await foto('jogo-analises-da-steam')
+
+  await botao(partes, 'Mídia').click()
+  await botao(pagina, 'Ampliar a captura 1').click()
+  await pagina.keyboard.press('ArrowLeft')
+  await dialogo.getByText('5 de 5').waitFor()
+  await foto('jogo-captura')
+  await pagina.keyboard.press('Escape')
+  await dialogo.waitFor({ state: 'detached' })
+  await botao(pagina, 'Tenho 18 anos ou mais, mostrar').click()
+  await botao(pagina, 'Ampliar a captura 6').waitFor()
+  await foto('jogo-midia')
+
+  await botao(partes, 'Mods').click()
+  await pagina.getByText('Mapa em português').waitFor()
+  mkdirSync(join(steam, 'steamapps/common/Jogo 100'), { recursive: true })
+  const arquivo = join(pasta, 'Noite clara.zip')
+  writeFileSync(arquivo, ZIP_DO_MOD)
+  await app.evaluate(({ dialog }, caminho) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [caminho] })
+  }, arquivo)
+  await botao(pagina, 'Incluir um .zip').click()
+  await dialogo.getByText('noite.txt').waitFor()
+  await foto('jogo-incluir-mod')
+  await botao(dialogo, 'Incluir no jogo').click()
+  const usar = pagina.getByRole('switch', { name: 'Usar Noite clara' })
+  await usar.waitFor()
+  await foto('jogo-mods')
+  await usar.click()
+  await pagina.waitForFunction(() => document.querySelector('.mods-incluidos input:not(:checked):enabled'))
+  await botao(pagina, 'Remover Noite clara').click()
+  await botao(dialogo, 'Remover').click()
+  await usar.waitFor({ state: 'detached' })
+  await botao(partes, 'Visão geral').click()
 }
 
 /** Espera o aplicativo contar isto ao servidor por último. */
@@ -217,13 +329,18 @@ try {
     }
   })
   // Com a Steam parada, as conquistas aparecem sem a raridade.
-  await app.evaluate(({ net }) => {
+  await app.evaluate(({ net }, { origem, imagem }) => {
     const buscar = net.fetch
+    const desenhar = (desenho) => new Response(desenho, { headers: { 'Content-Type': 'image/svg+xml' } })
     net.fetch = (url, opcoes) => {
       // O endereço atual dos ícones das conquistas.
       if (String(url) === 'https://shared.akamai.steamstatic.com/community_assets/images/apps/100/icone.jpg') {
         const desenho = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#c86"/></svg>'
-        return Promise.resolve(new Response(desenho, { headers: { 'Content-Type': 'image/svg+xml' } }))
+        return Promise.resolve(desenhar(desenho))
+      }
+      if (String(url).includes('/store_item_assets/')) return Promise.resolve(desenhar(imagem))
+      if (String(url).startsWith('https://api.steampowered.com/') && !String(url).includes('GetGameAchievements')) {
+        return buscar.call(net, String(url).replace('https://api.steampowered.com', `${origem}/steam`), opcoes)
       }
       return String(url).includes('GetGameAchievements')
         ? new Promise((_, rejeitar) =>
@@ -231,7 +348,7 @@ try {
           )
         : buscar.call(net, url, opcoes)
     }
-  })
+  }, { origem: new URL(servidor.endereco).origin, imagem: desenharImagem('farol') })
   // Quem entra por e-mail escolhe um nome e depois liga a Steam à mesma conta.
   await botao(pagina, 'Entrar com e-mail').waitFor()
   await pagina.waitForTimeout(500)
@@ -526,6 +643,9 @@ try {
   // Cada conquista de um jogo, com as secretas escondidas.
   await maisJogados.getByRole('button', { name: 'Ver Farol' }).click()
   await titulo(pagina, 'Farol')
+  const partes = pagina.getByRole('navigation', { name: 'Partes da página' })
+  await usarPaginaDoJogo()
+  await botao(partes, 'Conquistas').click()
   const itens = pagina.locator('.conquistas li')
   await itens.first().waitFor()
   const textos = await itens.allInnerTexts()
@@ -541,6 +661,17 @@ try {
   assert.equal(await pagina.evaluate(() => document.activeElement?.ariaLabel), 'Ver Farol')
   await botao(pagina, 'Biblioteca').click()
   await foto('conta')
+  // A busca também acha jogos da loja, que abrem a mesma página.
+  await pagina.getByLabel('Buscar jogos').fill('farol')
+  await botao(pagina, 'Ver Farol do Norte').waitFor()
+  await foto('busca-na-loja')
+  await botao(pagina, 'Ver Farol do Norte').click()
+  await titulo(pagina, 'Farol do Norte')
+  await botao(pagina, 'Ver na Steam').click()
+  await pagina.getByText('Nuuvem').waitFor()
+  await foto('jogo-de-fora')
+  await pagina.keyboard.press('Escape')
+  await pagina.getByLabel('Buscar jogos').fill('')
   await botao(pagina, 'Instalar Maré').click()
   await pagina.waitForTimeout(200)
   assert.equal(await app.evaluate(() => globalThis.enderecoAberto), 'steam://install/600')

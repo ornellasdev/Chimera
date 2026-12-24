@@ -12,6 +12,7 @@ import {
 import { useMemo, useState, type ReactNode } from 'react'
 import type { ExecutavelEscolhido, JogoNaTela } from '../../../compartilhado/api'
 import { CartaoJogo } from '../componentes/CartaoJogo'
+import { ForaDaBiblioteca, type JogoDeFora } from '../componentes/jogo/ForaDaBiblioteca'
 import { AdicionarJogo } from '../componentes/DialogosJogo'
 import { IconeLoja } from '../componentes/Loja'
 import { Vazio } from '../componentes/Vazio'
@@ -43,10 +44,11 @@ interface Props {
   vista: Vista
   aoMudarVista: (mudanca: Partial<Vista>) => void
   aoAbrir: (id: string) => void
+  aoAbrirDaLoja: (jogo: JogoDeFora) => void
   aoFalhar: (erro: string) => void
 }
 
-export function Biblioteca({ jogos, vista, aoMudarVista, aoAbrir, aoFalhar }: Props) {
+export function Biblioteca({ jogos, vista, aoMudarVista, aoAbrir, aoAbrirDaLoja, aoFalhar }: Props) {
   const { busca, filtro, ordem } = vista
   const [escolhido, setEscolhido] = useState<ExecutavelEscolhido | null>(null)
   const visiveis = useMemo(
@@ -149,6 +151,7 @@ export function Biblioteca({ jogos, vista, aoMudarVista, aoAbrir, aoFalhar }: Pr
           </section>
         </div>
       )}
+      <ForaDaBiblioteca busca={busca} jogos={jogos} aoAbrir={aoAbrirDaLoja} />
       {escolhido && <AdicionarJogo escolhido={escolhido} aoFechar={() => setEscolhido(null)} />}
     </>
   )
