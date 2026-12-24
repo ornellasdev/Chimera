@@ -12,7 +12,7 @@
   <body>
     <main class="texto">
       <h1>Privacidade no Kymera Launcher</h1>
-      <p>O Kymera funciona sem conta. Esta página explica o que muda quando você entra em uma.</p>
+      <p>Para usar o Kymera, você entra em uma conta. Esta página explica o que ele guarda, para que serve, quem vê e como apagar.</p>
 
       <h2>O que o servidor guarda</h2>
       <ul>
@@ -21,8 +21,9 @@
         <li><strong>Seus amigos:</strong> amizades, pedidos e o seu código de convite.</li>
         <li><strong>Sua situação:</strong> se você está online e o jogo aberto agora. Cada aviso substitui o anterior, sem histórico. Dá para esconder o jogo ou ficar invisível.</li>
         <li><strong>Suas conversas:</strong> as mensagens trocadas com amigos e até onde você leu. Elas ficam guardadas para aparecer em todos os seus aparelhos, sem cifra de ponta a ponta.</li>
-        <li><strong>Seus servidores:</strong> os servidores em que você está, os canais e as mensagens deles.</li>
-        <li><strong>Suas chamadas:</strong> só quem está em cada sala agora. A voz e a tela vão direto de um aparelho ao outro e não são gravadas.</li>
+        <li><strong>Seus servidores:</strong> os servidores em que você está e os canais, as mensagens e os convites deles.</li>
+        <li><strong>Suas chamadas:</strong> só quem está em cada sala agora. A voz, a câmera e a tela não passam pelo servidor do Kymera e não são gravadas.</li>
+        <li><strong>Seu plano e a situação da conta:</strong> a assinatura, se você tiver uma, e até quando ela vale. Se a conta for suspensa, desde quando. O Kymera não cobra nem pede dados de pagamento.</li>
       </ul>
       <p>O Kymera nunca recebe a sua senha da Steam, do Google ou da Epic Games. Do Google, ele pede só a identificação da conta e o nome do perfil, e não acessa e-mails nem contatos.</p>
 
@@ -33,19 +34,21 @@
       <p>Só para você entrar na sua conta, ver seus jogos e conquistas e encontrar seus amigos. O Kymera não vende seus dados, não mostra anúncios e não usa seus dados para publicidade.</p>
 
       <h2>Quem vê</h2>
-      <p>Amigos que você aceitou veem seu nome, sua foto, sua descrição, se você está online e o jogo aberto. Quem recebe ou envia um pedido vê só nome e foto. Cada conversa aparece só para as duas pessoas que estão nela. Quem está no mesmo servidor vê seu nome, sua foto, suas mensagens nos canais e se você está em uma sala de voz. As chamadas passam por um servidor no meio, que vê o seu IP, mas não consegue ouvir a voz nem ver a tela. Quem está nelas só consegue ver o seu IP se você desligar “Ocultar meu IP” nas Configurações. Ninguém vê suas formas de entrar.</p>
+      <p>Amigos que você aceitou veem seu nome, sua foto, sua descrição, se você está online e o jogo aberto. Quem recebe ou envia um pedido vê só nome e foto. Cada conversa aparece só para as duas pessoas que estão nela. Quem está no mesmo servidor vê seu nome, sua foto, suas mensagens nos canais e se você está em uma sala de voz. As chamadas passam por um servidor no meio, que vê o seu IP, mas não consegue ouvir a voz nem ver a câmera ou a tela. Quem está nelas só consegue ver o seu IP se você desligar “Ocultar meu IP” nas Configurações. As outras pessoas não veem o seu plano nem as suas formas de entrar.</p>
+      <p>Uma única conta administra o Kymera, a de quem cuida do projeto. O painel dela mostra o nome, a foto, o código de amigo, a data de criação e o plano de cada conta, e se a pessoa entra pela Steam, pelo Google, pela Epic Games ou por e-mail. Mostra também os servidores e quem está neles. Ele não mostra mensagens, endereços de e-mail, os números das contas nesses serviços nem quem está online. Por ele, a administração pode dar uma assinatura, suspender ou apagar uma conta e, nos servidores, trocar o dono, remover pessoas ou apagar o servidor.</p>
 
       <h2>Quem processa os dados</h2>
       <ul>
         <li><strong>Supabase:</strong> hospeda o servidor e o banco de dados, em São Paulo.</li>
-        <li><strong>Cloudflare:</strong> entrega este site e repassa os pedidos ao servidor. Nas chamadas, diz ao seu aparelho qual é o IP dele, sem receber voz nem tela.</li>
+        <li><strong>Cloudflare:</strong> entrega este site e repassa os pedidos ao servidor. Se você desligar “Ocultar meu IP”, também diz ao seu aparelho qual é o IP dele nas chamadas, sem receber voz, câmera nem tela.</li>
+        <li><strong>ExpressTURN:</strong> é o servidor no meio das chamadas, que repassa a voz, a câmera e a tela já cifradas. Ele vê o seu IP.</li>
         <li><strong>Resend:</strong> envia o código a quem entra por e-mail.</li>
         <li><strong>Google Firebase:</strong> acorda o aplicativo no celular quando chega uma mensagem ou ligação. Ele recebe um número desta instalação, e não o texto nem quem enviou.</li>
         <li><strong>Steam, Google e Epic Games:</strong> confirmam quem você é quando você escolhe entrar por elas.</li>
       </ul>
 
       <h2>Por quanto tempo</h2>
-      <p>Os dados ficam enquanto a conta existir. Para apagar tudo na hora, abra Configurações no aplicativo e escolha “Apagar minha conta”. As suas conversas somem também para os seus amigos. O registro de um código enviado por e-mail deixa de valer em 10 minutos e é apagado depois de um dia, quando alguém pede outro código.</p>
+      <p>Os dados ficam enquanto a conta existir. Para apagar tudo na hora, abra Configurações no aplicativo e escolha “Apagar minha conta”. As suas conversas somem também para os seus amigos. Quem está com a conta suspensa não consegue entrar para apagar, e pede isso pelo contato abaixo. O registro de um código enviado por e-mail deixa de valer em 10 minutos e é apagado depois de um dia, quando alguém pede outro código.</p>
 
       <h2>Seus direitos</h2>
       <p>A Lei Geral de Proteção de Dados garante a você confirmar, acessar, corrigir e apagar seus dados. O aplicativo já permite ver, corrigir e apagar. Para o resto, <a href="https://github.com/ornellasdev/KymeraLauncher/issues">fale com o Kymera no GitHub</a>, sem escrever dados pessoais ali, porque a página é pública.</p>
