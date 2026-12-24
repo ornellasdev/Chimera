@@ -225,7 +225,7 @@ export function App() {
             pedidos.length === 0 && <p>Nenhum aviso novo.</p>
           )}
           <button type="button" onClick={abrirNovidades}>
-            Novidades desta versão
+            Novidades e histórico
           </button>
         </Menu>
         {conta && (

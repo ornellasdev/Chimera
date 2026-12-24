@@ -132,6 +132,7 @@ function criarCelular() {
       aoFalhar: (erro) => falhas.push(erro),
       versao: estado.versao,
       novidades: ['Agora no celular.'],
+      anteriores: [{ versao: '0.1.0', itens: ['A primeira.'] }],
       atualizador: criarMotorDeAtualizacao({
         versao: estado.versao,
         celular,
@@ -452,7 +453,7 @@ describe('versões', () => {
     expect((await aparelho.abrir().verNovidades()).mostrar).toBe(false)
     aparelho.estado.versao = '0.18.0'
     const motor = aparelho.abrir()
-    expect(await motor.verNovidades()).toEqual({ versao: '0.18.0', itens: ['Agora no celular.'], mostrar: true })
+    expect(await motor.verNovidades()).toEqual({ versao: '0.18.0', itens: ['Agora no celular.'], anteriores: [{ versao: '0.1.0', itens: ['A primeira.'] }], mostrar: true })
     await motor.novidadesVistas()
     expect((await motor.verNovidades()).mostrar).toBe(false)
   })

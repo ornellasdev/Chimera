@@ -316,6 +316,12 @@ try {
     await pagina.getByRole('button', { name: 'Ligar Google' }).waitFor()
     await pagina.getByText('Ligado, mesmo com o Kymera fechado.').waitFor()
     await conferir('configuracoes')
+    await pagina.getByRole('button', { name: 'Novidades e histórico' }).click()
+    await conferir('novidades')
+    await pagina.getByText('Versões anteriores').click()
+    await pagina.getByRole('heading', { name: '0.18.0' }).waitFor()
+    await conferir('historico')
+    await pagina.getByRole('button', { name: 'Entendi' }).click()
     publicada = 'v99.0.0'
     await pagina.getByRole('button', { name: 'Procurar' }).click()
     await pagina.getByRole('dialog').getByText('Uma novidade.').waitFor()

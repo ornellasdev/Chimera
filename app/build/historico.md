@@ -1,0 +1,62 @@
+# 0.18.1
+
+- "Ocultar meu IP" agora vem ligado para todo mundo nas chamadas, no computador e no celular. Se preferir a conexão direta, desligue nas Configurações.
+- As chamadas com o IP oculto podem conectar mais rápido.
+
+# 0.18.0
+
+- Converse com seus amigos dentro do Kymera, com aviso de mensagem nova.
+- Crie um servidor para a sua galera, com canais de texto e de voz, e chame quem quiser com um convite.
+- Fale por voz com até 8 pessoas, em um canal ou direto com um amigo, e transmita a tela com o som do jogo.
+- Nas Configurações, dá para ocultar o seu IP nas chamadas.
+- Tudo isso também está no Kymera para celular, mas nele a tela vai sem o som do jogo.
+
+# 0.17.0
+
+- Agora dá para criar uma conta sem a Steam: entre com um código que chega no seu e-mail, sem criar senha.
+- O login com o Google e com a Epic Games aparece no Kymera assim que cada um for liberado.
+- Em Configurações, ligue várias formas de entrar à mesma conta. Quem já usa a Steam continua com os mesmos amigos.
+- Se você acabou com duas contas, ligar o login de uma na outra junta os amigos das duas.
+- Você pode escolher o nome que seus amigos veem.
+
+# 0.16.0
+
+- A cor e a borda do nível mudam a cada 10 níveis: são 101 faixas, até o nível 1000.
+- A sua faixa aparece no selo do nível, na barra de XP e em volta da sua foto, no perfil e no topo.
+- Subir de nível ficou mais suave: cada nível pede só 8 XP a mais que o anterior.
+
+# 0.15.0
+
+- Os amigos chegaram: passe o seu código ou digite o de alguém para enviar um pedido.
+- A coluna da direita mostra quem está online, quem está ausente e o jogo que cada um está jogando.
+- Só quem você aceitou vê sua situação. No menu da conta, dá para esconder o jogo ou ficar invisível.
+- O Kymera percebe quando um jogo da Steam está aberto, mesmo se ele foi aberto pela Steam.
+- Em Configurações, dá para apagar tudo o que o servidor guarda sobre você.
+
+# 0.14.0
+
+- O perfil ficou como na tela desenhada: nível, números, abas e o botão Editar perfil, que troca a arte do fundo.
+- A vitrine mostra a sua conquista mais rara em cada jogo, com a porcentagem de jogadores que têm cada uma.
+- As abas Conquistas e Atividade reúnem o que você fez em todos os jogos da Steam.
+- O topo, a barra lateral e a coluna de amigos já têm lugar. Amigos, conversas, voz e saves ainda não funcionam.
+- Tela cheia pelo botão do topo ou com F11.
+
+# 0.13.0
+
+- O início mostra a arte do último jogo, os jogados recentemente, os favoritos e os que estão perto dos 100%.
+- Cada jogo tem uma página própria, com a arte, a descrição, as horas e as conquistas. Clique na capa para abrir.
+- A biblioteca tem filtros por situação e por loja, e favoritos.
+- O perfil mostra as capas dos mais jogados e dos jogos 100% completos.
+- As capas dos jogos mais novos da Steam, que faltavam, agora aparecem.
+- A busca fica no topo e funciona em qualquer tela. O atalho é Ctrl + K.
+
+# 0.12.0
+
+- Clique em um jogo no perfil para ver cada conquista, com nome, ícone e a data em que você a fez.
+- As conquistas secretas que faltam continuam escondidas, para não estragar a surpresa.
+
+# 0.11.0
+
+- O Kymera avisa quando há uma versão nova, baixa e instala sem sair do aplicativo.
+- As novidades de cada versão aparecem depois de atualizar e ficam em Configurações.
+- O perfil mostra as conquistas da Steam e todos os jogos que você já jogou.

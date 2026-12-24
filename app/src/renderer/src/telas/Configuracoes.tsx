@@ -73,7 +73,7 @@ export function Configuracoes(props: Props) {
           )
         )}
         <button type="button" className="secundario" onClick={abrirNovidades}>
-          Novidades desta versão
+          Novidades e histórico
         </button>
       </div>
       {conta && conta.nome !== null && <MinhaConta conta={{ ...conta, nome: conta.nome }} aoFalhar={aoFalhar} />}

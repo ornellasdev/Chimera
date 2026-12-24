@@ -18,7 +18,8 @@ import {
   type NovidadesNaTela,
   type Resultado,
   type ServidorNaTela,
-  type ResultadoConquistas
+  type ResultadoConquistas,
+  type VersaoAnterior
 } from '@app/compartilhado/api'
 import { Atualizacao, type Motor as MotorDeAtualizacao } from '@app/main/atualizacao'
 import type { Resposta } from '@app/main/conta'
@@ -163,6 +164,7 @@ interface Opcoes {
   versao: string
   /** Novidades da versão aberta. */
   novidades: string[]
+  anteriores: VersaoAnterior[]
   atualizador: MotorDeAtualizacao
   abrirSoquete?(endereco: string): WebSocket
   /** Falso com o aplicativo em segundo plano, quando nada deve gastar bateria. */
@@ -850,11 +852,11 @@ export class Motor implements ApiDoCelular {
   }
 
   async verNovidades(): Promise<NovidadesNaTela> {
-    const { guarda, versao, novidades } = this.opcoes
+    const { guarda, versao, novidades, anteriores } = this.opcoes
     const vista = await guarda.ler<string>('novidades')
     // Para quem acabou de instalar, tudo é novo: não há o que contar.
     if (vista === null) await this.novidadesVistas()
-    return { versao, itens: novidades, mostrar: vista !== null && vista !== versao }
+    return { versao, itens: novidades, anteriores, mostrar: vista !== null && vista !== versao }
   }
 
   novidadesVistas(): Promise<void> {

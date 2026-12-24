@@ -93,7 +93,7 @@ export function Configuracoes(props: Props) {
           <strong>Versão {version}</strong>
           <small>{atualizacao && SITUACAO[atualizacao.estado]}</small>
           <button type="button" className="mais" onClick={abrirNovidades}>
-            Novidades desta versão
+            Novidades e histórico
           </button>
         </span>
         <button
