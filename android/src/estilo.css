@@ -1107,6 +1107,37 @@ dialog {
   color: inherit;
 }
 
+.novidades {
+  display: grid;
+  gap: 8px;
+  padding-left: 20px;
+  list-style: disc;
+}
+
+.versoes-anteriores {
+  border-top: 1px solid var(--linha);
+}
+
+.versoes-anteriores summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+
+.versoes-anteriores[open] summary svg {
+  rotate: 180deg;
+}
+
+.versoes-anteriores section {
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 16px;
+}
+
 dialog::backdrop {
   background: rgb(0 0 0 / 0.7);
 }

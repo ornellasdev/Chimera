@@ -223,9 +223,16 @@ export interface AtualizacaoNaTela {
   pedeSenha: boolean
 }
 
+export interface VersaoAnterior {
+  versao: string
+  itens: string[]
+}
+
 export interface NovidadesNaTela {
   versao: string
   itens: string[]
+  /** Da mais nova para a mais antiga. */
+  anteriores: VersaoAnterior[]
   /** Verdadeiro até a pessoa ver as novidades desta versão. */
   mostrar: boolean
 }

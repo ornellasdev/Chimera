@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react'
 import type { AtualizacaoNaTela, NovidadesNaTela } from '../../../compartilhado/api'
 import { Dialogo } from './Dialogo'
 
@@ -27,6 +28,18 @@ export function DialogoNovidades({
       aoFechar={aoFechar}
     >
       <ListaNovidades itens={novidades.itens} />
+      <details className="versoes-anteriores">
+        <summary>
+          Versões anteriores
+          <ChevronDown size={18} aria-hidden />
+        </summary>
+        {novidades.anteriores.map(({ versao, itens }) => (
+          <section key={versao}>
+            <h3>{versao}</h3>
+            <ListaNovidades itens={itens} />
+          </section>
+        ))}
+      </details>
     </Dialogo>
   )
 }

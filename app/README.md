@@ -37,7 +37,7 @@ O Kymera procura uma versão nova 5 segundos depois de abrir e a cada 6 horas, n
 - **Instalador do Windows:** roda o instalador novo em silêncio.
 - **Microsoft Store:** quem atualiza é a loja.
 
-Para publicar uma versão, mude `version` em `package.json` e escreva as novidades em `build/novidades.md`, com o número da versão no título. Quando a mudança chega à `main`, o fluxo "Publicar versão" gera os pacotes e cria a versão no GitHub. As mesmas novidades aparecem no pop-up do aplicativo.
+Para publicar uma versão, mude `version` em `package.json` e escreva as novidades em `build/novidades.md`, com o número da versão no título. As novidades que estavam ali passam para o começo de `build/historico.md`, que o aplicativo mostra em "Versões anteriores". Quando a mudança chega à `main`, o fluxo "Publicar versão" gera os pacotes e cria a versão no GitHub. As mesmas novidades aparecem no pop-up do aplicativo.
 
 `KYMERA_ATUALIZACOES` troca o endereço das versões ou, vazia, desliga a procura.
 

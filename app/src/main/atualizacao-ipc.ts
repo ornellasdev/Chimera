@@ -1,7 +1,8 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
+import historico from '../../build/historico.md?raw'
 import notas from '../../build/novidades.md?raw'
 import { CANAIS, type NovidadesNaTela } from '../compartilhado/api'
-import { lerItens } from '../compartilhado/novidades'
+import { lerItens, lerVersoes } from '../compartilhado/novidades'
 import { Atualizacao } from './atualizacao'
 import { criarMotor } from './motor-atualizacao'
 import { NovidadesVistas } from './novidades'
@@ -30,6 +31,7 @@ export function registrarAtualizacao(jogoAberto: () => boolean): void {
     (): NovidadesNaTela => ({
       versao: app.getVersion(),
       itens: lerItens(notas),
+      anteriores: lerVersoes(historico),
       mostrar: vistas.faltaMostrar
     })
   )

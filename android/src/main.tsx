@@ -7,8 +7,9 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { ApiKymera } from '@app/compartilhado/api'
 import { version } from '../../app/package.json'
+import historico from '../../app/build/historico.md?raw'
 import notas from '../../app/build/novidades.md?raw'
-import { lerItens } from '@app/compartilhado/novidades'
+import { lerItens, lerVersoes } from '@app/compartilhado/novidades'
 import { App } from './App'
 import { criarMotorDeAtualizacao } from './motor/atualizacao'
 import { celular } from './motor/celular'
@@ -32,6 +33,7 @@ const motor = new Motor({
   aoPrecisarJuntar: () => pedirParaJuntar(),
   versao: version,
   novidades: lerItens(notas),
+  anteriores: lerVersoes(historico),
   atualizador: criarMotorDeAtualizacao({ versao: version, celular, buscar }),
   visivel: () => document.visibilityState === 'visible'
 })

@@ -79,6 +79,13 @@ try {
   await pagina.getByTestId('versao').filter({ hasText: /^\d+\.\d+\.\d+$/ }).waitFor()
   if (process.platform === 'linux') await pagina.getByText('Modo de desempenho').waitFor()
   await foto('configuracoes')
+  await botao(pagina, 'Novidades e histórico').click()
+  await pagina.getByRole('heading', { name: /^Novidades da versão \d/ }).waitFor()
+  await foto('novidades')
+  await pagina.getByText('Versões anteriores').click()
+  await pagina.getByRole('heading', { name: '0.18.0' }).waitFor()
+  await foto('historico')
+  await botao(pagina, 'Entendi').click()
   assert.equal(await pagina.evaluate(() => typeof window.require), 'undefined')
 
   // Um arquivo que não passou pela janela do sistema não pode entrar na biblioteca.

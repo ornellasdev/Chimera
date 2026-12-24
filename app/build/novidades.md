@@ -1,4 +1,4 @@
-# 0.18.1
+# 0.19.0
 
-- "Ocultar meu IP" agora vem ligado para todo mundo nas chamadas, no computador e no celular. Se preferir a conexão direta, desligue nas Configurações.
-- As chamadas com o IP oculto podem conectar mais rápido.
+- O histórico de atualizações chegou: veja o que mudou em cada versão, desde a 0.11.0, junto com as novidades da versão atual.
+- Para abrir, vá em Configurações e escolha "Novidades e histórico". Também está no Kymera para celular.
