@@ -574,18 +574,26 @@ export class Motor implements ApiDoCelular {
     const { sessao } = this
     if (!sessao) return { ok: false, erro: 'Entre na sua conta para ver as conquistas.' }
     try {
-      return { ok: true, conquistas: await this.listarConquistas(this.appId(id), sessao) }
+      return { ok: true, conquistas: (await this.listarConquistas(this.appId(id), sessao)).conquistas }
     } catch (erro) {
       return { ok: false, erro: this.mensagem(erro) }
     }
   }
 
-  private async listarConquistas(appId: string, sessao: string): Promise<ConquistaNaTela[]> {
+  /** `comRaridade` é falso quando a Steam não disse a raridade, ou quando nem foi consultada. */
+  private async listarConquistas(
+    appId: string,
+    sessao: string,
+    pedirRaridade = true
+  ): Promise<{ conquistas: ConquistaNaTela[]; comRaridade: boolean }> {
     const [{ conquistas }, raridades] = await Promise.all([
       this.pedir<{ conquistas: Omit<ConquistaNaTela, 'raridade'>[] }>(`/eu/conquistas/${appId}`, sessao),
-      this.loja.raridades(appId).catch(() => null)
+      pedirRaridade ? this.loja.raridades(appId).catch(() => null) : null
     ])
-    return conquistas.map((c) => ({ ...c, raridade: (c.nome !== null && raridades?.get(c.nome)) || null }))
+    return {
+      conquistas: conquistas.map((c) => ({ ...c, raridade: (c.nome !== null && raridades?.get(c.nome)) || null })),
+      comRaridade: raridades !== null
+    }
   }
 
   /** Busca aos poucos o que falta: capas, contagens e cada conquista. Para em segundo plano. */
@@ -658,6 +666,7 @@ export class Motor implements ApiDoCelular {
   private async completarColecao(sessao: string, continuar: () => boolean): Promise<void> {
     let falhas = 0
     let novos = 0
+    let semRaridade = 0
     const guardar = () => {
       this.salvar('colecao', this.colecao)
       this.colecaoMudou.enviar(this.colecaoNaTela())
@@ -667,14 +676,19 @@ export class Motor implements ApiDoCelular {
       const feitas = this.dados?.conquistas[appId]?.feitas ?? 0
       if (feitas === 0 || this.colecao[appId]?.feitas === feitas) continue
       try {
-        const conquistas = await this.listarConquistas(appId, sessao)
+        // Cada falha pode ser uma espera longa, então os outros jogos seguem sem a raridade.
+        const pedirRaridade = semRaridade < FALHAS_SEGUIDAS
+        const { conquistas, comRaridade } = await this.listarConquistas(appId, sessao, pedirRaridade)
+        semRaridade = comRaridade ? 0 : semRaridade + 1
         if (this.sessao !== sessao) return
         const lista = conquistas.flatMap(({ nome, descricao, icone, feita, feitaEm, raridade }) =>
           feita && nome !== null ? [{ nome, descricao, icone, feitaEm, raridade }] : []
         )
-        this.colecao = { ...this.colecao, [appId]: { feitas, lista } }
+        // Sem a raridade, o jogo é consultado de novo na próxima vez.
+        this.colecao = { ...this.colecao, [appId]: { feitas: comRaridade ? feitas : -1, lista } }
         falhas = 0
-        if (++novos % JOGOS_POR_AVISO === 0) guardar()
+        // O primeiro aparece logo, para a tela não ficar vazia.
+        if (++novos === 1 || novos % JOGOS_POR_AVISO === 0) guardar()
       } catch {
         falhas++
       }

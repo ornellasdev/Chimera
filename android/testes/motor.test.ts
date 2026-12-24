@@ -46,11 +46,12 @@ function criarCelular() {
   const paginas: URL[] = []
   const falhas: string[] = []
   const pedidos: string[] = []
-  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1', deOutraConta: false, versao: '0.17.0', sessao: 'sessao-certa', juntar: 0 }
+  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1', deOutraConta: false, versao: '0.17.0', semRaridade: false, sessao: 'sessao-certa', juntar: 0 }
 
   const responder = (url: URL, opcoes?: RequestInit): unknown => {
     if (url.hostname === 'api.steampowered.com') {
       if (url.pathname.includes('GetGameAchievements')) {
+        if (estado.semRaridade) return Response.json({}, { status: 503 })
         return { response: { achievements: [{ localized_name: 'Luz', player_percent_unlocked: '4.2' }] } }
       }
       const { ids } = JSON.parse(url.searchParams.get('input_json')!)
@@ -262,6 +263,17 @@ describe('biblioteca', () => {
     // Fora da loja, vale o endereço fixo.
     expect(mare!.capa).toBe('https://cdn.cloudflare.steamstatic.com/steam/apps/20/library_600x900.jpg')
     expect(await motor.verColecao()).toMatchObject([{ jogo: 'steam:10', nome: 'Luz', raridade: 4.2 }])
+  })
+
+  it('mostra as conquistas sem a raridade e tenta de novo depois', async () => {
+    aparelho.estado.semRaridade = true
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    expect(await motor.verColecao()).toMatchObject([{ nome: 'Luz', raridade: null }])
+    aparelho.estado.semRaridade = false
+    const outro = aparelho.abrir()
+    await outro.atualizar()
+    await vi.waitFor(async () => expect(await outro.verColecao()).toMatchObject([{ nome: 'Luz', raridade: 4.2 }]))
   })
 
   it('abre sem internet com o que já tinha e não busca de novo o que não mudou', async () => {
