@@ -1,7 +1,4 @@
-# 0.18.0
+# 0.18.1
 
-- Converse com seus amigos dentro do Kymera, com aviso de mensagem nova.
-- Crie um servidor para a sua galera, com canais de texto e de voz, e chame quem quiser com um convite.
-- Fale por voz com até 8 pessoas, em um canal ou direto com um amigo, e transmita a tela com o som do jogo.
-- Nas Configurações, dá para ocultar o seu IP nas chamadas.
-- Tudo isso também está no Kymera para celular, mas nele a tela vai sem o som do jogo.
+- "Ocultar meu IP" agora vem ligado para todo mundo nas chamadas, no computador e no celular. Se preferir a conexão direta, desligue nas Configurações.
+- As chamadas com o IP oculto podem conectar mais rápido.

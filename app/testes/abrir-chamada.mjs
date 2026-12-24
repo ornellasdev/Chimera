@@ -75,6 +75,20 @@ try {
   await canais.getByText('Caio').waitFor()
   await canais.getByRole('button', { name: /^Sala da galera/ }).click()
   const sala = pagina.getByRole('region', { name: 'Sala da galera' })
+
+  // O IP começa oculto. Sem nenhum servidor no meio, a chamada nem começa.
+  await botao(sala, 'Entrar na sala').click()
+  await pagina.getByRole('alert').getByText('não consegue ocultar o seu IP').waitFor()
+  await botao(pagina.getByRole('alert'), 'Fechar aviso').click()
+  await botao(pagina, 'Configurações').click()
+  const ocultar = pagina.getByRole('checkbox', { name: 'Ocultar meu IP' })
+  assert.ok(await ocultar.isChecked())
+  await foto('ocultar-ip')
+  await ocultar.uncheck()
+  await botao(lateral, 'Taverna do Farol').click()
+  await canais.getByRole('button', { name: /^Sala da galera/ }).click()
+  await sala.getByText('pode ver o seu IP').waitFor()
+
   await botao(sala, 'Entrar na sala').click()
   const painel = pagina.getByRole('complementary', { name: 'Amigos' }).locator('footer')
   await painel.getByText('Voz conectada').waitFor()
@@ -149,14 +163,6 @@ try {
   await foto('chamada-com-amigo')
   await botao(solta, 'Sair da chamada').click()
   await solta.waitFor({ state: 'hidden' })
-
-  // Com o IP oculto e nenhum servidor no meio, a chamada nem começa.
-  await botao(pagina, 'Configurações').click()
-  const ocultar = pagina.getByRole('checkbox', { name: 'Ocultar meu IP' })
-  await ocultar.check()
-  await foto('ocultar-ip')
-  await botao(pagina.getByRole('alertdialog', { name: 'Bia está ligando' }), 'Atender').click()
-  await pagina.getByRole('alert').getByText('não consegue ocultar o seu IP').waitFor()
   assert.deepEqual(erros, [])
   console.log('A chamada funciona do começo ao fim.')
 } catch (erro) {
