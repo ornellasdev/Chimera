@@ -1,11 +1,13 @@
-import { LoaderCircle } from 'lucide-react'
+import { ArrowLeft, LoaderCircle, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Resultado } from '../../../compartilhado/api'
 
 interface Props {
   titulo: string
-  confirmar: string
+  subtitulo?: string
+  /** Texto do botão principal, ou `null` para um diálogo que só tem o que vai dentro. */
+  confirmar: string | null
   /** Texto do botão que fecha, ou `null` para deixar só o de confirmar. */
   cancelar?: string | null
   /** Impede de confirmar enquanto algo já está em andamento. */
@@ -13,18 +15,25 @@ interface Props {
   /** Falso quando quem usa o diálogo decide a hora de fechar. */
   fecharAoConfirmar?: boolean
   perigo?: boolean
-  aoConfirmar: () => Promise<Resultado>
+  /** Mostra uma seta ao lado do título, nos diálogos com mais de um passo. */
+  aoVoltar?: () => void
+  /** Mostra um X no alto. */
+  comX?: boolean
+  aoConfirmar?: () => Promise<Resultado>
   aoFechar: () => void
   children: ReactNode
 }
 
 export function Dialogo({
   titulo,
+  subtitulo,
   confirmar,
   cancelar = 'Cancelar',
   ocupado = false,
   fecharAoConfirmar = true,
   perigo,
+  aoVoltar,
+  comX = false,
   aoConfirmar,
   aoFechar,
   children
@@ -42,6 +51,7 @@ export function Dialogo({
 
   const enviar = async (evento: FormEvent) => {
     evento.preventDefault()
+    if (!aoConfirmar || enviando || ocupado) return
     setErro(null)
     setEnviando(true)
     const resultado = await aoConfirmar()
@@ -62,14 +72,33 @@ export function Dialogo({
     >
       {/* Quem corrige o que digitou não precisa mais do aviso de antes. */}
       <form onSubmit={enviar} onChange={() => setErro(null)}>
-        <h2 id={idTitulo}>{titulo}</h2>
+        {aoVoltar || comX || subtitulo ? (
+          <header className="do-dialogo">
+            {aoVoltar && (
+              <button type="button" className="icone" aria-label="Voltar" onClick={aoVoltar}>
+                <ArrowLeft aria-hidden size={20} />
+              </button>
+            )}
+            <div>
+              <h2 id={idTitulo}>{titulo}</h2>
+              {subtitulo && <p>{subtitulo}</p>}
+            </div>
+            {comX && (
+              <button type="button" className="icone" aria-label="Fechar" onClick={aoFechar}>
+                <X aria-hidden size={22} />
+              </button>
+            )}
+          </header>
+        ) : (
+          <h2 id={idTitulo}>{titulo}</h2>
+        )}
         {children}
         {erro && (
           <p className="erro" role="alert">
             {erro}
           </p>
         )}
-        <div className="acoes">
+        {confirmar !== null && <div className="acoes">
           {cancelar !== null && (
             <button type="button" className="secundario" onClick={aoFechar}>
               {cancelar}
@@ -79,7 +108,7 @@ export function Dialogo({
             {enviando && <LoaderCircle aria-hidden size={18} className="roda" />}
             {confirmar}
           </button>
-        </div>
+        </div>}
       </form>
     </dialog>,
     document.body

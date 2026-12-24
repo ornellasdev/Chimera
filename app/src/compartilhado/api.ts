@@ -1,3 +1,5 @@
+import type { ApiDoOverlay, JanelaDoOverlay, OverlayNaTela, PedidoAoKymera, SinalDoVideo, VezDoOverlay } from './overlay'
+
 export interface InfoApp {
   versao: string
   sistema: 'windows' | 'linux' | 'outro'
@@ -9,11 +11,21 @@ export interface InfoApp {
   }
 }
 
+/** Jogos adicionados pela pessoa que não são programas comuns do PC. */
+export type TipoDeJogo = 'emulador' | 'recomp'
+
 /** Jogo adicionado pelo arquivo que o abre. */
 export interface Jogo {
   id: string
   nome: string
+  /** O arquivo que abre o jogo ou, com um emulador, a ROM. */
   executavel: string
+  /** Falta nos jogos comuns do PC. */
+  tipo?: TipoDeJogo
+  /** Programa que abre a ROM. */
+  emulador?: string
+  /** Só no RetroArch: o núcleo que imita o console. */
+  nucleo?: string
   segundosJogados: number
   /** Datas em ISO 8601. */
   ultimaVez: string | null
@@ -59,7 +71,7 @@ export interface SobreOJogo {
 
 export interface JogoNaTela {
   id: string
-  origem: 'manual' | 'steam' | 'epic' | 'gog'
+  origem: 'manual' | TipoDeJogo | 'steam' | 'epic' | 'gog'
   nome: string
   segundosJogados: number
   ultimaVez: string | null
@@ -273,6 +285,64 @@ export interface ExecutavelEscolhido {
   nomeSugerido: string
 }
 
+export interface PastaDeJogo {
+  pasta: string
+  /** Programas que podem ser o jogo, do mais provável ao menos. */
+  achados: ExecutavelEscolhido[]
+}
+
+export interface EmuladorNaTela {
+  caminho: string
+  nome: string
+  /** O RetroArch só abre uma ROM com o núcleo do console dela. */
+  pedeNucleo: boolean
+}
+
+/** Como o arquivo escolhido é aberto. Sem isto, é um jogo comum do PC. */
+export type ComoAbrir = { tipo: 'recomp' } | { tipo: 'emulador'; emulador: string; nucleo?: string }
+
+export interface ArquivoDoTorrent {
+  /** Com as pastas, a partir de onde é salvo. */
+  nome: string
+  tamanho: number
+}
+
+/** Torrent aberto, para a pessoa revisar antes de baixar. */
+export interface TorrentNaTela {
+  id: string
+  nome: string
+  tamanho: number
+  arquivos: ArquivoDoTorrent[]
+}
+
+export interface PastaDosDownloads {
+  pasta: string
+  /** Espaço livre em bytes, ou `null` se não der para saber. */
+  livre: number | null
+}
+
+export interface DownloadNaTela {
+  id: string
+  nome: string
+  /** `conferindo` enquanto o que já está no disco é comparado com o torrent. */
+  estado: 'conferindo' | 'baixando' | 'pausado' | 'erro' | 'concluido' | 'compartilhando'
+  erro: string | null
+  tamanho: number
+  baixado: number
+  /** Bytes por segundo. */
+  velocidade: number
+  envio: number
+  /** Bytes enviados desde que o Kymera abriu. */
+  enviado: number
+  /** Pessoas conectadas agora. */
+  pessoas: number
+  /** Segundos que faltam, ou `null` se não der para saber. */
+  restante: number | null
+  pasta: string
+  /** Continua enviando a outras pessoas depois de terminar. */
+  compartilhar: boolean
+}
+
 export interface AtualizacaoNaTela {
   /** `indisponivel` quando esta cópia não se atualiza sozinha. */
   estado:
@@ -317,6 +387,45 @@ export type ResultadoEnvio = { ok: true; id: number } | { ok: false; erro: strin
 export type ResultadoMensagens = { ok: true; mensagens: MensagemNaTela[] } | { ok: false; erro: string }
 
 export type ResultadoCom<T> = ({ ok: true } & T) | { ok: false; erro: string }
+
+/** Torrents da pessoa. Só existe no computador. */
+export interface ApiDosDownloads {
+  ver(): Promise<DownloadNaTela[]>
+  /** Escolhe um arquivo .torrent. O torrent é `null` se a pessoa desistir. */
+  abrirArquivo(): Promise<ResultadoCom<{ torrent: TorrentNaTela | null }>>
+  /** Pede a lista de arquivos a quem tem o torrent, o que já mostra o IP a essas pessoas. */
+  abrirMagnet(link: string): Promise<ResultadoCom<{ torrent: TorrentNaTela }>>
+  /** Esquece o torrent aberto e para de procurar o do link. */
+  desistir(): Promise<void>
+  verPasta(): Promise<PastaDosDownloads>
+  escolherPasta(): Promise<PastaDosDownloads | null>
+  /** Baixa o torrent aberto. */
+  comecar(id: string, compartilhar: boolean): Promise<Resultado>
+  pausar(id: string): Promise<Resultado>
+  continuar(id: string): Promise<Resultado>
+  compartilhar(id: string, sim: boolean): Promise<Resultado>
+  /** Tira da lista. Com `apagar`, os arquivos vão para a lixeira. */
+  remover(id: string, apagar: boolean): Promise<Resultado>
+  abrirPasta(id: string): Promise<Resultado>
+  /** Procura o jogo no que foi baixado. Nada é aberto. */
+  procurarJogo(id: string): Promise<ResultadoCom<{ achado: PastaDeJogo }>>
+}
+
+export const ACOES_DOS_DOWNLOADS = [
+  'ver',
+  'abrirArquivo',
+  'abrirMagnet',
+  'desistir',
+  'verPasta',
+  'escolherPasta',
+  'comecar',
+  'pausar',
+  'continuar',
+  'compartilhar',
+  'remover',
+  'abrirPasta',
+  'procurarJogo'
+] as const satisfies readonly (keyof ApiDosDownloads)[]
 
 /** Servidores com canais. O computador e o celular usam a mesma implementação. */
 export interface ApiDosServidores {
@@ -721,7 +830,15 @@ export interface ApiKymera {
   alternarTelaCheia(): Promise<void>
   listarJogos(): Promise<JogoNaTela[]>
   escolherExecutavel(): Promise<ExecutavelEscolhido | null>
-  adicionarJogo(nome: string, executavel: string): Promise<Resultado>
+  /** Procura programas na pasta que a pessoa escolher. */
+  escolherPastaDoJogo(): Promise<PastaDeJogo | null>
+  escolherRom(): Promise<ExecutavelEscolhido | null>
+  /** Emuladores já usados na biblioteca e, no Linux, os instalados pelo sistema. */
+  verEmuladores(): Promise<EmuladorNaTela[]>
+  escolherEmulador(): Promise<EmuladorNaTela | null>
+  /** Núcleo do RetroArch. */
+  escolherNucleo(): Promise<string | null>
+  adicionarJogo(nome: string, executavel: string, como?: ComoAbrir): Promise<Resultado>
   renomearJogo(id: string, nome: string): Promise<Resultado>
   removerJogo(id: string): Promise<Resultado>
   favoritarJogo(id: string, favorito: boolean): Promise<Resultado>
@@ -802,10 +919,18 @@ export interface ApiKymera {
   tela: ApiDaTela
   aoMudarVoz(avisar: (estado: EstadoDaVoz) => void): () => void
   aoAvisarVoz(avisar: (aviso: AvisoDaVoz) => void): () => void
+  /** Só no computador: o que aparece por cima do jogo. */
+  overlay: ApiDoOverlay
+  aoMudarOverlay(avisar: (overlay: OverlayNaTela) => void): () => void
+  aoMudarVezDoOverlay(avisar: (vez: VezDoOverlay) => void): () => void
+  aoPedirNoOverlay(avisar: (pedido: PedidoAoKymera) => void): () => void
+  aoSinalizarOverlay(avisar: (dados: { janela: JanelaDoOverlay; sinal: SinalDoVideo }) => void): () => void
   copiarTexto(texto: string): Promise<void>
   administracao: ApiDaAdministracao
   saves: ApiDosSaves
   aoMudarSaves(avisar: (saves: SavesNaTela) => void): () => void
+  downloads: ApiDosDownloads
+  aoMudarDownloads(avisar: (downloads: DownloadNaTela[]) => void): () => void
   /** Só no computador: a pessoa clicou no aviso de uma mensagem. */
   aoAbrirConversa(avisar: (amigo: string) => void): () => void
   verAtualizacao(): Promise<AtualizacaoNaTela>
@@ -829,6 +954,11 @@ export const CANAIS = {
   removerJogo: 'jogos:remover',
   favoritarJogo: 'jogos:favoritar',
   abrirJogo: 'jogos:abrir',
+  escolherPastaDoJogo: 'jogos:escolher-pasta',
+  escolherRom: 'jogos:escolher-rom',
+  verEmuladores: 'jogos:ver-emuladores',
+  escolherEmulador: 'jogos:escolher-emulador',
+  escolherNucleo: 'jogos:escolher-nucleo',
   importarJogos: 'jogos:importar',
   jogosMudaram: 'jogos:mudaram',
   verConquistas: 'conta:conquistas',
@@ -878,10 +1008,17 @@ export const CANAIS = {
   tela: 'tela:pedir',
   vozMudou: 'voz:mudou',
   vozAvisou: 'voz:avisou',
+  overlay: 'overlay:kymera',
+  overlayMudou: 'overlay:mudou',
+  overlayVez: 'overlay:vez',
+  overlayPediu: 'overlay:pediu',
+  overlaySinalizou: 'overlay:sinalizou',
   copiarTexto: 'app:copiar',
   administracao: 'administracao:pedir',
   saves: 'saves:pedir',
   savesMudaram: 'saves:mudaram',
+  downloads: 'downloads:pedir',
+  downloadsMudaram: 'downloads:mudaram',
   verAtualizacao: 'atualizacao:ver',
   procurarAtualizacao: 'atualizacao:procurar',
   baixarAtualizacao: 'atualizacao:baixar',

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import type { Jogo, Resultado } from '../compartilhado/api'
+import type { ComoAbrir, Jogo, Resultado } from '../compartilhado/api'
 
 const TAMANHO_MAXIMO_NOME = 120
 const OK: Resultado = { ok: true }
@@ -14,6 +14,8 @@ function ehJogo(v: unknown): v is Jogo {
     typeof j.id === 'string' &&
     typeof j.nome === 'string' &&
     typeof j.executavel === 'string' &&
+    (j.tipo === undefined || j.tipo === 'recomp' || (j.tipo === 'emulador' && typeof j.emulador === 'string')) &&
+    (j.nucleo === undefined || typeof j.nucleo === 'string') &&
     typeof j.segundosJogados === 'number' &&
     Number.isFinite(j.segundosJogados) &&
     (j.ultimaVez === null || typeof j.ultimaVez === 'string') &&
@@ -165,7 +167,7 @@ export class Biblioteca {
     return this.jogos.find((j) => j.id === id)
   }
 
-  adicionar(nome: string, executavel: string): Resultado {
+  adicionar(nome: string, executavel: string, como?: ComoAbrir): Resultado {
     const limpo = nome.trim()
     if (!limpo) return falha('Dê um nome ao jogo.')
     if (limpo.length > TAMANHO_MAXIMO_NOME) return falha('Esse nome é longo demais.')
@@ -176,6 +178,7 @@ export class Biblioteca {
       id: randomUUID(),
       nome: limpo,
       executavel,
+      ...como,
       segundosJogados: 0,
       ultimaVez: null,
       adicionadoEm: new Date().toISOString()
@@ -244,7 +247,7 @@ export class Biblioteca {
     try {
       mkdirSync(dirname(this.arquivo), { recursive: true })
       const temporario = `${this.arquivo}.tmp`
-      writeFileSync(temporario, JSON.stringify({ versao: 4, ...estado }, null, 2))
+      writeFileSync(temporario, JSON.stringify({ versao: 5, ...estado }, null, 2))
       renameSync(temporario, this.arquivo)
     } catch (erro) {
       console.error('Não foi possível gravar a biblioteca:', erro)
