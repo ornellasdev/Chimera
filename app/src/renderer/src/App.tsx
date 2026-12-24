@@ -20,6 +20,7 @@ import logo from './logo-pequena.svg'
 import { Biblioteca, type Vista } from './telas/Biblioteca'
 import { Configuracoes } from './telas/Configuracoes'
 import { Conquistas } from './telas/Conquistas'
+import { Downloads } from './telas/Downloads'
 import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
 import { Saves } from './telas/Saves'
@@ -34,6 +35,7 @@ import { useAmigos } from './useAmigos'
 import { useAtualizacao } from './useAtualizacao'
 import { useConta } from './useConta'
 import { useConversas } from './useConversas'
+import { useDownloads } from './useDownloads'
 import { useGuardado } from './useGuardado'
 import { useJogos } from './useJogos'
 import { ContextoDosServidores, useServidores } from './useServidores'
@@ -47,7 +49,7 @@ const ABAS = [
   { id: 'saves', nome: 'Saves' }
 ] as const
 
-type Tela = (typeof ABAS)[number]['id'] | 'servidores' | 'perfil' | 'configuracoes' | 'administracao'
+type Tela = (typeof ABAS)[number]['id'] | 'downloads' | 'servidores' | 'perfil' | 'configuracoes' | 'administracao'
 
 export function App() {
   const conta = useConta()
@@ -147,6 +149,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   const [conversa, setConversa] = useState<string | null>(null)
   const servidores = useServidores()
   const saves = useSavesDoComputador()
+  const downloads = useDownloads()
   const savesEsperando = saves?.jogos.filter((s) => copiasDeFora(s).length > 0).length ?? 0
   /** Id do servidor aberto. */
   const [servidor, setServidor] = useState<string | null>(null)
@@ -248,7 +251,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             <button
               key={aba.id}
               type="button"
-              aria-current={tela === aba.id ? 'page' : undefined}
+              aria-current={(tela === 'downloads' ? 'biblioteca' : tela) === aba.id ? 'page' : undefined}
               onClick={() => irPara(aba.id)}
             >
               {aba.nome}
@@ -369,11 +372,16 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
         {tela === 'biblioteca' && jogos && (
           <Biblioteca
             jogos={jogos}
+            downloads={downloads}
+            abrirDownloads={() => irPara('downloads')}
             vista={vista}
             aoMudarVista={mudarVista}
             aoAbrir={abrirJogo}
             aoFalhar={setErro}
           />
+        )}
+        {tela === 'downloads' && (
+          <Downloads downloads={downloads} aoVoltar={() => irPara('biblioteca')} aoFalhar={setErro} />
         )}
         {tela === 'perfil' && jogos && (
           <Perfil

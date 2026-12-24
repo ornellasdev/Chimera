@@ -20,7 +20,7 @@ export interface DadosDoJogo {
 /** Jogo instalado neste computador, com o que ajuda a achar os saves. */
 export interface JogoInstalado {
   id: string
-  origem: 'manual' | 'steam' | 'epic' | 'gog'
+  origem: 'manual' | 'emulador' | 'steam' | 'epic' | 'gog'
   nome: string
   /** Pasta de instalação ou, nos adicionados à mão, a do executável. */
   pasta: string | null
@@ -41,7 +41,7 @@ export interface Lugar {
 /** Pasta que a pessoa escolheu. */
 export const RAIZ_ESCOLHIDA = 'pasta'
 const PASTAS_COMUNS = new Set(['bin', 'binaries', 'win64', 'win32', 'x64', 'x86', 'game', 'games', 'jogos'])
-const LETRA_DA_LOJA = { steam: 's', gog: 'g', epic: 'e', manual: '*' } as const
+const LETRA_DA_LOJA = { steam: 's', gog: 'g', epic: 'e', manual: '*', emulador: '*' } as const
 
 export const simplificar = (nome: string) =>
   nome
@@ -57,6 +57,8 @@ export class Catalogo {
   constructor(private readonly arquivo: string) {}
 
   buscar(jogo: JogoInstalado): DadosDoJogo | null {
+    // O save fica com o emulador. O jogo de mesmo nome da lista é o do PC.
+    if (jogo.origem === 'emulador') return null
     const indice = (this.indice ??= this.ler())
     const [loja, numero] = jogo.id.split(':')
     const daLoja = (loja === 'steam' || loja === 'gog') && indice.get(`${loja}:${numero}`)
@@ -110,6 +112,7 @@ export function chaveDoJogo(jogo: JogoInstalado, dados: DadosDoJogo | null): str
   if (dados?.steam) return `steam:${dados.steam[0]}`
   if (dados?.gog) return `gog:${dados.gog[0]}`
   if (jogo.origem === 'steam' || jogo.origem === 'gog') return jogo.id
+  if (jogo.origem === 'emulador') return `emulador:${simplificar(jogo.nome) || jogo.id}`
   return `nome:${simplificar(dados?.nome ?? jogo.nome) || jogo.id}`
 }
 

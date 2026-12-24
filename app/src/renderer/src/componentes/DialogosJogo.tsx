@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import type { ExecutavelEscolhido, JogoNaTela } from '../../../compartilhado/api'
+import type { JogoNaTela } from '../../../compartilhado/api'
 import { NOMES_DAS_LOJAS } from '../formato'
 import { Dialogo } from './Dialogo'
 
-function CampoNome({ valor, aoMudar }: { valor: string; aoMudar: (nome: string) => void }) {
+export function CampoNome({ valor, aoMudar }: { valor: string; aoMudar: (nome: string) => void }) {
   return (
     <label className="campo">
       Nome
@@ -16,22 +16,6 @@ function CampoNome({ valor, aoMudar }: { valor: string; aoMudar: (nome: string) 
         onChange={(e) => aoMudar(e.target.value)}
       />
     </label>
-  )
-}
-
-export function AdicionarJogo(props: { escolhido: ExecutavelEscolhido; aoFechar: () => void }) {
-  const [nome, setNome] = useState(props.escolhido.nomeSugerido)
-  const { caminho } = props.escolhido
-  return (
-    <Dialogo
-      titulo="Adicionar jogo"
-      confirmar="Adicionar"
-      aoConfirmar={() => window.kymera.adicionarJogo(nome, caminho)}
-      aoFechar={props.aoFechar}
-    >
-      <CampoNome valor={nome} aoMudar={setNome} />
-      <p className="caminho">{caminho}</p>
-    </Dialogo>
   )
 }
 
@@ -62,7 +46,7 @@ export function RemoverJogo({ jogo, aoFechar }: { jogo: JogoNaTela; aoFechar: ()
     >
       <p>
         {loja
-          ? `O jogo continua na ${loja}. Para mostrar os ocultos de novo, importe os jogos outra vez.`
+          ? `O jogo continua na ${loja}. Para mostrar os ocultos de novo, use "Adicionar jogo" e importe da loja outra vez.`
           : 'As horas contadas pelo Kymera serão apagadas. O jogo continua instalado.'}
       </p>
     </Dialogo>
