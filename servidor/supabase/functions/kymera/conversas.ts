@@ -9,9 +9,16 @@ export const UUID = /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i
 const FID = /^[\w:-]{10,200}$/
 export const NUMERO = /^[1-9]\d{0,15}$/
 export const TEXTO_MAXIMO = 2000
+/** Um emoji inteiro, com o tom de pele ou as pessoas que ele juntar. */
+const EMOJI = new RegExp('^\\p{RGI_Emoji}$', 'v')
 const ESPERA_MS = 5_000
 
+export const RECUSAS_DAS_REACOES = {
+  mensagem: 'Essa mensagem não existe mais.',
+  muitas_reacoes: 'Essa mensagem já tem 20 emojis diferentes, que é o limite.'
+}
 const RECUSAS: Record<string, string> = {
+  ...RECUSAS_DAS_REACOES,
   amigos: 'Vocês não são mais amigos, então não dá para enviar mensagens.',
   limite: 'Você enviou mensagens demais. Espere um minuto.'
 }
@@ -58,6 +65,12 @@ export function lerTexto(valor: unknown): string | null {
   if (typeof valor !== 'string') return null
   const texto = valor.replace(/\r\n?/g, '\n').replace(/[^\P{Cc}\n\t]/gu, '').trim()
   return texto && [...texto].length <= TEXTO_MAXIMO ? texto : null
+}
+
+/** Um emoji só, posto ou tirado. */
+export function lerReacao(corpo: any): { p_emoji: string; p_por: boolean } | null {
+  const { emoji, por } = corpo ?? {}
+  return typeof emoji === 'string' && emoji.length <= 20 && EMOJI.test(emoji) ? { p_emoji: emoji, p_por: por === true } : null
 }
 
 /** Conversas com amigos. Todas as rotas valem para quem está na sessão. */
@@ -127,6 +140,17 @@ export function rotasDeConversas(banco: Banco, segredo: string, campainha: Campa
     const eu = (await c.get('conta')()).id
     await banco('marcar_lida', { p_eu: eu, p_com: c.req.param('amigo'), p_ate: corpo.ate })
     await avisar(eu)
+    return c.json({ ok: true })
+  })
+
+  app.put('/mensagens/:id/reacao', async (c) => {
+    const reacao = lerReacao(await c.req.json().catch(() => null))
+    const id = c.req.param('id')
+    if (!reacao || !NUMERO.test(id)) return c.json({ erro: 'Pedido inválido.' }, 400)
+    const eu = (await c.get('conta')()).id
+    const { amigo, recusa } = await banco('reagir_na_conversa', { p_eu: eu, p_id: id, ...reacao })
+    if (recusa) return c.json({ erro: RECUSAS[recusa] }, 400)
+    await avisar(eu, amigo)
     return c.json({ ok: true })
   })
 

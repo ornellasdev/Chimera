@@ -176,8 +176,7 @@ describe('servidores', () => {
     assert.equal((await ana.servidores())[0].avisos, avisos)
     assert.equal((await bia.servidores())[0].canais[0].novas, 1)
     assert.equal((await ana.servidores())[0].canais[0].novas, 0)
-    const { mensagens } = (await bia.pedir('GET', `/canais/${geral}/mensagens`)).corpo
-    assert.deepEqual(mensagens.map((m: any) => [m.texto, m.minha, m.autor.nome]), [
+    assert.deepEqual((await mensagens(bia)).map((m: any) => [m.texto, m.minha, m.autor.nome]), [
       ['antes', false, 'Pessoa 1'],
       ['segredo', false, 'Pessoa 1']
     ])
@@ -185,12 +184,10 @@ describe('servidores', () => {
     assert.equal((await bia.servidores())[0].canais[0].novas, 0)
   })
 
-  it('não repete o reenvio, não escreve no canal de voz e segura quem envia demais', async () => {
+  it('não repete o reenvio e segura quem envia demais', async () => {
     const chave = randomUUID()
     const primeira = await ana.dizer(geral, 'uma', chave)
     assert.deepEqual(await ana.dizer(geral, 'uma', chave), primeira)
-    const voz = (await ana.servidores())[0].canais[1].id
-    assert.equal((await ana.dizer(voz, 'oi')).status, 400)
     const eu = await ana.id()
     for (let i = 1; i < 60; i++) {
       await banco('enviar_no_canal', { p_eu: eu, p_canal: geral, p_texto: `${i}`, p_chave: randomUUID() })
@@ -274,6 +271,99 @@ describe('servidores', () => {
     assert.deepEqual(await ana.textos(geral), [])
   })
 
+  const mensagens = async (p: Pessoa, canal = geral, parte = 'mensagens') =>
+    (await p.pedir('GET', `/canais/${canal}/${parte}`)).corpo.mensagens as any[]
+
+  it('a sala de voz também tem chat', async () => {
+    await juntar(bia)
+    const sala = (await ana.servidores())[0].canais[1].id
+    assert.equal((await ana.dizer(sala, 'Abri a transmissão!')).status, 200)
+    assert.deepEqual(await bia.textos(sala), ['Abri a transmissão!'])
+    assert.equal((await bia.servidores())[0].canais[1].novas, 1)
+    assert.equal((await caio.dizer(sala, 'oi')).status, 400)
+    assert.equal((await caio.pedir('GET', `/canais/${sala}/mensagens`)).status, 404)
+  })
+
+  it('reage a uma mensagem, uma vez com cada emoji', async () => {
+    await juntar(bia)
+    const mensagem = (await ana.dizer(geral, 'oi')).corpo.id
+    const reagir = (p: Pessoa, emoji: unknown, por = true) =>
+      p.pedir('PUT', `/canais/${geral}/mensagens/${mensagem}/reacao`, { emoji, por })
+    toques = []
+    assert.equal((await reagir(bia, '🔥')).status, 200)
+    assert.deepEqual(toques.map((t) => t.dados), [{ servidor: id, tipo: 'mudou', canal: geral }])
+    await reagir(bia, '🔥')
+    await reagir(ana, '👍🏽')
+    await reagir(ana, '🔥')
+    assert.deepEqual((await mensagens(ana))[0].reacoes, [
+      { emoji: '🔥', quantas: 2, minha: true, nomes: ['Pessoa 2', 'Pessoa 1'] },
+      { emoji: '👍🏽', quantas: 1, minha: true, nomes: ['Pessoa 1'] }
+    ])
+    await reagir(ana, '🔥', false)
+    assert.deepEqual((await mensagens(ana))[0].reacoes[0], { emoji: '🔥', quantas: 1, minha: false, nomes: ['Pessoa 2'] })
+    for (const emoji of ['oi', '🔥🔥', '', 5, '<b>']) assert.equal((await reagir(ana, emoji)).status, 400)
+    assert.equal((await reagir(caio, '🔥')).status, 400)
+    for (let i = 0; i < 18; i++) assert.equal((await reagir(ana, String.fromCodePoint(0x1f600 + i))).status, 200)
+    assert.match((await reagir(ana, '🎉')).corpo.erro, /20 emojis/)
+    // Quem chega depois ainda soma em um que já existe.
+    assert.equal((await reagir(ana, '🔥')).status, 200)
+  })
+
+  it('o dono e os moderadores fixam mensagens', async () => {
+    await juntar(bia)
+    const [primeira, segunda] = [(await bia.dizer(geral, 'regras')).corpo.id, (await bia.dizer(geral, 'mapa')).corpo.id]
+    const fixar = (p: Pessoa, m: number, fixada = true) => p.pedir('PUT', `/canais/${geral}/mensagens/${m}/fixada`, { fixada })
+    assert.equal((await fixar(bia, primeira)).status, 400)
+    await fixar(ana, segunda)
+    await fixar(ana, primeira)
+    await fixar(ana, segunda)
+    assert.deepEqual((await mensagens(bia, geral, 'fixadas')).map((m) => m.texto), ['regras', 'mapa'])
+    assert.equal((await mensagens(bia))[0].fixada, true)
+    await fixar(ana, primeira, false)
+    assert.deepEqual((await mensagens(bia, geral, 'fixadas')).map((m) => m.texto), ['mapa'])
+    assert.equal((await caio.pedir('GET', `/canais/${geral}/fixadas`)).status, 404)
+  })
+
+  it('procura nas mensagens, sem ligar para acentos', async () => {
+    await juntar(bia)
+    for (const texto of ['Já volto', 'jantar às 8', 'nada']) await ana.dizer(geral, texto)
+    const achar = async (p: Pessoa, texto: string) =>
+      (await p.pedir('GET', `/canais/${geral}/busca?texto=${encodeURIComponent(texto)}`)).corpo.mensagens?.map((m: any) => m.texto)
+    assert.deepEqual(await achar(bia, 'JA'), ['jantar às 8', 'Já volto'])
+    assert.deepEqual(await achar(bia, 'às'), ['jantar às 8'])
+    assert.deepEqual(await achar(bia, '%'), [])
+    assert.equal(await achar(bia, ' '), undefined)
+    assert.equal(await achar(caio, 'nada'), undefined)
+  })
+
+  it('um canal silenciado vale só para quem o silenciou', async () => {
+    await juntar(bia)
+    assert.equal((await bia.pedir('PUT', `/canais/${geral}/silenciado`, { silenciado: true })).status, 200)
+    assert.equal((await caio.pedir('PUT', `/canais/${geral}/silenciado`, { silenciado: true })).status, 404)
+    const canal = async (p: Pessoa) => (await p.servidores())[0].canais[0]
+    assert.equal((await canal(bia)).silenciado, true)
+    assert.equal((await canal(ana)).silenciado, false)
+    await ana.dizer(geral, 'oi')
+    assert.equal((await canal(bia)).novas, 1)
+    await bia.pedir('PUT', `/canais/${geral}/silenciado`, { silenciado: false })
+    assert.deepEqual([(await canal(bia)).silenciado, (await canal(bia)).novas], [false, 1])
+  })
+
+  it('os membros veem quem está online e em que jogo, menos quem está invisível', async () => {
+    await juntar(bia)
+    const daBia = async () => {
+      const { estado, jogo } = (await ana.pedir('GET', `/servidores/${id}/membros`)).corpo.membros[1]
+      return { estado, jogo }
+    }
+    assert.deepEqual(await daBia(), { estado: 'offline', jogo: null })
+    await bia.pedir('POST', '/presenca', { estado: 'online', jogo: { nome: 'Farol', appId: '10' } })
+    assert.deepEqual(await daBia(), { estado: 'online', jogo: { nome: 'Farol', appId: '10' } })
+    await bia.pedir('POST', '/presenca', { estado: 'ausente', jogo: null })
+    assert.deepEqual(await daBia(), { estado: 'ausente', jogo: null })
+    await bia.pedir('POST', '/presenca', { estado: 'invisivel', jogo: { nome: 'Farol', appId: '10' } })
+    assert.deepEqual(await daBia(), { estado: 'offline', jogo: null })
+  })
+
   it('respeita os limites de pessoas, servidores e canais', async () => {
     await pg.query(
       `with novas as (
@@ -311,9 +401,12 @@ describe('servidores', () => {
     await ana.pedir('PUT', `/servidores/${id}/membros/${idOutra}`, { papel: 'dono' })
     await banco('criar_servidor', { p_eu: idOutra, p_nome: 'Só da outra', p_simbolo: 'gato', p_cor: 'roxo' })
     await banco('enviar_no_canal', { p_eu: idOutra, p_canal: geral, p_texto: 'da outra', p_chave: randomUUID() })
+    const [{ id: daOutra }] = await mensagens(ana)
+    for (const eu of [idOutra, await bia.id()]) await banco('reagir_no_canal', { p_eu: eu, p_id: daOutra, p_emoji: '🔥', p_por: true })
+    await banco('reagir_no_canal', { p_eu: idOutra, p_id: daOutra, p_emoji: '🎉', p_por: true })
     await pg.query(`select public.ligar_login($1, 'google', 'g1', null, true)`, [await bia.id()])
+    assert.deepEqual((await mensagens(bia))[0].reacoes.map((r: any) => [r.emoji, r.quantas, r.minha]), [['🔥', 1, true], ['🎉', 1, true]])
     assert.deepEqual((await bia.servidores()).map((s) => [s.nome, s.papel]), [['Os Faróis', 'dono'], ['Só da outra', 'dono']])
-    const { mensagens } = (await bia.pedir('GET', `/canais/${geral}/mensagens`)).corpo
-    assert.deepEqual(mensagens.map((m: any) => [m.texto, m.minha]), [['da outra', true]])
+    assert.deepEqual((await mensagens(bia)).map((m: any) => [m.texto, m.minha]), [['da outra', true]])
   })
 })

@@ -2,10 +2,11 @@ import { createHmac } from 'node:crypto'
 import { Hono } from 'hono'
 import type { Banco } from './banco.ts'
 import { limpar, sortearCodigo, type Variaveis } from './contas.ts'
-import { canalDaPessoa, lerTexto, NUMERO, TEXTO_MAXIMO, UUID, type Aviso, type Campainha } from './conversas.ts'
+import { canalDaPessoa, lerReacao, lerTexto, NUMERO, RECUSAS_DAS_REACOES, TEXTO_MAXIMO, UUID, type Aviso, type Campainha } from './conversas.ts'
 import type { Faxina } from './voz.ts'
 
 const NOME_MAXIMO = 40
+const BUSCA_MAXIMA = 100
 const PALAVRA = /^[a-z]{1,20}$/
 const PAPEIS = ['dono', 'moderador', 'membro']
 /** Uma hora, um dia e uma semana. */
@@ -23,7 +24,9 @@ const RECUSAS: Record<string, string> = {
   ja_esta: 'Essa pessoa já está no servidor.',
   muitos_links: 'O servidor já tem 50 convites valendo, que é o limite. Cancele algum.',
   canal: 'Esse canal não existe mais.',
-  limite: 'Você enviou mensagens demais. Espere um minuto.'
+  limite: 'Você enviou mensagens demais. Espere um minuto.',
+  muitas_fixadas: 'O canal já tem 50 mensagens fixadas, que é o limite. Solte alguma.',
+  ...RECUSAS_DAS_REACOES
 }
 const SEM_ACESSO = 'Esse servidor não existe mais, ou você não está nele.'
 
@@ -31,6 +34,8 @@ const SEM_ACESSO = 'Esse servidor não existe mais, ou você não está nele.'
 type Novidade =
   | { tipo: 'mensagem'; canal: number; id: number; de: string }
   | { tipo: 'apagada'; canal: number }
+  /** Uma reação, ou uma mensagem fixada. */
+  | { tipo: 'mudou'; canal: number }
   | { tipo: 'servidor' }
 
 /** Um canal por servidor, para um aviso chegar a todos os membros de uma vez. */
@@ -258,6 +263,29 @@ export function rotasDeServidores(banco: Banco, segredo: string, campainha: Camp
     return lido ? c.json(lido) : c.json({ erro: RECUSAS.canal }, 404)
   })
 
+  app.get('/canais/:canal/fixadas', async (c) => {
+    const lido = await banco('ver_fixadas', { p_eu: (await c.get('conta')()).id, p_canal: c.req.param('canal') })
+    return lido ? c.json(lido) : c.json({ erro: RECUSAS.canal }, 404)
+  })
+
+  app.get('/canais/:canal/busca', async (c) => {
+    const busca = limpar(c.req.query('texto'), BUSCA_MAXIMA)
+    if (!busca) return c.json({ erro: 'Digite o que procurar.' }, 400)
+    const pedido = { p_eu: (await c.get('conta')()).id, p_canal: c.req.param('canal'), p_busca: busca }
+    const lido = await banco('buscar_no_canal', pedido)
+    return lido ? c.json(lido) : c.json({ erro: RECUSAS.canal }, 404)
+  })
+
+  /** Vale só para quem pediu, em todos os aparelhos dela. */
+  app.put('/canais/:canal/silenciado', async (c) => {
+    const corpo: any = await c.req.json().catch(() => null)
+    const eu = (await c.get('conta')()).id
+    const pedido = { p_eu: eu, p_canal: c.req.param('canal'), p_silenciado: corpo?.silenciado === true }
+    if (!(await banco('silenciar_canal', pedido))) return c.json({ erro: RECUSAS.canal }, 404)
+    await avisarPessoa(eu)
+    return c.json({ ok: true })
+  })
+
   app.post('/canais/:canal/mensagens', async (c) => {
     const corpo: any = await c.req.json().catch(() => null)
     const texto = lerTexto(corpo?.texto)
@@ -265,11 +293,11 @@ export function rotasDeServidores(banco: Banco, segredo: string, campainha: Camp
       return c.json({ erro: `A mensagem precisa ter de 1 a ${TEXTO_MAXIMO} letras.` }, 400)
     }
     const eu = (await c.get('conta')()).id
-    const canalDeTexto = c.req.param('canal')
-    const pedido = { p_eu: eu, p_canal: canalDeTexto, p_texto: texto, p_chave: corpo.chave }
+    const onde = c.req.param('canal')
+    const pedido = { p_eu: eu, p_canal: onde, p_texto: texto, p_chave: corpo.chave }
     const { id, servidor, giro, recusa } = await banco('enviar_no_canal', pedido)
     if (recusa) return c.json({ erro: RECUSAS[recusa] }, 400)
-    await avisar(servidor, giro, { tipo: 'mensagem', canal: Number(canalDeTexto), id, de: eu })
+    await avisar(servidor, giro, { tipo: 'mensagem', canal: Number(onde), id, de: eu })
     return c.json({ id })
   })
 
@@ -281,6 +309,21 @@ export function rotasDeServidores(banco: Banco, segredo: string, campainha: Camp
     // Os outros aparelhos da pessoa também zeram a contagem.
     const dados = { tipo: 'lida', canal: Number(c.req.param('canal')), ate: corpo.ate }
     await tocar({ canal: canalDaPessoa(segredo, eu), dados })
+    return c.json({ ok: true })
+  })
+
+  /** Reagir e fixar mudam uma mensagem que já existe, e quem está com o canal aberto busca de novo. */
+  app.put('/canais/:canal/mensagens/:id/:mudanca{reacao|fixada}', async (c) => {
+    const corpo: any = await c.req.json().catch(() => null)
+    const { id, mudanca } = c.req.param()
+    const reacao = mudanca === 'reacao' ? lerReacao(corpo) : null
+    if (!NUMERO.test(id) || (mudanca === 'reacao' && !reacao)) return c.json({ erro: 'Pedido inválido.' }, 400)
+    const pedido = { p_eu: (await c.get('conta')()).id, p_id: id }
+    const { recusa, canal: onde, servidor, giro } = reacao
+      ? await banco('reagir_no_canal', { ...pedido, ...reacao })
+      : await banco('fixar_no_canal', { ...pedido, p_fixar: corpo?.fixada === true })
+    if (recusa) return c.json({ erro: RECUSAS[recusa] }, 400)
+    await avisar(servidor, giro, { tipo: 'mudou', canal: onde })
     return c.json({ ok: true })
   })
 
