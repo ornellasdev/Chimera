@@ -5,11 +5,12 @@ export type Tela = 'inicio' | 'biblioteca' | 'conquistas' | 'servidores' | 'amig
 
 export interface Lugar {
   tela: Tela
-  /** Página aberta por cima da tela: um jogo, uma conversa, um servidor, os saves ou as configurações. */
+  /** Página aberta por cima da tela: um jogo, uma conversa, um servidor, os saves, as configurações ou a administração. */
   aberto:
     | { tipo: 'jogo'; id: string }
     | { tipo: 'configuracoes' }
     | { tipo: 'saves' }
+    | { tipo: 'administracao' }
     | { tipo: 'conversa'; amigo: string }
     /** Sem `canal`, mostra os canais do servidor. */
     | { tipo: 'servidor'; id: string; canal?: number | 'pessoas' }
@@ -32,6 +33,7 @@ export function useNavegacao() {
       if (atual.aberto?.tipo === 'servidor' && atual.aberto.canal !== undefined) {
         return { ...atual, aberto: { tipo: 'servidor', id: atual.aberto.id } }
       }
+      if (atual.aberto?.tipo === 'administracao') return { ...atual, aberto: { tipo: 'configuracoes' } }
       if (atual.aberto) return { ...atual, aberto: null }
       // As conquistas abrem pelo perfil.
       if (atual.tela === 'conquistas') return { tela: 'perfil', aberto: null }
@@ -68,6 +70,7 @@ export function useNavegacao() {
       []
     ),
     abrirConfiguracoes: () => setLugar((l) => ({ ...l, aberto: { tipo: 'configuracoes' } })),
+    abrirAdministracao: () => setLugar((l) => ({ ...l, aberto: { tipo: 'administracao' } })),
     abrirSaves: () => setLugar((l) => ({ ...l, aberto: { tipo: 'saves' } }))
   }
 }

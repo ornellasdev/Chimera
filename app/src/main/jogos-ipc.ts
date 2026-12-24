@@ -19,6 +19,7 @@ import {
 } from 'electron'
 import {
   ACOES_DA_VOZ,
+  ACOES_DA_ADMINISTRACAO,
   ACOES_DOS_SAVES,
   ACOES_DOS_SERVIDORES,
   CANAIS,
@@ -36,6 +37,7 @@ import {
   type ResultadoLogin,
   type SobreOJogo
 } from '../compartilhado/api'
+import { Administracao } from './administracao'
 import { Amigos, type JogoAberto } from './amigos'
 import { arquivoDaConta } from './arquivo-da-conta'
 import { Conversas } from './conversas'
@@ -218,6 +220,11 @@ export function registrarJogos(): Jogos {
     aoMudarCanal: (canal) => enviar(CANAIS.canalMudou, canal),
     seguir: (canais) => conversas.seguir(canais),
     voz,
+    foto
+  })
+
+  const administracao = new Administracao({
+    pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
     foto
   })
 
@@ -674,6 +681,11 @@ export function registrarJogos(): Jogos {
     const acao = ACOES_DOS_SERVIDORES.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
     return (servidores[acao] as (...dados: unknown[]) => unknown).apply(servidores, dados)
+  })
+  ipcMain.handle(CANAIS.administracao, (_, pedida: unknown, ...dados: unknown[]) => {
+    const acao = ACOES_DA_ADMINISTRACAO.find((a) => a === pedida)
+    if (!acao) throw new Error('Ação desconhecida.')
+    return (administracao[acao] as (...dados: unknown[]) => unknown).apply(administracao, dados)
   })
   ipcMain.handle(CANAIS.voz, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DA_VOZ.find((a) => a === pedida)

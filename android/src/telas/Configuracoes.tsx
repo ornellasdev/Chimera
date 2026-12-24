@@ -19,13 +19,14 @@ interface Props {
   atualizacao: AtualizacaoNaTela | null
   abrirAtualizacao: () => void
   abrirNovidades: () => void
+  abrirAdministracao: () => void
   aoVoltar: () => void
   aoSair: () => void
   aoFalhar: (erro: string) => void
 }
 
 export function Configuracoes(props: Props) {
-  const { motor, conta, atualizacao, abrirAtualizacao, abrirNovidades, aoVoltar, aoSair, aoFalhar } = props
+  const { motor, conta, atualizacao, abrirAtualizacao, abrirNovidades, abrirAdministracao, aoVoltar, aoSair, aoFalhar } = props
   // Só esta tela mostra as formas de entrar que faltam ligar.
   useEffect(() => void motor.buscarProvedores(), [motor])
   const [preto, setPreto] = useState(pretoPuro)
@@ -50,6 +51,17 @@ export function Configuracoes(props: Props) {
   return (
     <div className="configuracoes">
       <Cabecalho titulo="Configurações" aoVoltar={aoVoltar} />
+      {conta.administra && (
+        <div className="opcao">
+          <span>
+            <strong>Administração</strong>
+            <small>Contas, assinaturas e servidores do Kymera.</small>
+          </span>
+          <button type="button" className="secundario" aria-label="Abrir a administração" onClick={abrirAdministracao}>
+            Abrir
+          </button>
+        </div>
+      )}
       <label className="opcao">
         <span>
           <strong>Fundo preto puro</strong>

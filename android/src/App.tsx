@@ -10,12 +10,14 @@ import { ContextoDosServidores, useServidores } from '@app/renderer/src/useServi
 import { DO_CELULAR } from '@app/renderer/src/voz/qualidade'
 import { ProvedorDaVoz, useVoz } from '@app/renderer/src/voz/contexto'
 import type { SalaAberta } from '@app/renderer/src/voz/chamada'
+import { PainelDeAdministracao } from '@app/renderer/src/componentes/PainelDeAdministracao'
 import { Carregando } from '@app/renderer/src/componentes/Carregando'
 import { ChamadaRecebida, PainelDeVoz } from '@app/renderer/src/componentes/Voz'
 import { Entrada } from '@app/renderer/src/telas/Entrada'
 import { Novas } from '@app/renderer/src/componentes/ListaAmigos'
 import { DialogoAdicionarServidor } from '@app/renderer/src/componentes/AdicionarServidor'
 import { novasDoServidor } from '@app/renderer/src/componentes/Servidores'
+import { Cabecalho } from './Cabecalho'
 import { celular } from './motor/celular'
 import type { Motor } from './motor/motor'
 import { useNavegacao, type Tela } from './navegacao'
@@ -60,7 +62,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
   const colecao = useColecao(jogos)
   const conversas = useConversas()
   const servidores = useServidores()
-  const { lugar, voltar, irPara, abrirJogo, abrirConversa, abrirServidor, abrirConfiguracoes, abrirSaves } = useNavegacao()
+  const { lugar, voltar, irPara, abrirJogo, abrirConversa, abrirServidor, abrirConfiguracoes, abrirSaves, abrirAdministracao } = useNavegacao()
   const [nomeAdiado, setNomeAdiado] = useState(false)
   const atualizacao = useAtualizacao()
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
@@ -216,6 +218,12 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
           <Saves motor={motor} jogos={jogos} aoVoltar={voltar} aoFalhar={setErro} />
         </main>
       )}
+      {aberto?.tipo === 'administracao' && conta.administra && (
+        <main>
+          <Cabecalho titulo="Administração" aoVoltar={voltar} />
+          <PainelDeAdministracao />
+        </main>
+      )}
       {aberto?.tipo === 'configuracoes' && (
         <main>
           <Configuracoes
@@ -224,6 +232,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
             atualizacao={atualizacao}
             abrirAtualizacao={() => setAdiado(null)}
             abrirNovidades={() => void motor.verNovidades().then(setNovidades)}
+            abrirAdministracao={abrirAdministracao}
             aoVoltar={voltar}
             aoSair={() => irPara('inicio')}
             aoFalhar={setErro}

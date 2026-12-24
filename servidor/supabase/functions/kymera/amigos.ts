@@ -87,7 +87,10 @@ export function rotasDeAmigos(banco: Banco, perfil: (steamId: string) => Promise
 
   /** Apaga tudo o que o banco guarda sobre a pessoa, junto com as amizades. */
   app.delete('/', async (c) => {
-    await banco('apagar_pessoa', { p_eu: (await c.get('conta')()).id })
+    const { id, administra } = await c.get('conta')()
+    // Sem ela, ninguém cuidaria do Kymera.
+    if (administra) return c.json({ erro: 'A conta que administra o Kymera não pode ser apagada.' }, 409)
+    await banco('apagar_pessoa', { p_eu: id })
     return c.json({ ok: true })
   })
 

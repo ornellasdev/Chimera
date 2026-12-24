@@ -21,11 +21,19 @@ export interface Conta {
   descricao: string
   /** Jogo da arte do perfil, ou `null` para o mais jogado. */
   fundo: string | null
+  /** Administra a plataforma. Só o painel do Supabase muda isso. */
+  administra: boolean
+  /** A administração suspendeu a conta, que não entra mais. */
+  suspensa: boolean
+  /** Plano que vale agora. Sem `ate`, ele não vence. */
+  assinatura: { plano: 'lite' | 'plus' | 'pro'; ate: string | null } | null
   steamId: string | null
   logins: { provedor: NomeDoProvedor; rotulo: string | null }[]
 }
 
 export type Variaveis = { conta: () => Promise<Conta>; steamId: () => Promise<string | null> }
+
+export const SUSPENSA = 'Esta conta foi suspensa pela administração do Kymera.'
 
 const VALIDADE_CODIGO = 5 * 60
 const VALIDADE_SESSAO = 90 * 24 * 60 * 60
@@ -197,7 +205,7 @@ export class Contas {
     const app = new Hono<{ Variables: Variaveis }>()
 
     app.get('/perfil', async (c) => {
-      const { id, steamId, logins, nomeEscolhido, fotoEscolhida, descricao, fundo, ...guardado } = await c.get('conta')()
+      const { id, steamId, logins, nomeEscolhido, fotoEscolhida, descricao, fundo, administra, assinatura, ...guardado } = await c.get('conta')()
       let { nome, avatar } = guardado
       if (steamId) {
         // Com a Steam fora do ar, vale o que o banco guardou.
@@ -208,7 +216,7 @@ export class Contas {
         }
       }
       const semNome = !nomeEscolhido && !steamId
-      return c.json({ id, steamId, nome, avatar, logins, semNome, fotoEscolhida, descricao, fundo })
+      return c.json({ id, steamId, nome, avatar, logins, semNome, fotoEscolhida, descricao, fundo, administra, assinatura })
     })
 
     /** Muda só o que vier no pedido, tudo de uma vez. A foto `null` tira a enviada e volta à da Steam. */

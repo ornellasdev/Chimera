@@ -1,10 +1,12 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
+  ACOES_DA_ADMINISTRACAO,
   ACOES_DA_TELA,
   ACOES_DA_VOZ,
   ACOES_DOS_SAVES,
   ACOES_DOS_SERVIDORES,
   CANAIS,
+  type ApiDaAdministracao,
   type ApiDaTela,
   type ApiDaVoz,
   type ApiDosSaves,
@@ -36,6 +38,13 @@ const tela = Object.fromEntries(
 const saves = Object.fromEntries(
   ACOES_DOS_SAVES.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.saves, acao, ...dados)])
 ) as unknown as ApiDosSaves
+
+const administracao = Object.fromEntries(
+  ACOES_DA_ADMINISTRACAO.map((acao) => [
+    acao,
+    (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.administracao, acao, ...dados)
+  ])
+) as unknown as ApiDaAdministracao
 
 const api: ApiKymera = {
   infoApp: () => ipcRenderer.invoke(CANAIS.infoApp),
@@ -91,6 +100,7 @@ const api: ApiKymera = {
   aoMudarVoz: (avisar) => ouvir(CANAIS.vozMudou, avisar),
   aoAvisarVoz: (avisar) => ouvir(CANAIS.vozAvisou, avisar),
   copiarTexto: (texto) => ipcRenderer.invoke(CANAIS.copiarTexto, texto),
+  administracao,
   saves,
   aoMudarSaves: (avisar) => ouvir(CANAIS.savesMudaram, avisar),
   aoAbrirConversa: (avisar) => ouvir(CANAIS.abrirConversa, avisar),

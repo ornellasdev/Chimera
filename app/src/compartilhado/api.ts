@@ -86,6 +86,16 @@ export interface LoginNaTela {
   rotulo: string | null
 }
 
+/** Do menor para o maior. */
+export const PLANOS = ['lite', 'plus', 'pro'] as const
+export type Plano = (typeof PLANOS)[number]
+
+export interface AssinaturaNaTela {
+  plano: Plano
+  /** Data em ISO 8601, ou `null` se não vence. */
+  ate: string | null
+}
+
 export interface ContaNaTela {
   /** Separa o que cada conta deixa guardado neste aparelho. */
   id: string | null
@@ -111,6 +121,9 @@ export interface ContaNaTela {
   descricao: string
   /** Id do jogo da arte do perfil, ou `null` para o mais jogado. */
   fundo: string | null
+  /** Administra a plataforma. Só decide o que aparece: quem confere a permissão é o servidor. */
+  administra: boolean
+  assinatura: AssinaturaNaTela | null
   /** A conta não deixa os detalhes de jogos públicos, então eles não aparecem. */
   jogosPrivados: boolean
   /** Falso até as conquistas de todos os jogos serem contadas pela primeira vez. Antes, o nível seria menor. */
@@ -461,6 +474,63 @@ export const ACOES_DOS_SERVIDORES = [
   'apagarDoCanal'
 ] as const satisfies (keyof ApiDosServidores)[]
 
+export interface ResumoDaPlataforma {
+  pessoas: number
+  servidores: number
+  assinantes: number
+  suspensas: number
+}
+
+export interface PessoaAdministrada extends PessoaNaTela {
+  /** Código de amigo. */
+  codigo: string
+  /** Data em ISO 8601. */
+  criadaEm: string
+  administra: boolean
+  suspensa: boolean
+  assinatura: AssinaturaNaTela | null
+  logins: Provedor[]
+}
+
+export interface ServidorAdministrado extends CaraDoServidor {
+  id: string
+  criadoEm: string
+  /** Nome do dono. */
+  dono: string
+  pessoas: number
+}
+
+export type MembroAdministrado = PessoaNaTela & { papel: Papel }
+
+/** O servidor recusa todas para quem não administra a plataforma. As listas trazem até 50, e o total. */
+export interface ApiDaAdministracao {
+  resumo(): Promise<ResultadoCom<ResumoDaPlataforma>>
+  pessoas(busca: string): Promise<ResultadoCom<{ total: number; pessoas: PessoaAdministrada[] }>>
+  /** Sem plano, tira a assinatura. Sem dias, ela não vence. */
+  assinar(pessoa: string, plano: Plano | null, dias: number | null): Promise<Resultado>
+  suspender(pessoa: string, suspensa: boolean): Promise<Resultado>
+  apagarPessoa(pessoa: string): Promise<Resultado>
+  servidores(busca: string): Promise<ResultadoCom<{ total: number; servidores: ServidorAdministrado[] }>>
+  membros(servidor: string): Promise<ResultadoCom<{ membros: MembroAdministrado[] }>>
+  /** O dono antigo vira moderador. */
+  trocarDono(servidor: string, pessoa: string): Promise<Resultado>
+  removerMembro(servidor: string, pessoa: string): Promise<Resultado>
+  apagarServidor(servidor: string): Promise<Resultado>
+}
+
+export const ACOES_DA_ADMINISTRACAO = [
+  'resumo',
+  'pessoas',
+  'assinar',
+  'suspender',
+  'apagarPessoa',
+  'servidores',
+  'membros',
+  'trocarDono',
+  'removerMembro',
+  'apagarServidor'
+] as const satisfies (keyof ApiDaAdministracao)[]
+
 /** Um backup guardado no Google Drive da pessoa. Nunca é sobrescrito: cada mudança vira uma cópia nova. */
 export interface CopiaNaTela {
   id: string
@@ -641,6 +711,7 @@ export interface ApiKymera {
   aoMudarVoz(avisar: (estado: EstadoDaVoz) => void): () => void
   aoAvisarVoz(avisar: (aviso: AvisoDaVoz) => void): () => void
   copiarTexto(texto: string): Promise<void>
+  administracao: ApiDaAdministracao
   saves: ApiDosSaves
   aoMudarSaves(avisar: (saves: SavesNaTela) => void): () => void
   /** Só no computador: a pessoa clicou no aviso de uma mensagem. */
@@ -711,6 +782,7 @@ export const CANAIS = {
   vozMudou: 'voz:mudou',
   vozAvisou: 'voz:avisou',
   copiarTexto: 'app:copiar',
+  administracao: 'administracao:pedir',
   saves: 'saves:pedir',
   savesMudaram: 'saves:mudaram',
   verAtualizacao: 'atualizacao:ver',

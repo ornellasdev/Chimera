@@ -1,0 +1,118 @@
+/* Administração da plataforma e selos do perfil, no computador e no celular. */
+
+.selos {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: inherit;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgb(12 14 19 / 0.72);
+  color: var(--texto);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.selo svg {
+  color: var(--destaque);
+}
+
+.selo.plano svg {
+  color: #ffc46b;
+}
+
+.administracao {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  max-width: 760px;
+  /* Espaço para o menu da última linha. */
+  padding-bottom: 160px;
+}
+
+.administracao .resumo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 40%), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.administracao .resumo > div {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: var(--superficie);
+}
+
+.administracao .resumo dt {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.administracao .resumo dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.administracao .partes {
+  background: var(--superficie);
+}
+
+.administracao .procurar {
+  position: relative;
+  display: block;
+}
+
+.administracao .procurar svg {
+  position: absolute;
+  top: 50%;
+  left: 14px;
+  translate: 0 -50%;
+  color: var(--texto-suave);
+  pointer-events: none;
+}
+
+.administracao .procurar input {
+  width: 100%;
+  padding-left: 42px;
+}
+
+.administracao .simbolo {
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+
+/* Aqui a tela inteira rola, e não só a lista. */
+.administracao .lista-amigos {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: none;
+  overflow: visible;
+}
+
+.administracao .lista-amigos li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--linha);
+}
+
+.administracao .lista-amigos .menu > .icone {
+  opacity: 1;
+}
+
+/* O menu aberto fica por cima dos botões das linhas de baixo. */
+.administracao .lista-amigos .menu:has(> .quadro) {
+  z-index: 2;
+}
+
+.lista-de-escolha .foto {
+  flex: none;
+}

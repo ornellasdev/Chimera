@@ -36,7 +36,12 @@ export function Menu({ nome, icone, aviso = false, naLinha = false, semBotao = f
   }, [naLinha])
 
   useLayoutEffect(() => {
-    if (!aberto || !ponto || !quadro.current) return
+    if (!aberto || !quadro.current) return
+    if (!ponto) {
+      // Na última linha visível, a tela rola até o quadro caber.
+      quadro.current.scrollIntoView({ block: 'nearest' })
+      return
+    }
     const { offsetWidth, offsetHeight, style } = quadro.current
     style.left = `${Math.max(MARGEM, Math.min(ponto.x, innerWidth - offsetWidth - MARGEM))}px`
     style.top = `${Math.max(MARGEM, Math.min(ponto.y, innerHeight - offsetHeight - MARGEM))}px`

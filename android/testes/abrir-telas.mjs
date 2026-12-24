@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
+import { criarAdministracao } from '../../app/testes/administracao-de-mentira.mjs'
 import { criarDrive } from '../../app/testes/drive-de-mentira.mjs'
 import { criarEstudio } from '../../app/testes/estudio-de-mentira.mjs'
 import { criarServidores } from '../../app/testes/servidores-de-mentira.mjs'
@@ -45,11 +46,14 @@ const MENSAGENS = ['Você viu o final do farol?', 'Vi! Chorei um pouco, mas vale
 let perfil = {}
 
 let servidores
+let administracao
 /** Enquanto não termina, as contagens de conquistas ficam sem resposta. */
 let contagens
 
 async function responder(url, metodo, corpo) {
   const { pathname, searchParams } = url
+  const daAdministracao = administracao(metodo, pathname.split('/eu')[1] ?? '', searchParams.get('busca'), corpo)
+  if (daAdministracao) return daAdministracao
   const dosServidores = await servidores(metodo, pathname.split('/eu')[1] ?? '', corpo)
   if (dosServidores) return dosServidores
   if (pathname.endsWith('/eu/canal')) return { canal: null, firebase: { projeto: 'p', remetente: '1', app: 'a', chave: 'c' } }
@@ -78,7 +82,7 @@ async function responder(url, metodo, corpo) {
     perfil = { ...perfil, ...resto, ...(foto && { avatar: `data:image/jpeg;base64,${foto}`, fotoEscolhida: true }) }
     return { ok: true }
   }
-  if (pathname.endsWith('/eu/perfil')) return { id: 'ana', steamId: '1', nome: 'Ana', avatar: null, logins: [{ provedor: 'steam', rotulo: 'Ana' }, { provedor: 'email', rotulo: 'ana@exemplo.com' }], ...perfil }
+  if (pathname.endsWith('/eu/perfil')) return { id: 'ana', steamId: '1', nome: 'Ana', avatar: null, administra: true, assinatura: { plano: 'pro', ate: null }, logins: [{ provedor: 'steam', rotulo: 'Ana' }, { provedor: 'email', rotulo: 'ana@exemplo.com' }], ...perfil }
   if (pathname.endsWith('/entrar/opcoes')) return { provedores: ['steam', 'google', 'epic', 'email'], drive: true }
   if (pathname.endsWith('/eu/amigos')) {
     const pessoa = (nome, i) => ({ id: String(i), nome, avatar: null })
@@ -188,6 +192,7 @@ try {
     }
 
     servidores = criarServidores('ana')
+    administracao = criarAdministracao()
     const outroLado = await contexto.newPage()
     const estudio = await criarEstudio((codigo) => outroLado.evaluate(codigo))
     servidores.ligarVoz(estudio, (aviso) => pagina.evaluate((a) => window.kymera.vozAvisou.enviar(a), aviso))
@@ -421,6 +426,17 @@ try {
     await pagina.getByRole('button', { name: 'Ligar Google' }).waitFor()
     await pagina.getByText('Ligado, mesmo com o Kymera fechado.').waitFor()
     await conferir('configuracoes')
+    await pagina.getByRole('button', { name: 'Abrir a administração' }).click()
+    await pagina.getByRole('button', { name: 'Opções de Bia' }).click()
+    await conferir('administracao')
+    await pagina.getByRole('button', { name: 'Dar assinatura' }).click()
+    await conferir('assinatura')
+    await pagina.getByRole('dialog').getByRole('button', { name: 'Salvar' }).click()
+    await pagina.getByText(/^Kymera\+ até/).waitFor()
+    await pagina.getByText('Servidores', { exact: true }).first().click()
+    await pagina.getByText('Dono: Bia').waitFor()
+    await conferir('administracao-servidores')
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
     await pagina.getByRole('button', { name: 'Ver a câmera' }).click()
     await pagina.waitForFunction(() => document.querySelector('.teste video')?.videoWidth > 2)
     await pagina.getByLabel('Sua câmera').scrollIntoViewIfNeeded()

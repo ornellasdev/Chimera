@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
+import { criarAdministracao } from './administracao-de-mentira.mjs'
 import { criarServidores } from './servidores-de-mentira.mjs'
 
 const STEAM_ID = '76561197972611406'
@@ -65,8 +66,9 @@ export async function criarServidor() {
   const temSteam = () => conta.logins.some((l) => l.provedor === 'steam')
   const entrarCom = (nome) => {
     conta.logins.push({ provedor: nome, rotulo: nome === 'email' ? 'ana@exemplo.com' : 'Ana' })
-    if (nome === 'steam') Object.assign(conta, { nome: 'Ana', semNome: false })
+    if (nome === 'steam') Object.assign(conta, { nome: 'Ana', semNome: false, administra: true, assinatura: { plano: 'pro', ate: null } })
   }
+  const administracao = criarAdministracao()
   /** Jogos pedidos em cada consulta de conquistas. */
   const consultas = []
   const lista = criarAmigos()
@@ -178,6 +180,10 @@ export async function criarServidor() {
       mensagens = mensagens.filter((m) => !url.pathname.endsWith(`/${m.id}`))
       return json({ ok: true })
     }
+    const daAdministracao = administracao(
+      pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), url.searchParams.get('busca'), corpo && JSON.parse(corpo)
+    )
+    if (daAdministracao) return json(daAdministracao)
     const dosServidores = await servidores(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo))
     if (dosServidores) return json(dosServidores, dosServidores.erro ? 400 : 200)
     if (url.pathname === `${PREFIXO}/eu/presenca`) {

@@ -1,6 +1,7 @@
 import {
   PROVEDORES,
   type AmigosNaTela,
+  type AssinaturaNaTela,
   type AvisoDaVoz,
   type Carregamento,
   type EstadoDaVoz,
@@ -25,6 +26,7 @@ import {
   type VersaoAnterior
 } from '@app/compartilhado/api'
 import { emParalelo, emPartes } from '@app/compartilhado/paralelo'
+import { Administracao } from '@app/main/administracao'
 import { Atualizacao, type Motor as MotorDeAtualizacao } from '@app/main/atualizacao'
 import type { Resposta } from '@app/main/conta'
 import { Conversas } from '@app/main/conversas'
@@ -94,6 +96,7 @@ export type ApiDoCelular = Pick<
   | 'marcarLida'
   | 'apagarMensagem'
   | 'servidores'
+  | 'administracao'
   | 'aoMudarServidores'
   | 'pegarConvite'
   | 'aoReceberConvite'
@@ -150,6 +153,9 @@ interface DadosDaConta {
     fotoEscolhida?: boolean
     descricao?: string
     fundo?: string | null
+    /** Faltam nas contas salvas até a versão 0.23.0. */
+    administra?: boolean
+    assinatura?: AssinaturaNaTela | null
   }
   /** `null` quando os detalhes de jogos da conta são privados na Steam. */
   jogos: JogoDaConta[] | null
@@ -243,6 +249,7 @@ export class Motor implements ApiDoCelular {
   private readonly loja: LojaSteam
   private readonly conversas: Conversas
   readonly servidores: Servidores
+  readonly administracao: Administracao
   readonly saves: Saves
   readonly voz: Voz
   /** Durante uma chamada, os avisos continuam chegando em segundo plano. */
@@ -339,6 +346,9 @@ export class Motor implements ApiDoCelular {
       aoMudar: (servidores) => this.servidoresMudaram.enviar(servidores),
       aoMudarCanal: (canal) => this.canalMudou.enviar(canal),
       seguir: (canais) => this.conversas.seguir(canais)
+    })
+    this.administracao = new Administracao({
+      pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo)
     })
     this.saves = new Saves({
       guarda: opcoes.guarda,
@@ -1170,6 +1180,8 @@ export class Motor implements ApiDoCelular {
       fotoEscolhida: perfil?.fotoEscolhida ?? false,
       descricao: perfil?.descricao ?? '',
       fundo: perfil?.fundo ?? null,
+      administra: perfil?.administra ?? false,
+      assinatura: perfil?.assinatura ?? null,
       jogosPrivados: this.dados?.jogos === null,
       // Sem a Steam, não há conquistas para contar.
       nivelPronto: this.nivelPronto || !perfil?.steamId
