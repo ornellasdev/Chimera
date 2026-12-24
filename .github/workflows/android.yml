@@ -52,7 +52,11 @@ jobs:
         run: |
           trap 'rm -f "$KYMERA_CHAVE"' EXIT
           base64 -d <<< "$KYMERA_CHAVE_BASE64" > "$KYMERA_CHAVE"
-          keytool -exportcert -keystore "$KYMERA_CHAVE" -storepass:env KYMERA_CHAVE_SENHA -alias kymera | sha256sum | grep "$CERTIFICADO"
+          echo "Arquivo da chave: $(stat -c %s "$KYMERA_CHAVE") bytes"
+          # O keytool escreve os erros na saída comum.
+          keytool -exportcert -keystore "$KYMERA_CHAVE" -storepass:env KYMERA_CHAVE_SENHA -alias kymera > "$RUNNER_TEMP/certificado" ||
+            { cat "$RUNNER_TEMP/certificado"; exit 1; }
+          sha256sum "$RUNNER_TEMP/certificado" | grep "$CERTIFICADO"
       - run: npm ci
       - run: npm run tipos
       - run: npm run teste
