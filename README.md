@@ -46,7 +46,7 @@ O jogador poderá adicionar um jogo instalado ou associar um executável externo
 
 <p align="center"><img src="conceitos/Chimera-Adicionar-Jogo.png" alt="Adicionar jogo à biblioteca" width="760"></p>
 
-Existe um conceito de formulário para adicionar torrent. A proposta é o usuário inserir suas próprias referências, arquivos ou links; Kymera não hospeda jogos nem fornece mirrors.
+O jogador também pode abrir o próprio arquivo .torrent ou link magnet. O Kymera não hospeda jogos, não fornece mirrors e não tem busca nem catálogo de downloads.
 
 <p align="center"><img src="conceitos/Chimera-Adicionar-Torrent.png" alt="Adicionar uma referência de torrent" width="760"></p>
 
