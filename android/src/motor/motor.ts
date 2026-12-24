@@ -1,6 +1,8 @@
 import {
   PROVEDORES,
   type AmigosNaTela,
+  type AvisoDaVoz,
+  type EstadoDaVoz,
   type AtualizacaoNaTela,
   type ApiKymera,
   type LoginNaTela,
@@ -8,16 +10,22 @@ import {
   type Provedor,
   type ResultadoLogin,
   type ConquistaFeita,
+  type ConversaNaTela,
   type ConquistaNaTela,
   type Conquistas,
   type ContaNaTela,
   type JogoNaTela,
   type NovidadesNaTela,
   type Resultado,
+  type ServidorNaTela,
   type ResultadoConquistas
 } from '@app/compartilhado/api'
 import { Atualizacao, type Motor as MotorDeAtualizacao } from '@app/main/atualizacao'
+import type { Resposta } from '@app/main/conta'
+import { Conversas } from '@app/main/conversas'
 import { LojaSteam } from '@app/main/loja-steam'
+import { Servidores } from '@app/main/servidores'
+import { Voz } from '@app/main/voz'
 import type { Celular, JogoAbertoNoCelular, JogoDaPlayStore } from './celular'
 import type { Guarda } from './guarda'
 
@@ -68,6 +76,19 @@ export type ApiDoCelular = Pick<
   | 'desfazerAmigo'
   | 'copiarCodigo'
   | 'trocarCodigo'
+  | 'verConversas'
+  | 'aoMudarConversas'
+  | 'lerConversa'
+  | 'enviarMensagem'
+  | 'marcarLida'
+  | 'apagarMensagem'
+  | 'servidores'
+  | 'aoMudarServidores'
+  | 'aoMudarCanal'
+  | 'voz'
+  | 'aoMudarVoz'
+  | 'aoAvisarVoz'
+  | 'copiarTexto'
   | 'sair'
   | 'verAtualizacao'
   | 'procurarAtualizacao'
@@ -143,6 +164,7 @@ interface Opcoes {
   /** Novidades da versão aberta. */
   novidades: string[]
   atualizador: MotorDeAtualizacao
+  abrirSoquete?(endereco: string): WebSocket
   /** Falso com o aplicativo em segundo plano, quando nada deve gastar bateria. */
   visivel?(): boolean
 }
@@ -151,7 +173,8 @@ class ErroServidor extends Error {
   constructor(
     mensagem: string,
     readonly sessaoVencida = false,
-    readonly juntar = false
+    readonly juntar = false,
+    readonly status?: number
   ) {
     super(mensagem)
   }
@@ -191,6 +214,11 @@ class Avisos<T> {
 /** Conta, biblioteca e conquistas no celular. Faz o papel do processo principal do computador. */
 export class Motor implements ApiDoCelular {
   private readonly loja: LojaSteam
+  private readonly conversas: Conversas
+  readonly servidores: Servidores
+  readonly voz: Voz
+  /** Durante uma chamada, os avisos continuam chegando em segundo plano. */
+  private emChamada = false
   private sessao: string | null = null
   private dados: DadosDaConta | null = null
   private colecao: Colecao = {}
@@ -207,6 +235,8 @@ export class Motor implements ApiDoCelular {
   private aJuntar: Comprovante | null = null
   private trocandoCodigo = false
   private atualizadoEm = 0
+  /** O servidor sabe avisar com o Kymera fechado. */
+  private temAvisos = false
   private readonly atualizacao: Atualizacao
   private procurouEm = 0
   private atualizando: Promise<Resultado> | null = null
@@ -219,6 +249,16 @@ export class Motor implements ApiDoCelular {
   private readonly colecaoMudou = new Avisos<ConquistaFeita[]>()
   private readonly atualizacaoMudou = new Avisos<AtualizacaoNaTela>()
   private readonly amigosMudaram = new Avisos<AmigosNaTela>()
+  private readonly conversasMudaram = new Avisos<ConversaNaTela[]>()
+  private readonly servidoresMudaram = new Avisos<ServidorNaTela[]>()
+  private readonly canalMudou = new Avisos<number>()
+  private readonly vozMudou = new Avisos<EstadoDaVoz>()
+  private readonly vozAvisou = new Avisos<AvisoDaVoz>()
+  readonly aoMudarVoz = this.vozMudou.ouvir
+  readonly aoAvisarVoz = this.vozAvisou.ouvir
+  readonly aoMudarServidores = this.servidoresMudaram.ouvir
+  readonly aoMudarCanal = this.canalMudou.ouvir
+  readonly aoMudarConversas = this.conversasMudaram.ouvir
   readonly aoMudarJogos = this.jogosMudaram.ouvir
   readonly aoMudarConta = this.contaMudou.ouvir
   readonly aoMudarColecao = this.colecaoMudou.ouvir
@@ -231,6 +271,35 @@ export class Motor implements ApiDoCelular {
       // No celular, o jogo aberto é outro aplicativo e não depende do Kymera.
       jogoAberto: () => false,
       aoMudar: () => this.atualizacaoMudou.enviar(this.atualizacao.naTela())
+    })
+    this.conversas = new Conversas({
+      pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
+      aoMudar: (conversas) => this.conversasMudaram.enviar(conversas),
+      aoTerFirebase: (firebase) => {
+        this.temAvisos = true
+        // Sem os serviços do Google, o celular só recebe com o Kymera aberto.
+        opcoes.celular
+          .ligarAvisos({ servidor: opcoes.servidor, firebase })
+          .catch((erro) => console.error('Avisos:', erro))
+      },
+      aoOuvir: (aviso) => {
+        this.servidores.ouvir(aviso)
+        this.voz.ouvirAviso(aviso)
+      },
+      aoConectar: () => this.servidores.conectou(),
+      abrirSoquete: opcoes.abrirSoquete
+    })
+    this.voz = new Voz({
+      pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
+      aoMudar: (estado) => this.vozMudou.enviar(estado),
+      aoAvisar: (aviso) => this.vozAvisou.enviar(aviso)
+    })
+    this.servidores = new Servidores({
+      voz: this.voz,
+      pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
+      aoMudar: (servidores) => this.servidoresMudaram.enviar(servidores),
+      aoMudarCanal: (canal) => this.canalMudou.enviar(canal),
+      seguir: (canais) => this.conversas.seguir(canais)
     })
     this.pronto = this.carregar().catch((erro) => console.error('Dados guardados:', erro))
   }
@@ -418,9 +487,17 @@ export class Motor implements ApiDoCelular {
     await this.pronto
     if (Date.now() - this.procurouEm > INTERVALO_PROCURA_MS) void this.procurarAtualizacao()
     if (!this.sessao) return this.buscarProvedores()
+    this.ligarAvisosNaHora(this.visivel())
     if (this.amigosMudaram.alguemOuve) void this.atualizarAmigos()
     if (Date.now() - this.atualizadoEm > VALIDADE_MS) await this.atualizar()
     else await this.completar()
+  }
+
+  /** Em segundo plano, nada fica ligado à internet. */
+  aoEsconder(): void {
+    if (this.emChamada) return
+    this.conversas.pausar()
+    this.servidores.pausar()
   }
 
   private async atualizarAgora(): Promise<Resultado> {
@@ -441,6 +518,17 @@ export class Motor implements ApiDoCelular {
       if (erro instanceof ErroServidor && erro.sessaoVencida && this.sessao === sessao) await this.sair()
       return { ok: false, erro: this.mensagem(erro) }
     }
+  }
+
+  // Chamadas
+
+  /** Mantém a chamada viva com o Kymera em segundo plano. Nulo quando ela termina. */
+  async mudarSala(sala: string | null): Promise<void> {
+    this.emChamada = sala !== null
+    const { celular } = this.opcoes
+    if (sala !== null) return celular.comecarChamada({ sala })
+    await celular.terminarChamada()
+    if (!this.visivel()) this.aoEsconder()
   }
 
   // Biblioteca
@@ -486,18 +574,26 @@ export class Motor implements ApiDoCelular {
     const { sessao } = this
     if (!sessao) return { ok: false, erro: 'Entre na sua conta para ver as conquistas.' }
     try {
-      return { ok: true, conquistas: await this.listarConquistas(this.appId(id), sessao) }
+      return { ok: true, conquistas: (await this.listarConquistas(this.appId(id), sessao)).conquistas }
     } catch (erro) {
       return { ok: false, erro: this.mensagem(erro) }
     }
   }
 
-  private async listarConquistas(appId: string, sessao: string): Promise<ConquistaNaTela[]> {
+  /** `comRaridade` é falso quando a Steam não disse a raridade, ou quando nem foi consultada. */
+  private async listarConquistas(
+    appId: string,
+    sessao: string,
+    pedirRaridade = true
+  ): Promise<{ conquistas: ConquistaNaTela[]; comRaridade: boolean }> {
     const [{ conquistas }, raridades] = await Promise.all([
       this.pedir<{ conquistas: Omit<ConquistaNaTela, 'raridade'>[] }>(`/eu/conquistas/${appId}`, sessao),
-      this.loja.raridades(appId).catch(() => null)
+      pedirRaridade ? this.loja.raridades(appId).catch(() => null) : null
     ])
-    return conquistas.map((c) => ({ ...c, raridade: (c.nome !== null && raridades?.get(c.nome)) || null }))
+    return {
+      conquistas: conquistas.map((c) => ({ ...c, raridade: (c.nome !== null && raridades?.get(c.nome)) || null })),
+      comRaridade: raridades !== null
+    }
   }
 
   /** Busca aos poucos o que falta: capas, contagens e cada conquista. Para em segundo plano. */
@@ -570,6 +666,7 @@ export class Motor implements ApiDoCelular {
   private async completarColecao(sessao: string, continuar: () => boolean): Promise<void> {
     let falhas = 0
     let novos = 0
+    let semRaridade = 0
     const guardar = () => {
       this.salvar('colecao', this.colecao)
       this.colecaoMudou.enviar(this.colecaoNaTela())
@@ -579,14 +676,19 @@ export class Motor implements ApiDoCelular {
       const feitas = this.dados?.conquistas[appId]?.feitas ?? 0
       if (feitas === 0 || this.colecao[appId]?.feitas === feitas) continue
       try {
-        const conquistas = await this.listarConquistas(appId, sessao)
+        // Cada falha pode ser uma espera longa, então os outros jogos seguem sem a raridade.
+        const pedirRaridade = semRaridade < FALHAS_SEGUIDAS
+        const { conquistas, comRaridade } = await this.listarConquistas(appId, sessao, pedirRaridade)
+        semRaridade = comRaridade ? 0 : semRaridade + 1
         if (this.sessao !== sessao) return
         const lista = conquistas.flatMap(({ nome, descricao, icone, feita, feitaEm, raridade }) =>
           feita && nome !== null ? [{ nome, descricao, icone, feitaEm, raridade }] : []
         )
-        this.colecao = { ...this.colecao, [appId]: { feitas, lista } }
+        // Sem a raridade, o jogo é consultado de novo na próxima vez.
+        this.colecao = { ...this.colecao, [appId]: { feitas: comRaridade ? feitas : -1, lista } }
         falhas = 0
-        if (++novos % JOGOS_POR_AVISO === 0) guardar()
+        // O primeiro aparece logo, para a tela não ficar vazia.
+        if (++novos === 1 || novos % JOGOS_POR_AVISO === 0) guardar()
       } catch {
         falhas++
       }
@@ -627,8 +729,12 @@ export class Motor implements ApiDoCelular {
     return this.mudarAmigos('POST', '/codigo')
   }
 
-  async copiarCodigo(): Promise<void> {
-    await navigator.clipboard.writeText(this.amigos?.codigo ?? '')
+  copiarCodigo(): Promise<void> {
+    return this.copiarTexto(this.amigos?.codigo ?? '')
+  }
+
+  copiarTexto(texto: string): Promise<void> {
+    return navigator.clipboard.writeText(texto)
   }
 
   private async mudarAmigos(metodo: string, caminho: string, corpo?: unknown): Promise<Resultado> {
@@ -683,6 +789,45 @@ export class Motor implements ApiDoCelular {
       recebidos,
       enviados
     }
+  }
+
+  // Conversas
+
+  async verConversas(): Promise<ConversaNaTela[]> {
+    return this.conversas.naTela()
+  }
+
+  lerConversa(amigo: string, antes?: number) {
+    return this.conversas.ler(amigo, antes)
+  }
+
+  enviarMensagem(amigo: string, texto: string, chave: string) {
+    return this.conversas.enviar(amigo, texto, chave)
+  }
+
+  marcarLida(amigo: string, ate: number): Promise<Resultado> {
+    return this.conversas.marcarLida(amigo, ate)
+  }
+
+  apagarMensagem(id: number): Promise<Resultado> {
+    return this.conversas.apagar(id)
+  }
+
+  /** `null` se o servidor ainda não tiver como avisar. */
+  async verAvisos(): Promise<{ permitidos: boolean } | null> {
+    return this.temAvisos ? this.opcoes.celular.verAvisos() : null
+  }
+
+  /** Pergunta na primeira conversa, quando a pessoa entende para que serve. */
+  async pedirAvisos(): Promise<void> {
+    const { guarda, celular } = this.opcoes
+    if (!this.temAvisos || (await guarda.ler('avisos-pedidos'))) return
+    await guarda.gravar('avisos-pedidos', true)
+    await celular.pedirAvisos()
+  }
+
+  configurarAvisos(): Promise<void> {
+    return this.opcoes.celular.configurarAvisos()
   }
 
   // Versões
@@ -762,10 +907,20 @@ export class Motor implements ApiDoCelular {
     return this.opcoes.visivel?.() ?? true
   }
 
-  private pedirPelaPessoa(metodo: string, caminho: string, corpo?: unknown): Promise<Resultado> {
+  private async pedirPelaPessoa(metodo: string, caminho: string, corpo?: unknown): Promise<Resultado> {
+    const resposta = await this.pedirComSessao(metodo, caminho, corpo)
+    return resposta.ok ? { ok: true } : { ok: false, erro: resposta.erro }
+  }
+
+  private async pedirComSessao<T>(metodo: string, caminho: string, corpo?: unknown): Promise<Resposta<T>> {
     const { sessao } = this
-    if (!sessao) return Promise.resolve({ ok: false, erro: 'Entre na sua conta primeiro.' })
-    return this.tentar(() => this.pedir(`/eu${caminho}`, sessao, comCorpo(metodo, corpo)))
+    if (!sessao) return { ok: false, erro: 'Entre na sua conta primeiro.' }
+    try {
+      return { ok: true, dados: await this.pedir<T>(`/eu${caminho}`, sessao, comCorpo(metodo, corpo)) }
+    } catch (erro) {
+      const status = erro instanceof ErroServidor ? erro.status : undefined
+      return { ok: false, erro: this.mensagem(erro), ...(status !== undefined && { status }) }
+    }
   }
 
   private async tentar(acao: () => Promise<unknown>): Promise<Resultado> {
@@ -821,7 +976,13 @@ export class Motor implements ApiDoCelular {
     this.opcoes.guarda.gravar(chave, valor).catch((erro) => console.error('Não foi possível salvar:', erro))
   }
 
+  private ligarAvisosNaHora(ligado: boolean): void {
+    this.conversas.ligar(ligado)
+    this.servidores.ligar(ligado)
+  }
+
   private avisarTudo(): void {
+    if (this.sessao === null || this.visivel()) this.ligarAvisosNaHora(this.sessao !== null)
     this.contaMudou.enviar(this.contaNaTela())
     this.jogosMudaram.enviar(this.jogosNaTela())
     this.colecaoMudou.enviar(this.colecaoNaTela())
@@ -908,7 +1069,8 @@ export class Motor implements ApiDoCelular {
     throw new ErroServidor(
       typeof erro === 'string' ? erro : 'O servidor do Kymera falhou.',
       resposta.status === 401,
-      juntar === true
+      juntar === true,
+      resposta.status
     )
   }
 

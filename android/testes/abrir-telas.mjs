@@ -1,9 +1,11 @@
 // Abre a interface pronta (`saida/`) em tamanhos de Galaxy, com um servidor de mentira, e confere o
-// que uma pessoa faria. As imagens ficam em `capturas/`.
+// que uma pessoa faria. As imagens ficam em `capturas/`. Uso: node testes/abrir-telas.mjs [aparelho…]
 import assert from 'node:assert/strict'
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright-core'
 import { preview } from 'vite'
+import { criarEstudio } from '../../app/testes/estudio-de-mentira.mjs'
+import { criarServidores } from '../../app/testes/servidores-de-mentira.mjs'
 
 /** Tamanhos em pixels de CSS. O último valor é a altura do furo da câmera. */
 const APARELHOS = {
@@ -34,8 +36,34 @@ const capa = (id, w, h) =>
 /** Última versão no GitHub de mentira. */
 let publicada = 'v0.0.1'
 
-function responder(url) {
+/** Conversa com a Bia no servidor de mentira. Ela enviou as duas últimas. */
+let mensagens = []
+const MENSAGENS = ['Você viu o final do farol?', 'Vi! Chorei um pouco, mas valeu cada hora.', 'Hoje tem mais?', 'Entro às 21h. Leva o mapa que a gente achou na ilha, senão vamos dar volta de novo.']
+
+let servidores
+
+async function responder(url, metodo, corpo) {
   const { pathname, searchParams } = url
+  const dosServidores = await servidores(metodo, pathname.split('/eu')[1] ?? '', corpo)
+  if (dosServidores) return dosServidores
+  if (pathname.endsWith('/eu/canal')) return { canal: null, firebase: { projeto: 'p', remetente: '1', app: 'a', chave: 'c' } }
+  if (pathname.endsWith('/eu/conversas')) {
+    const ultima = mensagens.at(-1)
+    return { conversas: ultima ? [{ amigo: '0', nome: 'Bia', novas: mensagens.filter((m) => m.nova).length, ultima }] : [] }
+  }
+  if (pathname.endsWith('/lida')) {
+    for (const m of mensagens) m.nova = false
+    return { ok: true }
+  }
+  if (pathname.endsWith('/eu/conversas/0')) {
+    if (metodo === 'GET') return { mensagens }
+    mensagens.push({ id: mensagens.length + 1, minha: true, texto: corpo.texto, em: new Date().toISOString() })
+    return { id: mensagens.length }
+  }
+  if (pathname.includes('/eu/mensagens/')) {
+    mensagens = mensagens.filter((m) => !pathname.endsWith(`/${m.id}`))
+    return { ok: true }
+  }
   if (pathname.endsWith('/releases/latest')) {
     return { tag_name: publicada, body: '- Uma novidade.', assets: [{ name: 'k.apk', browser_download_url: 'x' }] }
   }
@@ -80,23 +108,33 @@ function responder(url) {
 mkdirSync('capturas', { recursive: true })
 const site = await preview({ preview: { port: 0 }, logLevel: 'error' })
 const endereco = site.resolvedUrls.local[0]
-const navegador = await chromium.launch({ executablePath: process.env.KYMERA_NAVEGADOR })
+const navegador = await chromium.launch({
+  executablePath: process.env.KYMERA_NAVEGADOR,
+  args: ['--use-fake-device-for-media-stream', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required']
+})
 try {
+  const pedidos = process.argv.slice(2)
   for (const [nome, [width, height, topo, letra = 1]] of Object.entries(APARELHOS)) {
+    if (pedidos.length > 0 && !pedidos.includes(nome)) continue
     const contexto = await navegador.newContext({
       viewport: { width, height },
       deviceScaleFactor: Number(process.env.KYMERA_ESCALA ?? 1),
       hasTouch: nome !== 'dex',
-      locale: 'pt-BR'
+      locale: 'pt-BR',
+      permissions: ['microphone']
     })
     const pagina = await contexto.newPage()
     const erros = []
     pagina.on('pageerror', (e) => erros.push(String(e)))
     pagina.on('console', (m) => m.type() === 'error' && erros.push(m.text()))
-    await pagina.route(/steamstatic|steampowered|ornsoft|github/, (rota) => {
+    await pagina.route(/steamstatic|steampowered|ornsoft|github/, async (rota) => {
       const url = new URL(rota.request().url())
       const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }
-      if (!url.hostname.includes('steamstatic')) return rota.fulfill({ json: responder(url), headers })
+      if (!url.hostname.includes('steamstatic')) {
+        const pedido = rota.request()
+        if (pedido.method() === 'OPTIONS') return rota.fulfill({ headers: { ...headers, 'Access-Control-Allow-Methods': '*' } })
+        return rota.fulfill({ json: await responder(url, pedido.method(), pedido.postDataJSON()), headers })
+      }
       const id = Number(/(\d+)\/\w+\.svg/.exec(url.pathname)[1])
       const corpo = url.pathname.endsWith('capa.svg') ? capa(id, 300, 450) : capa(id, 960, 310)
       return rota.fulfill({ body: corpo, contentType: 'image/svg+xml', headers })
@@ -110,12 +148,26 @@ try {
       })
       assert.ok(sobra <= 0, `${nome}, ${tela}: a tela passa ${sobra}px da largura`)
       const pequenos = await pagina.evaluate(() =>
-        [...document.querySelectorAll('button')]
+        // O toque no nome do amigo vale na linha inteira.
+        [...document.querySelectorAll('button:not(.abrir-conversa)')]
           .filter((b) => b.checkVisibility() && Math.min(b.offsetWidth, b.offsetHeight) < 48)
           .map((b) => `${b.ariaLabel ?? b.textContent} ${b.offsetWidth}x${b.offsetHeight}`)
       )
       assert.deepEqual(pequenos, [], `${nome}, ${tela}: botões menores que 48px`)
     }
+
+    servidores = criarServidores('ana')
+    const outroLado = await contexto.newPage()
+    const estudio = await criarEstudio((codigo) => outroLado.evaluate(codigo))
+    servidores.ligarVoz(estudio, (aviso) => pagina.evaluate((a) => window.kymera.vozAvisou.enviar(a), aviso))
+    mensagens = MENSAGENS.map((texto, i) => ({
+      id: i + 1,
+      minha: i % 3 === 0,
+      texto,
+      em: new Date(Date.now() - (i < 2 ? 86_400_000 : 0) - (4 - i) * 60_000).toISOString(),
+      nova: i > 1
+    }))
+    mensagens[3].minha = false
 
     await pagina.goto(endereco)
     await pagina.getByRole('button', { name: 'Entrar com a Steam' }).waitFor()
@@ -160,9 +212,58 @@ try {
     assert.equal(await pagina.getByRole('searchbox').inputValue(), 'ancora')
     await pagina.getByRole('button', { name: 'Favoritos 1' }).waitFor()
 
-    await abas.getByRole('button', { name: 'Conquistas' }).click()
-    await pagina.getByRole('heading', { name: 'Suas conquistas' }).waitFor()
-    await conferir('conquistas')
+    await abas.getByRole('button', { name: 'Servidores' }).click()
+    await conferir('sem-servidores')
+    await pagina.getByRole('button', { name: 'Criar servidor' }).click()
+    await pagina.getByLabel('Nome do servidor').fill('Galera')
+    await conferir('criar-servidor')
+    await pagina.getByRole('button', { name: 'Criar', exact: true }).click()
+    await pagina.getByRole('button', { name: 'Opções de Galera' }).click()
+    await conferir('opcoes-do-servidor')
+    await pagina.getByRole('button', { name: 'Convidar pessoas' }).click()
+    await pagina.getByRole('button', { name: 'Criar convite' }).click()
+    await pagina.getByText('NOVO-2345').waitFor()
+    await conferir('convite')
+    await pagina.getByRole('button', { name: 'Fechar', exact: true }).click()
+    await pagina.getByRole('button', { name: 'Pessoas' }).click()
+    await pagina.getByRole('button', { name: 'Opções de Caio' }).click()
+    await conferir('pessoas')
+    await pagina.getByRole('button', { name: 'Tornar moderador' }).click()
+    await pagina.getByText('Moderador').waitFor()
+    // Voltar passa pelos canais antes da lista de servidores.
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await pagina.getByRole('button', { name: 'geral' }).waitFor()
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await pagina.getByRole('button', { name: 'Entrar com um convite' }).click()
+    await pagina.getByLabel('Convite que você recebeu').fill('tave-2345')
+    await pagina.getByRole('button', { name: 'Entrar', exact: true }).click()
+    await pagina.getByRole('button', { name: /geral.*3 mensagens novas/ }).click()
+    await pagina.getByText('Vou levar a lanterna.').waitFor()
+    await pagina.getByRole('textbox', { name: 'Mensagem em geral' }).fill('Cheguei!')
+    await pagina.getByRole('button', { name: 'Enviar' }).click()
+    await pagina.getByText('Cheguei!').waitFor()
+    await conferir('canal')
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await conferir('canais')
+
+    // Uma chamada: entrar na sala, ver a tela do Caio e continuar nela em outra parte do aplicativo.
+    await pagina.getByRole('button', { name: /^Sala da galera/ }).click()
+    await pagina.getByRole('button', { name: 'Entrar na sala' }).click()
+    await pagina.getByText('Voz conectada').waitFor()
+    await pagina.locator('.presentes .falando').filter({ hasText: 'Caio' }).waitFor()
+    await conferir('sala-de-voz')
+    await pagina.getByRole('button', { name: 'Ver a tela' }).click()
+    await pagina.waitForFunction(() => document.querySelector('.tela video')?.videoWidth > 2)
+    await conferir('vendo-a-tela')
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await conferir('servidores')
+    await pagina.getByRole('button', { name: 'Microfone' }).click()
+    await pagina.getByRole('button', { name: 'Sala da galera' }).click()
+    await pagina.getByRole('button', { name: 'Sair da chamada' }).click()
+    await pagina.getByText('Voz conectada').waitFor({ state: 'detached' })
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
 
     await abas.getByRole('button', { name: 'Amigos' }).click()
     await pagina.getByText('Bia').waitFor()
@@ -172,9 +273,32 @@ try {
     await conferir('adicionar')
     await pagina.getByRole('button', { name: 'Cancelar', exact: true }).click()
 
+    await abas.getByText('2 mensagens novas').waitFor({ state: 'attached' })
+    await pagina.getByRole('button', { name: 'Bia', exact: true }).click()
+    await pagina.getByText('Entro às 21h').waitFor()
+    await pagina.getByRole('textbox', { name: 'Mensagem para Bia' }).fill('Levo sim!\nAté já.')
+    await pagina.getByRole('button', { name: 'Enviar' }).click()
+    await pagina.getByText('Levo sim!').waitFor()
+    await conferir('conversa')
+    await pagina.getByRole('button', { name: 'Ligar para Bia' }).click()
+    await pagina.getByText('Esperando Bia…').waitFor()
+    await pagina.getByText('Voz conectada').waitFor()
+    await conferir('ligando')
+    await pagina.getByRole('button', { name: 'Sair da chamada' }).click()
+    await pagina.getByText('Levo sim!').click()
+    await pagina.getByRole('button', { name: 'Apagar mensagem' }).last().click()
+    await pagina.getByRole('dialog').getByRole('button', { name: 'Apagar' }).click()
+    await pagina.getByText('Levo sim!').waitFor({ state: 'detached' })
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await abas.getByText('mensagens novas').waitFor({ state: 'detached' })
+
     await abas.getByRole('button', { name: 'Perfil' }).click()
     await pagina.getByText(/^Nível/).waitFor()
     await conferir('perfil')
+    await pagina.getByRole('button', { name: 'Ver todas' }).click()
+    await pagina.getByRole('heading', { name: 'Suas conquistas' }).waitFor()
+    await conferir('conquistas')
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
     await pagina.getByRole('button', { name: 'Editar perfil' }).click()
     await conferir('editar')
     await pagina.getByRole('button', { name: 'Cancelar' }).click()
@@ -182,6 +306,7 @@ try {
     await pagina.getByRole('switch', { name: 'Fundo preto puro' }).click()
     assert.equal(await pagina.evaluate(() => document.documentElement.dataset.fundo), 'grafite')
     await pagina.getByRole('button', { name: 'Ligar Google' }).waitFor()
+    await pagina.getByText('Ligado, mesmo com o Kymera fechado.').waitFor()
     await conferir('configuracoes')
     publicada = 'v99.0.0'
     await pagina.getByRole('button', { name: 'Procurar' }).click()

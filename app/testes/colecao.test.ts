@@ -49,6 +49,25 @@ it('tenta a raridade de novo quando a Steam não responde', async () => {
   expect(listar).toHaveBeenCalledTimes(2)
 })
 
+it('não espera a Steam em cada jogo quando ela não responde', async () => {
+  const { colecao, listar, raridades } = criar()
+  raridades.mockRejectedValue(new Error('fora do ar'))
+  await colecao.sincronizar(['1', '2', '3', '4', '5'].map((appId) => ({ appId, feitas: 1 })))
+  expect(raridades).toHaveBeenCalledTimes(3)
+  expect(listar).toHaveBeenCalledTimes(5)
+  expect(colecao.doJogo('5')).toHaveLength(1)
+})
+
+it('mostra o primeiro jogo sem esperar os outros', async () => {
+  const aoMudar = vi.fn()
+  const listar = async (appId: string) => (appId === '1' ? LISTA : new Promise<ResultadoConquistas>(() => {}))
+  const raridades = async () => new Map<string, number>()
+  const colecao = new Colecao({ arquivo: join(pasta, 'conquistas.json'), listar, raridades, aoMudar })
+  void colecao.sincronizar(['1', '2'].map((appId) => ({ appId, feitas: 1 })))
+  await vi.waitFor(() => expect(aoMudar).toHaveBeenCalled())
+  expect(colecao.doJogo('1')).toHaveLength(1)
+})
+
 it('para depois de três falhas seguidas', async () => {
   const { colecao, listar } = criar(vi.fn(async () => ({ ok: false as const, erro: 'x' })))
   await colecao.sincronizar(['1', '2', '3', '4'].map((appId) => ({ appId, feitas: 1 })))

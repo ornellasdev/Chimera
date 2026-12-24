@@ -1,0 +1,574 @@
+/* Conversas */
+
+.novas {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.lista-amigos li {
+  position: relative;
+}
+
+.abrir-conversa {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  text-align: left;
+}
+
+.abrir-conversa::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+}
+
+.lista-amigos .menu {
+  z-index: 1;
+}
+
+.conversa {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.mensagens {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.mensagens ol {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 12px 0;
+  list-style: none;
+}
+
+.mensagens li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mensagens .bloco:not(:first-child) {
+  margin-top: 12px;
+}
+
+/* A foto vazia segura o lugar nas outras mensagens do bloco. */
+.mensagens .dele > .foto,
+.mensagens .dele > .foto .avatar {
+  align-self: flex-start;
+  width: 38px;
+  height: 38px;
+  font-size: 0.8125rem;
+}
+
+.mensagens .dele > .foto:empty {
+  height: 0;
+}
+
+.mensagens li > p > strong {
+  display: block;
+  font-size: 0.875rem;
+}
+
+/* Na mensagem dos outros, o botão de apagar fica depois do texto. */
+.mensagens .dele > .icone {
+  order: 1;
+}
+
+.mensagens .minha {
+  justify-content: flex-end;
+}
+
+.mensagens li > p {
+  max-width: min(78%, 560px);
+  padding: 8px 14px;
+  border-radius: 18px;
+  background: var(--elevada);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.mensagens .minha > p {
+  background: #1d4a3a;
+}
+
+.mensagens time {
+  float: right;
+  margin: 5px 0 0 12px;
+  color: #b9c0ca;
+  font-size: 0.75rem;
+}
+
+.mensagens .meio {
+  justify-content: center;
+  margin: 16px 0 6px;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.mensagens .pendente {
+  flex-wrap: wrap;
+}
+
+.mensagens .pendente > p {
+  opacity: 0.65;
+}
+
+.mensagens .falha {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 14px;
+  color: #ff9a9a;
+  font-size: 0.875rem;
+}
+
+.mensagens .meio.falha {
+  justify-content: center;
+}
+
+.falha button {
+  color: var(--texto);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* O botão de apagar só aparece na mensagem em uso: com o mouse, com Tab ou com um toque. */
+.mensagens li > .icone {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mensagens li:is(:hover, :focus-within) > .icone {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.conversa form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.conversa textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 160px;
+  border: 1px solid transparent;
+  background: var(--elevada);
+  color: inherit;
+  font: inherit;
+  resize: none;
+  field-sizing: content;
+}
+
+.conversa textarea::placeholder {
+  color: var(--texto-suave);
+}
+
+.enviar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+}
+
+/* Servidores */
+
+.simbolo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: #fff;
+}
+
+.simbolo.roxo {
+  background: #6d3fd6;
+}
+
+.simbolo.laranja {
+  background: #b8500f;
+}
+
+.simbolo.azul {
+  background: #2264c9;
+}
+
+.simbolo.cinza {
+  background: #565e6c;
+}
+
+.simbolo.vermelho {
+  background: #bf2f3d;
+}
+
+.simbolo.verde {
+  background: #1b7a53;
+}
+
+.escolhas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.escolhas legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 500;
+}
+
+.escolhas label {
+  position: relative;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.escolhas input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.escolhas :checked + .simbolo {
+  box-shadow: 0 0 0 2px var(--superficie), 0 0 0 4px var(--texto);
+}
+
+.escolhas :focus-visible + .simbolo {
+  outline: 2px solid var(--destaque);
+  outline-offset: 5px;
+}
+
+.canais {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.canais button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+}
+
+.canais button > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.canais svg {
+  flex: none;
+  color: var(--texto-suave);
+}
+
+.sem-canais {
+  padding: 10px;
+  color: var(--texto-suave);
+}
+
+/* Voz */
+
+.tipos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tipos legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 500;
+}
+
+.tipos label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tipos input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--destaque);
+}
+
+.na-sala {
+  margin: 0;
+  list-style: none;
+}
+
+.na-sala li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  color: var(--texto-suave);
+  font-size: 0.9375rem;
+}
+
+.na-sala li > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.na-sala .foto,
+.na-sala .foto .avatar {
+  width: 26px;
+  height: 26px;
+  font-size: 0.6875rem;
+}
+
+.falando .avatar {
+  box-shadow: 0 0 0 2px var(--fundo), 0 0 0 4px var(--destaque);
+}
+
+.sala-de-voz {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 22px 0;
+  color: var(--texto-suave);
+  text-align: center;
+}
+
+.sala-de-voz:last-child {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.sala-de-voz .acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  color: var(--texto);
+}
+
+.presentes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 20px 26px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.presentes li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  width: 124px;
+}
+
+.presentes strong {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--texto);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.presentes li > span:not(.foto) {
+  display: flex;
+  gap: 6px;
+  min-height: 18px;
+}
+
+.presentes .foto,
+.presentes .foto .avatar {
+  width: 76px;
+  height: 76px;
+  font-size: 1.375rem;
+}
+
+.sala-de-voz .tela {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 1100px;
+  min-height: 160px;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #000;
+}
+
+.tela video {
+  width: 100%;
+  max-height: 62vh;
+}
+
+.tela .icone {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+}
+
+.chamada-recebida {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--linha);
+  border-radius: 16px;
+  background: var(--elevada);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.5);
+}
+
+.chamada-recebida p {
+  flex: 1;
+}
+
+.chamada-recebida strong {
+  display: block;
+}
+
+.chamada-recebida .icone {
+  border-radius: 50%;
+}
+
+.chamada-recebida .recusar {
+  background: #c93a46;
+  color: #fff;
+}
+
+.chamada-recebida .atender {
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+}
+
+.com-som {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.com-som input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--destaque);
+}
+
+.com-som small {
+  display: block;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.fontes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 12px;
+  max-height: 46vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+}
+
+.fontes label {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.fontes label:has(:checked) {
+  border-color: var(--destaque);
+  background: var(--elevada);
+}
+
+.fontes label:has(:focus-visible) {
+  outline: 2px solid var(--destaque);
+  outline-offset: -4px;
+}
+
+.fontes input {
+  position: absolute;
+  opacity: 0;
+}
+
+.fontes img,
+.fontes .sem-imagem {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  background: #000;
+  object-fit: contain;
+}
+
+.fontes label > span:last-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.fontes svg {
+  flex: none;
+}

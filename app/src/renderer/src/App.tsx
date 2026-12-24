@@ -7,6 +7,7 @@ import { BarraLateral } from './componentes/BarraLateral'
 import { DialogoNome } from './componentes/Entrar'
 import { DialogoAtualizacao, DialogoNovidades } from './componentes/DialogosVersao'
 import { Menu } from './componentes/Menu'
+import { DialogoConviteRecebido, DialogoServidor } from './componentes/Servidores'
 import { PainelAmigos } from './componentes/PainelAmigos'
 import type { Filtro, Ordem } from './jogos'
 import { calcularNivel, coresDaFaixa, faixaDoNivel } from './nivel'
@@ -18,12 +19,20 @@ import { Conquistas } from './telas/Conquistas'
 import { EmBreve } from './telas/EmBreve'
 import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
+import { Servidor, type LugarNoServidor } from './telas/Servidor'
+import { Social } from './telas/Social'
+import { TransmitirTela } from './componentes/TransmitirTela'
+import { ProvedorDaVoz } from './voz/contexto'
+import type { SalaAberta } from './voz/chamada'
+import { ChamadaRecebida, PainelDeVoz } from './componentes/Voz'
 import { Perfil, type AbaDoPerfil } from './telas/Perfil'
 import { useAmigos } from './useAmigos'
 import { useAtualizacao } from './useAtualizacao'
 import { useConta } from './useConta'
+import { useConversas } from './useConversas'
 import { useGuardado } from './useGuardado'
 import { useJogos } from './useJogos'
+import { useServidores } from './useServidores'
 
 const ABAS = [
   { id: 'inicio', nome: 'Início' },
@@ -33,7 +42,7 @@ const ABAS = [
   { id: 'saves', nome: 'Saves' }
 ] as const
 
-type Tela = (typeof ABAS)[number]['id'] | 'perfil' | 'configuracoes'
+type Tela = (typeof ABAS)[number]['id'] | 'servidores' | 'perfil' | 'configuracoes'
 
 export function App() {
   const [tela, setTela] = useState<Tela>('inicio')
@@ -51,6 +60,15 @@ export function App() {
   const conta = useConta()
   const faixa = conta?.nome && jogos ? faixaDoNivel(calcularNivel(jogos).numero) : null
   const amigos = useAmigos()
+  const conversas = useConversas()
+  /** Amigo da conversa aberta em Social. */
+  const [conversa, setConversa] = useState<string | null>(null)
+  const servidores = useServidores()
+  /** Id do servidor aberto. */
+  const [servidor, setServidor] = useState<string | null>(null)
+  /** O que está aberto em cada servidor, para a pessoa voltar ao mesmo canal. */
+  const [lugares, setLugares] = useState<Record<string, LugarNoServidor>>({})
+  const [novoServidor, setNovoServidor] = useState<'criar' | 'entrar' | null>(null)
   const atualizacao = useAtualizacao()
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
   const [nomeAdiado, setNomeAdiado] = useState(false)
@@ -81,6 +99,29 @@ export function App() {
     setAbaDoPerfil(aba)
     irPara('perfil')
   }
+  const conversar = (amigo: string) => {
+    setConversa(amigo)
+    irPara('social')
+  }
+  const abrirServidor = (id: string) => {
+    setServidor(id)
+    irPara('servidores')
+  }
+  const abrirSala = ({ onde, servidor }: SalaAberta) => {
+    if ('amigo' in onde) return conversar(onde.amigo)
+    if (!servidor) return
+    setLugares((l) => ({ ...l, [servidor]: onde.canal }))
+    abrirServidor(servidor)
+  }
+  /** Sem conta, a tela dos servidores explica que é preciso entrar. */
+  const pedirServidor = (como: 'criar' | 'entrar') => {
+    if (conta?.nome == null) irPara('servidores')
+    else setNovoServidor(como)
+  }
+  const aoAbrirConversa = useRef(conversar)
+  aoAbrirConversa.current = conversar
+  useEffect(() => window.kymera.aoAbrirConversa((amigo) => aoAbrirConversa.current(amigo)), [])
+
   const mudarModo = async (modo: Modo) => {
     const resultado = await window.kymera.mudarModo(modo)
     if (!resultado.ok) setErro(resultado.erro)
@@ -123,6 +164,7 @@ export function App() {
   }, [])
 
   return (
+    <ProvedorDaVoz aoFalhar={setErro} Transmitir={TransmitirTela}>
     <div className={amigosFechados ? 'app sem-amigos' : 'app'}>
       <header className="barra">
         <div className="marca">
@@ -228,7 +270,13 @@ export function App() {
       </header>
       <BarraLateral
         tela={tela}
+        novas={conversas.reduce((soma, c) => soma + c.novas, 0)}
         abrirSocial={() => irPara('social')}
+        servidores={servidores}
+        servidor={servidor}
+        abrirServidor={abrirServidor}
+        criarServidor={() => pedirServidor('criar')}
+        entrarEmServidor={() => pedirServidor('entrar')}
         abrirConfiguracoes={() => irPara('configuracoes')}
       />
       <main key={tela} hidden={jogo !== undefined}>
@@ -255,6 +303,8 @@ export function App() {
             jogos={jogos}
             colecao={colecao}
             amigos={amigos}
+            conversas={conversas}
+            aoConversar={conversar}
             aba={abaDoPerfil}
             aoMudarAba={setAbaDoPerfil}
             aoAbrir={abrirJogo}
@@ -264,7 +314,30 @@ export function App() {
         {tela === 'conquistas' && jogos && (
           <Conquistas jogos={jogos} colecao={colecao} aoAbrir={abrirJogo} aoFalhar={setErro} />
         )}
-        {(tela === 'social' || tela === 'saves') && <EmBreve area={tela} />}
+        {tela === 'social' && (
+          <Social
+            amigos={conta?.nome != null ? amigos : null}
+            conversas={conversas}
+            aberta={conversa}
+            aoAbrir={setConversa}
+            abrirPerfil={() => abrirPerfil()}
+            aoFalhar={setErro}
+          />
+        )}
+        {tela === 'servidores' && (
+          <Servidor
+            key={servidor}
+            entrou={conta?.nome != null}
+            servidor={servidores.find((s) => s.id === servidor) ?? null}
+            lugar={servidor ? lugares[servidor] : undefined}
+            aoAbrir={(lugar) => servidor && setLugares((l) => ({ ...l, [servidor]: lugar }))}
+            aoCriar={() => pedirServidor('criar')}
+            aoEntrar={() => pedirServidor('entrar')}
+            abrirPerfil={() => abrirPerfil()}
+            aoFalhar={setErro}
+          />
+        )}
+        {tela === 'saves' && <EmBreve area="saves" />}
         {tela === 'configuracoes' && atualizacao && (
           <Configuracoes
             atualizacao={atualizacao}
@@ -282,11 +355,24 @@ export function App() {
       )}
       <PainelAmigos
         amigos={conta?.nome != null ? amigos : null}
+        conversas={conversas}
+        aoConversar={conversar}
         abrirPerfil={() => abrirPerfil()}
         aoFalhar={setErro}
         fechado={amigosFechados !== null}
         aoAlternar={() => setAmigosFechados(amigosFechados ? null : 'sim')}
-      />
+      >
+        <PainelDeVoz aoAbrir={abrirSala} />
+      </PainelAmigos>
+      {/* Sem a coluna de amigos, a chamada continua à vista. */}
+      <div className="voz-solta">
+        <PainelDeVoz aoAbrir={abrirSala} />
+      </div>
+      <ChamadaRecebida aoAtender={conversar} />
+      {novoServidor === 'criar' && <DialogoServidor aoCriar={abrirServidor} aoFechar={() => setNovoServidor(null)} />}
+      {novoServidor === 'entrar' && (
+        <DialogoConviteRecebido aoEntrar={abrirServidor} aoFechar={() => setNovoServidor(null)} />
+      )}
       {novidades ? (
         <DialogoNovidades
           novidades={novidades}
@@ -313,5 +399,6 @@ export function App() {
         </div>
       )}
     </div>
+    </ProvedorDaVoz>
   )
 }

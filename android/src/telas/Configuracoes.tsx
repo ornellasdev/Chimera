@@ -5,6 +5,7 @@ import { DialogoNome } from '@app/renderer/src/componentes/Entrar'
 import { FormasDeEntrar } from '@app/renderer/src/componentes/MinhaConta'
 import { Dialogo } from '@app/renderer/src/componentes/Dialogo'
 import { SITUACAO } from '@app/renderer/src/telas/Configuracoes'
+import { EXPLICACAO_DO_IP, useIpOculto } from '@app/renderer/src/voz/ip'
 import { Cabecalho } from '../Cabecalho'
 import { mudarFundo, pretoPuro } from '../fundo'
 import type { JogoAbertoNoCelular } from '../motor/celular'
@@ -26,6 +27,7 @@ export function Configuracoes(props: Props) {
   // Só esta tela mostra as formas de entrar que faltam ligar.
   useEffect(() => void motor.buscarProvedores(), [motor])
   const [preto, setPreto] = useState(pretoPuro)
+  const [ocultar, setOcultar] = useIpOculto()
   const [dialogo, setDialogo] = useState<'nome' | 'sair' | 'apagar' | null>(null)
   const fechar = () => setDialogo(null)
   const temVersao = ['disponivel', 'baixando', 'pronta'].includes(atualizacao?.estado ?? '')
@@ -61,7 +63,15 @@ export function Configuracoes(props: Props) {
           }}
         />
       </label>
+      <AvisarMensagens motor={motor} />
       <MostrarJogo motor={motor} />
+      <label className="opcao">
+        <span>
+          <strong>Ocultar meu IP nas chamadas</strong>
+          <small>{EXPLICACAO_DO_IP}</small>
+        </span>
+        <input type="checkbox" role="switch" checked={ocultar} onChange={(e) => setOcultar(e.target.checked)} />
+      </label>
       <div className="opcao">
         <span>
           <strong>Conta</strong>
@@ -118,6 +128,29 @@ export function Configuracoes(props: Props) {
           </p>
         </Dialogo>
       )}
+    </div>
+  )
+}
+
+function AvisarMensagens({ motor }: { motor: Motor }) {
+  const [avisos, setAvisos] = useState<{ permitidos: boolean } | null>(null)
+  useEffect(() => {
+    // A escolha é feita nas configurações do Android, fora do Kymera.
+    const olhar = () => void (document.visibilityState === 'visible' && motor.verAvisos().then(setAvisos))
+    olhar()
+    document.addEventListener('visibilitychange', olhar)
+    return () => document.removeEventListener('visibilitychange', olhar)
+  }, [motor])
+  if (!avisos) return null
+  return (
+    <div className="opcao">
+      <span>
+        <strong>Avisar de mensagens novas</strong>
+        <small>{avisos.permitidos ? 'Ligado, mesmo com o Kymera fechado.' : 'Desligado nas configurações do Android.'}</small>
+      </span>
+      <button type="button" className="secundario" aria-label="Mudar os avisos de mensagens" onClick={() => void motor.configurarAvisos()}>
+        Mudar
+      </button>
     </div>
   )
 }

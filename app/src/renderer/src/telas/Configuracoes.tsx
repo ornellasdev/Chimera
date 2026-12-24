@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { AtualizacaoNaTela, ContaNaTela, InfoApp } from '../../../compartilhado/api'
 import { MinhaConta } from '../componentes/MinhaConta'
+import { EXPLICACAO_DO_IP, useIpOculto } from '../voz/ip'
 
 const NOMES = { windows: 'Windows', linux: 'Linux', outro: 'Outro' } as const
 
@@ -31,6 +32,7 @@ export function Configuracoes(props: Props) {
     void window.kymera.infoApp().then(setInfo)
   }, [])
 
+  const [ocultar, setOcultar] = useIpOculto()
   const { estado } = atualizacao
   const temNova = estado === 'disponivel' || estado === 'baixando' || estado === 'pronta'
 
@@ -75,6 +77,18 @@ export function Configuracoes(props: Props) {
         </button>
       </div>
       {conta && conta.nome !== null && <MinhaConta conta={{ ...conta, nome: conta.nome }} aoFalhar={aoFalhar} />}
+      {conta && conta.nome !== null && (
+        <>
+          <h2>Chamadas</h2>
+          <label className="com-som">
+            <input type="checkbox" checked={ocultar} onChange={(e) => setOcultar(e.target.checked)} />
+            <span>
+              Ocultar meu IP
+              <small>{EXPLICACAO_DO_IP}</small>
+            </span>
+          </label>
+        </>
+      )}
       {info?.linux && (
         <>
           <h2>Jogos no Linux</h2>

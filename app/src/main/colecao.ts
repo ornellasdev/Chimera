@@ -3,7 +3,7 @@ import { dirname } from 'node:path'
 import type { ConquistaFeita, ResultadoConquistas } from '../compartilhado/api'
 
 const JOGOS_POR_AVISO = 10
-/** Com tantas falhas seguidas, o servidor está fora do ar e a busca fica para depois. */
+/** Com tantas falhas seguidas, o servidor ou a Steam está fora do ar, e a busca fica para depois. */
 const FALHAS_SEGUIDAS = 3
 
 interface DoJogo {
@@ -47,13 +47,16 @@ export class Colecao {
     this.buscando = sessao
     let falhas = 0
     let novos = 0
+    let semRaridade = 0
     try {
       for (const { appId, feitas } of jogos) {
         if (feitas === 0 || this.jogos[appId]?.feitas === feitas) continue
         const [resultado, raridades] = await Promise.all([
           this.opcoes.listar(appId),
-          this.opcoes.raridades(appId).catch(() => null)
+          semRaridade < FALHAS_SEGUIDAS ? this.opcoes.raridades(appId).catch(() => null) : null
         ])
+        // Cada falha pode ser uma espera longa, então os outros jogos seguem sem a raridade.
+        semRaridade = raridades ? 0 : semRaridade + 1
         if (this.sessao !== sessao) return
         if (!resultado.ok) {
           if (++falhas === FALHAS_SEGUIDAS) break
@@ -67,7 +70,8 @@ export class Colecao {
         )
         // Sem a raridade, o jogo é consultado de novo na próxima vez.
         this.jogos = { ...this.jogos, [appId]: { feitas: raridades ? feitas : -1, lista } }
-        if (++novos % JOGOS_POR_AVISO === 0) this.guardar()
+        // O primeiro aparece logo, para a tela não ficar vazia.
+        if (++novos === 1 || novos % JOGOS_POR_AVISO === 0) this.guardar()
       }
       if (novos % JOGOS_POR_AVISO !== 0) this.guardar()
     } finally {

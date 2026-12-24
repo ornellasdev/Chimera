@@ -1,4 +1,5 @@
 import '@fontsource-variable/figtree'
+import '@app/renderer/src/conversas.css'
 import './estilo.css'
 import { App as Aplicativo } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
@@ -20,6 +21,7 @@ aplicarFundo()
 
 let falhar: (erro: string) => void = () => {}
 let pedirParaJuntar: () => void = () => {}
+let abrirConversa: (amigo: string, atender: boolean) => void = () => {}
 const motor = new Motor({
   servidor: 'https://kymera.ornsoft.com.br/api',
   guarda: criarGuarda(),
@@ -37,13 +39,21 @@ const motor = new Motor({
 // As telas e os componentes que vêm de `app/` usam só a parte da API que o celular tem.
 window.kymera = motor as unknown as ApiKymera
 
-void Aplicativo.addListener('appUrlOpen', ({ url }) => void motor.receberRetorno(url))
+/** A volta do login ou o toque na notificação de uma mensagem ou ligação. */
+const receberEndereco = (url: string) => {
+  const dados = url.startsWith('br.com.ornsoft.kymera:/conversa?') ? new URL(url).searchParams : null
+  const amigo = dados?.get('amigo')
+  if (amigo) abrirConversa(amigo, dados?.get('atender') === '1')
+  else void motor.receberRetorno(url)
+}
+void Aplicativo.addListener('appUrlOpen', ({ url }) => receberEndereco(url))
 void Aplicativo.getLaunchUrl().then((aberto) => {
-  if (aberto) void motor.receberRetorno(aberto.url)
+  if (aberto) receberEndereco(aberto.url)
 })
 void Browser.addListener('browserFinished', () => motor.paginaFechada())
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') void motor.aoVoltar()
+  else motor.aoEsconder()
 })
 void motor.aoVoltar()
 
@@ -52,6 +62,7 @@ createRoot(document.getElementById('raiz')!).render(
     <App
       motor={motor}
       aoOuvirFalhas={(ouvir) => (falhar = ouvir)}
+      aoOuvirConversa={(ouvir) => (abrirConversa = ouvir)}
       aoOuvirJuntar={(ouvir) => (pedirParaJuntar = ouvir)}
     />
   </StrictMode>

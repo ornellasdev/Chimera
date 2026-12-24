@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Só no APK de teste. Quem usa é testes/abrir-celular.mjs. -->
+    <instrumentation
+        android:name=".TesteDeAvisos"
+        android:targetPackage="br.com.ornsoft.kymera" />
+</manifest>

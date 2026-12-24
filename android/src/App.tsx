@@ -1,10 +1,18 @@
-import { House, LibraryBig, Trophy, UserRound, Users, X, type LucideIcon } from 'lucide-react'
+import { House, LibraryBig, Server, UserRound, Users, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { NovidadesNaTela } from '@app/compartilhado/api'
 import { useColecao } from '@app/renderer/src/colecao'
 import { useAtualizacao } from '@app/renderer/src/useAtualizacao'
 import { useConta } from '@app/renderer/src/useConta'
+import { useConversas } from '@app/renderer/src/useConversas'
 import { useJogos } from '@app/renderer/src/useJogos'
+import { useServidores } from '@app/renderer/src/useServidores'
+import { ProvedorDaVoz, useVoz } from '@app/renderer/src/voz/contexto'
+import type { SalaAberta } from '@app/renderer/src/voz/chamada'
+import { ChamadaRecebida, PainelDeVoz } from '@app/renderer/src/componentes/Voz'
+import { Novas } from '@app/renderer/src/componentes/ListaAmigos'
+import { novasDoServidor } from '@app/renderer/src/componentes/Servidores'
+import { celular } from './motor/celular'
 import type { Motor } from './motor/motor'
 import { useNavegacao, type Tela } from './navegacao'
 import { DialogoNome } from '@app/renderer/src/componentes/Entrar'
@@ -14,32 +22,41 @@ import { Amigos } from './telas/Amigos'
 import { Biblioteca } from './telas/Biblioteca'
 import { Configuracoes } from './telas/Configuracoes'
 import { Conquistas } from './telas/Conquistas'
+import { Conversa } from './telas/Conversa'
 import { Entrada } from './telas/Entrada'
 import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
 import { Perfil } from './telas/Perfil'
+import { TransmitirTela } from './TransmitirTela'
+import { Servidor, Servidores } from './telas/Servidores'
 
 const ABAS: { id: Tela; nome: string; icone: LucideIcon }[] = [
   { id: 'inicio', nome: 'Início', icone: House },
   { id: 'biblioteca', nome: 'Biblioteca', icone: LibraryBig },
-  { id: 'conquistas', nome: 'Conquistas', icone: Trophy },
+  { id: 'servidores', nome: 'Servidores', icone: Server },
   { id: 'amigos', nome: 'Amigos', icone: Users },
   { id: 'perfil', nome: 'Perfil', icone: UserRound }
 ]
 
 const AVISO_MS = 6000
+/** Tempo para saber se quem ligou ainda espera, depois de a pessoa atender pela notificação. */
+const ATENDER_MS = 10_000
 
 interface Props {
   motor: Motor
   aoOuvirFalhas: (ouvir: (erro: string) => void) => void
   aoOuvirJuntar: (ouvir: () => void) => void
+  /** A pessoa tocou na notificação de uma mensagem ou de uma ligação. */
+  aoOuvirConversa: (ouvir: (amigo: string, atender: boolean) => void) => void
 }
 
-export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
+export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Props) {
   const conta = useConta()
   const jogos = useJogos()
   const colecao = useColecao(jogos)
-  const { lugar, voltar, irPara, abrirJogo, abrirConfiguracoes } = useNavegacao()
+  const conversas = useConversas()
+  const servidores = useServidores()
+  const { lugar, voltar, irPara, abrirJogo, abrirConversa, abrirServidor, abrirConfiguracoes } = useNavegacao()
   const [nomeAdiado, setNomeAdiado] = useState(false)
   const atualizacao = useAtualizacao()
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
@@ -47,8 +64,18 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
   const [adiado, setAdiado] = useState<string | null>(null)
   const [juntando, setJuntando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  /** Amigo que ligou, até a chamada dele chegar do servidor. */
+  const [atendendo, setAtendendo] = useState<string | null>(null)
 
   useEffect(() => aoOuvirFalhas(setErro), [aoOuvirFalhas])
+  useEffect(
+    () =>
+      aoOuvirConversa((amigo, atender) => {
+        abrirConversa(amigo)
+        if (atender) setAtendendo(amigo)
+      }),
+    [aoOuvirConversa, abrirConversa]
+  )
   useEffect(() => aoOuvirJuntar(() => setJuntando(true)), [aoOuvirJuntar])
   useEffect(() => {
     if (!erro) return
@@ -101,6 +128,13 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
   }
 
   const { tela, aberto } = lugar
+  const novas: Partial<Record<Tela, number>> = {
+    amigos: conversas.reduce((soma, c) => soma + c.novas, 0),
+    servidores: servidores.reduce((soma, s) => soma + novasDoServidor(s), 0)
+  }
+  /** As mensagens usam a tela toda, para sobrar espaço acima do teclado. */
+  const lendo = aberto?.tipo === 'conversa' || (aberto?.tipo === 'servidor' && typeof aberto.canal === 'number')
+  const aba = tela === 'conquistas' ? 'perfil' : tela
   const jogo = aberto?.tipo === 'jogo' ? jogos.find((j) => j.id === aberto.id) : undefined
   const comum = { jogos, aoAbrir: abrirJogo, aoFalhar: setErro }
   const atualizar = async () => {
@@ -108,14 +142,21 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
     if (!resultado.ok) setErro(resultado.erro)
   }
 
+  const abrirSala = ({ onde, servidor }: SalaAberta) => {
+    if ('amigo' in onde) abrirConversa(onde.amigo)
+    else if (servidor) abrirServidor(servidor, onde.canal)
+  }
+
   return (
+    <ProvedorDaVoz aoFalhar={setErro} aoMudarSala={(sala) => motor.mudarSala(sala?.nome ?? null)} Transmitir={TransmitirTela}>
     <div className="app">
       {/* A tela continua montada embaixo do jogo aberto, para voltar ao mesmo ponto da lista. */}
       <main key={tela} hidden={aberto !== null}>
         {tela === 'inicio' && <Inicio {...comum} motor={motor} aoAtualizar={atualizar} abrirBiblioteca={() => irPara('biblioteca')} />}
         {tela === 'biblioteca' && <Biblioteca {...comum} motor={motor} aoAtualizar={atualizar} />}
-        {tela === 'conquistas' && <Conquistas {...comum} colecao={colecao} />}
-        {tela === 'amigos' && <Amigos aoFalhar={setErro} />}
+        {tela === 'conquistas' && <Conquistas {...comum} colecao={colecao} aoVoltar={voltar} />}
+        {tela === 'servidores' && <Servidores servidores={servidores} aoAbrir={abrirServidor} />}
+        {tela === 'amigos' && <Amigos conversas={conversas} aoConversar={abrirConversa} aoFalhar={setErro} />}
         {tela === 'perfil' && (
           <Perfil
             {...comum}
@@ -133,6 +174,22 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
           <Jogo jogo={jogo} aoVoltar={voltar} aoFalhar={setErro} />
         </main>
       )}
+      {aberto?.tipo === 'conversa' && (
+        <main className="com-conversa">
+          <Conversa motor={motor} id={aberto.amigo} conversas={conversas} aoVoltar={voltar} aoFalhar={setErro} />
+        </main>
+      )}
+      {aberto?.tipo === 'servidor' && (
+        <main key={`${aberto.id} ${aberto.canal}`} className={lendo ? 'com-conversa' : undefined}>
+          <Servidor
+            servidor={servidores.find((s) => s.id === aberto.id)}
+            lugar={aberto.canal}
+            aoAbrir={(canal) => abrirServidor(aberto.id, canal)}
+            aoVoltar={voltar}
+            aoFalhar={setErro}
+          />
+        </main>
+      )}
       {aberto?.tipo === 'configuracoes' && (
         <main>
           <Configuracoes
@@ -147,16 +204,19 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
           />
         </main>
       )}
-      <nav className="abas-do-app" aria-label="Principal">
+      <VozNoCelular atendendo={atendendo} aoTerminar={() => setAtendendo(null)} aoAbrir={abrirSala} aoFalhar={setErro} />
+      <ChamadaRecebida aoAtender={abrirConversa} />
+      <nav className="abas-do-app" aria-label="Principal" hidden={lendo}>
         {ABAS.map(({ id, nome, icone: Icone }) => (
           <button
             key={id}
             type="button"
-            aria-current={tela === id ? 'page' : undefined}
+            aria-current={aba === id ? 'page' : undefined}
             onClick={() => irPara(id)}
           >
             <span>
-              <Icone aria-hidden size={24} strokeWidth={tela === id ? 2.4 : 1.9} />
+              <Icone aria-hidden size={24} strokeWidth={aba === id ? 2.4 : 1.9} />
+              <Novas quantas={novas[id] ?? 0} />
             </span>
             {nome}
           </button>
@@ -170,5 +230,37 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar }: Props) {
       )}
       {aviso}
     </div>
+    </ProvedorDaVoz>
   )
+}
+
+interface PropsVoz {
+  atendendo: string | null
+  aoTerminar: () => void
+  aoAbrir: (sala: SalaAberta) => void
+  aoFalhar: (erro: string) => void
+}
+
+/** Os botões da chamada, acima das abas, e o que chega dela pela notificação. */
+function VozNoCelular({ atendendo, aoTerminar, aoAbrir, aoFalhar }: PropsVoz) {
+  const { chamada, chamadas, estado, atender } = useVoz()
+  const quem = chamadas.find((c) => c.amigo === atendendo)?.pessoas.find((p) => p.id === atendendo)
+  useEffect(() => {
+    if (atendendo === null) return
+    if (quem) {
+      atender(quem.id, quem.nome)
+      return aoTerminar()
+    }
+    const prazo = setTimeout(() => {
+      aoTerminar()
+      aoFalhar('A chamada já terminou.')
+    }, ATENDER_MS)
+    return () => clearTimeout(prazo)
+    // O resto muda a cada desenho da tela, e recomeçaria o prazo.
+  }, [atendendo, quem?.id])
+  useEffect(() => {
+    const ouvinte = celular.addListener('sairDaChamada', () => void chamada.sair())
+    return () => void ouvinte.then((o) => o.remove())
+  }, [chamada])
+  return estado.sala && <PainelDeVoz aoAbrir={aoAbrir} />
 }

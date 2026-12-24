@@ -1,4 +1,5 @@
 import '@fontsource-variable/figtree'
+import './conversas.css'
 import './estilo.css'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'

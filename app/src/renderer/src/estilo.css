@@ -138,6 +138,11 @@ main {
   background: #2a171a;
 }
 
+/* Os botões da chamada ficam neste canto. */
+.app:has(.voz.ligada) .aviso {
+  bottom: 104px;
+}
+
 /* Barra lateral */
 
 .lateral {
@@ -232,7 +237,7 @@ main {
   color: var(--texto);
 }
 
-.amigos footer {
+footer.voz {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -243,13 +248,13 @@ main {
   color: var(--texto-suave);
 }
 
-.amigos footer p {
+footer.voz p {
   flex: 1;
   white-space: nowrap;
   font-size: 0.8125rem;
 }
 
-.amigos footer strong {
+footer.voz strong {
   display: block;
   font-size: 0.9375rem;
   font-weight: 600;
@@ -1711,7 +1716,7 @@ dialog .acoes {
   }
 
   .marca small,
-  .amigos footer svg:first-child {
+  footer.voz svg:first-child {
     display: none;
   }
 }
@@ -1865,4 +1870,270 @@ dialog .acoes {
 .numero {
   font-size: 1.5rem;
   letter-spacing: 0.3em;
+}
+
+/* Social */
+
+.lateral .icone {
+  position: relative;
+}
+
+.lateral .novas {
+  position: absolute;
+  top: -4px;
+  right: -8px;
+}
+
+.social {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
+  min-height: 0;
+  margin: -18px -18px -40px;
+}
+
+.social > nav {
+  padding: 18px 10px;
+  overflow-y: auto;
+  border-right: 1px solid var(--linha);
+}
+
+.social h1 {
+  padding: 0 10px 12px;
+  font-size: 1.3125rem;
+}
+
+.social nav ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.social nav li button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  text-align: left;
+}
+
+.social nav li button:is(:hover, [aria-current]) {
+  background: var(--elevada);
+}
+
+.social nav li button[aria-current]::after {
+  content: none;
+}
+
+.social nav button > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.social nav button > span:nth-child(2) > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.social nav button > span:nth-child(2) > span {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.social > section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 20px 18px;
+}
+
+.social section > header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--linha);
+}
+
+.social section > header p {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.social > .vazio {
+  place-self: center;
+}
+
+.conversa textarea {
+  min-height: 46px;
+  padding: 10px 16px;
+  border-color: var(--linha);
+  border-radius: 12px;
+  background: var(--superficie);
+}
+
+.enviar {
+  width: 46px;
+  height: 46px;
+}
+
+/* Servidores */
+
+.lateral .servidores {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  min-height: 0;
+  /* Espaço para a contagem, que passa da borda do círculo. */
+  padding: 6px 12px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+
+.lateral .servidores:empty {
+  display: none;
+}
+
+.lateral .servidores button {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.lateral .servidores button:is(:hover, [aria-current]) .simbolo {
+  box-shadow: 0 0 0 2px var(--fundo), 0 0 0 4px var(--destaque);
+}
+
+.lateral .redondo {
+  flex: none;
+}
+
+.social > nav > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 0 12px 10px;
+}
+
+.social > nav > header h1 {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.125rem;
+}
+
+.social nav .canais button {
+  gap: 10px;
+  min-height: 44px;
+}
+
+.social section > header .menu {
+  margin-left: auto;
+}
+
+.pessoas {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Voz */
+
+footer.voz.ligada {
+  gap: 4px;
+  padding: 10px 8px 10px 14px;
+  border-color: rgb(123 243 187 / 0.35);
+}
+
+.voz .sala {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  font-size: 0.8125rem;
+}
+
+.voz .sala > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voz .sala strong {
+  color: var(--destaque);
+}
+
+.voz .icone {
+  width: 36px;
+  height: 36px;
+  color: var(--texto);
+}
+
+.voz .icone[aria-pressed='false'],
+.voz .desligar {
+  color: #ff8a8a;
+}
+
+.voz-solta {
+  display: none;
+}
+
+.sem-amigos .voz-solta:has(.ligada) {
+  display: block;
+  position: fixed;
+  right: 72px;
+  bottom: 18px;
+  z-index: 3;
+  width: 290px;
+}
+
+/* A chamada não pode cobrir o campo de escrever. */
+.sem-amigos:has(.voz.ligada) .social > section {
+  padding-bottom: 96px;
+}
+
+.social .na-sala {
+  padding: 0 0 6px 38px;
+}
+
+.chamada-recebida {
+  position: fixed;
+  top: 86px;
+  right: 24px;
+  z-index: 4;
+}
+
+.presentes .secundario {
+  padding: 6px 12px;
+  font-size: 0.875rem;
+}
+
+.ligar {
+  margin-left: auto;
+}
+
+@media (max-width: 1180px) {
+  .app .voz-solta:has(.ligada) {
+    display: block;
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 3;
+    width: 290px;
+  }
+
+  .app:has(.voz.ligada) .social > section {
+    padding-bottom: 96px;
+  }
 }

@@ -10,13 +10,18 @@ interface Props {
   jogos: JogoNaTela[]
   colecao: ConquistaComJogo[]
   aoAbrir: (id: string) => void
+  aoVoltar: () => void
 }
 
-export function Conquistas({ jogos, colecao, aoAbrir }: Props) {
+export function Conquistas({ jogos, colecao, aoAbrir, aoVoltar }: Props) {
   const total = jogos.reduce((soma, j) => soma + (j.conquistas?.feitas ?? 0), 0)
   return (
     <>
-      <Cabecalho titulo="Conquistas" detalhe={total > 0 ? contar(total, 'conquista', 'conquistas') : undefined} />
+      <Cabecalho
+        titulo="Conquistas"
+        detalhe={total > 0 ? contar(total, 'conquista', 'conquistas') : undefined}
+        aoVoltar={aoVoltar}
+      />
       <Fileira titulo="Perto dos 100%" jogos={pertoDeCompletar(jogos)} legenda="conquistas" aoAbrir={aoAbrir} />
       <TodasAsConquistas conquistas={colecao} aoAbrir={aoAbrir} />
     </>

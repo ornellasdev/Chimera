@@ -1,0 +1,461 @@
+import type { ApiDaVoz, AvisoDaVoz, PessoaNaVoz, Rele, ResultadoDaVoz, Sala, SinalRecebido } from '../../../compartilhado/api'
+import { Ligacao } from './ligacao'
+import { taxaDaTela } from './sdp'
+
+const SINAL_MS = 60_000
+const TOQUE_MS = 45_000
+/** O amigo que caiu tem este tempo para voltar antes de a chamada terminar. */
+const DESPEDIDA_MS = 12_000
+const MEDIR_MS = 200
+/** Volume, de 0 a 1, a partir do qual a pessoa conta como falando. */
+const FALA = 0.015
+
+export interface SalaAberta {
+  onde: Sala
+  nome: string
+  /** O servidor da sala. */
+  detalhe?: string
+  /** Id do servidor, para voltar à sala pela tela dele. */
+  servidor?: string
+}
+
+export interface EstadoDaChamada {
+  situacao: 'parada' | 'entrando' | 'conectada' | 'voltando'
+  sala: SalaAberta | null
+  pessoas: PessoaNaVoz[]
+  mudo: boolean
+  surdo: boolean
+  semMicrofone: boolean
+  falando: ReadonlySet<string>
+  /** Quem está na sala, mas ainda sem conexão com este aparelho. */
+  ligando: ReadonlySet<string>
+  /** Telas que a pessoa está vendo, pela pessoa que transmite. */
+  telas: ReadonlyMap<string, MediaStream | null>
+  /** A própria tela, enquanto ela é transmitida. */
+  minhaTela: MediaStream | null
+}
+
+const PARADA: Omit<EstadoDaChamada, 'mudo' | 'surdo'> = {
+  situacao: 'parada',
+  sala: null,
+  pessoas: [],
+  semMicrofone: false,
+  falando: new Set(),
+  ligando: new Set(),
+  telas: new Map(),
+  minhaTela: null
+}
+
+/** A entrada deste aparelho na sala. */
+interface Entrada {
+  bilhete: string
+  rele: Rele | null
+  oculto: boolean
+  /** Muda a cada entrada, e diz quem chama quem. */
+  entrou: number
+  eu: string
+}
+
+interface Opcoes {
+  api: ApiDaVoz
+  /** Diz, a cada entrada, se os outros não podem ver o IP deste aparelho. */
+  ocultarIp(): boolean
+  aoFalhar(erro: string): void
+  /** Entrou em uma sala, ou saiu dela. A chamada espera, porque no celular a pessoa responde às permissões. */
+  aoMudarSala?(sala: SalaAberta | null): Promise<void> | void
+}
+
+class Recusa extends Error {}
+
+const mesmaSala = (a: Sala, b: Sala) =>
+  'canal' in a ? 'canal' in b && a.canal === b.canal : 'amigo' in b && a.amigo === b.amigo
+
+/** Quem não tem microfone também entra, com uma trilha muda no lugar dele. */
+function criarSilencio(): MediaStream {
+  return new AudioContext().createMediaStreamDestination().stream
+}
+
+/** A chamada aberta neste aparelho. Só existe uma por vez, e ela continua ao trocar de tela. */
+export class Chamada {
+  estado: EstadoDaChamada = { ...PARADA, mudo: false, surdo: false }
+  private readonly ouvintes = new Set<() => void>()
+  /** Muda ao entrar e ao sair, para o que ficou para trás não valer. */
+  private vez = 0
+  private entrada: Entrada | null = null
+  /** Uma conexão com cada pessoa da sala. */
+  private readonly ligacoes = new Map<string, Ligacao>()
+  private microfone: MediaStream | null = null
+  private ouvido: AudioContext | null = null
+  private medirMicrofone = () => 0
+  private quando = 0
+  /** O servidor recebe uma situação de cada vez, para a última valer. */
+  private fila: Promise<unknown> = Promise.resolve()
+  private readonly assistindo = new Set<string>()
+  private sinal: ReturnType<typeof setInterval> | undefined
+  private medidor: ReturnType<typeof setInterval> | undefined
+  private fim: ReturnType<typeof setTimeout> | undefined
+  private teveGente = false
+  /** Desliga o que a captura da tela ligou. */
+  private aoPararTela: (() => void) | undefined
+
+  constructor(private readonly opcoes: Opcoes) {}
+
+  readonly ouvir = (avisar: () => void) => {
+    this.ouvintes.add(avisar)
+    return () => void this.ouvintes.delete(avisar)
+  }
+  readonly ver = () => this.estado
+
+  estaEm(sala: Sala): boolean {
+    return this.estado.sala !== null && mesmaSala(this.estado.sala.onde, sala)
+  }
+
+  async entrar(sala: SalaAberta): Promise<void> {
+    if (this.estaEm(sala.onde)) return
+    const { mudo, surdo } = this.estado
+    await this.sair()
+    const vez = ++this.vez
+    this.mudar({ ...PARADA, situacao: 'entrando', sala, mudo, surdo })
+    try {
+      await this.opcoes.aoMudarSala?.(sala)
+      if (vez !== this.vez) return
+      this.microfone = await this.ligarMicrofone()
+      if (vez !== this.vez) return this.desligarMicrofone()
+      this.microfone.getAudioTracks()[0]!.enabled = !this.estado.mudo
+      this.ouvirMicrofone(this.microfone)
+      await this.abrir(vez, sala)
+      if (vez !== this.vez) return
+      this.sinal = setInterval(() => void this.manter(), SINAL_MS)
+      this.medidor = setInterval(() => this.medir(), MEDIR_MS)
+      this.acompanharAmigo()
+    } catch (erro) {
+      if (vez !== this.vez) return
+      await this.terminar(this.explicar(erro))
+    }
+  }
+
+  async sair(): Promise<void> {
+    if (this.estado.situacao === 'parada') return
+    await this.terminar()
+  }
+
+  mudarMicrofone(mudo = !this.estado.mudo): void {
+    if (this.estado.semMicrofone) return this.opcoes.aoFalhar('O Kymera não achou um microfone. Ligue um e entre de novo na chamada.')
+    // Quem volta a falar também volta a ouvir.
+    this.mudar({ mudo, surdo: this.estado.surdo && mudo })
+    this.aplicarAparelhagem()
+  }
+
+  mudarFone(surdo = !this.estado.surdo): void {
+    this.mudar({ surdo, mudo: surdo || this.estado.semMicrofone })
+    this.aplicarAparelhagem()
+  }
+
+  assistir(pessoa: string): void {
+    this.assistindo.add(pessoa)
+    this.ligacoes.get(pessoa)?.ver(true)
+    this.mostrarTelas()
+  }
+
+  pararDeAssistir(pessoa: string): void {
+    this.assistindo.delete(pessoa)
+    this.ligacoes.get(pessoa)?.ver(false)
+    this.mostrarTelas()
+  }
+
+  /** Transmite a imagem, com o som se houver. Quem escolhe o que capturar é a tela. */
+  async transmitir(tela: MediaStream, aoParar?: () => void): Promise<void> {
+    if (this.estado.situacao !== 'conectada' || this.estado.minhaTela) {
+      tela.getTracks().forEach((t) => t.stop())
+      return aoParar?.()
+    }
+    const [imagem] = tela.getVideoTracks()
+    const [som] = tela.getAudioTracks()
+    if (imagem) imagem.contentHint = 'motion'
+    if (som) som.contentHint = 'music'
+    this.aoPararTela = aoParar
+    this.mudar({ minhaTela: tela })
+    // A pessoa também pode parar pelo próprio sistema, ou fechar a janela transmitida.
+    imagem?.addEventListener('ended', () => {
+      if (this.estado.minhaTela === tela) void this.pararTela()
+    })
+    const contou = await this.manter()
+    if (contou || this.estado.minhaTela !== tela) return
+    this.soltarTela()
+    this.opcoes.aoFalhar('Não foi possível transmitir a tela. Confira a internet e tente de novo.')
+  }
+
+  async pararTela(): Promise<void> {
+    if (!this.estado.minhaTela) return
+    this.soltarTela()
+    await this.manter()
+  }
+
+  private soltarTela(): void {
+    this.estado.minhaTela?.getTracks().forEach((t) => t.stop())
+    this.mudar({ minhaTela: null })
+    this.enviarTela()
+    this.aoPararTela?.()
+    this.aoPararTela = undefined
+  }
+
+  receberAviso(aviso: AvisoDaVoz): void {
+    const { sala } = this.estado
+    if (!sala) return
+    if (aviso.tipo === 'sinal') this.receberSinal(aviso)
+    else if (aviso.tipo === 'sala') {
+      if (mesmaSala(aviso.sala, sala.onde)) this.receberPessoas(aviso)
+    } else if (aviso.tipo === 'recusada' && 'amigo' in sala.onde && sala.onde.amigo === aviso.amigo && !this.teveGente) {
+      void this.terminar(`${sala.nome} não pode atender agora.`)
+    }
+  }
+
+  // Conexões
+
+  private async abrir(vez: number, sala: SalaAberta): Promise<void> {
+    const { mudo, surdo } = this.estado
+    const oculto = this.opcoes.ocultarIp()
+    const resposta = this.exigir(await this.opcoes.api.entrar(sala.onde, { mudo, surdo, oculto }))
+    const { bilhete, rele, pessoas } = resposta
+    const eu = pessoas.find((p) => p.eu)
+    if (vez !== this.vez || !eu) {
+      void this.opcoes.api.sair(bilhete)
+      throw new Error('A entrada na sala não valeu.')
+    }
+    this.entrada = { bilhete, rele, oculto, entrou: eu.entrou, eu: eu.id }
+    this.mudar({ situacao: 'conectada' })
+    this.receberPessoas(resposta)
+    // O microfone pode ter mudado enquanto o servidor respondia.
+    if (mudo !== this.estado.mudo || surdo !== this.estado.surdo) void this.manter()
+  }
+
+  private receberSinal({ de, entrou, para, sinal, vez, sdp }: SinalRecebido): void {
+    const { entrada } = this
+    // O aviso chega a todos os aparelhos da pessoa, e só um está nesta chamada.
+    if (!entrada || entrada.entrou !== para) return
+    let ligacao = this.ligacoes.get(de)
+    if (ligacao && ligacao.entrou > entrou) return
+    // Quem acabou de entrar pode chamar antes de o aviso da sala chegar.
+    if (ligacao?.entrou !== entrou) ligacao = this.ligar(entrada, de, entrou)
+    void ligacao.receber({ sinal, vez, sdp })
+  }
+
+  private ligar(entrada: Entrada, pessoa: string, entrou: number): Ligacao {
+    this.ligacoes.get(pessoa)?.fechar()
+    const chama = entrada.entrou === entrou ? entrada.eu > pessoa : entrada.entrou > entrou
+    const ligacao: Ligacao = new Ligacao(entrou, chama, {
+      rele: entrada.rele,
+      oculto: entrada.oculto,
+      microfone: this.microfone!.getAudioTracks()[0]!,
+      sinalizar: (sinal) => this.opcoes.api.sinalizar(entrada.bilhete, pessoa, entrou, sinal),
+      aoMudar: () => {
+        if (this.ligacoes.get(pessoa) !== ligacao) return
+        this.conferirLigacoes()
+        // A pessoa pode ter saído, ou esta pode ter sido removida da sala.
+        if (!ligacao.ligada && ligacao.jaLigou) void this.manter()
+      },
+      aoDesistir: (motivo) => this.avisarFalha(pessoa, motivo)
+    })
+    ligacao.emudecer(this.estado.surdo)
+    ligacao.ver(this.assistindo.has(pessoa))
+    this.ligacoes.set(pessoa, ligacao)
+    return ligacao
+  }
+
+  /** Uma conexão para cada pessoa da sala, e nenhuma com quem saiu ou foi removido. */
+  private sincronizar(): void {
+    const { entrada } = this
+    if (!entrada) return
+    const { pessoas } = this.estado
+    for (const [id, ligacao] of this.ligacoes) {
+      // Quem chamou pode ter entrado depois desta lista.
+      if (ligacao.entrou > this.quando || pessoas.some((p) => p.id === id && p.entrou === ligacao.entrou)) continue
+      ligacao.fechar()
+      this.ligacoes.delete(id)
+    }
+    for (const { id, eu, entrou } of pessoas) if (!eu && !this.ligacoes.has(id)) this.ligar(entrada, id, entrou)
+    this.conferirLigacoes()
+  }
+
+  private conferirLigacoes(): void {
+    const ligacoes = [...this.ligacoes]
+    // Se todas caíram juntas, o problema costuma ser a internet daqui.
+    const caiu = ligacoes.length > 0 && ligacoes.every(([, l]) => !l.ligada && l.jaLigou)
+    this.mudar({
+      situacao: caiu ? 'voltando' : 'conectada',
+      ligando: new Set(ligacoes.filter(([, l]) => !l.ligada).map(([pessoa]) => pessoa))
+    })
+    this.enviarTela()
+    this.mostrarTelas()
+  }
+
+  private avisarFalha(pessoa: string, motivo: 'rele' | 'rede'): void {
+    const nome = this.estado.pessoas.find((p) => p.id === pessoa)?.nome ?? 'essa pessoa'
+    this.opcoes.aoFalhar(
+      motivo === 'rele'
+        ? 'O servidor que oculta o seu IP não respondeu, então a chamada não conectou. O seu IP não foi mostrado.'
+        : `A internet de um dos lados não deixou você se conectar com ${nome}. O Kymera continua tentando.`
+    )
+  }
+
+  /** Conta ao servidor a situação deste aparelho. Falso se ele não ficou sabendo. */
+  private manter(): Promise<boolean> {
+    const tarefa = this.fila.then(async () => {
+      const { entrada } = this
+      if (!entrada) return false
+      const { mudo, surdo, minhaTela } = this.estado
+      const resultado = await this.opcoes.api.manter(entrada.bilhete, { mudo, surdo, tela: minhaTela !== null })
+      if (entrada !== this.entrada) return false
+      if (resultado.ok) this.receberPessoas(resultado)
+      // Sem internet por um minuto, as próprias conexões avisam que caíram.
+      else if (resultado.acabou) await this.terminar(resultado.erro)
+      return resultado.ok
+    })
+    this.fila = tarefa.catch(() => {})
+    return tarefa
+  }
+
+  private async terminar(motivo?: string): Promise<void> {
+    this.vez++
+    clearInterval(this.sinal)
+    clearInterval(this.medidor)
+    clearTimeout(this.fim)
+    const { entrada } = this
+    this.entrada = null
+    for (const ligacao of this.ligacoes.values()) ligacao.fechar()
+    this.ligacoes.clear()
+    this.desligarMicrofone()
+    this.assistindo.clear()
+    this.soltarTela()
+    this.quando = 0
+    this.teveGente = false
+    this.mudar({ ...PARADA, mudo: this.estado.mudo && !this.estado.semMicrofone })
+    void this.opcoes.aoMudarSala?.(null)
+    if (motivo) this.opcoes.aoFalhar(motivo)
+    if (entrada) await this.opcoes.api.sair(entrada.bilhete)
+  }
+
+  // Quem está na sala
+
+  private receberPessoas({ pessoas, quando }: { pessoas: PessoaNaVoz[]; quando: number }): void {
+    if (quando < this.quando) return
+    this.quando = quando
+    // Quem parou de transmitir não volta a aparecer sozinho.
+    for (const id of this.assistindo) if (!pessoas.some((p) => p.id === id && p.tela)) this.pararDeAssistir(id)
+    this.mudar({ pessoas })
+    this.sincronizar()
+    this.acompanharAmigo()
+  }
+
+  /** A chamada com um amigo termina se ele não atender ou for embora. */
+  private acompanharAmigo(): void {
+    const { sala, pessoas } = this.estado
+    clearTimeout(this.fim)
+    if (!sala || !('amigo' in sala.onde)) return
+    if (pessoas.some((p) => !p.eu)) {
+      this.teveGente = true
+      return
+    }
+    const motivo = this.teveGente ? 'A chamada terminou.' : `${sala.nome} não atendeu.`
+    this.fim = setTimeout(() => void this.terminar(motivo), this.teveGente ? DESPEDIDA_MS : TOQUE_MS)
+  }
+
+  // Som e imagem
+
+  /** A tela só vai para quem pediu, e a qualidade cai quando muita gente vê. */
+  private enviarTela(): void {
+    const { minhaTela } = this.estado
+    const ligacoes = [...this.ligacoes.values()]
+    const taxa = taxaDaTela(ligacoes.filter((l) => l.querVer).length)
+    for (const ligacao of ligacoes) void ligacao.enviarTela(ligacao.querVer ? minhaTela : null, taxa)
+  }
+
+  private mostrarTelas(): void {
+    const { telas } = this.estado
+    const novas = new Map<string, MediaStream | null>()
+    for (const pessoa of this.assistindo) {
+      const trilha = this.ligacoes.get(pessoa)?.tela
+      const antes = telas.get(pessoa)
+      const mesma = antes && antes.getVideoTracks()[0] === trilha
+      novas.set(pessoa, mesma ? antes : trilha ? new MediaStream([trilha]) : null)
+    }
+    this.mudar({ telas: novas })
+  }
+
+  private async ligarMicrofone(): Promise<MediaStream> {
+    try {
+      const microfone = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      })
+      return microfone
+    } catch (erro) {
+      console.error('Microfone:', erro)
+      const negado = erro instanceof DOMException && erro.name === 'NotAllowedError'
+      this.opcoes.aoFalhar(
+        negado
+          ? 'O Kymera não tem permissão para usar o microfone. Você ouve, mas ninguém ouve você.'
+          : 'O Kymera não achou um microfone. Você ouve, mas ninguém ouve você.'
+      )
+      this.mudar({ semMicrofone: true, mudo: true })
+      return criarSilencio()
+    }
+  }
+
+  private desligarMicrofone(): void {
+    this.microfone?.getTracks().forEach((t) => t.stop())
+    this.microfone = null
+    this.medirMicrofone = () => 0
+    void this.ouvido?.close()
+    this.ouvido = null
+  }
+
+  /** Mede o próprio microfone aqui, para a pessoa ver que ele funciona mesmo sozinha na sala. */
+  private ouvirMicrofone(microfone: MediaStream): void {
+    this.ouvido = new AudioContext()
+    const analisador = this.ouvido.createAnalyser()
+    analisador.fftSize = 1024
+    this.ouvido.createMediaStreamSource(microfone).connect(analisador)
+    const ondas = new Float32Array(analisador.fftSize)
+    this.medirMicrofone = () => {
+      analisador.getFloatTimeDomainData(ondas)
+      return ondas.reduce((maior, onda) => Math.max(maior, Math.abs(onda)), 0)
+    }
+  }
+
+  private aplicarAparelhagem(): void {
+    const { mudo, surdo } = this.estado
+    for (const trilha of this.microfone?.getAudioTracks() ?? []) trilha.enabled = !mudo
+    for (const ligacao of this.ligacoes.values()) ligacao.emudecer(surdo)
+    // A própria linha muda na hora, sem esperar o servidor.
+    this.mudar({ pessoas: this.estado.pessoas.map((p) => (p.eu ? { ...p, mudo, surdo } : p)) })
+    void this.manter()
+  }
+
+  private medir(): void {
+    const { entrada } = this
+    if (!entrada) return
+    const falando = new Set([...this.ligacoes].filter(([, l]) => l.volume >= FALA).map(([pessoa]) => pessoa))
+    if (!this.estado.mudo && this.medirMicrofone() >= FALA) falando.add(entrada.eu)
+    const antes = this.estado.falando
+    if (falando.size === antes.size && [...falando].every((id) => antes.has(id))) return
+    this.mudar({ falando })
+  }
+
+  // Miudezas
+
+  private exigir<T>(resultado: ResultadoDaVoz<T>): { ok: true } & T {
+    if (resultado.ok) return resultado
+    throw resultado.acabou ? new Recusa(resultado.erro) : new Error(resultado.erro)
+  }
+
+  private explicar(erro: unknown): string {
+    if (erro instanceof Recusa) return erro.message
+    console.error('Chamada:', erro)
+    return 'Não foi possível fazer a ligação. Confira a internet e tente de novo.'
+  }
+
+  private mudar(mudanca: Partial<EstadoDaChamada>): void {
+    this.estado = { ...this.estado, ...mudanca }
+    for (const avisar of this.ouvintes) avisar()
+  }
+}

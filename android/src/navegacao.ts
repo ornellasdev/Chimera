@@ -1,12 +1,18 @@
 import { App as Aplicativo } from '@capacitor/app'
 import { useCallback, useEffect, useState } from 'react'
 
-export type Tela = 'inicio' | 'biblioteca' | 'conquistas' | 'amigos' | 'perfil'
+export type Tela = 'inicio' | 'biblioteca' | 'conquistas' | 'servidores' | 'amigos' | 'perfil'
 
 export interface Lugar {
   tela: Tela
-  /** Página aberta por cima da tela: um jogo ou as configurações. */
-  aberto: { tipo: 'jogo'; id: string } | { tipo: 'configuracoes' } | null
+  /** Página aberta por cima da tela: um jogo, uma conversa, um servidor ou as configurações. */
+  aberto:
+    | { tipo: 'jogo'; id: string }
+    | { tipo: 'configuracoes' }
+    | { tipo: 'conversa'; amigo: string }
+    /** Sem `canal`, mostra os canais do servidor. */
+    | { tipo: 'servidor'; id: string; canal?: number | 'pessoas' }
+    | null
 }
 
 const INICIO: Lugar = { tela: 'inicio', aberto: null }
@@ -22,7 +28,12 @@ export function useNavegacao() {
     const dialogo = [...document.querySelectorAll('dialog[open]')].at(-1)
     if (dialogo) return void dialogo.dispatchEvent(new Event('cancel', { cancelable: true }))
     setLugar((atual) => {
+      if (atual.aberto?.tipo === 'servidor' && atual.aberto.canal !== undefined) {
+        return { ...atual, aberto: { tipo: 'servidor', id: atual.aberto.id } }
+      }
       if (atual.aberto) return { ...atual, aberto: null }
+      // As conquistas abrem pelo perfil.
+      if (atual.tela === 'conquistas') return { tela: 'perfil', aberto: null }
       if (atual.tela !== 'inicio') return INICIO
       void Aplicativo.minimizeApp().catch(() => {})
       return atual
@@ -47,6 +58,14 @@ export function useNavegacao() {
     voltar,
     irPara: (tela: Tela) => setLugar({ tela, aberto: null }),
     abrirJogo: useCallback((id: string) => setLugar((l) => ({ ...l, aberto: { tipo: 'jogo', id } })), []),
+    abrirConversa: useCallback(
+      (amigo: string) => setLugar({ tela: 'amigos', aberto: { tipo: 'conversa', amigo } }),
+      []
+    ),
+    abrirServidor: useCallback(
+      (id: string, canal?: number | 'pessoas') => setLugar({ tela: 'servidores', aberto: { tipo: 'servidor', id, canal } }),
+      []
+    ),
     abrirConfiguracoes: () => setLugar((l) => ({ ...l, aberto: { tipo: 'configuracoes' } }))
   }
 }

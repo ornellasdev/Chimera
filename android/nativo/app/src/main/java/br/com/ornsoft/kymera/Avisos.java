@@ -1,0 +1,251 @@
+package br.com.ornsoft.kymera;
+
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.net.Uri;
+import android.util.Log;
+import androidx.core.app.NotificationCompat;
+import androidx.core.app.NotificationManagerCompat;
+import com.google.firebase.FirebaseApp;
+import com.google.firebase.FirebaseOptions;
+import com.google.firebase.messaging.FirebaseMessaging;
+import java.io.IOException;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * Notificação de mensagem nova com o Kymera fechado. O Firebase só acorda o aplicativo. O texto vem
+ * do servidor do Kymera, com a sessão, e não passa pelo Google.
+ */
+final class Avisos {
+
+    static final String CANAL = "mensagens";
+    static final String CANAL_DAS_LIGACOES = "ligacoes";
+
+    private static final String SERVIDOR = "servidor";
+    private static final String[] FIREBASE = { "projeto", "remetente", "app", "chave" };
+    /** Antes do número da última mensagem já mostrada de cada conversa. */
+    private static final String MOSTRADA = "mostrada:";
+    private static final int NOTIFICACAO = 2;
+    private static final int LIGACAO = 4;
+    /** Quem liga desiste depois de 45 segundos. */
+    private static final long TOQUE_MS = 40_000;
+
+    private final Context contexto;
+    private final SharedPreferences preferencias;
+
+    Avisos(Context contexto) {
+        this.contexto = contexto;
+        preferencias = contexto.getSharedPreferences("avisos", Context.MODE_PRIVATE);
+    }
+
+    /** O Firebase pode acordar o aplicativo sem nenhuma tela, então isto roda sempre que ele começa. */
+    void iniciar() {
+        if (preferencias.getString(FIREBASE[0], null) == null || !FirebaseApp.getApps(contexto).isEmpty()) return;
+        FirebaseOptions dados = new FirebaseOptions.Builder()
+            .setProjectId(preferencias.getString("projeto", ""))
+            .setGcmSenderId(preferencias.getString("remetente", ""))
+            .setApplicationId(preferencias.getString("app", ""))
+            .setApiKey(preferencias.getString("chave", ""))
+            .build();
+        FirebaseApp.initializeApp(contexto, dados);
+    }
+
+    /** Registra este celular. O número dele chega em `AvisosService.onRegistered`. */
+    void ligar(String servidor, JSONObject firebase) throws JSONException {
+        SharedPreferences.Editor novas = preferencias.edit().putString(SERVIDOR, servidor);
+        for (String campo : FIREBASE) novas.putString(campo, firebase.getString(campo));
+        novas.apply();
+        NotificationChannel canal = new NotificationChannel(
+            CANAL,
+            contexto.getString(R.string.canal_das_mensagens),
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        contexto.getSystemService(NotificationManager.class).createNotificationChannel(canal);
+        iniciar();
+        FirebaseMessaging.getInstance()
+            .register()
+            .addOnFailureListener((erro) -> Log.w("Kymera", "Registro no Firebase", erro));
+    }
+
+    /** Ao sair da conta. O servidor esquece o celular quando o Firebase diz que ele não existe mais. */
+    void desligar() {
+        limpar();
+        if (!FirebaseApp.getApps(contexto).isEmpty()) {
+            FirebaseMessaging.getInstance()
+                .unregister()
+                .addOnFailureListener((erro) -> Log.w("Kymera", "Saída do Firebase", erro));
+        }
+        preferencias.edit().clear().apply();
+    }
+
+    boolean permitidos() {
+        NotificationManagerCompat notificacoes = NotificationManagerCompat.from(contexto);
+        if (!notificacoes.areNotificationsEnabled()) return false;
+        NotificationChannel canal = notificacoes.getNotificationChannel(CANAL);
+        return canal == null || canal.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
+
+    /** Quem abriu o Kymera já vê as mensagens nele. */
+    void limpar() {
+        NotificationManager notificacoes = contexto.getSystemService(NotificationManager.class);
+        for (var notificacao : notificacoes.getActiveNotifications()) {
+            int id = notificacao.getId();
+            if (id == NOTIFICACAO || id == LIGACAO) notificacoes.cancel(notificacao.getTag(), id);
+        }
+    }
+
+    void registrar(String fid) {
+        try {
+            pedir("PUT", "/eu/aparelho", new JSONObject().put("fid", fid));
+        } catch (IOException | JSONException erro) {
+            // A próxima abertura do Kymera registra de novo.
+            Log.w("Kymera", "Registro do celular", erro);
+        }
+    }
+
+    /** Busca as conversas e mostra as que têm algo ainda não mostrado. */
+    void buscar() {
+        try {
+            JSONObject resposta = pedir("GET", "/eu/conversas", null);
+            if (resposta != null) mostrar(resposta.getJSONArray("conversas"));
+        } catch (IOException | JSONException erro) {
+            // A mensagem continua no servidor e aparece quando a pessoa abrir o Kymera.
+            Log.w("Kymera", "Mensagem nova", erro);
+        }
+    }
+
+    /** Um amigo está ligando. */
+    void buscarChamadas() {
+        try {
+            JSONObject resposta = pedir("GET", "/eu/servidores", null);
+            if (resposta != null) tocar(resposta.getString("eu"), resposta.getJSONArray("chamadas"));
+        } catch (IOException | JSONException erro) {
+            Log.w("Kymera", "Ligação", erro);
+        }
+    }
+
+    void recusar(String amigo) {
+        contexto.getSystemService(NotificationManager.class).cancel(amigo, LIGACAO);
+        try {
+            pedir("POST", "/eu/voz/recusar", new JSONObject().put("amigo", amigo));
+        } catch (IOException | JSONException erro) {
+            // Quem ligou desiste sozinho depois de 45 segundos.
+            Log.w("Kymera", "Recusar", erro);
+        }
+    }
+
+    void tocar(String eu, JSONArray chamadas) throws JSONException {
+        for (int i = 0; i < chamadas.length(); i++) {
+            JSONObject chamada = chamadas.getJSONObject(i);
+            String amigo = chamada.getString("amigo");
+            JSONArray pessoas = chamada.getJSONArray("pessoas");
+            String nome = null;
+            boolean atendida = false;
+            for (int p = 0; p < pessoas.length(); p++) {
+                JSONObject pessoa = pessoas.getJSONObject(p);
+                if (pessoa.getString("id").equals(amigo)) nome = pessoa.getString("nome");
+                if (pessoa.getString("id").equals(eu)) atendida = true;
+            }
+            if (nome == null || atendida) continue;
+            android.app.Notification ligacao = ligacao(amigo, nome);
+            // O toque se repete até a pessoa responder.
+            ligacao.flags |= android.app.Notification.FLAG_INSISTENT;
+            contexto.getSystemService(NotificationManager.class).notify(amigo, LIGACAO, ligacao);
+        }
+    }
+
+    private android.app.Notification ligacao(String amigo, String nome) {
+        NotificationChannel canal = new NotificationChannel(
+            CANAL_DAS_LIGACOES,
+            contexto.getString(R.string.canal_das_ligacoes),
+            NotificationManager.IMPORTANCE_HIGH
+        );
+        canal.enableVibration(true);
+        canal.setSound(
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
+            new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build()
+        );
+        contexto.getSystemService(NotificationManager.class).createNotificationChannel(canal);
+        PendingIntent recusar = PendingIntent.getBroadcast(
+            contexto,
+            amigo.hashCode(),
+            new Intent(contexto, RecusarReceiver.class).putExtra(RecusarReceiver.AMIGO, amigo),
+            PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT
+        );
+        return new NotificationCompat.Builder(contexto, CANAL_DAS_LIGACOES)
+            .setSmallIcon(R.drawable.logo)
+            .setContentTitle(nome)
+            .setContentText(contexto.getString(R.string.esta_ligando))
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setContentIntent(abrirConversa(amigo, false))
+            .addAction(0, contexto.getString(R.string.recusar), recusar)
+            .addAction(0, contexto.getString(R.string.atender), abrirConversa(amigo, true))
+            .setTimeoutAfter(TOQUE_MS)
+            .setAutoCancel(true)
+            .build();
+    }
+
+    /** A tela recebe este endereço em `appUrlOpen`, como a volta do login. */
+    private PendingIntent abrirConversa(String amigo, boolean atender) {
+        Uri.Builder lugar = Uri.parse("br.com.ornsoft.kymera:/conversa").buildUpon().appendQueryParameter("amigo", amigo);
+        if (atender) lugar.appendQueryParameter("atender", "1");
+        return PendingIntent.getActivity(
+            contexto,
+            0,
+            new Intent(Intent.ACTION_VIEW, lugar.build(), contexto, MainActivity.class),
+            PendingIntent.FLAG_IMMUTABLE
+        );
+    }
+
+    /** `null` para quem não está em uma conta. */
+    private JSONObject pedir(String metodo, String caminho, JSONObject corpo) throws IOException, JSONException {
+        String sessao = new Cofre(contexto).ler();
+        String servidor = preferencias.getString(SERVIDOR, null);
+        if (sessao == null || servidor == null) return null;
+        return Servidor.pedir(servidor, sessao, metodo, caminho, corpo);
+    }
+
+    void mostrar(JSONArray conversas) throws JSONException {
+        if (!permitidos()) return;
+        NotificationManager notificacoes = contexto.getSystemService(NotificationManager.class);
+        SharedPreferences.Editor mostradas = preferencias.edit();
+        for (int i = 0; i < conversas.length(); i++) {
+            JSONObject conversa = conversas.getJSONObject(i);
+            String amigo = conversa.getString("amigo");
+            JSONObject ultima = conversa.getJSONObject("ultima");
+            // Lida em outro aparelho.
+            if (conversa.getInt("novas") == 0) {
+                notificacoes.cancel(amigo, NOTIFICACAO);
+                continue;
+            }
+            long id = ultima.getLong("id");
+            if (ultima.getBoolean("minha") || id <= preferencias.getLong(MOSTRADA + amigo, 0)) continue;
+            mostradas.putLong(MOSTRADA + amigo, id);
+            notificacoes.notify(amigo, NOTIFICACAO, notificacao(conversa, amigo, ultima.getString("texto")));
+        }
+        mostradas.apply();
+    }
+
+    private android.app.Notification notificacao(JSONObject conversa, String amigo, String texto) throws JSONException {
+        return new NotificationCompat.Builder(contexto, CANAL)
+            .setSmallIcon(R.drawable.logo)
+            .setContentTitle(conversa.getString("nome"))
+            .setContentText(texto)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(texto))
+            .setNumber(conversa.getInt("novas"))
+            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(abrirConversa(amigo, false))
+            .setAutoCancel(true)
+            .build();
+    }
+}

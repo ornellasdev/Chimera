@@ -129,6 +129,54 @@ try {
   await ate('o fim do serviço', () => !servico())
   console.log('desligar: certo')
 
+  adb('shell', 'pm', 'grant', PACOTE, 'android.permission.POST_NOTIFICATIONS')
+  adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+  // Um código que só existe no APK de teste mostra uma conversa como se ela viesse do servidor.
+  const avisar = (id) => adb('shell', 'am', 'instrument', '-w', '-e', 'id', String(id), `${PACOTE}/.TesteDeAvisos`)
+  const notificacoes = () => adb('shell', 'dumpsys', 'notification', '--noredact').split('\n').filter((l) => l.includes('android.title=')).join()
+  const mensagem = () => /Bia(?! ligando)/.test(notificacoes())
+  assert.match(avisar(5), /INSTRUMENTATION_CODE: -1/)
+  await ate('a notificação da Bia', () => mensagem())
+  await ate('a ligação da Bia', () => notificacoes().includes('Bia ligando'))
+  // Abrir o Kymera tira a notificação, e a mesma mensagem não volta.
+  abrir(PACOTE, '.MainActivity')
+  await ate('o fim da notificação', () => !notificacoes().includes('Bia'))
+  adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+  avisar(5)
+  await dormir(2_000)
+  assert.ok(!mensagem(), 'repetiu uma mensagem já mostrada')
+  avisar(6)
+  await ate('a segunda notificação', mensagem)
+  abrir(PACOTE, '.MainActivity')
+  await ate('a tela de entrada', () => naTela(`return document.body.innerText.includes('Entrar com a Steam')`))
+  console.log('notificação: certo')
+
+  // Uma chamada segura o Kymera em segundo plano, e a tela transmitida chega às telas dele.
+  for (const permissao of ['RECORD_AUDIO', 'BLUETOOTH_CONNECT']) {
+    adb('shell', 'pm', 'grant', PACOTE, `android.permission.${permissao}`)
+  }
+  adb('shell', 'appops', 'set', PACOTE, 'PROJECT_MEDIA', 'allow')
+  await naTela(`await Capacitor.Plugins.Celular.comecarChamada({ sala: 'Sala da galera' })`)
+  const chamada = () => adb('shell', 'dumpsys', 'activity', 'services', `${PACOTE}/.ChamadaService`).includes('isForeground=true')
+  await ate('o serviço da chamada', chamada)
+  assert.equal(await naTela('return typeof window.telaDoCelular'), 'object')
+  await naTela(`
+    window.pacotes = []
+    window.telaDoCelular.onmessage = ({ data }) => window.pacotes.push(new Uint8Array(data)[0])
+    if (!(await Capacitor.Plugins.Celular.capturarTela()).aceitou) throw new Error('recusou a tela')
+    window.telaDoCelular.postMessage('comecar')`)
+  adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+  await ate('uma imagem inteira da tela', () => naTela('return window.pacotes.includes(1)'))
+  const chegaram = () => naTela('return window.pacotes.length')
+  const antesDoFundo = await chegaram()
+  await ate('as imagens em segundo plano', async () => (await chegaram()) > antesDoFundo + 10)
+  await naTela('await Capacitor.Plugins.Celular.pararTela()')
+  assert.ok(chamada(), 'parar a tela terminou a chamada')
+  await naTela('await Capacitor.Plugins.Celular.terminarChamada()')
+  await ate('o fim da chamada', () => !chamada())
+  console.log('chamada e tela: certo')
+  abrir(PACOTE, '.MainActivity')
+
   // O mesmo APK serve de atualização, porque tem a mesma assinatura.
   const instaladoEm = () => adb('shell', 'dumpsys', 'package', PACOTE).match(/lastUpdateTime=(.*)/)[1]
   const antes = instaladoEm()

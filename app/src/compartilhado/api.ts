@@ -132,6 +132,73 @@ export interface AmigosNaTela {
   enviados: PessoaNaTela[]
 }
 
+export interface MensagemNaTela {
+  id: number
+  /** Verdadeiro nas que a própria pessoa enviou. */
+  minha: boolean
+  texto: string
+  /** Data em ISO 8601. */
+  em: string
+  /** Só nos canais dos servidores. Com um amigo, quem não é a pessoa é ele. */
+  autor?: PessoaNaTela
+}
+
+/** Conversa com um amigo, para a lista. */
+export interface ConversaNaTela {
+  /** Id do amigo. */
+  amigo: string
+  nome: string
+  /** Mensagens que a pessoa ainda não leu, até 100. */
+  novas: number
+  ultima: MensagemNaTela
+}
+
+export const SIMBOLOS = ['gato', 'cachorro', 'passaro', 'peixe', 'coelho', 'fantasma', 'caveira', 'montanha', 'chama', 'raio', 'espada', 'controle'] as const
+export type Simbolo = (typeof SIMBOLOS)[number]
+export const CORES = ['roxo', 'laranja', 'azul', 'cinza', 'vermelho', 'verde'] as const
+export type Cor = (typeof CORES)[number]
+
+/** Como o servidor aparece. */
+export interface CaraDoServidor {
+  nome: string
+  simbolo: Simbolo
+  cor: Cor
+}
+
+export type Papel = 'dono' | 'moderador' | 'membro'
+
+export interface CanalNaTela {
+  id: number
+  tipo: 'texto' | 'voz'
+  nome: string
+  /** Mensagens que a pessoa ainda não leu, até 100. */
+  novas: number
+  /** Id da última mensagem, ou zero. */
+  ultima: number
+  /** Quem está na sala, nos canais de voz. */
+  pessoas?: PessoaNaVoz[]
+}
+
+export interface ServidorNaTela extends CaraDoServidor {
+  id: string
+  /** O que a própria pessoa é no servidor. */
+  papel: Papel
+  canais: CanalNaTela[]
+  /** Muda quando as pessoas do servidor podem ter mudado, para a tela buscar de novo. */
+  vez: number
+}
+
+export interface MembroNaTela extends PessoaNaTela {
+  papel: Papel
+  /** Verdadeiro na linha da própria pessoa. */
+  eu: boolean
+}
+
+export const LETRAS_POR_NOME = 40
+export const LETRAS_POR_MENSAGEM = 2000
+/** Quantas mensagens o servidor entrega de uma vez. */
+export const MENSAGENS_POR_VEZ = 50
+
 export interface ExecutavelEscolhido {
   caminho: string
   nomeSugerido: string
@@ -169,6 +236,160 @@ export type ResultadoLogin = { ok: true } | { ok: false; erro: string; juntar?: 
 export type ResultadoConquistas =
   | { ok: true; conquistas: ConquistaNaTela[] }
   | { ok: false; erro: string }
+
+export type ResultadoEnvio = { ok: true; id: number } | { ok: false; erro: string }
+export type ResultadoMensagens = { ok: true; mensagens: MensagemNaTela[] } | { ok: false; erro: string }
+
+export type ResultadoCom<T> = ({ ok: true } & T) | { ok: false; erro: string }
+
+/** Servidores com canais. O computador e o celular usam a mesma implementação. */
+export interface ApiDosServidores {
+  /** Na ordem em que a pessoa entrou. */
+  ver(): Promise<ServidorNaTela[]>
+  criar(cara: CaraDoServidor): Promise<ResultadoCom<{ id: string }>>
+  mudar(servidor: string, cara: CaraDoServidor): Promise<Resultado>
+  apagar(servidor: string): Promise<Resultado>
+  sair(servidor: string): Promise<Resultado>
+  /** Entra no servidor do convite. */
+  aceitarConvite(convite: string): Promise<ResultadoCom<{ id: string }>>
+  /** `null` se não houver um convite valendo. */
+  verConvite(servidor: string): Promise<ResultadoCom<{ convite: string | null }>>
+  /** O convite antigo deixa de valer. */
+  criarConvite(servidor: string): Promise<ResultadoCom<{ convite: string | null }>>
+  cancelarConvite(servidor: string): Promise<Resultado>
+  verMembros(servidor: string): Promise<ResultadoCom<{ membros: MembroNaTela[] }>>
+  mudarPapel(servidor: string, pessoa: string, papel: Papel): Promise<Resultado>
+  /** Quem é removido não volta com o convite antigo. */
+  removerMembro(servidor: string, pessoa: string): Promise<Resultado>
+  criarCanal(servidor: string, tipo: CanalNaTela['tipo'], nome: string): Promise<ResultadoCom<{ id: number }>>
+  renomearCanal(canal: number, nome: string): Promise<Resultado>
+  apagarCanal(canal: number): Promise<Resultado>
+  lerCanal(canal: number, antes?: number): Promise<ResultadoMensagens>
+  enviarNoCanal(canal: number, texto: string, chave: string): Promise<ResultadoEnvio>
+  marcarCanalLido(canal: number, ate: number): Promise<Resultado>
+  apagarDoCanal(canal: number, mensagem: number): Promise<Resultado>
+}
+
+export interface PessoaNaVoz extends PessoaNaTela {
+  eu: boolean
+  mudo: boolean
+  surdo: boolean
+  /** Está transmitindo a tela. */
+  tela: boolean
+  /** Muda a cada entrada na sala. */
+  entrou: number
+}
+
+/** Um canal de voz ou a chamada com um amigo. */
+export type Sala = { canal: number } | { amigo: string }
+
+export interface EstadoDaVoz {
+  /** Falso enquanto o servidor não tiver como fazer chamadas. */
+  disponivel: boolean
+  /** Chamadas de amigos em que alguém está, inclusive a própria pessoa. */
+  chamadas: { amigo: string; pessoas: PessoaNaVoz[] }[]
+}
+
+export type AvisoDaVoz =
+  | { tipo: 'sala'; sala: Sala; pessoas: PessoaNaVoz[]; quando: number }
+  | { tipo: 'recusada' | 'recusei'; amigo: string }
+  | ({ tipo: 'sinal' } & SinalRecebido)
+
+/** A descrição da conexão de um aparelho, para o outro se ligar a ele. */
+export interface Sinal {
+  sinal: 'oferta' | 'resposta'
+  /** Sorteada a cada tentativa. A resposta repete a da oferta. */
+  vez: string
+  sdp: string
+}
+export interface SinalRecebido extends Sinal {
+  de: string
+  /** A entrada de quem enviou e a de quem recebe. */
+  entrou: number
+  para: number
+}
+
+/** Servidor TURN, no formato que o WebRTC espera. */
+export interface Rele {
+  urls: string[]
+  username: string
+  credential: string
+}
+
+interface SalaAgora {
+  pessoas: PessoaNaVoz[]
+  quando: number
+}
+export interface Aparelhagem {
+  mudo: boolean
+  surdo: boolean
+}
+type FalhaDaVoz = { ok: false; erro: string; /** A chamada acabou, e insistir não adianta. */ acabou?: boolean }
+export type ResultadoDaVoz<T = object> = ({ ok: true } & T) | FalhaDaVoz
+
+/**
+ * Combina com o servidor as conexões de uma chamada. O som não passa por aqui: vai da interface
+ * direto para os outros aparelhos. O bilhete identifica a chamada aberta neste aparelho.
+ */
+export interface ApiDaVoz {
+  ver(): Promise<EstadoDaVoz>
+  /** Com `oculto`, o servidor recusa se não tiver como esconder o IP. */
+  entrar(
+    sala: Sala,
+    como: Aparelhagem & { oculto: boolean }
+  ): Promise<ResultadoDaVoz<{ bilhete: string; rele: Rele | null } & SalaAgora>>
+  /** Sinal de vida. Sem ele por dois minutos e meio, a pessoa sai da sala. */
+  manter(bilhete: string, agora: Aparelhagem & { tela: boolean }): Promise<ResultadoDaVoz<SalaAgora>>
+  sair(bilhete: string): Promise<void>
+  recusar(amigo: string): Promise<Resultado>
+  /** Entrega a descrição da conexão a uma pessoa da sala, se a entrada dela ainda for a mesma. */
+  sinalizar(bilhete: string, para: string, entrou: number, sinal: Sinal): Promise<Resultado>
+}
+
+export const ACOES_DA_VOZ = ['ver', 'entrar', 'manter', 'sair', 'recusar', 'sinalizar'] as const satisfies (keyof ApiDaVoz)[]
+
+export interface FonteDeTela {
+  id: string
+  nome: string
+  tipo: 'tela' | 'janela'
+  imagem: string | null
+}
+
+/** A escolha do que transmitir. */
+export interface ApiDaTela {
+  /** Nulo quando é o sistema que pergunta o que transmitir. */
+  fontes(): Promise<FonteDeTela[] | null>
+  /** Libera uma captura, da fonte escolhida ou da que o sistema perguntar. */
+  escolher(fonte: string | null, som: boolean): Promise<void>
+  /** Só no Linux: devolve o nome do microfone que carrega o som do computador. */
+  ligarSom(): Promise<string | null>
+  desligarSom(): Promise<void>
+}
+
+export const ACOES_DA_TELA = ['fontes', 'escolher', 'ligarSom', 'desligarSom'] as const satisfies (keyof ApiDaTela)[]
+
+/** O que a interface pode chamar em `ApiDosServidores`. */
+export const ACOES_DOS_SERVIDORES = [
+  'ver',
+  'criar',
+  'mudar',
+  'apagar',
+  'sair',
+  'aceitarConvite',
+  'verConvite',
+  'criarConvite',
+  'cancelarConvite',
+  'verMembros',
+  'mudarPapel',
+  'removerMembro',
+  'criarCanal',
+  'renomearCanal',
+  'apagarCanal',
+  'lerCanal',
+  'enviarNoCanal',
+  'marcarCanalLido',
+  'apagarDoCanal'
+] as const satisfies (keyof ApiDosServidores)[]
 
 /** Tudo o que a interface pode pedir ao processo principal. */
 export interface ApiKymera {
@@ -222,6 +443,28 @@ export interface ApiKymera {
   mudarModo(modo: Modo): Promise<Resultado>
   /** Apaga do servidor a conta, com os logins e os amigos, e sai dela. */
   apagarDadosDeAmigos(): Promise<Resultado>
+  /** Da mais recente para a mais antiga. Só entram os amigos com quem já há mensagens. */
+  verConversas(): Promise<ConversaNaTela[]>
+  /** Avisa também quando muda só o conteúdo de uma conversa. */
+  aoMudarConversas(avisar: (conversas: ConversaNaTela[]) => void): () => void
+  /** Mensagens em ordem, até 50. Com `antes`, as anteriores a essa mensagem. */
+  lerConversa(amigo: string, antes?: number): Promise<ResultadoMensagens>
+  /** A chave é um UUID. Repetir o envio com a mesma chave não duplica a mensagem. */
+  enviarMensagem(amigo: string, texto: string, chave: string): Promise<ResultadoEnvio>
+  marcarLida(amigo: string, ate: number): Promise<Resultado>
+  /** Apaga para os dois. */
+  apagarMensagem(id: number): Promise<Resultado>
+  servidores: ApiDosServidores
+  aoMudarServidores(avisar: (servidores: ServidorNaTela[]) => void): () => void
+  /** Avisa qual canal recebeu ou perdeu mensagens. */
+  aoMudarCanal(avisar: (canal: number) => void): () => void
+  voz: ApiDaVoz
+  tela: ApiDaTela
+  aoMudarVoz(avisar: (estado: EstadoDaVoz) => void): () => void
+  aoAvisarVoz(avisar: (aviso: AvisoDaVoz) => void): () => void
+  copiarTexto(texto: string): Promise<void>
+  /** Só no computador: a pessoa clicou no aviso de uma mensagem. */
+  aoAbrirConversa(avisar: (amigo: string) => void): () => void
   verAtualizacao(): Promise<AtualizacaoNaTela>
   procurarAtualizacao(): Promise<Resultado>
   baixarAtualizacao(): Promise<Resultado>
@@ -268,6 +511,21 @@ export const CANAIS = {
   trocarCodigo: 'amigos:trocar-codigo',
   mudarModo: 'amigos:mudar-modo',
   apagarDadosDeAmigos: 'amigos:apagar',
+  verConversas: 'conversas:ver',
+  conversasMudaram: 'conversas:mudaram',
+  lerConversa: 'conversas:ler',
+  enviarMensagem: 'conversas:enviar',
+  marcarLida: 'conversas:lida',
+  apagarMensagem: 'conversas:apagar',
+  abrirConversa: 'conversas:abrir',
+  servidores: 'servidores:pedir',
+  servidoresMudaram: 'servidores:mudaram',
+  canalMudou: 'servidores:canal-mudou',
+  voz: 'voz:pedir',
+  tela: 'tela:pedir',
+  vozMudou: 'voz:mudou',
+  vozAvisou: 'voz:avisou',
+  copiarTexto: 'app:copiar',
   verAtualizacao: 'atualizacao:ver',
   procurarAtualizacao: 'atualizacao:procurar',
   baixarAtualizacao: 'atualizacao:baixar',

@@ -1,0 +1,171 @@
+// Faz uma chamada no aplicativo de verdade. Uso: node testes/abrir-chamada.mjs [executável] [pasta das capturas]
+import assert from 'node:assert/strict'
+import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { _electron } from 'playwright-core'
+import { criarEstudio, janelaEscondida } from './estudio-de-mentira.mjs'
+import { criarServidor } from './servidor-de-mentira.mjs'
+
+const [executavel, capturas] = process.argv.slice(2)
+const pasta = realpathSync.native(mkdtempSync(join(tmpdir(), 'kymera-')))
+/** Com os aparelhos de som do computador, dá para conferir também o som da tela no Linux. */
+const somDeVerdade = Boolean(process.env.KYMERA_SOM_DE_VERDADE)
+const servidor = await criarServidor()
+const args = [
+  `--user-data-dir=${join(pasta, 'dados')}`,
+  // Um microfone que apita. A permissão continua sendo pedida ao Kymera.
+  ...(somDeVerdade ? [] : ['--use-fake-device-for-media-stream']),
+  // Os dois lados estão neste computador, e a rede de teste não resolve nomes .local.
+  '--disable-features=WebRtcHideLocalIpsWithMdns',
+  '--autoplay-policy=no-user-gesture-required'
+]
+if (process.env.KYMERA_SEM_SANDBOX) args.push('--no-sandbox')
+const env = {
+  ...process.env,
+  KYMERA_PASTA_STEAM: join(pasta, 'sem-steam'),
+  KYMERA_PASTA_EPIC: join(pasta, 'sem-epic'),
+  KYMERA_REGISTRO_GOG: join(pasta, 'sem-gog.reg'),
+  KYMERA_SERVIDOR: servidor.endereco,
+  KYMERA_ATUALIZACOES: ''
+}
+const app = await _electron.launch(executavel ? { executablePath: executavel, args, env } : { args: ['.', ...args], env })
+const erros = []
+let principal = ''
+app.process().stderr.on('data', (texto) => (principal += texto))
+const botao = (lugar, nome) => lugar.getByRole('button', { name: nome, exact: true })
+/** Espera a medida passar no teste, por até 15 segundos. */
+const esperar = async (o_que, medir) => {
+  for (let i = 0; i < 75; i++) {
+    if (await medir()) return
+    await new Promise((pronto) => setTimeout(pronto, 200))
+  }
+  assert.fail(`Não aconteceu: ${o_que}`)
+}
+
+try {
+  const pagina = await app.firstWindow()
+  pagina.setDefaultTimeout(15_000)
+  await pagina.setViewportSize({ width: 1440, height: 860 })
+  pagina.on('pageerror', (e) => erros.push(e.message))
+  pagina.on('console', (m) => m.type() === 'error' && !m.location().url.startsWith('capa:') && erros.push(`${m.text()} ${m.location().url}`))
+  const foto = async (nome) => {
+    if (capturas) await pagina.screenshot({ path: join(capturas, `${nome}.png`) })
+  }
+  const estudio = await criarEstudio(await janelaEscondida(app))
+  servidor.ligarVoz(estudio, (aviso) =>
+    app.evaluate(({ BrowserWindow }, dados) => {
+      for (const janela of BrowserWindow.getAllWindows()) janela.webContents.send('voz:avisou', dados)
+    }, aviso)
+  )
+
+  await app.evaluate(({ shell }) => {
+    shell.openExternal = async (endereco) => void fetch(endereco)
+  })
+  await botao(pagina, 'Perfil').click()
+  await botao(pagina, 'Entrar com a Steam').click()
+  await pagina.getByRole('heading', { level: 1, name: 'Ana' }).waitFor()
+  const lateral = pagina.getByRole('complementary', { name: 'Servidores' })
+  await botao(lateral, 'Entrar com um convite').click()
+  await pagina.getByLabel('Convite que você recebeu').fill('tave-2345')
+  await botao(pagina.getByRole('dialog'), 'Entrar').click()
+
+  // A sala mostra quem está nela antes de a pessoa entrar.
+  const canais = pagina.getByRole('navigation', { name: 'Taverna do Farol' })
+  await canais.getByText('Caio').waitFor()
+  await canais.getByRole('button', { name: /^Sala da galera/ }).click()
+  const sala = pagina.getByRole('region', { name: 'Sala da galera' })
+  await botao(sala, 'Entrar na sala').click()
+  const painel = pagina.getByRole('complementary', { name: 'Amigos' }).locator('footer')
+  await painel.getByText('Voz conectada').waitFor()
+  await esperar('a voz chegar do outro lado', async () => (await estudio.pedir('recebido')).som > 0)
+  // O Caio apita sem parar, então conta como falando.
+  await sala.locator('.falando').filter({ hasText: 'Caio' }).waitFor()
+  await foto('sala-de-voz')
+
+  await botao(sala, 'Ver a tela').click()
+  const video = sala.getByLabel('Tela de Caio', { exact: true })
+  await video.waitFor()
+  await esperar('a imagem aparecer', () => video.evaluate((v) => v.videoWidth > 2))
+  await foto('vendo-a-tela')
+  await botao(sala, 'Parar de ver a tela de Caio').click()
+  await video.waitFor({ state: 'detached' })
+
+  // A Ana transmite a própria tela, e a imagem chega do outro lado.
+  await botao(sala, 'Transmitir a tela').click()
+  const escolha = pagina.getByRole('dialog', { name: 'Transmitir a tela' })
+  await escolha.getByRole('radio').first().waitFor()
+  await foto('escolher-tela')
+  await botao(escolha, 'Transmitir').click()
+  await botao(sala, 'Parar de transmitir').waitFor()
+  await esperar('a tela chegar do outro lado', async () => (await estudio.pedir('recebido')).quadros > 3)
+  if (somDeVerdade) {
+    // O programa que toca no computador chega, e a voz do Caio, que o próprio Kymera toca, não.
+    await esperar('o som do computador chegar', async () => (await estudio.pedir('ultimoSom', { tom: 440 })) > -60)
+    const caio = await estudio.pedir('ultimoSom', { tom: 1000 })
+    assert.ok(caio < -80, `a voz da chamada voltou para ela, com ${caio} dB`)
+  } else {
+    // O navegador só enxerga o microfone de mentira, então o som da tela falta e a pessoa é avisada.
+    if (process.platform !== 'win32') await pagina.getByText('sem o som do computador').waitFor()
+    if (await pagina.getByRole('alert').count()) await botao(pagina.getByRole('alert'), 'Fechar aviso').click()
+  }
+  await botao(sala, 'Parar de transmitir').click()
+  await botao(sala, 'Transmitir a tela').waitFor()
+
+  // Sem microfone, nada é dito.
+  await botao(painel, 'Microfone').click()
+  await sala.locator('li').filter({ hasText: 'Ana' }).getByLabel('Microfone desligado').waitFor()
+  await new Promise((pronto) => setTimeout(pronto, 1000))
+  const antes = (await estudio.pedir('recebido')).som
+  await new Promise((pronto) => setTimeout(pronto, 1000))
+  assert.ok((await estudio.pedir('recebido')).som - antes < 1e-4, 'o microfone desligado não pode enviar som')
+  await botao(painel, 'Som da chamada').click()
+  await botao(painel, 'Microfone').click()
+  assert.equal(await botao(painel, 'Som da chamada').getAttribute('aria-pressed'), 'true')
+
+  // A chamada continua em outra tela, e o nome da sala traz de volta.
+  await botao(pagina, 'Biblioteca').click()
+  await botao(pagina, 'Esconder amigos').click()
+  const solta = pagina.locator('.voz-solta')
+  await solta.getByText('Voz conectada').waitFor()
+  await foto('chamada-na-biblioteca')
+  await solta.getByRole('button', { name: /Sala da galera/ }).click()
+  await botao(sala, 'Sair').click()
+  await botao(sala, 'Entrar na sala').waitFor()
+  await solta.waitFor({ state: 'hidden' })
+
+  // A Bia liga, e a Ana atende.
+  await app.evaluate(({ BrowserWindow }) => {
+    const bia = { id: 'bia', nome: 'Bia', avatar: null, mudo: false, surdo: false, tela: false, entrou: 5, eu: false }
+    for (const janela of BrowserWindow.getAllWindows()) {
+      janela.webContents.send('voz:mudou', { disponivel: true, chamadas: [{ amigo: 'bia', pessoas: [bia] }] })
+    }
+  })
+  await pagina.getByRole('alertdialog', { name: 'Bia está ligando' }).waitFor()
+  await foto('chamada-recebida')
+  await botao(pagina, 'Atender').click()
+  await solta.getByText('Voz conectada').waitFor()
+  await pagina.getByRole('region', { name: 'Bia' }).getByRole('button', { name: 'Sair', exact: true }).waitFor()
+  await foto('chamada-com-amigo')
+  await botao(solta, 'Sair da chamada').click()
+  await solta.waitFor({ state: 'hidden' })
+
+  // Com o IP oculto e nenhum servidor no meio, a chamada nem começa.
+  await botao(pagina, 'Configurações').click()
+  const ocultar = pagina.getByRole('checkbox', { name: 'Ocultar meu IP' })
+  await ocultar.check()
+  await foto('ocultar-ip')
+  await botao(pagina.getByRole('alertdialog', { name: 'Bia está ligando' }), 'Atender').click()
+  await pagina.getByRole('alert').getByText('não consegue ocultar o seu IP').waitFor()
+  assert.deepEqual(erros, [])
+  console.log('A chamada funciona do começo ao fim.')
+} catch (erro) {
+  const pagina = app.windows()[0]
+  if (capturas) await pagina?.screenshot({ path: join(capturas, 'falha.png') }).catch(() => {})
+  console.error(erros, principal.split('\n').filter((l) => !l.includes(':ERROR:')).join('\n'))
+  throw erro
+} finally {
+  await app.close()
+  servidor.fechar()
+  rmSync(pasta, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+}

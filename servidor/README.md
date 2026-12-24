@@ -23,13 +23,14 @@ Este código é público. As chaves ficam só no Supabase.
 | `EPIC_CLIENT_ID` e `EPIC_CLIENT_SECRET` | Opcionais. Ligam o login com a Epic Games. `EPIC_DEPLOYMENT_ID` só é preciso se a Epic pedir. |
 | `RESEND_KEY` | Opcional. Liga o login por e-mail, enviado pelo [Resend](https://resend.com). |
 | `EMAIL_REMETENTE` | Opcional. Vazio, vale `Kymera <entrar@kymera.ornsoft.com.br>`. |
+| `TURN_ENDERECO`, `TURN_USERNAME` e `TURN_PASSWORD` | Opcionais. Os três juntos deixam ocultar o IP nas [chamadas](#chamadas). |
 | `ENDERECO_PUBLICO` | Opcional. Troca o endereço público do servidor, sem barra no fim. Vazio, vale `https://kymera.ornsoft.com.br/api`. |
 
 Para configurar a chave da Steam:
 
 1. Crie a chave em <https://steamcommunity.com/dev/apikey>, com o domínio `kymera.ornsoft.com.br`.
 2. Salve em [Edge Functions > Secrets](https://supabase.com/dashboard/project/olozgyqhgdthybrihfnj/functions/secrets), com o nome `STEAM_KEY`.
-3. Abra [`/saude`](https://kymera.ornsoft.com.br/api/saude). A resposta é `{"ok":true}` com a chave salva e `{"ok":false}` sem ela.
+3. Abra [`/saude`](https://kymera.ornsoft.com.br/api/saude). A resposta tem `"ok":true` com a chave salva e `"ok":false` sem ela.
 
 Uma forma de entrar só aparece no aplicativo quando as chaves dela estão salvas. No Google e na Epic, o endereço de retorno é `https://kymera.ornsoft.com.br/api/entrar/volta`:
 
@@ -69,6 +70,40 @@ O banco guarda, de cada conta: nome, foto da Steam, formas de entrar (SteamID, n
 - **Situação e jogo:** só para amigos aceitos. Quem está invisível fica no banco como quem fechou o Kymera, sem hora nem jogo.
 - **Celular:** lê a lista por `GET /eu/amigos`, que não muda a situação, e diz o jogo aberto nele por `POST /eu/celular`. O jogo do computador vem primeiro, e quem está invisível no computador também fica no celular.
 - **SteamID, e-mail e outros logins:** nunca vão para os amigos. Cada pessoa tem um número próprio no Kymera.
+
+## Conversas
+
+Só amigos aceitos trocam mensagens, com até 2.000 letras cada e 60 por minuto por pessoa. O banco guarda o texto, quem enviou, a hora e a última mensagem que cada um leu. O texto não é cifrado de ponta a ponta. Quem escreveu pode apagar, e a mensagem some para os dois. Desfazer a amizade esconde a conversa, e apagar uma das contas apaga a conversa inteira. Ao juntar contas, as conversas vêm junto.
+
+O aviso de mensagem nova sai pelo [Supabase Realtime](https://supabase.com/docs/guides/realtime/broadcast), sem nenhum conteúdo: os aplicativos ouvem um canal próprio, com nome secreto, e buscam o resto aqui. `GET /eu/canal` diz o nome e a chave pública. Se o aviso falhar, a mensagem aparece na próxima busca. O plano grátis aceita 200 aplicativos ligados ao mesmo tempo e 100 avisos por segundo. Quem passar disso recebe as mensagens com até um minuto de atraso.
+
+Com o aplicativo fechado, o celular é acordado pelo [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging), também sem conteúdo. Isso só liga com estes dois segredos no Supabase, do mesmo projeto do Firebase:
+
+- `FIREBASE_ACCOUNT`: a chave privada da conta de serviço, em JSON. É secreta.
+- `FIREBASE_APP`: o conteúdo do `google-services.json` do pacote `br.com.ornsoft.kymera`. É público, porque iria dentro do aplicativo.
+
+A resposta de `/saude` tem `"firebase":true` quando os dois estão certos.
+
+## Servidores
+
+Cada pessoa entra em um servidor com um convite, que o dono ou um moderador cria, troca ou desliga. Não há busca pública. O dono muda e apaga o servidor, cuida dos canais e escolhe os moderadores. Os moderadores cuidam dos convites e das pessoas, e apagam mensagens de qualquer um.
+
+Os avisos na hora usam um canal secreto por servidor. Quando alguém sai ou é removido, o nome desse canal muda, para a pessoa não ouvir mais nada.
+
+## Chamadas
+
+A voz e a tela vão direto de um aparelho ao outro, por WebRTC, sem passar por este servidor. Ele confere quem pode entrar em cada sala, guarda só quem está nela agora e entrega a cada pessoa a descrição da conexão das outras, que não fica guardada. Cabem 8 pessoas por sala. Quem fica 150 segundos sem dar sinal sai dela.
+
+Em uma conexão direta, quem está na sala consegue ver o IP das outras pessoas. Quem liga **Ocultar meu IP** só se conecta por um servidor TURN, e os outros veem o endereço dele. Se ele falhar, a chamada não conecta. O TURN também ajuda quem está em uma rede que não deixa ligar direto. Ele precisa de três segredos:
+
+- `TURN_ENDERECO`: servidor e porta, como `turn.exemplo.com:3478`.
+- `TURN_USERNAME` e `TURN_PASSWORD`: a conta nele. Os aplicativos recebem os três ao entrar em uma chamada, então use uma conta só para isso.
+
+Qualquer serviço TURN serve. O Kymera não mede quanto ele gasta: escolha um plano que pare no limite, em vez de cobrar.
+
+Em `/saude`, `"voz":true` diz que as chamadas estão ligadas, e `"rele":true`, que os três segredos estão salvos.
+
+## Banco
 
 As tabelas e funções ficam em `supabase/migrations`. A sessão do Kymera não é do Supabase Auth, então os papéis públicos do banco (`anon` e `authenticated`) não têm acesso a nada, e um teste confere isso. Só a função `kymera` chega ao banco, com a chave secreta. Toda função nova em `public` precisa do mesmo `revoke`.
 

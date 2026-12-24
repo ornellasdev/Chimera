@@ -1,6 +1,6 @@
-import { ChevronsLeft, ChevronsRight, Headphones, LogIn, Mic, UserPlus, Users, VolumeX } from 'lucide-react'
-import { useState } from 'react'
-import type { AmigosNaTela } from '../../../compartilhado/api'
+import { ChevronsLeft, ChevronsRight, LogIn, UserPlus, Users } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import type { AmigosNaTela, ConversaNaTela } from '../../../compartilhado/api'
 import { AdicionarAmigo } from './AdicionarAmigo'
 import { ListaAmigos } from './ListaAmigos'
 import { Vazio } from './Vazio'
@@ -8,14 +8,19 @@ import { Vazio } from './Vazio'
 interface Props {
   /** `null` para quem não entrou na conta. */
   amigos: AmigosNaTela | null
+  conversas: ConversaNaTela[]
+  aoConversar: (amigo: string) => void
   abrirPerfil: () => void
   aoFalhar: (erro: string) => void
   fechado: boolean
   aoAlternar: () => void
+  /** O painel de voz, que fica embaixo dos amigos. */
+  children: ReactNode
 }
 
-/** Amigos, e o espaço dos grupos e da voz. Nada aqui é inventado enquanto eles não existem. */
-export function PainelAmigos({ amigos, abrirPerfil, aoFalhar, fechado, aoAlternar }: Props) {
+/** Amigos, e o espaço dos grupos. Nada aqui é inventado enquanto eles não existem. */
+export function PainelAmigos(props: Props) {
+  const { amigos, conversas, aoConversar, abrirPerfil, aoFalhar, fechado, aoAlternar } = props
   const [adicionando, setAdicionando] = useState(false)
   const Seta = fechado ? ChevronsLeft : ChevronsRight
   const botao = (
@@ -49,7 +54,7 @@ export function PainelAmigos({ amigos, abrirPerfil, aoFalhar, fechado, aoAlterna
         {botao}
       </header>
       {amigos ? (
-        <ListaAmigos amigos={amigos} aoFalhar={aoFalhar} />
+        <ListaAmigos amigos={amigos} conversas={conversas} aoConversar={aoConversar} aoFalhar={aoFalhar} />
       ) : (
         <Vazio icone={Users} titulo="Seus amigos ficam aqui" texto="Entre na sua conta para adicionar alguém.">
           <div className="acoes">
@@ -67,15 +72,7 @@ export function PainelAmigos({ amigos, abrirPerfil, aoFalhar, fechado, aoAlterna
         <h2>Grupos</h2>
         <p>Você ainda não está em nenhum grupo.</p>
       </section>
-      <footer>
-        <VolumeX aria-hidden size={20} />
-        <p>
-          <strong>Voz desconectada</strong>
-          Nenhuma sala aberta
-        </p>
-        <Mic aria-hidden size={20} />
-        <Headphones aria-hidden size={20} />
-      </footer>
+      {props.children}
     </aside>
   )
 }

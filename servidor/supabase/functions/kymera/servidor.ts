@@ -5,10 +5,15 @@ import { secureHeaders } from 'hono/secure-headers'
 import { rotasDeAmigos } from './amigos.ts'
 import type { Banco } from './banco.ts'
 import { Contas, type NomeDoProvedor, type Variaveis } from './contas.ts'
+import { rotasDeConversas, type Campainha } from './conversas.ts'
+import type { Despertador } from './despertador.ts'
 import type { Carteiro } from './email.ts'
 import { Memoria } from './memoria.ts'
 import type { Provedor } from './provedores.ts'
+import type { Rele } from './rele.ts'
 import { Selo } from './selo.ts'
+import { rotasDeServidores } from './servidores.ts'
+import { criarVoz } from './voz.ts'
 import {
   ApiSteam,
   conferirLogin,
@@ -41,6 +46,12 @@ export interface Configuracao {
   /** Só entram os que têm as chaves configuradas. */
   provedores?: Partial<Record<NomeDoProvedor, Provedor>>
   carteiro?: Carteiro | null
+  /** Sem ela, as mensagens novas só aparecem quando o aplicativo busca. */
+  campainha?: Campainha | null
+  /** Sem ele, o celular só sabe das mensagens com o aplicativo aberto. */
+  despertador?: Despertador | null
+  /** Sem ele, as chamadas só vão direto de um aparelho ao outro. */
+  rele?: Rele | null
   buscar?: typeof fetch
 }
 
@@ -63,6 +74,9 @@ export function criarServidor({
   banco,
   provedores = {},
   carteiro = null,
+  campainha = null,
+  despertador = null,
+  rele = null,
   buscar = fetch
 }: Configuracao) {
   const selo = new Selo(segredo)
@@ -78,7 +92,10 @@ export function criarServidor({
 
   const app = new Hono<{ Variables: Variaveis }>().basePath(PREFIXO)
   app.use(secureHeaders({ referrerPolicy: 'no-referrer' }))
-  app.use(bodyLimit({ maxSize: 8 * 1024 }))
+  const limite = bodyLimit({ maxSize: 8 * 1024 })
+  // A descrição de uma conexão com voz e tela pode passar de 8 KB.
+  const limiteDaVoz = bodyLimit({ maxSize: 64 * 1024 })
+  app.use((c, next) => (c.req.path === `${PREFIXO}/eu/voz/sinal` ? limiteDaVoz : limite)(c, next))
   app.use(async (c, next) => {
     await next()
     c.header('Cache-Control', 'no-store')
@@ -93,8 +110,13 @@ export function criarServidor({
     return c.json({ erro: 'O servidor falhou.' }, 500)
   })
 
-  /** Diz também se a chave da Steam já foi configurada, sem mostrá-la. */
-  app.get('/saude', (c) => c.json({ ok: chaveSteam !== '' }, chaveSteam ? 200 : 503))
+  /** Diz também quais chaves já foram configuradas, sem mostrá-las. */
+  app.get('/saude', (c) =>
+    c.json(
+      { ok: chaveSteam !== '', firebase: despertador !== null, voz: campainha !== null, rele: rele !== null },
+      chaveSteam ? 200 : 503
+    )
+  )
 
   /*
    * Login. O aplicativo abre /entrar no navegador e espera em 127.0.0.1:porta. O código que volta
@@ -189,8 +211,17 @@ export function criarServidor({
     return id
   }
 
+  const voz = criarVoz(banco, segredo, campainha, despertador, rele)
+  // Quem sai de um servidor, ou deixa de ser amigo, sai também da chamada.
+  app.on('DELETE', ['/eu/servidores/*', '/eu/amigos/*'], async (_, next) => {
+    await next()
+    await voz.faxina()
+  })
   app.route('/eu', contas.rotas())
   app.route('/eu', rotasDeAmigos(banco, perfil))
+  app.route('/eu', rotasDeConversas(banco, segredo, campainha, despertador))
+  app.route('/eu', rotasDeServidores(banco, segredo, campainha, voz))
+  app.route('/eu', voz.rotas)
 
   /** `jogos` é `null` quando os detalhes de jogos da conta são privados, e vazio para quem não ligou a Steam. */
   app.get('/eu/jogos', async (c) => {

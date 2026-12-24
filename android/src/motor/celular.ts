@@ -1,4 +1,5 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import type { Firebase } from '@app/main/conversas'
 
 export interface JogoAbertoNoCelular {
   ligado: boolean
@@ -31,6 +32,23 @@ export interface Celular {
   ligarJogoAberto(dados: { servidor: string }): Promise<void>
   desligarJogoAberto(): Promise<void>
   pedirAcessoAoUso(): Promise<void>
+  /** Registra o celular no Firebase, para receber mensagens com o Kymera fechado. */
+  ligarAvisos(dados: { servidor: string; firebase: Firebase }): Promise<void>
+  /** A pessoa deixou o Kymera mostrar notificações. */
+  verAvisos(): Promise<{ permitidos: boolean }>
+  /** Mostra a pergunta do Android, que para de aparecer depois de uma recusa. */
+  pedirAvisos(): Promise<{ permitidos: boolean }>
+  configurarAvisos(): Promise<void>
+  /** Pede o microfone e segura a chamada aberta enquanto a pessoa usa outro aplicativo. */
+  comecarChamada(dados: { sala: string }): Promise<void>
+  terminarChamada(): Promise<void>
+  /** O Android pergunta o que transmitir. As imagens chegam por `window.telaDoCelular`. */
+  capturarTela(): Promise<{ aceitou: boolean }>
+  pararTela(): Promise<void>
+  /** A pessoa tocou em "Sair" na notificação da chamada. */
+  addListener(evento: 'sairDaChamada', avisar: () => void): Promise<PluginListenerHandle>
+  /** A captura acabou: a pessoa parou pela barra do Android, ou ele a encerrou. */
+  addListener(evento: 'telaParou', avisar: () => void): Promise<PluginListenerHandle>
   /** Baixa o APK da versão nova e avisa o andamento em `progresso`. */
   baixarVersao(dados: { endereco: string }): Promise<void>
   addListener(evento: 'progresso', avisar: (dados: { porcento: number }) => void): Promise<PluginListenerHandle>
@@ -55,6 +73,14 @@ export const celular = registerPlugin<Celular>('Celular', {
     ligarJogoAberto: async () => {},
     desligarJogoAberto: async () => {},
     pedirAcessoAoUso: async () => {},
+    ligarAvisos: async () => {},
+    verAvisos: async () => ({ permitidos: true }),
+    pedirAvisos: async () => ({ permitidos: true }),
+    configurarAvisos: async () => {},
+    comecarChamada: async () => {},
+    terminarChamada: async () => {},
+    capturarTela: async () => ({ aceitou: false }),
+    pararTela: async () => {},
     baixarVersao: async () => {},
     addListener: async () => ({ remove: async () => {} }),
     podeInstalar: async () => ({ pode: true }),

@@ -72,13 +72,14 @@ interface Opcoes {
   aoMudar(): void
 }
 
-export type Resposta<T> = { ok: true; dados: T } | { ok: false; erro: string }
+export type Resposta<T> = { ok: true; dados: T } | { ok: false; erro: string; /** Só se o servidor respondeu. */ status?: number }
 
 class ErroConta extends Error {
   constructor(
     mensagem: string,
     readonly sessaoVencida = false,
-    readonly juntar = false
+    readonly juntar = false,
+    readonly status?: number
   ) {
     super(mensagem)
   }
@@ -355,7 +356,8 @@ export class Conta {
       return { ok: true, dados }
     } catch (erro) {
       if (erro instanceof ErroConta && erro.sessaoVencida && this.guardado?.token === token) this.sair()
-      return this.falhar(erro)
+      const status = erro instanceof ErroConta ? erro.status : undefined
+      return { ...this.falhar(erro), ...(status && { status }) }
     }
   }
 
@@ -393,7 +395,8 @@ export class Conta {
     throw new ErroConta(
       typeof erro === 'string' ? erro : 'O servidor do Kymera falhou.',
       resposta.status === 401,
-      juntar === true
+      juntar === true,
+      resposta.status
     )
   }
 

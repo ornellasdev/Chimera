@@ -1,7 +1,7 @@
 import { Check, ChevronDown, Ellipsis, Gamepad2, Search, Smartphone, UserPlus, Users, WifiOff, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import type { AmigoNaTela, AmigosNaTela, PessoaNaTela, Resultado } from '../../../compartilhado/api'
-import { iniciais, normalizar } from '../formato'
+import type { AmigoNaTela, AmigosNaTela, ConversaNaTela, PessoaNaTela, Resultado } from '../../../compartilhado/api'
+import { contar, iniciais, normalizar } from '../formato'
 import { AdicionarAmigo } from './AdicionarAmigo'
 import { Dialogo } from './Dialogo'
 import { Menu } from './Menu'
@@ -11,11 +11,13 @@ const ESTADOS = { online: 'Online', ausente: 'Ausente', offline: 'Offline' } as 
 
 interface Props {
   amigos: AmigosNaTela
+  conversas: ConversaNaTela[]
+  aoConversar: (amigo: string) => void
   aoFalhar: (erro: string) => void
 }
 
 /** Pedidos e amigos, na coluna da direita e no perfil. */
-export function ListaAmigos({ amigos, aoFalhar }: Props) {
+export function ListaAmigos({ amigos, conversas, aoConversar, aoFalhar }: Props) {
   const [busca, setBusca] = useState('')
   const [adicionando, setAdicionando] = useState(false)
   const [saindo, setSaindo] = useState<AmigoNaTela | null>(null)
@@ -33,7 +35,13 @@ export function ListaAmigos({ amigos, aoFalhar }: Props) {
     if (!resultado.ok) aoFalhar(resultado.erro)
   }
   const linha = (amigo: AmigoNaTela) => (
-    <Amigo key={amigo.id} amigo={amigo} aoDesfazer={() => setSaindo(amigo)} />
+    <Amigo
+      key={amigo.id}
+      amigo={amigo}
+      novas={conversas.find((c) => c.amigo === amigo.id)?.novas ?? 0}
+      aoConversar={() => aoConversar(amigo.id)}
+      aoDesfazer={() => setSaindo(amigo)}
+    />
   )
 
   return (
@@ -134,7 +142,7 @@ export function ListaAmigos({ amigos, aoFalhar }: Props) {
           aoFechar={() => setSaindo(null)}
         >
           <p>
-            Vocês deixam de ver a situação um do outro, sem nenhum aviso. Para não receber outro pedido
+            Vocês deixam de ver a situação um do outro e as mensagens, sem nenhum aviso. Para não receber outro pedido
             dessa pessoa, troque também o seu código em Adicionar amigo.
           </p>
         </Dialogo>
@@ -154,7 +162,7 @@ function Grupo({ nome, quantos, children }: { nome: string; quantos: number; chi
   )
 }
 
-function Foto({ pessoa, estado }: { pessoa: PessoaNaTela; estado?: AmigoNaTela['estado'] }) {
+export function Foto({ pessoa, estado }: { pessoa: PessoaNaTela; estado?: AmigoNaTela['estado'] }) {
   const [falhou, setFalhou] = useState(false)
   return (
     <span className="foto" aria-hidden>
@@ -183,19 +191,45 @@ function Pedido({ pessoa, texto, children }: { pessoa: PessoaNaTela; texto: stri
   )
 }
 
-function Amigo({ amigo, aoDesfazer }: { amigo: AmigoNaTela; aoDesfazer: () => void }) {
+/** Quantas mensagens a pessoa ainda não leu. */
+export function Novas({ quantas }: { quantas: number }) {
+  if (quantas === 0) return null
+  return (
+    <span className="novas">
+      <span aria-hidden>{quantas > 99 ? '99+' : quantas}</span>
+      <span className="so-leitor">{contar(quantas, 'mensagem nova', 'mensagens novas')}</span>
+    </span>
+  )
+}
+
+/** O que o amigo faz agora: o jogo ou a situação. */
+export const descreverAmigo = ({ jogo, estado }: AmigoNaTela) =>
+  jogo ? `Jogando ${jogo.nome}${jogo.noCelular ? ' no celular' : ''}` : ESTADOS[estado]
+
+interface PropsAmigo {
+  amigo: AmigoNaTela
+  novas: number
+  aoConversar: () => void
+  aoDesfazer: () => void
+}
+
+function Amigo({ amigo, novas, aoConversar, aoDesfazer }: PropsAmigo) {
   const { nome, estado, jogo } = amigo
   return (
     <li className={estado}>
       <Foto key={amigo.avatar} pessoa={amigo} estado={estado} />
       <div>
-        <strong title={nome}>{nome}</strong>
+        {/* A área do botão cobre a linha toda. */}
+        <button type="button" className="abrir-conversa" title={`Conversar com ${nome}`} onClick={aoConversar}>
+          <strong>{nome}</strong>
+        </button>
         <p title={jogo?.nome}>
           {jogo && (jogo.noCelular ? <Smartphone aria-hidden size={16} /> : <Gamepad2 aria-hidden size={16} />)}
           {jogo && <span className="so-leitor">Jogando {jogo.noCelular && 'no celular '}</span>}
           <span>{jogo?.nome ?? ESTADOS[estado]}</span>
         </p>
       </div>
+      <Novas quantas={novas} />
       {jogo?.capa && <CapaPequena key={jogo.capa} endereco={jogo.capa} />}
       <Menu nome={`Opções de ${nome}`} icone={<Ellipsis aria-hidden size={20} />}>
         <button type="button" onClick={aoDesfazer}>

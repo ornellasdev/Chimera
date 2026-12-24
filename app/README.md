@@ -90,3 +90,18 @@ Se os detalhes de jogos da conta forem privados na Steam, só os jogos instalado
 Com a conta ligada, o aplicativo avisa o servidor a cada minuto, ou a cada 3 minutos em segundo plano, e recebe a situação dos amigos na mesma resposta. Ele avisa na hora quando um jogo abre ou fecha. A pessoa fica ausente depois de 10 minutos sem usar o computador, se nenhum jogo estiver aberto. Quem fecha o Kymera aparece como offline, mesmo que o jogo continue.
 
 Os jogos da Steam são percebidos no Linux pelo processo `reaper SteamLaunch` e no Windows pelo valor `RunningAppID` do registro. Um jogo oculto da biblioteca não aparece para os amigos. A escolha de esconder o jogo ou ficar invisível fica em `amigos.json`, só neste computador.
+
+## Conversas
+
+`src/main/conversas.ts` serve ao computador e ao celular. Ele ouve o canal de avisos do servidor e busca a lista de conversas quando algo muda. As mensagens não ficam guardadas no computador. Com o Kymera em segundo plano, uma mensagem nova aparece como notificação do sistema.
+
+## Servidores e chamadas
+
+`src/main/servidores.ts` e `src/main/voz.ts` falam com o servidor e servem ao computador e ao celular. A chamada em si é WebRTC e fica na interface, em `src/renderer/src/voz`: `chamada.ts` cuida da sala, e `ligacao.ts`, da conexão com cada pessoa dela. A chamada continua ao trocar de tela e volta sozinha depois de uma queda de internet.
+
+Ao transmitir a tela, o som do computador vai junto, sem as vozes da chamada:
+
+- **Windows:** o Electron captura o som e deixa o próprio Kymera de fora.
+- **Linux:** `src/main/som-da-tela.ts` cria uma saída no PipeWire, liga nela o som dos outros programas e a usa como microfone. Precisa de `pactl`, `pw-dump` e `pw-link`. Sem eles, só a imagem é transmitida. No Wayland, o sistema pergunta qual tela ou janela transmitir.
+
+`node testes/abrir-chamada.mjs` faz uma chamada no aplicativo, com o aparelho de outra pessoa em uma janela escondida. Com `KYMERA_SOM_DE_VERDADE=1` e um programa tocando um tom de 440 Hz, confere também o som da tela no Linux.
