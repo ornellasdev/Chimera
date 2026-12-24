@@ -43,7 +43,7 @@ const app = criarServidor({
     ? criarCampainha({ endereco: variavel('SUPABASE_URL'), chave: chavePublica, segredo: segredo ?? '' })
     : null,
   // A conta de serviço é secreta. O outro é o google-services.json, que vai dentro de qualquer aplicativo.
-  despertador: criarDespertador(Deno.env.get('FIREBASE_CONTA'), Deno.env.get('FIREBASE_APP'))
+  despertador: criarDespertador(Deno.env.get('FIREBASE_ACCOUNT'), Deno.env.get('FIREBASE_APP'))
 })
 
 Deno.serve((pedido) => app.fetch(pedido))

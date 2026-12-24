@@ -29,7 +29,7 @@ Para configurar a chave da Steam:
 
 1. Crie a chave em <https://steamcommunity.com/dev/apikey>, com o domínio `kymera.ornsoft.com.br`.
 2. Salve em [Edge Functions > Secrets](https://supabase.com/dashboard/project/olozgyqhgdthybrihfnj/functions/secrets), com o nome `STEAM_KEY`.
-3. Abra [`/saude`](https://kymera.ornsoft.com.br/api/saude). A resposta é `{"ok":true}` com a chave salva e `{"ok":false}` sem ela.
+3. Abra [`/saude`](https://kymera.ornsoft.com.br/api/saude). A resposta tem `"ok":true` com a chave salva e `"ok":false` sem ela.
 
 Uma forma de entrar só aparece no aplicativo quando as chaves dela estão salvas. No Google e na Epic, o endereço de retorno é `https://kymera.ornsoft.com.br/api/entrar/volta`:
 
@@ -78,8 +78,10 @@ O aviso de mensagem nova sai pelo [Supabase Realtime](https://supabase.com/docs/
 
 Com o aplicativo fechado, o celular é acordado pelo [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging), também sem conteúdo. Isso só liga com estes dois segredos no Supabase, do mesmo projeto do Firebase:
 
-- `FIREBASE_CONTA`: a chave privada da conta de serviço, em JSON. É secreta.
+- `FIREBASE_ACCOUNT`: a chave privada da conta de serviço, em JSON. É secreta.
 - `FIREBASE_APP`: o conteúdo do `google-services.json` do pacote `br.com.ornsoft.kymera`. É público, porque iria dentro do aplicativo.
+
+A resposta de `/saude` tem `"firebase":true` quando os dois estão certos.
 
 As tabelas e funções ficam em `supabase/migrations`. A sessão do Kymera não é do Supabase Auth, então os papéis públicos do banco (`anon` e `authenticated`) não têm acesso a nada, e um teste confere isso. Só a função `kymera` chega ao banco, com a chave secreta. Toda função nova em `public` precisa do mesmo `revoke`.
 
