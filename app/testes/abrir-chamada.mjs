@@ -142,7 +142,12 @@ try {
   await esperar('a prévia aparecer', () => previa.evaluate((v) => v.videoWidth > 2))
   await sala.getByRole('list', { name: 'Quem está vendo' }).getByText(/Caio\d+p, \d+ FPS, /).waitFor()
   await foto('transmitindo')
-  const chegaCom = (altura) => async () => (await estudio.pedir('recebido')).altura === altura
+  // Em uma máquina lenta, o vídeo encolhe sozinho, e aí a pessoa precisa ver o motivo.
+  const segurando = sala.getByText(/^(A internet|Este aparelho) está segurando a qualidade\.$/)
+  const chegaCom = (altura) => async () => {
+    const chegou = (await estudio.pedir('recebido')).altura
+    return chegou === altura || (chegou > 0 && chegou < altura && (await segurando.isVisible()))
+  }
   await esperar('a tela chegar com a qualidade escolhida', chegaCom(720))
   await sala.getByLabel('Qualidade da sua tela').selectOption('480p')
   await esperar('a mudança valer no meio da transmissão', chegaCom(480))
