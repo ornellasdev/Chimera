@@ -284,6 +284,14 @@ input::placeholder {
   flex: 1;
 }
 
+.app > .carregando {
+  inset: auto calc(16px + var(--direita)) calc(84px + var(--base)) calc(16px + var(--esquerda));
+  width: auto;
+  max-width: 480px;
+  margin-inline: auto;
+  border-radius: 20px;
+}
+
 .vazio {
   display: grid;
   justify-items: center;
@@ -1327,8 +1335,14 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
     left: calc(-1 * var(--margem));
   }
 
-  .aviso {
+  .aviso,
+  .app > .carregando {
     bottom: calc(20px + var(--base));
+  }
+
+  /* As abas ficam ao lado. */
+  .app > .carregando {
+    left: calc(92px + 16px + var(--esquerda));
   }
 
   .destaque {
@@ -1573,7 +1587,7 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
   padding-bottom: calc(4px + var(--base));
 }
 
-.app:has(> .voz) > .aviso {
+.app:has(> .voz) > :is(.aviso, .carregando) {
   bottom: calc(148px + var(--base));
 }
 
@@ -1589,7 +1603,7 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
     padding: 4px calc(8px + var(--direita)) calc(4px + var(--base)) var(--margem);
   }
 
-  .app:has(> .voz) > .aviso {
+  .app:has(> .voz) > :is(.aviso, .carregando) {
     bottom: calc(76px + var(--base));
   }
 }

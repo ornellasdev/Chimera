@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest'
-import { LojaSteam } from '../src/main/loja-steam'
+import { enderecoDoIcone, LojaSteam } from '../src/main/loja-steam'
 
 const responder = (...itens: unknown[]) => Response.json({ response: { store_items: itens } })
 
@@ -41,6 +41,13 @@ it('aceita jogos fora da loja e tenta de novo depois de uma falha', async () => 
   const loja = new LojaSteam(buscar)
   await expect(loja.item('100')).rejects.toThrow('500')
   expect(await loja.item('100')).toEqual({ capa: null, arte: null, sobre: null })
+})
+
+it('troca o endereço antigo do ícone, onde faltam os dos jogos novos', () => {
+  const atual = 'https://shared.akamai.steamstatic.com/community_assets/images/apps/2753000/76d8.jpg'
+  const antigo = 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/2753000/76d8.jpg'
+  expect(enderecoDoIcone('2753000', antigo)).toBe(atual)
+  expect(enderecoDoIcone('2753000', atual)).toBe(atual)
 })
 
 it('lê a raridade das conquistas, menos a das que têm o mesmo nome', async () => {

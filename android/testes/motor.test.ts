@@ -119,7 +119,7 @@ function criarCelular() {
       const base = { descricao: null, icone: null }
       return {
         conquistas: [
-          { ...base, nome: 'Luz', feita: true, feitaEm: '2026-12-01T00:00:00.000Z' },
+          { ...base, nome: 'Luz', icone: 'https://antigo.exemplo/apps/10/luz.jpg', feita: true, feitaEm: '2026-12-01T00:00:00.000Z' },
           { ...base, nome: null, feita: false, feitaEm: null }
         ]
       }
@@ -281,7 +281,42 @@ describe('biblioteca', () => {
     expect(farol!.capa).toBe('https://shared.akamai.steamstatic.com/store_item_assets/apps/10/c.jpg')
     // Fora da loja, vale o endereço fixo.
     expect(mare!.capa).toBe('https://cdn.cloudflare.steamstatic.com/steam/apps/20/library_600x900.jpg')
-    expect(await motor.verColecao()).toMatchObject([{ jogo: 'steam:10', nome: 'Luz', raridade: 4.2 }])
+    const icone = 'https://shared.akamai.steamstatic.com/community_assets/images/apps/10/luz.jpg'
+    expect(await motor.verColecao()).toMatchObject([{ jogo: 'steam:10', nome: 'Luz', icone, raridade: 4.2 }])
+  })
+
+  it('mostra que está abrindo a conta e só libera o nível com todas as conquistas contadas', async () => {
+    const motor = aparelho.abrir()
+    const passos: string[] = []
+    motor.aoMudarConta(({ nome, abrindo, nivelPronto }) => {
+      const passo = [nome, abrindo && 'abrindo', nivelPronto && 'nível'].filter(Boolean).join(' ')
+      if (passo !== passos.at(-1)) passos.push(passo)
+    })
+    // As capas também avisam, em qualquer ordem.
+    motor.aoMudarJogos(([farol]) => farol?.conquistas && !passos.includes('contagens') && passos.push('contagens'))
+    motor.aoMudarCarregamento((c) => passos.push(c ? `${c.etapa} ${c.feitos}/${c.total}` : 'fim'))
+    await entrar(motor)
+    await vi.waitFor(() => expect(passos.at(-1)).toBe('fim'))
+    expect(passos).toEqual([
+      'nível', 'abrindo nível', 'fim', 'Ana abrindo', 'Ana', 'contagem 0/1', 'contagem 1/1',
+      'contagens', 'Ana nível', 'detalhes 0/1', 'detalhes 1/1', 'fim'
+    ])
+    // Na próxima vez, o nível aparece logo, mesmo sem internet.
+    aparelho.estado.semInternet = true
+    expect((await aparelho.abrir().verConta()).nivelPronto).toBe(true)
+  })
+
+  it('em segundo plano, a contagem espera a pessoa voltar', async () => {
+    const motor = aparelho.abrir()
+    await motor.entrar('steam')
+    aparelho.estado.visivel = false
+    await motor.receberRetorno(`${RETORNO}?codigo=certo`)
+    await new Promise((pronto) => setTimeout(pronto, 20))
+    expect(await motor.verConta()).toMatchObject({ nome: 'Ana', nivelPronto: false })
+    expect(await motor.verCarregamento()).toBeNull()
+    aparelho.estado.visivel = true
+    await motor.aoVoltar()
+    expect((await motor.verConta()).nivelPronto).toBe(true)
   })
 
   it('mostra as conquistas sem a raridade e tenta de novo depois', async () => {

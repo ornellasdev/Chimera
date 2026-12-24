@@ -3,6 +3,7 @@ import { useState, type CSSProperties } from 'react'
 import type { ContaNaTela, JogoNaTela } from '@app/compartilhado/api'
 import { vitrine, type ConquistaComJogo } from '@app/renderer/src/colecao'
 import { BordaNivel } from '@app/renderer/src/componentes/BordaNivel'
+import { NivelCarregando } from '@app/renderer/src/componentes/Carregando'
 import { ListaVitrine } from '@app/renderer/src/componentes/Conquistas'
 import { EditarPerfil } from '@app/renderer/src/componentes/EditarPerfil'
 import { Arte } from '@app/renderer/src/componentes/Imagens'
@@ -31,8 +32,8 @@ export function Perfil(props: Props) {
   const [antigo, setAntigo] = useGuardado(daConta('perfil-fundo', conta.id))
   const fundo = conta.fundo ?? antigo
   const jogados = maisJogados(jogos)
-  const nivel = calcularNivel(jogos)
-  const faixa = faixaDoNivel(nivel.numero)
+  const nivel = conta.nivelPronto ? calcularNivel(jogos) : null
+  const faixa = nivel && faixaDoNivel(nivel.numero)
   const capa = jogos.find((j) => j.id === fundo) ?? jogados[0]
   return (
     <div className="perfil">
@@ -48,9 +49,9 @@ export function Perfil(props: Props) {
         </div>
         <span
           className="foto-perfil"
-          style={{ ...coresDaFaixa(faixa), '--folga': 1 / raioInterno(faixa) } as CSSProperties}
+          style={faixa ? ({ ...coresDaFaixa(faixa), '--folga': 1 / raioInterno(faixa) } as CSSProperties) : undefined}
         >
-          <BordaNivel faixa={faixa} traco={1.6} />
+          {faixa && <BordaNivel faixa={faixa} traco={1.6} />}
           <Foto key={conta.avatar} nome={nome} endereco={conta.avatar} />
         </span>
         <h1>{nome}</h1>
@@ -103,13 +104,12 @@ function Foto({ nome, endereco }: { nome: string; endereco: string | null }) {
   )
 }
 
-function Numeros({ jogos, nivel }: { jogos: JogoNaTela[]; nivel: Nivel }) {
-  const { numero, feito, meta } = nivel
-  const faixa = faixaDoNivel(numero)
+/** Sem o nível, as conquistas ainda estão sendo contadas. */
+function Numeros({ jogos, nivel }: { jogos: JogoNaTela[]; nivel: Nivel | null }) {
   const horas = Math.floor(jogos.reduce((soma, j) => soma + j.segundosJogados, 0) / 3600)
-  const conquistas = jogos.reduce((soma, j) => soma + (j.conquistas?.feitas ?? 0), 0)
-  const platinas = jogos.filter(estaCompleto).length
-  const numeros: [LucideIcon, number, string][] = [
+  const conquistas = nivel && jogos.reduce((soma, j) => soma + (j.conquistas?.feitas ?? 0), 0)
+  const platinas = nivel && jogos.filter(estaCompleto).length
+  const numeros: [LucideIcon, number | null, string][] = [
     [Clock, horas, horas === 1 ? 'Hora' : 'Horas'],
     [Gamepad2, jogos.length, jogos.length === 1 ? 'Jogo' : 'Jogos'],
     [Trophy, conquistas, conquistas === 1 ? 'Conquista' : 'Conquistas'],
@@ -117,32 +117,39 @@ function Numeros({ jogos, nivel }: { jogos: JogoNaTela[]; nivel: Nivel }) {
   ]
   return (
     <ul className="numeros">
-      <li className="nivel" style={coresDaFaixa(faixa)}>
-        <span className="selo-nivel" aria-hidden>
-          <BordaNivel faixa={faixa} traco={4} />
-          <b className={numero > 99 ? 'longo' : undefined}>{numero}</b>
-        </span>
-        <div>
-          <p>
-            <strong>Nível {numero}</strong>
-            <span>
-              {feito.toLocaleString('pt-BR')} / {meta.toLocaleString('pt-BR')} XP
-            </span>
-          </p>
-          <Progresso feitas={feito} total={meta} />
-          <details>
-            <summary>Como subir de nível</summary>
-            <p>{REGRA_DO_NIVEL}</p>
-          </details>
-        </div>
-      </li>
+      {nivel ? <CartaoNivel nivel={nivel} /> : <NivelCarregando />}
       {numeros.map(([Icone, valor, texto]) => (
         <li key={texto}>
           <Icone aria-hidden size={22} strokeWidth={1.75} />
-          <strong>{valor.toLocaleString('pt-BR')}</strong>
+          <strong>{valor?.toLocaleString('pt-BR') ?? '…'}</strong>
           <span>{texto}</span>
         </li>
       ))}
     </ul>
+  )
+}
+
+function CartaoNivel({ nivel: { numero, feito, meta } }: { nivel: Nivel }) {
+  const faixa = faixaDoNivel(numero)
+  return (
+    <li className="nivel" style={coresDaFaixa(faixa)}>
+      <span className="selo-nivel" aria-hidden>
+        <BordaNivel faixa={faixa} traco={4} />
+        <b className={numero > 99 ? 'longo' : undefined}>{numero}</b>
+      </span>
+      <div>
+        <p>
+          <strong>Nível {numero}</strong>
+          <span>
+            {feito.toLocaleString('pt-BR')} / {meta.toLocaleString('pt-BR')} XP
+          </span>
+        </p>
+        <Progresso feitas={feito} total={meta} />
+        <details>
+          <summary>Como subir de nível</summary>
+          <p>{REGRA_DO_NIVEL}</p>
+        </details>
+      </div>
+    </li>
   )
 }

@@ -44,6 +44,8 @@ const MENSAGENS = ['Você viu o final do farol?', 'Vi! Chorei um pouco, mas vale
 let perfil = {}
 
 let servidores
+/** Enquanto não termina, as contagens de conquistas ficam sem resposta. */
+let contagens
 
 async function responder(url, metodo, corpo) {
   const { pathname, searchParams } = url
@@ -93,6 +95,7 @@ async function responder(url, metodo, corpo) {
   }
   if (pathname.endsWith('/eu/jogos')) return { jogos: JOGOS }
   if (pathname.endsWith('/eu/conquistas')) {
+    await contagens
     const ids = searchParams.get('jogos').split(',')
     return { conquistas: Object.fromEntries(ids.map((id) => [id, { feitas: 7, total: id === '103' ? 7 : 12 }])) }
   }
@@ -187,6 +190,11 @@ try {
     await pagina.getByRole('button', { name: /e-mail/ }).waitFor()
     await pagina.waitForTimeout(900)
     await conferir('entrada')
+    await pagina.evaluate(() => window.kymera.mudarAbrindo(true))
+    await pagina.getByRole('heading', { name: 'Abrindo a sua biblioteca' }).waitFor()
+    await conferir('abrindo')
+    let soltar
+    contagens = new Promise((pronto) => (soltar = pronto))
 
     await pagina.evaluate(() => {
       localStorage.setItem('sessao-de-teste', 'x')
@@ -200,6 +208,15 @@ try {
     })
     const abas = pagina.getByRole('navigation', { name: 'Principal' })
     await pagina.getByText('Jogado por último').waitFor()
+    await abas.getByRole('button', { name: 'Perfil' }).click()
+    await pagina.getByText('Calculando o seu nível').waitFor()
+    await pagina.getByRole('progressbar', { name: 'Contando suas conquistas' }).waitFor()
+    await pagina.waitForTimeout(900)
+    await conferir('contando')
+    soltar()
+    await pagina.getByText(/^Nível \d/).waitFor()
+    await pagina.getByRole('progressbar').waitFor({ state: 'hidden' })
+    await abas.getByRole('button', { name: 'Início' }).click()
     await pagina.getByRole('region', { name: 'Perto dos 100%' }).waitFor()
     await pagina.getByRole('button', { name: 'Jogar Vila' }).waitFor()
     await conferir('inicio')

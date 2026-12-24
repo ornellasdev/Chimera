@@ -216,12 +216,18 @@ try {
   // Com a Steam parada, as conquistas aparecem sem a raridade.
   await app.evaluate(({ net }) => {
     const buscar = net.fetch
-    net.fetch = (url, opcoes) =>
-      String(url).includes('GetGameAchievements')
+    net.fetch = (url, opcoes) => {
+      // O endereço atual dos ícones das conquistas.
+      if (String(url) === 'https://shared.akamai.steamstatic.com/community_assets/images/apps/100/icone.jpg') {
+        const desenho = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#c86"/></svg>'
+        return Promise.resolve(new Response(desenho, { headers: { 'Content-Type': 'image/svg+xml' } }))
+      }
+      return String(url).includes('GetGameAchievements')
         ? new Promise((_, rejeitar) =>
             opcoes.signal.addEventListener('abort', () => rejeitar(opcoes.signal.reason))
           )
         : buscar.call(net, url, opcoes)
+    }
   })
   // Quem entra por e-mail escolhe um nome e depois liga a Steam à mesma conta.
   await botao(pagina, 'Entrar com e-mail').waitFor()
@@ -258,9 +264,22 @@ try {
   await botao(pagina, 'Sair').click()
   await soLogin()
 
+  // Com tudo lento, a pessoa vê o que está carregando, e o nível só aparece quando está certo.
+  const soltarJogos = servidor.segurar('/eu/jogos')
+  const soltarContagens = servidor.segurar('/eu/conquistas')
   await botao(pagina, 'Entrar com a Steam').click()
+  await titulo(pagina, 'Abrindo a sua biblioteca')
+  await foto('abrindo')
+  soltarJogos()
   await botao(pagina, 'Perfil').click()
   await titulo(pagina, 'Ana')
+  await pagina.getByText('Calculando o seu nível').waitFor()
+  const carregando = pagina.getByRole('progressbar', { name: 'Contando suas conquistas' })
+  await carregando.getByText('0 de 6 jogos').waitFor()
+  assert.equal(await pagina.getByText(/^Nível/).count(), 0)
+  await pagina.waitForTimeout(900)
+  await foto('contando')
+  soltarContagens()
   const numeros = pagina.locator('.numeros')
   await numeros.getByText('8 Jogos').waitFor()
   await numeros.getByText('1.245 Conquistas').waitFor()
@@ -272,7 +291,10 @@ try {
   assert.ok(vistos.every((j) => !j.ultimaVez || j.ultimaVez < '2026-02-02'), 'os jogos da outra conta não podem aparecer')
   // 1.245 conquistas, a platina de um jogo com 1.230 e 7 horas dão 247.850 XP.
   await pagina.getByText('Nível 238', { exact: true }).waitFor()
-  await pagina.getByRole('region', { name: 'Vitrine de conquistas' }).getByText('Primeira noite').waitFor()
+  const vitrine = pagina.getByRole('region', { name: 'Vitrine de conquistas' })
+  await vitrine.getByText('Primeira noite').waitFor()
+  await vitrine.locator('img').first().waitFor()
+  await pagina.getByRole('progressbar').waitFor({ state: 'hidden' })
   await foto('perfil')
   const abas = pagina.getByRole('navigation', { name: 'Perfil' })
   await botao(abas, 'Conquistas').click()

@@ -1,3 +1,4 @@
+import { LoaderCircle } from 'lucide-react'
 import { useState } from 'react'
 import type { ContaNaTela } from '../../../compartilhado/api'
 import { BotoesDeLogin } from '../componentes/Entrar'
@@ -28,16 +29,28 @@ export function Entrada({ conta, erro = null }: Props) {
       {conta && (
         <main>
           <p className="nome">KYMERA</p>
-          {conta.entrando ? (
+          {conta.abrindo && (
             <>
-              <h1>Continue no navegador</h1>
-              <p role="status">Entre na sua conta pela página que abriu. Depois, volte para cá.</p>
-              <button type="button" className="secundario" onClick={() => void window.kymera.cancelarEntrada()}>
-                Cancelar
-              </button>
+              <h1>Abrindo a sua biblioteca</h1>
+              <p role="status" className="abrindo">
+                <LoaderCircle aria-hidden size={22} className="roda" />
+                Buscando o seu perfil e os seus jogos.
+              </p>
             </>
+          )}
+          {conta.entrando ? (
+            !conta.abrindo && (
+              <>
+                <h1>Continue no navegador</h1>
+                <p role="status">Entre na sua conta pela página que abriu. Depois, volte para cá.</p>
+                <button type="button" className="secundario" onClick={() => void window.kymera.cancelarEntrada()}>
+                  Cancelar
+                </button>
+              </>
+            )
           ) : (
-            <>
+            // Só escondido, porque o diálogo do e-mail mostra o que não der certo.
+            <div className="formas" hidden={conta.abrindo}>
               <h1>Seus jogos e seus amigos, juntos.</h1>
               <p>Entre para abrir a sua biblioteca. Na primeira vez, a conta é criada na hora.</p>
               <BotoesDeLogin
@@ -50,7 +63,7 @@ export function Entrada({ conta, erro = null }: Props) {
                   {falha ?? erro}
                 </p>
               )}
-            </>
+            </div>
           )}
         </main>
       )}

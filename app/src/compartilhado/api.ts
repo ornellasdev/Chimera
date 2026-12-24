@@ -93,6 +93,8 @@ export interface ContaNaTela {
   disponivel: boolean
   /** Verdadeiro enquanto a pessoa entra pelo navegador. */
   entrando: boolean
+  /** O login deu certo, e o perfil e os jogos estão chegando. */
+  abrindo: boolean
   /** Formas de entrar que o servidor aceita agora. */
   provedores: Provedor[]
   /** Formas de entrar ligadas a esta conta. */
@@ -111,6 +113,16 @@ export interface ContaNaTela {
   fundo: string | null
   /** A conta não deixa os detalhes de jogos públicos, então eles não aparecem. */
   jogosPrivados: boolean
+  /** Falso até as conquistas de todos os jogos serem contadas pela primeira vez. Antes, o nível seria menor. */
+  nivelPronto: boolean
+}
+
+/** Conquistas que estão chegando da Steam. Primeiro a contagem de cada jogo, depois os detalhes. */
+export interface Carregamento {
+  etapa: 'contagem' | 'detalhes'
+  /** Jogos já consultados. */
+  feitos: number
+  total: number
 }
 
 export const LETRAS_NA_DESCRICAO = 190
@@ -440,6 +452,9 @@ export interface ApiKymera {
   /** Todas as conquistas feitas. Elas chegam aos poucos depois do login. */
   verColecao(): Promise<ConquistaFeita[]>
   aoMudarColecao(avisar: (colecao: ConquistaFeita[]) => void): () => void
+  /** `null` quando não há nada chegando. */
+  verCarregamento(): Promise<Carregamento | null>
+  aoMudarCarregamento(avisar: (carregamento: Carregamento | null) => void): () => void
   /** `null` se a loja não tiver o jogo ou não responder, e para quem não entrou com a Steam. */
   verSobre(id: string): Promise<SobreOJogo | null>
   verConta(): Promise<ContaNaTela>
@@ -521,6 +536,8 @@ export const CANAIS = {
   verSobre: 'jogos:sobre',
   verColecao: 'colecao:ver',
   colecaoMudou: 'colecao:mudou',
+  verCarregamento: 'carregamento:ver',
+  carregamentoMudou: 'carregamento:mudou',
   verConta: 'conta:ver',
   entrar: 'conta:entrar',
   pedirCodigoEmail: 'conta:pedir-codigo-email',

@@ -2,6 +2,7 @@ import {
   PROVEDORES,
   type AmigosNaTela,
   type AvisoDaVoz,
+  type Carregamento,
   type EstadoDaVoz,
   type AtualizacaoNaTela,
   type ApiKymera,
@@ -22,10 +23,11 @@ import {
   type ResultadoConquistas,
   type VersaoAnterior
 } from '@app/compartilhado/api'
+import { emParalelo, emPartes } from '@app/compartilhado/paralelo'
 import { Atualizacao, type Motor as MotorDeAtualizacao } from '@app/main/atualizacao'
 import type { Resposta } from '@app/main/conta'
 import { Conversas } from '@app/main/conversas'
-import { LojaSteam } from '@app/main/loja-steam'
+import { enderecoDoIcone, LojaSteam } from '@app/main/loja-steam'
 import { Servidores } from '@app/main/servidores'
 import { Voz } from '@app/main/voz'
 import type { Celular, JogoAbertoNoCelular, JogoDaPlayStore } from './celular'
@@ -44,6 +46,8 @@ const INTERVALO_PROCURA_MS = 6 * 60 * MINUTO_MS
 const VALIDADE_CAPAS_MS = 7 * 24 * 60 * MINUTO_MS
 /** O máximo que o servidor aceita por pedido de conquistas. */
 const JOGOS_POR_PEDIDO = 20
+const PEDIDOS_JUNTOS = 3
+const JOGOS_JUNTOS = 6
 const JOGOS_POR_AVISO = 10
 /** O mesmo número que a loja da Steam responde de uma vez. */
 const CAPAS_POR_VEZ = 50
@@ -60,6 +64,8 @@ export type ApiDoCelular = Pick<
   | 'verConquistas'
   | 'verColecao'
   | 'aoMudarColecao'
+  | 'verCarregamento'
+  | 'aoMudarCarregamento'
   | 'verSobre'
   | 'verConta'
   | 'aoMudarConta'
@@ -245,6 +251,9 @@ export class Motor implements ApiDoCelular {
   private amigosFalharam = false
   private esperaDosAmigos: ReturnType<typeof setTimeout> | undefined
   private entrando = false
+  private abrindo = false
+  private nivelPronto = false
+  private carregamento: Carregamento | null = null
   /** Último login recusado por ser de outra conta que dá para juntar. */
   private aJuntar: Comprovante | null = null
   private trocandoCodigo = false
@@ -261,6 +270,7 @@ export class Motor implements ApiDoCelular {
   private readonly jogosMudaram = new Avisos<JogoNaTela[]>()
   private readonly contaMudou = new Avisos<ContaNaTela>()
   private readonly colecaoMudou = new Avisos<ConquistaFeita[]>()
+  private readonly carregamentoMudou = new Avisos<Carregamento | null>()
   private readonly atualizacaoMudou = new Avisos<AtualizacaoNaTela>()
   private readonly amigosMudaram = new Avisos<AmigosNaTela>()
   private readonly conversasMudaram = new Avisos<ConversaNaTela[]>()
@@ -276,6 +286,7 @@ export class Motor implements ApiDoCelular {
   readonly aoMudarJogos = this.jogosMudaram.ouvir
   readonly aoMudarConta = this.contaMudou.ouvir
   readonly aoMudarColecao = this.colecaoMudou.ouvir
+  readonly aoMudarCarregamento = this.carregamentoMudou.ouvir
   readonly aoMudarAtualizacao = this.atualizacaoMudou.ouvir
 
   constructor(private readonly opcoes: Opcoes) {
@@ -464,14 +475,20 @@ export class Motor implements ApiDoCelular {
         throw erro
       }
     }
-    const { token } = await this.pedir<{ token: string }>('/sessao', null, pedido)
-    const novos = await this.buscarConta(token)
-    const { steamId } = novos.perfil
-    if (steamId === null || steamId !== this.dados?.perfil.steamId) await this.esquecer()
-    this.favoritos = await this.lerFavoritos(novos.perfil.id)
-    await this.opcoes.celular.gravarSessao({ sessao: token })
-    this.sessao = token
-    this.receberConta(novos)
+    this.mudarAbrindo(true)
+    try {
+      const { token } = await this.pedir<{ token: string }>('/sessao', null, pedido)
+      const novos = await this.buscarConta(token)
+      const { steamId } = novos.perfil
+      if (steamId === null || steamId !== this.dados?.perfil.steamId) await this.esquecer()
+      this.favoritos = await this.lerFavoritos(novos.perfil.id)
+      await this.opcoes.celular.gravarSessao({ sessao: token })
+      this.sessao = token
+      this.nivelPronto = false
+      this.receberConta(novos)
+    } finally {
+      this.mudarAbrindo(false)
+    }
   }
 
   /** Os logins mudaram, e o servidor deu uma sessão nova. */
@@ -524,13 +541,17 @@ export class Motor implements ApiDoCelular {
       // A pessoa pode ter saído enquanto o servidor respondia.
       if (this.sessao !== sessao) return { ok: true }
       // As conquistas são da conta da Steam, que pode ter mudado.
-      if (novos.perfil.steamId !== this.dados?.perfil.steamId) this.colecao = {}
-      else novos.conquistas = this.dados.conquistas
+      if (novos.perfil.steamId !== this.dados?.perfil.steamId) {
+        this.colecao = {}
+        this.nivelPronto = false
+      } else novos.conquistas = this.dados.conquistas
       this.receberConta(novos)
       void this.completar()
       return { ok: true }
     } catch (erro) {
       if (erro instanceof ErroServidor && erro.sessaoVencida && this.sessao === sessao) await this.sair()
+      // Sem internet, vale o que já se sabe.
+      this.mostrarNivel()
       return { ok: false, erro: this.mensagem(erro) }
     }
   }
@@ -585,6 +606,10 @@ export class Motor implements ApiDoCelular {
     return this.colecaoNaTela()
   }
 
+  async verCarregamento(): Promise<Carregamento | null> {
+    return this.carregamento
+  }
+
   async verConquistas(id: string): Promise<ResultadoConquistas> {
     const { sessao } = this
     if (!sessao) return { ok: false, erro: 'Entre na sua conta para ver as conquistas.' }
@@ -606,7 +631,11 @@ export class Motor implements ApiDoCelular {
       pedirRaridade ? this.loja.raridades(appId).catch(() => null) : null
     ])
     return {
-      conquistas: conquistas.map((c) => ({ ...c, raridade: (c.nome !== null && raridades?.get(c.nome)) || null })),
+      conquistas: conquistas.map((c) => ({
+        ...c,
+        icone: c.icone && enderecoDoIcone(appId, c.icone),
+        raridade: (c.nome !== null && raridades?.get(c.nome)) || null
+      })),
       comRaridade: raridades !== null
     }
   }
@@ -617,16 +646,24 @@ export class Motor implements ApiDoCelular {
     if (!sessao || this.buscandoConquistas === sessao) return
     this.buscandoConquistas = sessao
     const continuar = () => this.sessao === sessao && this.visivel()
-    try {
-      await this.completarImagens(continuar)
+    const conquistas = async () => {
       await this.contarConquistas(sessao, continuar)
       await this.completarColecao(sessao, continuar)
-    } catch (erro) {
-      // O perfil funciona sem o resto, então a falha não vira aviso.
-      console.error('Conquistas:', erro)
-    } finally {
-      if (this.buscandoConquistas === sessao) this.buscandoConquistas = null
+      if (this.buscandoConquistas === sessao) this.mudarCarregamento(null)
     }
+    await Promise.all([this.completarImagens(continuar), conquistas()])
+    if (this.buscandoConquistas === sessao) this.buscandoConquistas = null
+  }
+
+  private mudarCarregamento(carregamento: Carregamento | null): void {
+    this.carregamento = carregamento
+    this.carregamentoMudou.enviar(carregamento)
+  }
+
+  private mostrarNivel(): void {
+    if (this.nivelPronto) return
+    this.nivelPronto = true
+    this.contaMudou.enviar(this.contaNaTela())
   }
 
   private async completarImagens(continuar: () => boolean): Promise<void> {
@@ -653,32 +690,60 @@ export class Motor implements ApiDoCelular {
     }
   }
 
+  /** Elas aparecem juntas no fim, para o nível não ir subindo na tela. */
   private async contarConquistas(sessao: string, continuar: () => boolean): Promise<void> {
     const pendentes = this.maisJogados().filter(
       (j) => j.minutosJogados > 0 && this.dados?.conquistas[j.appId]?.minutosJogados !== j.minutosJogados
     )
-    for (let i = 0; i < pendentes.length && continuar(); i += JOGOS_POR_PEDIDO) {
-      const parte = pendentes.slice(i, i + JOGOS_POR_PEDIDO)
-      const { conquistas } = await this.pedir<{ conquistas: Record<string, Conquistas | null> }>(
-        `/eu/conquistas?jogos=${parte.map((j) => j.appId).join(',')}`,
-        sessao
-      )
-      if (this.sessao !== sessao || !this.dados) return
-      const novas = { ...this.dados.conquistas }
-      for (const { appId, minutosJogados } of parte) {
-        // Quem ficou de fora da resposta é consultado de novo na próxima vez.
-        const doJogo = conquistas[appId]
-        if (doJogo !== undefined) {
-          novas[appId] = { minutosJogados, feitas: doJogo?.feitas ?? 0, total: doJogo?.total ?? 0 }
+    const novas: DadosDaConta['conquistas'] = {}
+    let falhou = false
+    const mostrar = () => {
+      const feitos = Object.keys(novas).length
+      if (pendentes.length > 0) this.mudarCarregamento({ etapa: 'contagem', feitos, total: pendentes.length })
+    }
+    const consultar = async (parte: JogoDaConta[]): Promise<boolean> => {
+      if (!continuar()) return false
+      try {
+        const { conquistas } = await this.pedir<{ conquistas: Record<string, Conquistas | null> }>(
+          `/eu/conquistas?jogos=${parte.map((j) => j.appId).join(',')}`,
+          sessao
+        )
+        for (const { appId, minutosJogados } of parte) {
+          // Quem ficou de fora da resposta é consultado de novo.
+          const doJogo = conquistas[appId]
+          if (doJogo !== undefined) {
+            novas[appId] = { minutosJogados, feitas: doJogo?.feitas ?? 0, total: doJogo?.total ?? 0 }
+          }
         }
+        if (this.sessao === sessao) mostrar()
+      } catch (erro) {
+        // O perfil funciona sem as conquistas, então a falha não vira aviso.
+        console.error('Conquistas:', erro)
+        falhou = true
       }
-      this.dados = { ...this.dados, conquistas: novas }
+      return !falhou
+    }
+    mostrar()
+    await emParalelo(emPartes(pendentes, JOGOS_POR_PEDIDO), PEDIDOS_JUNTOS, consultar)
+    // A Steam às vezes falha em alguns jogos. Sem eles, o nível apareceria menor.
+    const semResposta = pendentes.filter(({ appId }) => !novas[appId])
+    if (!falhou) await emParalelo(emPartes(semResposta, JOGOS_POR_PEDIDO), PEDIDOS_JUNTOS, consultar)
+    // Em segundo plano a contagem para no meio, e recomeça quando a pessoa volta.
+    if (!this.dados || !continuar()) return
+    if (Object.keys(novas).length > 0) {
+      this.dados = { ...this.dados, conquistas: { ...this.dados.conquistas, ...novas } }
       this.salvar('conta', this.dados)
       this.jogosMudaram.enviar(this.jogosNaTela())
     }
+    this.mostrarNivel()
   }
 
   private async completarColecao(sessao: string, continuar: () => boolean): Promise<void> {
+    const feitasEm = (appId: string) => this.dados?.conquistas[appId]?.feitas ?? 0
+    const faltam = this.maisJogados().filter(
+      ({ appId }) => feitasEm(appId) > 0 && this.colecao[appId]?.feitas !== feitasEm(appId)
+    )
+    let feitos = 0
     let falhas = 0
     let novos = 0
     let semRaridade = 0
@@ -686,29 +751,36 @@ export class Motor implements ApiDoCelular {
       this.salvar('colecao', this.colecao)
       this.colecaoMudou.enviar(this.colecaoNaTela())
     }
-    for (const { appId } of this.maisJogados()) {
-      if (!continuar() || falhas === FALHAS_SEGUIDAS) break
-      const feitas = this.dados?.conquistas[appId]?.feitas ?? 0
-      if (feitas === 0 || this.colecao[appId]?.feitas === feitas) continue
+    const mostrar = () => {
+      if (faltam.length > 0) this.mudarCarregamento({ etapa: 'detalhes', feitos, total: faltam.length })
+    }
+    if (!continuar()) return
+    mostrar()
+    await emParalelo(faltam, JOGOS_JUNTOS, async ({ appId }) => {
+      if (!continuar()) return false
+      const feitas = feitasEm(appId)
       try {
         // Cada falha pode ser uma espera longa, então os outros jogos seguem sem a raridade.
         const pedirRaridade = semRaridade < FALHAS_SEGUIDAS
         const { conquistas, comRaridade } = await this.listarConquistas(appId, sessao, pedirRaridade)
         semRaridade = comRaridade ? 0 : semRaridade + 1
-        if (this.sessao !== sessao) return
+        if (this.sessao !== sessao) return false
         const lista = conquistas.flatMap(({ nome, descricao, icone, feita, feitaEm, raridade }) =>
           feita && nome !== null ? [{ nome, descricao, icone, feitaEm, raridade }] : []
         )
         // Sem a raridade, o jogo é consultado de novo na próxima vez.
         this.colecao = { ...this.colecao, [appId]: { feitas: comRaridade ? feitas : -1, lista } }
         falhas = 0
+        feitos++
+        mostrar()
         // O primeiro aparece logo, para a tela não ficar vazia.
         if (++novos === 1 || novos % JOGOS_POR_AVISO === 0) guardar()
+        return true
       } catch {
-        falhas++
+        return ++falhas < FALHAS_SEGUIDAS
       }
-    }
-    if (novos % JOGOS_POR_AVISO !== 0) guardar()
+    })
+    if (this.sessao === sessao && novos % JOGOS_POR_AVISO !== 0) guardar()
   }
 
   // Amigos
@@ -960,6 +1032,7 @@ export class Motor implements ApiDoCelular {
     ])
     this.sessao = sessao
     this.dados = dados
+    this.nivelPronto = Object.keys(dados?.conquistas ?? {}).length > 0
     this.colecao = colecao ?? {}
     this.imagens = imagens ?? {}
     this.favoritos = await this.lerFavoritos(dados?.perfil.id)
@@ -990,6 +1063,7 @@ export class Motor implements ApiDoCelular {
     this.sessao = null
     this.aJuntar = null
     this.dados = null
+    this.mudarCarregamento(null)
     this.colecao = {}
     this.imagens = {}
     this.favoritos = []
@@ -1017,6 +1091,11 @@ export class Motor implements ApiDoCelular {
     this.colecaoMudou.enviar(this.colecaoNaTela())
   }
 
+  private mudarAbrindo(abrindo: boolean): void {
+    this.abrindo = abrindo
+    this.contaMudou.enviar(this.contaNaTela())
+  }
+
   private mudarEntrando(entrando: boolean): void {
     if (this.entrando === entrando) return
     this.entrando = entrando
@@ -1029,6 +1108,7 @@ export class Motor implements ApiDoCelular {
       id: perfil?.id ?? null,
       disponivel: true,
       entrando: this.entrando,
+      abrindo: this.abrindo,
       provedores: this.provedores ?? ['steam'],
       logins: perfil?.logins ?? [],
       semNome: perfil?.semNome ?? false,
@@ -1037,7 +1117,9 @@ export class Motor implements ApiDoCelular {
       fotoEscolhida: perfil?.fotoEscolhida ?? false,
       descricao: perfil?.descricao ?? '',
       fundo: perfil?.fundo ?? null,
-      jogosPrivados: this.dados?.jogos === null
+      jogosPrivados: this.dados?.jogos === null,
+      // Sem a Steam, não há conquistas para contar.
+      nivelPronto: this.nivelPronto || !perfil?.steamId
     }
   }
 
@@ -1065,7 +1147,8 @@ export class Motor implements ApiDoCelular {
 
   private colecaoNaTela(): ConquistaFeita[] {
     return Object.entries(this.colecao).flatMap(([appId, { lista }]) =>
-      lista.map((c) => ({ ...c, jogo: PREFIXO_STEAM + appId }))
+      // As versões até a 0.20.0 guardavam o endereço antigo dos ícones.
+      lista.map((c) => ({ ...c, icone: c.icone && enderecoDoIcone(appId, c.icone), jogo: PREFIXO_STEAM + appId }))
     )
   }
 

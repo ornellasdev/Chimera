@@ -22,13 +22,16 @@ afterEach(() => {
 
 const inverter = async (texto: string) => [...texto].reverse().join('')
 
-function criar(abrirNavegador: (endereco: string) => Promise<void> = async (e) => void fetch(e)) {
+function criar(
+  abrirNavegador: (endereco: string) => Promise<void> = async (e) => void fetch(e),
+  aoMudar = () => {}
+) {
   return new Conta({
     arquivo,
     servidor: servidor.endereco,
     cofre: { cifrar: inverter, decifrar: inverter },
     abrirNavegador,
-    aoMudar: () => {}
+    aoMudar
   })
 }
 
@@ -93,8 +96,8 @@ it('busca as conquistas dos jogos jogados e só repete o que mudou', async () =>
   const conta = criar()
   await conta.entrar('steam')
   await conta.atualizarConquistas()
-  // Maré nunca foi jogado.
-  expect(servidor.consultas).toEqual([['100', '700', '701', '702', '703', '704']])
+  // Maré nunca foi jogado, e a Steam tem uma segunda chance de responder sobre o 703.
+  expect(servidor.consultas).toEqual([['100', '700', '701', '702', '703', '704'], ['703']])
   expect(conta.conquistas('100')).toEqual({ feitas: 12, total: 40 })
   expect(conta.conquistas('702')).toBeNull()
   expect(conta.conquistas('703')).toBeNull()
@@ -108,7 +111,35 @@ it('busca as conquistas dos jogos jogados e só repete o que mudou', async () =>
   expect(await outra.atualizar()).toEqual({ ok: true })
   expect(outra.conquistas('100')).toEqual({ feitas: 12, total: 40 })
   await outra.atualizarConquistas()
-  expect(servidor.consultas[1]).toEqual(['703', '704'])
+  expect(servidor.consultas[2]).toEqual(['703', '704'])
+})
+
+it('mostra que está abrindo a conta e só libera o nível com todas as conquistas contadas', async () => {
+  const telas: string[] = []
+  const conta = criar(undefined, () => {
+    const { nome, abrindo, nivelPronto } = conta.naTela()
+    telas.push([nome, abrindo && 'abrindo', nivelPronto && 'nível', conta.conquistas('100')?.feitas].filter(Boolean).join(' '))
+  })
+  await conta.entrar('steam')
+  expect(telas).toEqual(['nível', 'abrindo nível', 'Ana', 'Ana'])
+  telas.length = 0
+  const andamento: number[][] = []
+  await conta.atualizarConquistas((...passo) => andamento.push(passo))
+  expect(telas).toEqual(['Ana 12', 'Ana nível 12'])
+  expect(andamento).toEqual([[0, 6], [5, 6], [5, 6]])
+
+  const outra = criar()
+  await outra.carregar()
+  expect(outra.naTela().nivelPronto).toBe(true)
+})
+
+it('sem resposta do servidor, mostra o nível com o que já sabe', async () => {
+  const conta = criar()
+  await conta.entrar('steam')
+  servidor.fechar()
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  await conta.atualizarConquistas()
+  expect(conta.naTela().nivelPronto).toBe(true)
 })
 
 it('lista as conquistas de um jogo, só com a conta ligada', async () => {

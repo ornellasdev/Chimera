@@ -4,6 +4,7 @@ import { MODOS, type AtualizacaoNaTela, type ContaNaTela, type Modo, type Novida
 import { useColecao } from './colecao'
 import { Avatar } from './componentes/Avatar'
 import { BarraLateral } from './componentes/BarraLateral'
+import { Carregando } from './componentes/Carregando'
 import { DialogoNome } from './componentes/Entrar'
 import { DialogoAtualizacao, DialogoNovidades } from './componentes/DialogosVersao'
 import { Entrada } from './telas/Entrada'
@@ -136,7 +137,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   const jogos = useJogos()
   const colecao = useColecao(jogos)
   const [amigosFechados, setAmigosFechados] = useGuardado('amigos-fechados')
-  const faixa = conta.nome && jogos ? faixaDoNivel(calcularNivel(jogos).numero) : null
+  const faixa = conta.nome && conta.nivelPronto && jogos ? faixaDoNivel(calcularNivel(jogos).numero) : null
   const amigos = useAmigos()
   const conversas = useConversas()
   /** Amigo da conversa aberta em Social. */
@@ -422,6 +423,8 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
         <PainelDeVoz aoAbrir={abrirSala} />
       </div>
       <ChamadaRecebida aoAtender={conversar} />
+      {/* Nas outras telas, o aviso cobriria o campo de escrever. */}
+      {tela !== 'social' && tela !== 'servidores' && <Carregando />}
       {novoServidor === 'criar' && <DialogoServidor aoCriar={abrirServidor} aoFechar={() => setNovoServidor(null)} />}
       {novoServidor === 'entrar' && (
         <DialogoConviteRecebido aoEntrar={abrirServidor} aoFechar={() => setNovoServidor(null)} />
