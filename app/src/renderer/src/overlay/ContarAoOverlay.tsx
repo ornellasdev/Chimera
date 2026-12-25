@@ -71,10 +71,11 @@ function Contando({ eu, jogos, colecao, conversas, servidores, aberto }: Props &
             transmitindo: estado.minhaTela !== null
           }
         : null,
-    pessoas: pessoas.map(({ id, nome, avatar, eu, mudo, surdo, tela }) => ({
+    pessoas: pessoas.map(({ id, nome, avatar, verificacao, eu, mudo, surdo, tela }) => ({
       id,
       nome,
       avatar,
+      verificacao,
       eu,
       mudo,
       surdo,

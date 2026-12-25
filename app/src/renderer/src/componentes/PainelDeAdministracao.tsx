@@ -2,12 +2,14 @@ import { Ellipsis, Search, Server, Users } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   PLANOS,
+  VERIFICACOES,
   type MembroAdministrado,
   type PessoaAdministrada,
   type Plano,
   type Resultado,
   type ResumoDaPlataforma,
-  type ServidorAdministrado
+  type ServidorAdministrado,
+  type Verificacao
 } from '../../../compartilhado/api'
 import { separarCodigo } from '../../../compartilhado/convite'
 import { contar, NOMES_DOS_LOGINS } from '../formato'
@@ -16,6 +18,7 @@ import { Foto } from './ListaAmigos'
 import { Menu } from './Menu'
 import { descreverAssinatura, NOMES_DOS_PLANOS } from './Plano'
 import { SimboloDoServidor } from './Servidores'
+import { NomeDaPessoa, NomeDoServidor, NOMES_DOS_SELOS } from './Verificado'
 
 /** Tempo sem digitar antes de buscar. */
 const PAUSA_MS = 300
@@ -40,6 +43,7 @@ type Lista =
 export function PainelDeAdministracao() {
   const [aba, setAba] = useState<Aba>('pessoas')
   const [busca, setBusca] = useState('')
+  const [comSelo, setComSelo] = useState(false)
   const [resumo, setResumo] = useState<ResumoDaPlataforma | null>(null)
   const [lista, setLista] = useState<Lista | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -50,10 +54,10 @@ export function PainelDeAdministracao() {
     const minha = ++vez.current
     const pedido = async (): Promise<Lista | string> => {
       if (aba === 'pessoas') {
-        const r = await acoes().pessoas(busca)
+        const r = await acoes().pessoas(busca, comSelo)
         return r.ok ? { aba, total: r.total, itens: r.pessoas } : r.erro
       }
-      const r = await acoes().servidores(busca)
+      const r = await acoes().servidores(busca, comSelo)
       return r.ok ? { aba, total: r.total, itens: r.servidores } : r.erro
     }
     const [novo, achado] = await Promise.all([acoes().resumo(), pedido()])
@@ -61,7 +65,7 @@ export function PainelDeAdministracao() {
     if (novo.ok) setResumo(novo)
     if (typeof achado !== 'string') setLista(achado)
     setErro(typeof achado === 'string' ? achado : null)
-  }, [aba, busca])
+  }, [aba, busca, comSelo])
   useEffect(() => {
     const espera = setTimeout(() => void buscar(), busca ? PAUSA_MS : 0)
     return () => {
@@ -85,6 +89,7 @@ export function PainelDeAdministracao() {
           <Numero valor={resumo.assinantes} nome={resumo.assinantes === 1 ? 'Assinante' : 'Assinantes'} />
           <Numero valor={resumo.servidores} nome={resumo.servidores === 1 ? 'Servidor' : 'Servidores'} />
           <Numero valor={resumo.suspensas} nome={resumo.suspensas === 1 ? 'Suspensa' : 'Suspensas'} />
+          <Numero valor={resumo.verificadas ?? 0} nome="Com selo" />
         </dl>
       )}
       <fieldset className="partes">
@@ -110,6 +115,10 @@ export function PainelDeAdministracao() {
           placeholder={aba === 'pessoas' ? 'Nome ou código de amigo' : 'Nome do servidor ou do dono'}
           onChange={(e) => setBusca(e.target.value)}
         />
+      </label>
+      <label className="so-com-selo">
+        <input type="checkbox" checked={comSelo} onChange={(e) => setComSelo(e.target.checked)} />
+        Só com selo de verificação
       </label>
       {erro && (
         <p className="erro" role="alert">
@@ -157,14 +166,16 @@ const eBuscar = async (pedido: Promise<Resultado>, aoMudar: () => Promise<void>)
 }
 
 function LinhaDaPessoa({ pessoa, aoMudar }: { pessoa: PessoaAdministrada } & Mudar) {
-  const [aberto, setAberto] = useState<'assinatura' | 'suspender' | 'apagar' | null>(null)
-  const { id, nome, administra, suspensa, assinatura } = pessoa
+  const [aberto, setAberto] = useState<'assinatura' | 'selo' | 'suspender' | 'apagar' | null>(null)
+  const { id, nome, administra, suspensa, assinatura, seloPausado } = pessoa
   const fechar = () => setAberto(null)
   return (
     <li>
       <Foto key={pessoa.avatar} pessoa={pessoa} />
       <div>
-        <strong title={nome}>{nome}</strong>
+        <strong title={nome}>
+          <NomeDaPessoa pessoa={pessoa} />
+        </strong>
         <p>
           {administra
             ? 'Administração'
@@ -173,20 +184,29 @@ function LinhaDaPessoa({ pessoa, aoMudar }: { pessoa: PessoaAdministrada } & Mud
         <p>
           {separarCodigo(pessoa.codigo)} · {pessoa.logins.map((l) => NOMES_DOS_LOGINS[l] ?? l).join(', ')} · Desde {dia(pessoa.criadaEm)}
         </p>
+        {seloPausado && (
+          <SeloParado selo={NOMES_DOS_SELOS[seloPausado.verificacao]} nome={seloPausado.nome} />
+        )}
       </div>
-      {!administra && (
-        <Menu nome={`Opções de ${nome}`} icone={<Ellipsis aria-hidden size={20} />} naLinha>
-          <button type="button" onClick={() => setAberto('assinatura')}>
-            {assinatura ? 'Mudar assinatura' : 'Dar assinatura'}
-          </button>
-          <button type="button" onClick={() => setAberto('suspender')}>
-            {suspensa ? 'Reativar conta' : 'Suspender conta'}
-          </button>
-          <button type="button" onClick={() => setAberto('apagar')}>
-            Apagar conta
-          </button>
-        </Menu>
-      )}
+      <Menu nome={`Opções de ${nome}`} icone={<Ellipsis aria-hidden size={20} />} naLinha>
+        <button type="button" onClick={() => setAberto('selo')}>
+          {pessoa.verificacao || seloPausado ? 'Mudar selo' : 'Dar selo'}
+        </button>
+        {!administra && (
+          <>
+            <button type="button" onClick={() => setAberto('assinatura')}>
+              {assinatura ? 'Mudar assinatura' : 'Dar assinatura'}
+            </button>
+            <button type="button" onClick={() => setAberto('suspender')}>
+              {suspensa ? 'Reativar conta' : 'Suspender conta'}
+            </button>
+            <button type="button" onClick={() => setAberto('apagar')}>
+              Apagar conta
+            </button>
+          </>
+        )}
+      </Menu>
+      {aberto === 'selo' && <DialogoSelo pessoa={pessoa} aoMudar={aoMudar} aoFechar={fechar} />}
       {aberto === 'assinatura' && <DialogoAssinatura pessoa={pessoa} aoMudar={aoMudar} aoFechar={fechar} />}
       {aberto === 'suspender' && (
         <Dialogo
@@ -215,6 +235,47 @@ function LinhaDaPessoa({ pessoa, aoMudar }: { pessoa: PessoaAdministrada } & Mud
         </DialogoApagar>
       )}
     </li>
+  )
+}
+
+/** O selo confirma um nome. Com outro, ele some para todos até a administração confirmar de novo. */
+function SeloParado({ selo, nome }: { selo: string; nome: string }) {
+  return (
+    <p className="selo-parado">
+      {selo}: parado, porque o nome confirmado era “{nome}”
+    </p>
+  )
+}
+
+function DialogoSelo({ pessoa, aoMudar, aoFechar }: { pessoa: PessoaAdministrada; aoFechar: () => void } & Mudar) {
+  const { id, nome, seloPausado } = pessoa
+  const atual = pessoa.verificacao ?? seloPausado?.verificacao
+  const [selo, setSelo] = useState<Verificacao | ''>(atual ?? 'criador')
+  return (
+    <Dialogo
+      titulo={`Selo de ${nome}`}
+      confirmar="Salvar"
+      aoConfirmar={() => eBuscar(acoes().verificar(id, nome, selo || null), aoMudar)}
+      aoFechar={aoFechar}
+    >
+      {seloPausado && <SeloParado selo={NOMES_DOS_SELOS[seloPausado.verificacao]} nome={seloPausado.nome} />}
+      <label className="campo">
+        Selo
+        <select value={selo} onChange={(e) => setSelo(e.target.value as Verificacao | '')}>
+          {VERIFICACOES.map((v) => (
+            <option key={v} value={v}>
+              {NOMES_DOS_SELOS[v]}
+            </option>
+          ))}
+          {atual && <option value="">Nenhum, tirar o selo</option>}
+        </select>
+      </label>
+      <p className="dica">
+        {selo
+          ? `Antes de salvar, confirme com a pessoa, por um canal oficial dela, que esta conta é mesmo dela. O selo vale para o nome ${nome} e para de aparecer se ele mudar.`
+          : 'O selo some para todos.'}
+      </p>
+    </Dialogo>
   )
 }
 
@@ -283,20 +344,26 @@ function DialogoApagar({ titulo, nome, apagar, aoFechar, children }: PropsApagar
 }
 
 function LinhaDoServidor({ servidor, aoMudar }: { servidor: ServidorAdministrado } & Mudar) {
-  const [aberto, setAberto] = useState<'dono' | 'remover' | 'apagar' | null>(null)
-  const { id, nome } = servidor
+  const [aberto, setAberto] = useState<'selo' | 'dono' | 'remover' | 'apagar' | null>(null)
+  const { id, nome, oficial, seloPausado } = servidor
   const fechar = () => setAberto(null)
   return (
     <li>
       <SimboloDoServidor servidor={servidor} />
       <div>
-        <strong title={nome}>{nome}</strong>
+        <strong title={nome}>
+          <NomeDoServidor servidor={servidor} />
+        </strong>
         <p>Dono: {servidor.dono}</p>
         <p>
           {contar(servidor.pessoas, 'pessoa', 'pessoas')} · Desde {dia(servidor.criadoEm)}
         </p>
+        {seloPausado && <SeloParado selo={NOMES_DOS_SELOS.oficial} nome={seloPausado} />}
       </div>
       <Menu nome={`Opções de ${nome}`} icone={<Ellipsis aria-hidden size={20} />} naLinha>
+        <button type="button" onClick={() => setAberto('selo')}>
+          {oficial ? 'Tirar o selo de oficial' : 'Tornar servidor oficial'}
+        </button>
         {servidor.pessoas > 1 && (
           <>
             <button type="button" onClick={() => setAberto('dono')}>
@@ -311,6 +378,21 @@ function LinhaDoServidor({ servidor, aoMudar }: { servidor: ServidorAdministrado
           Apagar servidor
         </button>
       </Menu>
+      {aberto === 'selo' && (
+        <Dialogo
+          titulo={oficial ? `Tirar o selo de ${nome}?` : `Tornar ${nome} um servidor oficial?`}
+          confirmar={oficial ? 'Tirar o selo' : 'Tornar oficial'}
+          perigo={oficial}
+          aoConfirmar={() => eBuscar(acoes().oficializar(id, nome, !oficial), aoMudar)}
+          aoFechar={fechar}
+        >
+          <p>
+            {oficial
+              ? 'O selo some para todos, e o servidor continua igual.'
+              : `Antes, confirme com quem faz o jogo, por um canal oficial, que o servidor de ${servidor.dono} é mesmo dele. O selo vale para o nome ${nome} e para de aparecer se ele mudar.`}
+          </p>
+        </Dialogo>
+      )}
       {(aberto === 'dono' || aberto === 'remover') && (
         <DialogoDoMembro servidor={servidor} acao={aberto} aoMudar={aoMudar} aoFechar={fechar} />
       )}

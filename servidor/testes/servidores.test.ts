@@ -79,7 +79,7 @@ describe('servidores', () => {
     const [servidor] = await ana.servidores()
     assert.deepEqual(
       { ...servidor, avisos: '', canais: servidor.canais.map((c: any) => [c.tipo, c.nome, c.novas]) },
-      { id, ...CARA, papel: 'dono', avisos: '', canais: [['texto', 'geral', 0], ['voz', 'Sala da galera', 0]] }
+      { id, ...CARA, oficial: false, papel: 'dono', avisos: '', canais: [['texto', 'geral', 0], ['voz', 'Sala da galera', 0]] }
     )
     assert.deepEqual(await bia.servidores(), [])
     assert.equal((await bia.pedir('GET', `/servidores/${id}/membros`)).status, 404)
@@ -119,7 +119,7 @@ describe('servidores', () => {
 
     // Quem recebeu vê o servidor antes de entrar.
     const espiar = (p: Pessoa, codigo: string) => p.pedir('GET', `/convites/${codigo}`)
-    assert.deepEqual((await espiar(bia, link.codigo)).corpo.convite, { id, ...CARA, pessoas: 1, venceEm: link.venceEm, dentro: false })
+    assert.deepEqual((await espiar(bia, link.codigo)).corpo.convite, { id, ...CARA, oficial: false, pessoas: 1, venceEm: link.venceEm, dentro: false })
     assert.equal((await espiar(ana, convite)).corpo.convite.venceEm, null)
     assert.equal((await espiar(ana, convite)).corpo.convite.dentro, true)
     assert.equal((await espiar(bia, 'NAOEXIST')).status, 404)

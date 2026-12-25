@@ -78,10 +78,12 @@ describe('administração', () => {
       ['GET', '/admin/resumo'],
       ['GET', '/admin/pessoas'],
       ['PUT', `/admin/pessoas/${bia.id}/assinatura`, { plano: 'pro', dias: null }],
+      ['PUT', `/admin/pessoas/${bia.id}/selo`, { nome: 'Bia', verificacao: 'staff' }],
       ['PUT', `/admin/pessoas/${caio.id}/suspensao`, { suspensa: true }],
       ['DELETE', `/admin/pessoas/${caio.id}`],
       ['GET', '/admin/servidores'],
       ['GET', `/admin/servidores/${servidor}/membros`],
+      ['PUT', `/admin/servidores/${servidor}/selo`, { nome: CARA.nome, oficial: true }],
       ['PUT', `/admin/servidores/${servidor}/dono`, { pessoa: caio.id }],
       ['DELETE', `/admin/servidores/${servidor}/membros/${caio.id}`],
       ['DELETE', `/admin/servidores/${servidor}`]
@@ -93,14 +95,15 @@ describe('administração', () => {
       assert.equal((await bia.eu(method, caminho, corpo)).status, 403, `${method} ${caminho}`)
       assert.equal((await pedir('', method, `/eu${caminho}`, corpo)).status, 401, `${method} ${caminho}`)
     }
-    assert.equal((await bia.perfil()).assinatura, null)
+    assert.deepEqual([(await bia.perfil()).assinatura, (await bia.perfil()).verificacao], [null, null])
     assert.equal((await caio.perfil()).nome, 'Caio')
     assert.equal((await bia.eu('GET', '/servidores')).corpo.servidores.length, 1)
   })
 
   it('ninguém ganha o papel pelo aplicativo, e só uma conta o tem', async () => {
-    await bia.eu('PUT', '/perfil', { nome: 'Bia', administra: true, assinatura: { plano: 'pro', ate: null } })
-    assert.deepEqual([(await bia.perfil()).administra, (await bia.perfil()).assinatura], [false, null])
+    await bia.eu('PUT', '/perfil', { nome: 'Bia', administra: true, verificacao: 'staff', assinatura: { plano: 'pro', ate: null } })
+    const { administra, assinatura, verificacao } = await bia.perfil()
+    assert.deepEqual([administra, assinatura, verificacao], [false, null, null])
     await assert.rejects(noPainel(`update public.pessoas set administra = true where id = '${bia.id}'`))
     await pg.exec('set role service_role')
     assert.deepEqual([(await ana.perfil()).administra, (await ana.perfil()).assinatura], [true, { plano: 'pro', ate: null }])
@@ -142,12 +145,12 @@ describe('administração', () => {
     const { total, pessoas } = (await ana.eu('GET', '/admin/pessoas')).corpo
     assert.equal(total, 3)
     assert.deepEqual(Object.keys(pessoas[0]).sort(), [
-      'administra', 'assinatura', 'avatar', 'codigo', 'criadaEm', 'id', 'logins', 'nome', 'suspensa'
+      'administra', 'assinatura', 'avatar', 'codigo', 'criadaEm', 'id', 'logins', 'nome', 'seloPausado', 'suspensa', 'verificacao'
     ])
     assert.deepEqual(pessoas[0].logins, ['steam'])
 
     const { servidores } = (await ana.eu('GET', '/admin/servidores?busca=bia')).corpo
-    assert.deepEqual({ ...servidores[0], criadoEm: '' }, { id: servidor, ...CARA, criadoEm: '', dono: 'Bia', pessoas: 2 })
+    assert.deepEqual({ ...servidores[0], criadoEm: '' }, { id: servidor, ...CARA, criadoEm: '', dono: 'Bia', pessoas: 2, oficial: false, seloPausado: null })
     assert.equal((await ana.eu('GET', '/admin/servidores?busca=nada')).corpo.total, 0)
     // Administrar não abre os canais.
     const { canais } = (await bia.eu('GET', '/servidores')).corpo.servidores[0]
@@ -212,6 +215,82 @@ describe('administração', () => {
     assert.equal(toques.filter((t) => t.dados.tipo === 'servidor').length, 1)
     assert.deepEqual((await caio.eu('GET', '/servidores')).corpo.servidores, [])
     for (const id of [servidor, 'x']) assert.equal((await ana.eu('DELETE', `/admin/servidores/${id}`)).status, 404)
+  })
+
+  it('o selo aparece para todos ao lado do nome, em cada lugar', async () => {
+    const verificar = (id: string, nome: string, verificacao: unknown) => ana.eu('PUT', `/admin/pessoas/${id}/selo`, { nome, verificacao })
+    assert.equal((await verificar(bia.id, 'Bia', 'criador')).status, 200)
+    assert.equal((await bia.perfil()).verificacao, 'criador')
+    const { canais } = (await bia.eu('GET', '/servidores')).corpo.servidores[0]
+    await bia.eu('POST', `/canais/${canais[0].id}/mensagens`, { texto: 'Oi!', chave: randomUUID() })
+    await bia.eu('POST', '/voz/entrar', { canal: canais[1].id })
+    const { codigo: daBia } = (await bia.eu('POST', '/presenca', { estado: 'online' })).corpo
+    await caio.eu('POST', '/amigos', { codigo: daBia })
+    const selo = (p: any) => [p.nome, p.verificacao]
+    assert.deepEqual(selo((await caio.eu('GET', '/amigos')).corpo.enviados[0]), ['Bia', 'criador'])
+    await bia.eu('PUT', `/amigos/${caio.id}`)
+    assert.deepEqual(selo((await caio.eu('GET', '/amigos')).corpo.amigos[0]), ['Bia', 'criador'])
+    assert.deepEqual((await caio.eu('GET', `/servidores/${servidor}/membros`)).corpo.membros.map(selo), [['Bia', 'criador'], ['Caio', null]])
+    assert.deepEqual(selo((await caio.eu('GET', `/canais/${canais[0].id}/mensagens`)).corpo.mensagens[0].autor), ['Bia', 'criador'])
+    const sala = (await caio.eu('GET', '/servidores')).corpo.servidores[0].canais[1]
+    assert.deepEqual(sala.pessoas.map(selo), [['Bia', 'criador']])
+    await bia.eu('PUT', '/jogos/620/analise', { recomenda: true, texto: 'Muito bom.', spoiler: false, segundos: 60 })
+    assert.deepEqual(selo((await caio.eu('GET', '/jogos/620/analises')).corpo.analises[0].autor), ['Bia', 'criador'])
+
+    for (const corpo of ['ouro', undefined, 1]) assert.equal((await verificar(bia.id, 'Bia', corpo)).status, 400)
+    assert.equal((await verificar(randomUUID(), 'Bia', 'staff')).status, 409)
+    assert.equal((await verificar(bia.id, 'Bia', null)).status, 200)
+    assert.equal((await bia.perfil()).verificacao, null)
+  })
+
+  it('com outro nome, o selo para até a administração confirmar', async () => {
+    const verificar = (nome: string) => ana.eu('PUT', `/admin/pessoas/${bia.id}/selo`, { nome, verificacao: 'personalidade' })
+    const naLista = async () => (await ana.eu('GET', '/admin/pessoas?selo=1')).corpo.pessoas
+    assert.deepEqual(await naLista(), [])
+    await verificar('Bia')
+    await bia.eu('PUT', '/perfil', { nome: 'Staff da Kymera' })
+    assert.equal((await bia.perfil()).verificacao, null)
+    const [parado, ...outros] = await naLista()
+    assert.deepEqual([parado.verificacao, parado.seloPausado, outros], [null, { verificacao: 'personalidade', nome: 'Bia' }, []])
+    // A tela da administração ainda mostrava o nome antigo.
+    assert.equal((await verificar('Bia')).status, 409)
+    await bia.eu('PUT', '/perfil', { nome: 'Bia' })
+    assert.equal((await bia.perfil()).verificacao, 'personalidade')
+    await bia.eu('PUT', '/perfil', { nome: 'Bia Joga' })
+    assert.equal((await verificar('Bia Joga')).status, 200)
+    assert.equal((await bia.perfil()).verificacao, 'personalidade')
+    assert.equal((await ana.eu('GET', '/admin/resumo')).corpo.verificadas, 1)
+  })
+
+  it('torna um servidor oficial, também no convite, até ele mudar de nome', async () => {
+    const oficializar = (nome: string, oficial: unknown) => ana.eu('PUT', `/admin/servidores/${servidor}/selo`, { nome, oficial })
+    const oficial = async () => (await caio.eu('GET', '/servidores')).corpo.servidores[0].oficial
+    assert.equal(await oficial(), false)
+    assert.equal((await oficializar(CARA.nome, 'sim')).status, 400)
+    assert.equal((await oficializar('Outro', true)).status, 409)
+    toques = []
+    assert.equal((await oficializar(CARA.nome, true)).status, 200)
+    assert.ok(toques.some((t) => t.dados.tipo === 'servidor'), 'quem está no servidor vê na hora')
+    assert.equal(await oficial(), true)
+    const { convite } = (await bia.eu('POST', `/servidores/${servidor}/convite`)).corpo
+    assert.equal((await ana.eu('GET', `/convites/${convite}`)).corpo.convite.oficial, true)
+
+    await bia.eu('PUT', `/servidores/${servidor}`, { ...CARA, nome: 'Loja da Steam' })
+    assert.equal(await oficial(), false)
+    const { servidores } = (await ana.eu('GET', '/admin/servidores?selo=1')).corpo
+    assert.deepEqual([servidores[0].oficial, servidores[0].seloPausado], [false, CARA.nome])
+    assert.equal((await oficializar('Loja da Steam', false)).status, 200)
+    assert.equal((await ana.eu('GET', '/admin/servidores?selo=1')).corpo.total, 0)
+  })
+
+  it('juntar contas leva o selo, que só vale com o nome confirmado', async () => {
+    await ana.eu('PUT', `/admin/pessoas/${bia.id}/selo`, { nome: 'Bia', verificacao: 'criador' })
+    const outra = await pessoa('email', 'bia@exemplo.com')
+    await outra.eu('PUT', '/perfil', { nome: 'Beatriz' })
+    await outra.eu('POST', '/logins', { codigo: codigo('steam', steam(2)), verificador: VERIFICADOR, juntar: true })
+    assert.equal((await outra.perfil()).verificacao, null)
+    await outra.eu('PUT', '/perfil', { nome: 'Bia' })
+    assert.equal((await outra.perfil()).verificacao, 'criador')
   })
 
   it('juntar contas leva o papel e a melhor assinatura', async () => {

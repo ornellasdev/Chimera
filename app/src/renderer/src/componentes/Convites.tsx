@@ -15,6 +15,7 @@ import { contar } from '../formato'
 import { useMeusServidores } from '../useServidores'
 import { Dialogo } from './Dialogo'
 import { SimboloDoServidor } from './Servidores'
+import { NomeDoServidor } from './Verificado'
 
 const HORA_MS = 60 * 60_000
 const HORAS_DO_AMIGO = 168
@@ -56,7 +57,9 @@ export function ResumoDoConvite({ convite }: { convite: ConviteNaTela }) {
     <div className="resumo-do-convite">
       <SimboloDoServidor servidor={convite} />
       <p>
-        <strong>{convite.nome}</strong>
+        <strong>
+          <NomeDoServidor servidor={convite} />
+        </strong>
         <span>
           {contar(convite.pessoas, 'pessoa', 'pessoas')}
           {convite.dentro ? ' · Você já está nele' : convite.venceEm && ` · ${descreverPrazo(convite.venceEm)}`}

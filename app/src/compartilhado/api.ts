@@ -102,6 +102,10 @@ export interface LoginNaTela {
 export const PLANOS = ['lite', 'plus', 'pro'] as const
 export type Plano = (typeof PLANOS)[number]
 
+/** O que o selo ao lado do nome confirma. Só a administração dá. */
+export const VERIFICACOES = ['criador', 'personalidade', 'staff'] as const
+export type Verificacao = (typeof VERIFICACOES)[number]
+
 export interface AssinaturaNaTela {
   plano: Plano
   /** Data em ISO 8601, ou `null` se não vence. */
@@ -136,6 +140,7 @@ export interface ContaNaTela {
   /** Administra a plataforma. Só decide o que aparece: quem confere a permissão é o servidor. */
   administra: boolean
   assinatura: AssinaturaNaTela | null
+  verificacao: Verificacao | null
   /** A conta não deixa os detalhes de jogos públicos, então eles não aparecem. */
   jogosPrivados: boolean
   /** Falso até as conquistas de todos os jogos serem contadas pela primeira vez. Antes, o nível seria menor. */
@@ -170,6 +175,8 @@ export interface PessoaNaTela {
   nome: string
   /** Endereço da foto, quando há uma. */
   avatar: string | null
+  /** Falta nos servidores mais antigos. */
+  verificacao?: Verificacao | null
 }
 
 /** O que alguém faz agora, para quem pode ver. */
@@ -291,6 +298,8 @@ export interface CaraDoServidor {
 export interface ConviteNaTela extends CaraDoServidor {
   /** Id do servidor. */
   id: string
+  /** Falta nos servidores mais antigos. */
+  oficial?: boolean
   pessoas: number
   /** Data em ISO 8601, ou `null` se o convite não tem prazo. */
   venceEm: string | null
@@ -328,6 +337,8 @@ export interface CanalNaTela {
 
 export interface ServidorNaTela extends CaraDoServidor {
   id: string
+  /** Falta nos servidores mais antigos. */
+  oficial?: boolean
   /** O que a própria pessoa é no servidor. */
   papel: Papel
   canais: CanalNaTela[]
@@ -682,6 +693,8 @@ export interface ResumoDaPlataforma {
   servidores: number
   assinantes: number
   suspensas: number
+  /** Contas e servidores com selo, mesmo parado. */
+  verificadas: number
 }
 
 export interface PessoaAdministrada extends PessoaNaTela {
@@ -692,12 +705,17 @@ export interface PessoaAdministrada extends PessoaNaTela {
   administra: boolean
   suspensa: boolean
   assinatura: AssinaturaNaTela | null
+  /** O selo que parou de aparecer porque a conta mudou de nome, e o nome confirmado antes. */
+  seloPausado: { verificacao: Verificacao; nome: string } | null
   logins: Provedor[]
 }
 
 export interface ServidorAdministrado extends CaraDoServidor {
   id: string
   criadoEm: string
+  oficial: boolean
+  /** O nome confirmado antes, se o servidor mudou de nome e o selo parou de aparecer. */
+  seloPausado: string | null
   /** Nome do dono. */
   dono: string
   pessoas: number
@@ -708,13 +726,16 @@ export type MembroAdministrado = PessoaNaTela & { papel: Papel }
 /** O servidor recusa todas para quem não administra a plataforma. As listas trazem até 50, e o total. */
 export interface ApiDaAdministracao {
   resumo(): Promise<ResultadoCom<ResumoDaPlataforma>>
-  pessoas(busca: string): Promise<ResultadoCom<{ total: number; pessoas: PessoaAdministrada[] }>>
+  pessoas(busca: string, comSelo: boolean): Promise<ResultadoCom<{ total: number; pessoas: PessoaAdministrada[] }>>
   /** Sem plano, tira a assinatura. Sem dias, ela não vence. */
   assinar(pessoa: string, plano: Plano | null, dias: number | null): Promise<Resultado>
+  /** Sem verificação, tira o selo. O nome é o que está na tela: se mudou, o servidor recusa. */
+  verificar(pessoa: string, nome: string, verificacao: Verificacao | null): Promise<Resultado>
   suspender(pessoa: string, suspensa: boolean): Promise<Resultado>
   apagarPessoa(pessoa: string): Promise<Resultado>
-  servidores(busca: string): Promise<ResultadoCom<{ total: number; servidores: ServidorAdministrado[] }>>
+  servidores(busca: string, comSelo: boolean): Promise<ResultadoCom<{ total: number; servidores: ServidorAdministrado[] }>>
   membros(servidor: string): Promise<ResultadoCom<{ membros: MembroAdministrado[] }>>
+  oficializar(servidor: string, nome: string, oficial: boolean): Promise<Resultado>
   /** O dono antigo vira moderador. */
   trocarDono(servidor: string, pessoa: string): Promise<Resultado>
   removerMembro(servidor: string, pessoa: string): Promise<Resultado>
@@ -725,10 +746,12 @@ export const ACOES_DA_ADMINISTRACAO = [
   'resumo',
   'pessoas',
   'assinar',
+  'verificar',
   'suspender',
   'apagarPessoa',
   'servidores',
   'membros',
+  'oficializar',
   'trocarDono',
   'removerMembro',
   'apagarServidor'

@@ -22,6 +22,7 @@ import {
   useMembros
 } from '@app/renderer/src/componentes/Servidores'
 import { Vazio } from '@app/renderer/src/componentes/Vazio'
+import { NomeDoServidor } from '@app/renderer/src/componentes/Verificado'
 import { mensagensDoCanal } from '@app/renderer/src/mensagens'
 import { Cabecalho } from '../Cabecalho'
 
@@ -54,7 +55,9 @@ export function Servidores({ servidores, aoAbrir, aoAdicionar }: PropsLista) {
             <li key={s.id}>
               <button type="button" onClick={() => aoAbrir(s.id)}>
                 <SimboloDoServidor servidor={s} />
-                <strong>{s.nome}</strong>
+                <strong>
+                  <NomeDoServidor servidor={s} />
+                </strong>
                 <Novas quantas={novasDoServidor(s)} />
               </button>
             </li>

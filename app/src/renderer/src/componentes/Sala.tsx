@@ -43,6 +43,7 @@ import { Foto, Novas } from './ListaAmigos'
 import { Menu } from './Menu'
 import { EfeitosSonoros, QuemTocou } from './Sons'
 import { Vazio } from './Vazio'
+import { NomeDaPessoa } from './Verificado'
 import { Volume } from './Volume'
 import { AoVivo } from './Voz'
 
@@ -256,7 +257,7 @@ function Quadro({ pessoa, dentro }: { pessoa: PessoaNaVoz; dentro: boolean }) {
       <p>
         <Icone role="img" aria-label={surdo ? 'Sem ouvir' : mudo ? 'Microfone desligado' : 'Microfone ligado'} size={18} />
         <span>
-          {nome}
+          <NomeDaPessoa pessoa={pessoa} />
           {eu && ' (você)'}
         </span>
         {falando && (

@@ -43,6 +43,7 @@ import { contar, normalizar } from '../formato'
 import { DialogoConvites } from './Convites'
 import { Dialogo } from './Dialogo'
 import { CapaPequena, descreverAmigo, Foto, Novas } from './ListaAmigos'
+import { NomeDaPessoa, NomeDoServidor } from './Verificado'
 import { useVoz } from '../voz/contexto'
 import { Menu } from './Menu'
 import { PessoasNaSala } from './Voz'
@@ -88,7 +89,9 @@ export function CapaDoServidor({ servidor, children }: { servidor: ServidorNaTel
   return (
     <header className={`capa-do-servidor ${servidor.cor}`}>
       <Icone aria-hidden size={150} strokeWidth={1.2} />
-      <h1>{servidor.nome}</h1>
+      <h1>
+        <NomeDoServidor servidor={servidor} size={22} />
+      </h1>
       {children}
     </header>
   )
@@ -473,7 +476,7 @@ export function MembrosDoServidor({ servidor, membros, erro, aoFalhar }: PropsMe
       <Foto key={m.avatar} pessoa={m} estado={m.estado} />
       <div>
         <strong title={m.nome}>
-          {m.nome}
+          <NomeDaPessoa pessoa={m} />
           {m.eu && ' (você)'}
           {m.papel === 'dono' && <Crown role="img" aria-label="Dono do servidor" size={16} />}
         </strong>

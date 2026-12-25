@@ -71,9 +71,9 @@ describe('amigos', () => {
     // Antes de aceitar, o pedido só mostra nome e foto.
     const recebida = await ana.ver()
     assert.deepEqual(recebida.amigos, [])
-    assert.deepEqual(Object.keys(recebida.recebidos[0]).sort(), ['avatar', 'id', 'nome'])
+    assert.deepEqual(Object.keys(recebida.recebidos[0]).sort(), ['avatar', 'id', 'nome', 'verificacao'])
     const enviada = await bia.ver('online', { nome: 'Farol', appId: '100' })
-    assert.deepEqual(Object.keys(enviada.enviados[0]).sort(), ['avatar', 'id', 'nome'])
+    assert.deepEqual(Object.keys(enviada.enviados[0]).sort(), ['avatar', 'id', 'nome', 'verificacao'])
 
     assert.equal((await ana.pedir('PUT', `/amigos/${recebida.recebidos[0].id}`)).status, 200)
     const [amiga] = (await ana.ver()).amigos
@@ -81,6 +81,7 @@ describe('amigos', () => {
       id: recebida.recebidos[0].id,
       nome: 'Bia',
       avatar: `https://a/${BIA}.jpg`,
+      verificacao: null,
       descricao: '',
       estado: 'online',
       jogo: { nome: 'Farol', appId: '100' }

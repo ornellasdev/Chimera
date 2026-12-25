@@ -112,6 +112,9 @@ export function EditarPerfil({ conta, jogos, fundo: fundoAtual, aoSalvar, aoFech
         Nome
         <input value={nome} required maxLength={32} onChange={(e) => setNome(e.target.value)} />
       </label>
+      {conta.verificacao && nome.trim() !== conta.nome && (
+        <p className="dica">O selo de verificação para de aparecer com outro nome, até a Kymera confirmar o novo.</p>
+      )}
       <div className="campo">
         <label htmlFor="descricao-do-perfil">Descrição</label>
         <textarea

@@ -40,12 +40,12 @@ export interface Lugar {
 
 const ALGUEM: PessoaNaTela = { id: '', nome: 'Alguém', avatar: null }
 
-export const conversaCom = ({ id, nome, avatar }: PessoaNaTela): Lugar => ({
+export const conversaCom = ({ id, nome, avatar, verificacao }: PessoaNaTela): Lugar => ({
   id,
   titulo: `Conversa com ${nome}`,
   campo: `Mensagem para ${nome}`,
   convite: `Conversar com ${nome}`,
-  outro: { id, nome, avatar },
+  outro: { id, nome, avatar, verificacao },
   aoApagar: `Ela some para você e para ${nome}.`,
   apagaTodas: false,
   ler: (antes) => window.kymera.lerConversa(id, antes),

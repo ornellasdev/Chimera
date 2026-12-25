@@ -6,10 +6,12 @@ import { canalDoServidor } from './servidores.ts'
 import type { Faxina } from './voz.ts'
 
 const PLANOS = ['lite', 'plus', 'pro']
+const VERIFICACOES = ['criador', 'personalidade', 'staff']
 const DIAS_MAXIMO = 3650
 
 const SEM_PESSOA = 'Essa conta não existe mais, ou é a sua.'
 const SEM_SERVIDOR = 'Esse servidor não existe mais.'
+const OUTRO_NOME = 'O nome mudou, ou isso não existe mais. Feche, confira a lista e tente de novo.'
 
 /**
  * O que só quem administra a plataforma faz. As rotas ficam em `/admin`, e o papel é lido no banco a cada pedido,
@@ -33,7 +35,7 @@ export function rotasDeAdministracao(banco: Banco, segredo: string, campainha: C
   app.get('/admin/resumo', async (c) => c.json(await banco('admin_resumo', {})))
 
   app.get('/admin/pessoas', async (c) =>
-    c.json(await banco('admin_pessoas', { p_busca: limpar(c.req.query('busca'), 40) }))
+    c.json(await banco('admin_pessoas', { p_busca: limpar(c.req.query('busca'), 40), p_com_selo: c.req.query('selo') === '1' }))
   )
 
   app.use('/admin/pessoas/:pessoa/*', async (c, next) => {
@@ -50,6 +52,17 @@ export function rotasDeAdministracao(banco: Banco, segredo: string, campainha: C
     const pessoa = c.req.param('pessoa')
     const mudada = await banco('admin_assinar', { p_pessoa: pessoa, p_plano: plano, p_dias: plano === null ? null : dias })
     return mudada ? c.json({ ok: true }) : c.json({ erro: SEM_PESSOA }, 404)
+  })
+
+  /** O selo confirma o nome que a administração viu. Sem `verificacao`, ele sai. */
+  app.put('/admin/pessoas/:pessoa/selo', async (c) => {
+    const corpo: any = await c.req.json().catch(() => null)
+    const { nome, verificacao } = corpo ?? {}
+    if (typeof nome !== 'string' || (verificacao !== null && !VERIFICACOES.includes(verificacao))) {
+      return c.json({ erro: 'Selo inválido.' }, 400)
+    }
+    const mudado = await banco('admin_verificar', { p_pessoa: c.req.param('pessoa'), p_nome: nome, p_verificacao: verificacao })
+    return mudado ? c.json({ ok: true }) : c.json({ erro: OUTRO_NOME }, 409)
   })
 
   app.put('/admin/pessoas/:pessoa/suspensao', async (c) => {
@@ -73,7 +86,7 @@ export function rotasDeAdministracao(banco: Banco, segredo: string, campainha: C
   })
 
   app.get('/admin/servidores', async (c) =>
-    c.json(await banco('admin_servidores', { p_busca: limpar(c.req.query('busca'), 40) }))
+    c.json(await banco('admin_servidores', { p_busca: limpar(c.req.query('busca'), 40), p_com_selo: c.req.query('selo') === '1' }))
   )
 
   // Nos servidores, a administração age em nome do dono, com as mesmas regras que valem para ele.
@@ -86,6 +99,18 @@ export function rotasDeAdministracao(banco: Banco, segredo: string, campainha: C
     if (!aberto) return c.json({ erro: SEM_SERVIDOR }, 404)
     await banco('apagar_servidor', { p_eu: aberto.dono, p_servidor: servidor })
     await Promise.all([mudou(servidor, aberto.giro), faxina()])
+    return c.json({ ok: true })
+  })
+
+  app.put('/admin/servidores/:servidor/selo', async (c) => {
+    const corpo: any = await c.req.json().catch(() => null)
+    if (typeof corpo?.nome !== 'string' || typeof corpo.oficial !== 'boolean') return c.json({ erro: 'Selo inválido.' }, 400)
+    const servidor = c.req.param('servidor')
+    const aberto = await abrir(servidor)
+    if (!aberto) return c.json({ erro: SEM_SERVIDOR }, 404)
+    const mudado = await banco('admin_oficializar', { p_servidor: servidor, p_nome: corpo.nome, p_oficial: corpo.oficial })
+    if (!mudado) return c.json({ erro: OUTRO_NOME }, 409)
+    await mudou(servidor, aberto.giro)
     return c.json({ ok: true })
   })
 

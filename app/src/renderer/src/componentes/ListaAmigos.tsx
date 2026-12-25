@@ -5,6 +5,7 @@ import { contar, iniciais, normalizar } from '../formato'
 import { AdicionarAmigo } from './AdicionarAmigo'
 import { MenuDoAmigo } from './MenuDoAmigo'
 import { Vazio } from './Vazio'
+import { NomeDaPessoa } from './Verificado'
 
 const ESTADOS = { online: 'Online', ausente: 'Ausente', offline: 'Offline' } as const
 
@@ -166,7 +167,9 @@ function Pedido({ pessoa, texto, children }: { pessoa: PessoaNaTela; texto: stri
     <li>
       <Foto key={pessoa.avatar} pessoa={pessoa} />
       <div>
-        <strong title={pessoa.nome}>{pessoa.nome}</strong>
+        <strong title={pessoa.nome}>
+          <NomeDaPessoa pessoa={pessoa} />
+        </strong>
         <p>{texto}</p>
       </div>
       {children}
@@ -197,7 +200,9 @@ function Amigo({ amigo, novas, aoConversar }: { amigo: AmigoNaTela; novas: numbe
       <div>
         {/* A área do botão cobre a linha toda. */}
         <button type="button" className="abrir-conversa" title={`Conversar com ${nome}`} onClick={aoConversar}>
-          <strong>{nome}</strong>
+          <strong>
+            <NomeDaPessoa pessoa={amigo} />
+          </strong>
         </button>
         <p title={jogo?.nome}>
           {jogo && (jogo.noCelular ? <Smartphone aria-hidden size={16} /> : <Gamepad2 aria-hidden size={16} />)}

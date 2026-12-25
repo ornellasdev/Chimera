@@ -1,5 +1,6 @@
 import '@fontsource-variable/figtree'
 import './overlay.css'
+import '../verificado.css'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { EstadoDoOverlay } from '../../../compartilhado/overlay'
