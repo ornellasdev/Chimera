@@ -8,7 +8,9 @@ export const PAGINA_HUMANA = 'https://kymera.ornsoft.com.br/verificar?em=app'
 
 /** Cabeçalhos que `_headers` dá à página. `deOnde` faz o papel do aplicativo do celular. */
 function cabecalhos(deOnde) {
-  const regra = readFileSync(new URL('_headers', SITE), 'utf8').split('\n/verificar\n')[1].replace('https://localhost', deOnde)
+  // No Windows, o Git põe \r no fim das linhas.
+  const arquivo = readFileSync(new URL('_headers', SITE), 'utf8').replaceAll('\r', '')
+  const regra = arquivo.split('\n/verificar\n')[1].replace('https://localhost', deOnde)
   return Object.fromEntries(
     regra.split('\n').filter((l) => /^ {2}[^!]/.test(l)).map((l) => [l.trim().split(': ')[0], l.slice(l.indexOf(': ') + 2)])
   )
