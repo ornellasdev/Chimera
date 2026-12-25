@@ -24,6 +24,7 @@ Este código é público. As chaves ficam só no Supabase.
 | `GGDEALS_KEY` | Opcional. Mostra o menor preço nas lojas oficiais de PC, pelo [GG.deals](https://gg.deals/api/). A chave grátis fica nas [configurações da conta](https://gg.deals/settings/) e só vale para uso não comercial. Sem ela, a página do jogo mostra só o preço da Steam. |
 | `KLIPY_KEY` | Opcional. Liga os [GIFs](#imagens-e-gifs), com uma chave grátis do [KLIPY](https://partner.klipy.com). Sem ela, o botão de GIF não aparece. |
 | `RESEND_KEY` | Opcional. Liga o login por e-mail, enviado pelo [Resend](https://resend.com). |
+| `TURNSTILE_SECRET` | Opcional. Liga a [verificação humana](#verificação-humana) no login. |
 | `EMAIL_REMETENTE` | Opcional. Vazio, vale `Kymera <entrar@kymera.ornsoft.com.br>`. |
 | `TURN_ENDERECO`, `TURN_USERNAME` e `TURN_PASSWORD` | Os três juntos ocultam o IP nas [chamadas](#chamadas). Sem eles, só entra em uma chamada quem desligar essa opção. |
 | `ENDERECO_PUBLICO` | Opcional. Troca o endereço público do servidor, sem barra no fim. Vazio, vale `https://kymera.ornsoft.com.br/api`. |
@@ -53,6 +54,17 @@ No passo 3, o navegador entrega o código em `127.0.0.1`, que é o próprio comp
 No Android, o navegador entrega o código em `br.com.ornsoft.kymera:/entrar`, que abre o aplicativo do celular. O sistema congela o aplicativo durante o login, então ele não conseguiria escutar em `127.0.0.1`.
 
 Por e-mail, não há navegador nem senha: `/email` envia 6 números, e `/email/conferir` os troca pelo mesmo código do passo 3. Os números valem por 10 minutos e 5 tentativas, e o banco guarda só um resumo assinado deles. O limite do dia é de todos: quem pedir códigos para muitos endereços pode deixar o login por e-mail parado até o dia seguinte, mas os outros continuam.
+
+### Verificação humana
+
+Antes de cada login, o [Turnstile](https://developers.cloudflare.com/turnstile/) do Cloudflare confere se há uma pessoa. Quase sempre ele não pede nada. O aplicativo não consegue mostrá-lo sozinho, porque ele só funciona em uma página da internet, então a página `/verificar` do [`site/`](../site/README.md) o mostra:
+
+- **Steam, Google e Epic:** `/entrar` manda o navegador para `/verificar`, que volta com o token no mesmo pedido. Só então a pessoa vai para o provedor. As versões antigas do aplicativo também passam por ela.
+- **E-mail:** `/entrar/opcoes` diz em `humano` o endereço da página, e o aplicativo a mostra dentro do diálogo do e-mail. `/email` só envia o código com o token. As versões até a 0.33 não o mandam e recebem um aviso para atualizar.
+
+O servidor confere cada token com o Cloudflare: ele vale uma vez, por 5 minutos, só para este domínio e só para o login em que foi feito. Sem resposta do Cloudflare, ninguém entra. Quem já tem uma sessão continua nela.
+
+Tudo isso só liga com `TURNSTILE_SECRET` salvo, e apagá-lo desliga. A chave secreta fica no [painel do Turnstile](https://dash.cloudflare.com/?to=/:account/turnstile), em "Kymera login". A pública está em `site/publico/verificar.js`. Antes de salvar a secreta, publique o site e a versão do aplicativo que mostra a página. Em `/saude`, `"humano":true` diz que a verificação está ligada.
 
 As respostas da Steam ficam na memória por até 5 minutos. Como a sessão é só um texto assinado, sair apaga a sessão do computador, mas não a invalida no servidor antes do prazo.
 

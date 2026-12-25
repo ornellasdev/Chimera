@@ -14,6 +14,7 @@ import { desenharImagem } from './paginas-de-mentira.mjs'
 import { CHAVE, criarRetro } from './retro-de-mentira.mjs'
 import { criarServidor } from './servidor-de-mentira.mjs'
 import { criarSteam } from './steam-de-mentira.mjs'
+import { mostrarVerificacao } from './verificacao-de-mentira.mjs'
 
 const [executavel, capturas] = process.argv.slice(2)
 const windows = process.platform === 'win32'
@@ -450,12 +451,24 @@ try {
         : buscar.call(net, url, opcoes)
     }
   }, { origem: new URL(servidor.endereco).origin, imagem: desenharImagem('farol') })
+  await mostrarVerificacao(app.context())
   // Quem entra por e-mail escolhe um nome e depois liga a Steam à mesma conta.
   await botao(pagina, 'Entrar com e-mail').waitFor()
   await pagina.waitForTimeout(500)
   await foto('entrar')
   await botao(pagina, 'Entrar com e-mail').click()
   await pagina.getByRole('textbox', { name: 'E-mail' }).fill('ana@exemplo.com')
+  // Só dá para pedir o código depois da verificação humana, que vale uma vez.
+  const humano = pagina.frameLocator('iframe[title="Verificação humana"]')
+  await humano.getByRole('button', { name: 'Sou humano' }).waitFor()
+  assert.equal(await botao(pagina, 'Enviar código').isDisabled(), true)
+  await foto('verificacao-humana')
+  await humano.getByRole('button', { name: 'Sou humano' }).click()
+  await botao(pagina, 'Enviar código').click()
+  await botao(pagina, 'Trocar o e-mail ou pedir outro código').click()
+  await humano.getByRole('button', { name: 'Sou humano' }).waitFor()
+  assert.equal(await botao(pagina, 'Enviar código').isDisabled(), true)
+  await humano.getByRole('button', { name: 'Sou humano' }).click()
   await botao(pagina, 'Enviar código').click()
   await pagina.getByRole('textbox', { name: 'Código', exact: true }).fill('000000')
   await botao(pagina, 'Continuar').click()

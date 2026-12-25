@@ -3,6 +3,7 @@ import { criarCampainha } from './conversas.ts'
 import { criarDespertador } from './despertador.ts'
 import { criarGoogleDrive } from './drive.ts'
 import { criarCarteiro } from './email.ts'
+import { criarPorteiro } from './humano.ts'
 import { criarDeposito } from './imagens.ts'
 import { criarEpic, criarGoogle, type Chaves } from './provedores.ts'
 import { criarPrecos } from './precos.ts'
@@ -25,6 +26,8 @@ const google = chaves('GOOGLE')
 const epic = chaves('EPIC')
 const chaveDosPrecos = Deno.env.get('GGDEALS_KEY')
 const chaveEmail = Deno.env.get('RESEND_KEY')
+const chaveHumano = Deno.env.get('TURNSTILE_SECRET')
+const enderecoPublico = Deno.env.get('ENDERECO_PUBLICO') || 'https://kymera.ornsoft.com.br/api'
 
 /** Chave que o próprio Supabase cria e guarda. Trocá-la no painel desconecta todo mundo. */
 const { default: segredo } = JSON.parse(variavel('SUPABASE_SECRET_KEYS')) as Record<string, string>
@@ -35,7 +38,7 @@ const { default: chavePublica } = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_
 const app = criarServidor({
   chaveSteam: Deno.env.get('STEAM_KEY') ?? '',
   segredo: segredo ?? '',
-  enderecoPublico: Deno.env.get('ENDERECO_PUBLICO') || 'https://kymera.ornsoft.com.br/api',
+  enderecoPublico,
   banco: criarBanco(variavel('SUPABASE_URL'), segredo ?? ''),
   provedores: {
     ...(google && { google: criarGoogle(google) }),
@@ -45,6 +48,7 @@ const app = criarServidor({
   carteiro: chaveEmail
     ? criarCarteiro(chaveEmail, Deno.env.get('EMAIL_REMETENTE') || 'Kymera <entrar@kymera.ornsoft.com.br>')
     : null,
+  porteiro: chaveHumano ? criarPorteiro(chaveHumano, new URL(enderecoPublico).hostname) : null,
   campainha: chavePublica
     ? criarCampainha({ endereco: variavel('SUPABASE_URL'), chave: chavePublica, segredo: segredo ?? '' })
     : null,

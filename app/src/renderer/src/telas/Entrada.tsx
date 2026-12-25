@@ -58,6 +58,7 @@ export function Entrada({ conta, erro = null }: Props) {
               <p>Entre para abrir a sua biblioteca. Na primeira vez, a conta é criada na hora.</p>
               <BotoesDeLogin
                 provedores={conta.provedores}
+                humano={conta.humano}
                 verbo="Entrar com"
                 aoTerminar={(resultado) => setFalha(resultado.ok ? null : resultado.erro)}
               />

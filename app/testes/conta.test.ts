@@ -52,7 +52,9 @@ it('entra com um código por e-mail, escolhe o nome e liga a Steam sem trocar de
   // O aplicativo ignora uma forma de entrar que ele não conhece.
   expect(conta.naTela().provedores).toEqual(['steam', 'google', 'epic', 'email'])
   expect((await conta.entrarComEmail('123456')).ok).toBe(false)
-  await conta.pedirCodigoEmail('ana@exemplo.com')
+  expect(conta.naTela().humano).toMatch(/\/verificar\?em=app$/)
+  expect((await conta.pedirCodigoEmail('ana@exemplo.com', null)).ok).toBe(false)
+  expect(await conta.pedirCodigoEmail('ana@exemplo.com', 'email-1')).toEqual({ ok: true })
   expect(await conta.entrarComEmail('000000')).toEqual({ ok: false, erro: 'Código errado ou vencido.' })
   expect(await conta.entrarComEmail('123456')).toEqual({ ok: true })
   expect(conta.naTela()).toMatchObject({ nome: 'Jogador', semNome: true, jogosPrivados: false })

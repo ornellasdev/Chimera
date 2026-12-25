@@ -1001,7 +1001,9 @@ export function registrarJogos(): Jogos {
     if (!provedor || provedor === 'email') return { ok: false, erro: 'Opção inválida.' }
     return mudarConta(() => conta.entrar(provedor))
   })
-  ipcMain.handle(CANAIS.pedirCodigoEmail, (_, email: unknown) => conta.pedirCodigoEmail(String(email)))
+  ipcMain.handle(CANAIS.pedirCodigoEmail, (_, email: unknown, humano: unknown) =>
+    conta.pedirCodigoEmail(String(email), typeof humano === 'string' ? humano : null)
+  )
   ipcMain.handle(CANAIS.entrarComEmail, (_, numero: unknown) =>
     mudarConta(() => conta.entrarComEmail(String(numero)))
   )

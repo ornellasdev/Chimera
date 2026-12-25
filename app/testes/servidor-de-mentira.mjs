@@ -5,6 +5,7 @@ import { buscarNoKlipy, criarAnexos } from './anexos-de-mentira.mjs'
 import { criarPartidas } from './partidas-de-mentira.mjs'
 import { criarPaginas, responderDaLoja } from './paginas-de-mentira.mjs'
 import { criarServidores, reagir } from './servidores-de-mentira.mjs'
+import { PAGINA_HUMANA } from './verificacao-de-mentira.mjs'
 
 const STEAM_ID = '76561197972611406'
 const JOGOS = [
@@ -65,6 +66,8 @@ const PREFIXO = '/functions/v1/kymera'
 export async function criarServidor() {
   let desafio = ''
   let provedor = 'steam'
+  /** Verificações já usadas, porque cada uma vale uma vez. */
+  const humanos = new Set()
   const conta = { id: '', nome: 'Jogador', logins: [], semNome: true, avatar: null, fotoEscolhida: false, descricao: '', fundo: null }
   const temSteam = () => conta.logins.some((l) => l.provedor === 'steam')
   const entrarCom = (nome) => {
@@ -116,9 +119,14 @@ export async function criarServidor() {
     for await (const parte of pedido) corpo += parte
     for (const [caminho, solto] of presos) if (url.pathname.startsWith(PREFIXO + caminho)) await solto
     if (url.pathname === `${PREFIXO}/entrar/opcoes`) {
-      return json({ provedores: ['steam', 'google', 'epic', 'email', 'futuro'], drive: true })
+      return json({ provedores: ['steam', 'google', 'epic', 'email', 'futuro'], drive: true, humano: PAGINA_HUMANA })
     }
-    if (url.pathname === `${PREFIXO}/email`) return json({ ok: true })
+    if (url.pathname === `${PREFIXO}/email`) {
+      const { humano } = JSON.parse(corpo)
+      if (!humano?.startsWith('email-') || humanos.has(humano)) return json({ erro: 'Não deu para confirmar que você é uma pessoa.' }, 403)
+      humanos.add(humano)
+      return json({ ok: true })
+    }
     if (url.pathname === `${PREFIXO}/email/conferir`) {
       const { numero, ...resto } = JSON.parse(corpo)
       if (numero !== '123456') return json({ erro: 'Código errado ou vencido.' }, 400)

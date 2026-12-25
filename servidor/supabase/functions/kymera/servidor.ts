@@ -10,6 +10,7 @@ import { rotasDeConversas, type Campainha } from './conversas.ts'
 import type { Despertador } from './despertador.ts'
 import { criarDrive, type GoogleDrive } from './drive.ts'
 import type { Carteiro } from './email.ts'
+import type { Porteiro } from './humano.ts'
 import { criarAlbum, type Deposito } from './imagens.ts'
 import { rotasDeJogos } from './jogos.ts'
 import { Memoria } from './memoria.ts'
@@ -52,6 +53,8 @@ export interface Configuracao {
   /** Só entram os que têm as chaves configuradas. */
   provedores?: Partial<Record<NomeDoProvedor, Provedor>>
   carteiro?: Carteiro | null
+  /** Sem ele, ninguém precisa provar que é uma pessoa para entrar. */
+  porteiro?: Porteiro | null
   /** Sem ele, os saves não vão para a nuvem. */
   drive?: GoogleDrive | null
   /** Sem ela, as mensagens novas só aparecem quando o aplicativo busca. */
@@ -88,6 +91,7 @@ export function criarServidor({
   banco,
   provedores = {},
   carteiro = null,
+  porteiro = null,
   drive = null,
   campainha = null,
   despertador = null,
@@ -105,8 +109,10 @@ export function criarServidor({
   const detalhes = new Memoria<Conquista[]>(5 * MINUTO * 1000)
   const icones = new Memoria<Map<string, Icones>>(DIA * 1000)
   const perfil = (id: string) => perfis.obter(id, () => steam.perfil(id))
-  const contas = new Contas({ banco, selo, segredo, enderecoPublico, perfil, carteiro })
+  const contas = new Contas({ banco, selo, segredo, enderecoPublico, perfil, carteiro, porteiro })
   const volta = new URL(`${enderecoPublico}/entrar/volta`)
+  /** Página do site que confere se há uma pessoa. */
+  const verificar = new URL('/verificar', enderecoPublico)
 
   const app = new Hono<{ Variables: Variaveis }>().basePath(PREFIXO)
   // Antes dos cabeçalhos de todas as rotas, para valer por último: a foto é para o aplicativo do celular
@@ -153,6 +159,7 @@ export function criarServidor({
     c.json(
       {
         ok: chaveSteam !== '',
+        humano: porteiro !== null,
         firebase: despertador !== null,
         voz: campainha !== null,
         rele: rele !== null,
@@ -179,12 +186,20 @@ export function criarServidor({
     return portaValida ? { porta, desafio } : null
   }
 
-  app.get('/entrar', (c) => {
+  app.get('/entrar', async (c) => {
     const pedido = lerPedido(c)
     // As versões até a 0.15.0 não dizem o provedor.
     const nome = (c.req.query('provedor') ?? 'steam') as NomeDoProvedor
     const provedor = Object.hasOwn(provedores, nome) ? provedores[nome] : undefined
     if (!pedido || (nome !== 'steam' && !provedor)) return c.text('Abra o login pelo aplicativo Kymera.', 400)
+    if (porteiro) {
+      const humano = c.req.query('humano')
+      // A página volta para cá com o mesmo pedido e o token.
+      if (!humano) return c.redirect(`${verificar.href}?${new URLSearchParams({ ...pedido, provedor: nome })}`)
+      if (!(await porteiro(humano, 'entrar'))) {
+        return c.text('Não deu para confirmar que você é uma pessoa. Volte ao Kymera e tente de novo.', 403)
+      }
+    }
     const estado = selo.criar('estado', { ...pedido, provedor: nome }, VALIDADE_ESTADO)
     if (provedor) return c.redirect(provedor.endereco(volta.href, estado))
     const destino = new URL(volta)
@@ -192,11 +207,13 @@ export function criarServidor({
     return c.redirect(enderecoDeLogin(destino.href))
   })
 
-  /** Formas de entrar que este servidor aceita agora, e se ele guarda os saves no Google Drive. */
+  /** Formas de entrar que este servidor aceita agora, e o mais que o aplicativo precisa saber antes. */
   app.get('/entrar/opcoes', (c) =>
     c.json({
       provedores: ['steam', ...Object.keys(provedores), ...(carteiro ? ['email'] : [])],
-      drive: drive !== null
+      drive: drive !== null,
+      // O aplicativo mostra esta página antes de pedir o código por e-mail.
+      humano: porteiro ? `${verificar.href}?em=app` : null
     })
   )
 

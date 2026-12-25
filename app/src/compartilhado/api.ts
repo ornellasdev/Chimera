@@ -129,6 +129,8 @@ export interface ContaNaTela {
   abrindo: boolean
   /** Formas de entrar que o servidor aceita agora. */
   provedores: Provedor[]
+  /** Página que confere se há uma pessoa, antes do código por e-mail. `null` se o servidor não pede. */
+  humano: string | null
   /** Formas de entrar ligadas a esta conta. */
   logins: LoginNaTela[]
   /** Verdadeiro até a pessoa escolher um nome, em uma conta que não tem o da Steam. */
@@ -1185,8 +1187,8 @@ export interface ApiKymera {
    * conta liga mais um login a ela.
    */
   entrar(provedor: Exclude<Provedor, 'email'>): Promise<ResultadoLogin>
-  /** Envia um código de 6 números. */
-  pedirCodigoEmail(email: string): Promise<Resultado>
+  /** Envia um código de 6 números. `humano` é o que a página de verificação entregou. */
+  pedirCodigoEmail(email: string, humano: string | null): Promise<Resultado>
   /** Entra, ou liga o e-mail à conta, com o código recebido. */
   entrarComEmail(numero: string): Promise<ResultadoLogin>
   /** Junta à conta atual a outra conta do último login recusado. */

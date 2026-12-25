@@ -131,6 +131,7 @@ export class Conta {
   /** `null` até o servidor responder. */
   private provedores: Provedor[] | null = null
   private buscandoProvedores = false
+  private humano: string | null = null
   /** O servidor sabe pedir acesso ao Google Drive. `null` até ele responder. */
   temDrive: boolean | null = null
   /** E-mail que recebeu o último código. */
@@ -187,6 +188,7 @@ export class Conta {
       abrindo: this.abrindo,
       // Os servidores mais antigos só têm a Steam.
       provedores: this.provedores ?? ['steam'],
+      humano: this.humano,
       logins: perfil?.logins ?? (perfil?.steamId ? [{ provedor: 'steam', rotulo: perfil.nome }] : []),
       semNome: perfil?.semNome ?? false,
       nome: perfil?.nome ?? null,
@@ -209,7 +211,12 @@ export class Conta {
     if (this.provedores || this.buscandoProvedores || !this.opcoes.servidor) return
     this.buscandoProvedores = true
     try {
-      const { provedores, drive } = await this.pedir<{ provedores: string[]; drive?: boolean }>('/entrar/opcoes', {})
+      const { provedores, drive, humano } = await this.pedir<{
+        provedores: string[]
+        drive?: boolean
+        humano?: string | null
+      }>('/entrar/opcoes', {})
+      this.humano = humano ?? null
       this.temDrive = drive === true
       this.provedores = PROVEDORES.filter((p) => provedores.includes(p))
       this.opcoes.aoMudar()
@@ -253,9 +260,9 @@ export class Conta {
     }
   }
 
-  async pedirCodigoEmail(email: string): Promise<Resultado> {
+  async pedirCodigoEmail(email: string, humano: string | null): Promise<Resultado> {
     try {
-      await this.pedir('/email', { method: 'POST', body: JSON.stringify({ email }) })
+      await this.pedir('/email', { method: 'POST', body: JSON.stringify({ email, humano }) })
       this.email = email
       return { ok: true }
     } catch (erro) {
