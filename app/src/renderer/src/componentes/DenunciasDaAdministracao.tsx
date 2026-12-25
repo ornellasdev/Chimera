@@ -229,7 +229,7 @@ function DialogoAnalisar({ denuncia: d, aoMudar, aoFechar }: PropsDeAnalisar) {
               <p className="dica">
                 {crime
                   ? 'Só dá para banir por um crime depois do laudo. Até ele sair, suspenda a conta e volte aqui em “Já decididas”.'
-                  : 'Antes de banir, considere remover o conteúdo ou suspender por um tempo.'}
+                  : 'Sem crime, o mais seguro é suspender por 15 dias, para a pessoa poder contestar, e só depois banir em “Já decididas”.'}
               </p>
             </>
           )}
