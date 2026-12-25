@@ -1,0 +1,204 @@
+/* Denunciar, bloquear e analisar denúncias, no computador e no celular. */
+
+.motivos {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.motivos legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 500;
+}
+
+.motivos label,
+dialog .marcar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  cursor: pointer;
+}
+
+.motivos input,
+dialog .marcar input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--destaque);
+}
+
+.decisoes label {
+  padding: 5px 0;
+}
+
+.decisoes small,
+dialog .campo > small,
+.autor-denunciado small {
+  display: block;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.denuncia,
+.denuncia section {
+  display: grid;
+  gap: 8px;
+}
+
+.denuncia {
+  gap: 16px;
+}
+
+.denuncia section + section {
+  padding-top: 14px;
+  border-top: 1px solid var(--linha);
+}
+
+.denuncia p,
+.denuncias p {
+  margin: 0;
+}
+
+.denuncia .dica:empty {
+  display: none;
+}
+
+.denuncia blockquote,
+.denuncias blockquote {
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--linha);
+  border-radius: 4px 8px 8px 4px;
+  background: var(--fundo);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.denuncia .secundario {
+  justify-self: start;
+}
+
+.autor-denunciado {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.autor-denunciado .foto {
+  flex: none;
+}
+
+.imagens-denunciadas {
+  display: grid;
+  gap: 8px;
+}
+
+.imagens-denunciadas img {
+  max-width: 100%;
+  max-height: 60vh;
+  border-radius: 8px;
+}
+
+.denuncias {
+  display: grid;
+  gap: 14px;
+  max-height: 55vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.denuncias li {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 12px 14px;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+}
+
+.denuncias li.nova {
+  border-color: var(--destaque);
+}
+
+.denuncias blockquote {
+  justify-self: stretch;
+}
+
+.ajustes-de-protecao {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  max-width: 560px;
+}
+
+.ajustes-de-protecao ul {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ajustes-de-protecao li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ajustes-de-protecao li strong {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.proteger {
+  display: flex;
+  gap: 18px;
+}
+
+.proteger button,
+.mensagem.escondida button {
+  color: var(--texto-suave);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+:is(.proteger, .mensagem.escondida) button:hover {
+  color: var(--texto);
+}
+
+.mensagem.escondida p {
+  margin: 0;
+  color: var(--texto-suave);
+  font-size: 0.9375rem;
+}
+
+/* Com a letra grande do celular, a última parte passa para a linha de baixo. */
+.administracao .partes {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.administracao .partes label {
+  flex: 1 1 auto;
+}
+
+.administracao .lista-amigos .denunciada strong {
+  white-space: normal;
+}
+
+:is(.autor-denunciado, .ajustes-de-protecao) :is(.foto, .foto .avatar) {
+  width: 46px;
+  height: 46px;
+  font-size: 1rem;
+}

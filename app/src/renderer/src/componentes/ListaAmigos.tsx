@@ -1,9 +1,11 @@
-import { Check, ChevronDown, Gamepad2, Search, Smartphone, UserPlus, Users, WifiOff, X } from 'lucide-react'
+import { Check, ChevronDown, Ellipsis, Gamepad2, Search, Smartphone, UserPlus, Users, WifiOff, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type { AmigoNaTela, AmigosNaTela, ConversaNaTela, PessoaNaTela, Resultado, SituacaoNaTela } from '../../../compartilhado/api'
 import { contar, iniciais, normalizar } from '../formato'
 import { AdicionarAmigo } from './AdicionarAmigo'
+import { Menu } from './Menu'
 import { MenuDoAmigo } from './MenuDoAmigo'
+import { OpcoesDeProtecao } from './Protecao'
 import { Vazio } from './Vazio'
 import { NomeDaPessoa } from './Verificado'
 
@@ -84,6 +86,9 @@ export function ListaAmigos({ amigos, conversas, aoConversar, aoFalhar }: Props)
               >
                 <X aria-hidden size={20} />
               </button>
+              <Menu nome={`Opções de ${p.nome}`} icone={<Ellipsis aria-hidden size={20} />}>
+                <OpcoesDeProtecao pessoa={p} />
+              </Menu>
             </Pedido>
           ))}
         </Grupo>

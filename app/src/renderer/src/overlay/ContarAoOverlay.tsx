@@ -89,7 +89,7 @@ function Contando({ eu, jogos, colecao, conversas, servidores, aberto }: Props &
     chat: {
       lugares: lugares.map(({ lugar }) => ({ id: lugar.id, nome: lugar.titulo })),
       aberto: chat?.lugar.id ?? null,
-      mensagens: mensagens.map((m) => ({
+      mensagens: mensagens.filter((m) => !m.bloqueada).map((m) => ({
         id: m.id,
         minha: m.minha,
         texto: resumir(m),

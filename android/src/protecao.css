@@ -1,0 +1,8 @@
+/* Alvos de toque de 48px. */
+.motivos label,
+dialog .marcar,
+.proteger button,
+.mensagem.escondida button {
+  min-width: 48px;
+  min-height: 48px;
+}

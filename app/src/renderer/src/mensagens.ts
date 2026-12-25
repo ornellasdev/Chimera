@@ -16,6 +16,8 @@ const PAUSA_MS = 10 * 60_000
 /** Onde as mensagens estão: a conversa com um amigo ou um canal de um servidor. */
 export interface Lugar {
   id: string
+  /** Que tipo de mensagem é esta, para denunciar uma. */
+  tipo: 'conversa' | 'canal'
   /** Nome da lista de mensagens, para o leitor de tela. */
   titulo: string
   /** Nome do campo de escrever. */
@@ -42,6 +44,7 @@ const ALGUEM: PessoaNaTela = { id: '', nome: 'Alguém', avatar: null }
 
 export const conversaCom = ({ id, nome, avatar, verificacao }: PessoaNaTela): Lugar => ({
   id,
+  tipo: 'conversa',
   titulo: `Conversa com ${nome}`,
   campo: `Mensagem para ${nome}`,
   convite: `Conversar com ${nome}`,
@@ -58,6 +61,7 @@ export const conversaCom = ({ id, nome, avatar, verificacao }: PessoaNaTela): Lu
 
 export const mensagensDoCanal = (canal: Pick<CanalNaTela, 'id' | 'nome' | 'tipo'>, cuida: boolean): Lugar => ({
   id: `canal:${canal.id}`,
+  tipo: 'canal',
   titulo: `Mensagens de ${canal.nome}`,
   campo: `Mensagem em ${canal.nome}`,
   convite: canal.tipo === 'voz' ? 'Enviar mensagem' : `Conversar em #${canal.nome}`,

@@ -33,6 +33,7 @@ import {
 import { emParalelo, emPartes } from '@app/compartilhado/paralelo'
 import { conquistasNaTela, contagem, feitasNaTela } from '@app/compartilhado/progresso'
 import { Administracao } from '@app/main/administracao'
+import { Protecao } from '@app/main/protecao'
 import { Anexos } from '@app/main/anexos'
 import { Atualizacao, type Motor as MotorDeAtualizacao } from '@app/main/atualizacao'
 import type { Resposta } from '@app/main/conta'
@@ -110,6 +111,7 @@ export type ApiDoCelular = Pick<
   | 'reagirNaConversa'
   | 'servidores'
   | 'administracao'
+  | 'protecao'
   | 'partidas'
   | 'aoMudarPartidas'
   | 'aoMudarPartida'
@@ -274,6 +276,7 @@ export class Motor implements ApiDoCelular {
   private readonly conversas: Conversas
   readonly servidores: Servidores
   readonly administracao: Administracao
+  readonly protecao: Protecao
   readonly partidas: Partidas
   readonly pagina: Pagina
   readonly retro: Retro
@@ -399,6 +402,14 @@ export class Motor implements ApiDoCelular {
     })
     this.administracao = new Administracao({
       pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo)
+    })
+    this.protecao = new Protecao({
+      pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
+      aoMudarBloqueios: () => {
+        void this.atualizarAmigos()
+        void this.conversas.buscar()
+        this.servidores.conectou()
+      }
     })
     this.partidas = new Partidas({
       pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),

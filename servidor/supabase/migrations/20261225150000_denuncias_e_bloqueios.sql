@@ -27,7 +27,7 @@ create table public.denuncias (
   tipo text not null check (tipo in ('conversa', 'canal', 'analise', 'pessoa', 'servidor')),
   -- O número da mensagem ou da análise, ou o id da pessoa ou do servidor.
   alvo text not null,
-  motivo text not null check (motivo in ('assedio', 'odio', 'menor', 'intima', 'crime', 'sexual', 'autoral', 'golpe', 'falsa', 'outro')),
+  motivo text not null check (motivo in ('assedio', 'odio', 'menor', 'intima', 'crime', 'sexual', 'autoral', 'golpe', 'falsa', 'idade', 'outro')),
   texto text not null default '' check (length(texto) <= 1000),
   copia jsonb not null,
   criada_em timestamptz not null default now(),

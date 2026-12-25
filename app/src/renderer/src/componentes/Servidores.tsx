@@ -43,7 +43,9 @@ import { contar, normalizar } from '../formato'
 import { DialogoConvites } from './Convites'
 import { Dialogo } from './Dialogo'
 import { CapaPequena, descreverAmigo, Foto, Novas } from './ListaAmigos'
+import { OpcoesDeProtecao } from './Protecao'
 import { NomeDaPessoa, NomeDoServidor } from './Verificado'
+import { useProtecao } from '../useProtecao'
 import { useVoz } from '../voz/contexto'
 import { Menu } from './Menu'
 import { PessoasNaSala } from './Voz'
@@ -213,6 +215,7 @@ function DialogoCanal({ servidor, canal, tipoNovo = 'texto', aoCriar, aoFechar }
 /** Tudo o que a pessoa pode fazer com o servidor, conforme o papel dela. */
 export function OpcoesDoServidor({ servidor, aoCriarCanal }: { servidor: ServidorNaTela; aoCriarCanal: (id: number) => void }) {
   const [aberto, setAberto] = useState<'convite' | 'canal' | 'mudar' | 'apagar' | 'sair' | null>(null)
+  const protecao = useProtecao()
   const fechar = () => setAberto(null)
   const dono = servidor.papel === 'dono'
   return (
@@ -239,6 +242,11 @@ export function OpcoesDoServidor({ servidor, aoCriarCanal }: { servidor: Servido
         {!dono && (
           <button type="button" onClick={() => setAberto('sair')}>
             Sair do servidor
+          </button>
+        )}
+        {!dono && protecao && (
+          <button type="button" onClick={() => protecao.denunciar({ tipo: 'servidor', id: servidor.id, servidor: servidor.nome })}>
+            Denunciar servidor
           </button>
         )}
       </Menu>
@@ -483,13 +491,14 @@ export function MembrosDoServidor({ servidor, membros, erro, aoFalhar }: PropsMe
         {m.estado && (
           <p title={m.jogo?.nome}>
             {m.jogo && (m.jogo.noCelular ? <Smartphone aria-hidden size={16} /> : <Gamepad2 aria-hidden size={16} />)}
-            <span>{m.jogo?.nome ?? descreverAmigo({ estado: m.estado, jogo: null })}</span>
+            <span>{m.bloqueada ? 'Bloqueado por você' : (m.jogo?.nome ?? descreverAmigo({ estado: m.estado, jogo: null }))}</span>
           </p>
         )}
       </div>
       {m.jogo?.capa && <CapaPequena key={m.jogo.capa} endereco={m.jogo.capa} />}
-      {podeRemover(m) && (
+      {!m.eu && (
         <Menu nome={`Opções de ${m.nome}`} icone={<Ellipsis aria-hidden size={20} />}>
+          <OpcoesDeProtecao pessoa={m} />
           {dono && (
             <>
               <button type="button" onClick={() => void mudarPapel(m, m.papel === 'membro' ? 'moderador' : 'membro')}>
@@ -500,9 +509,11 @@ export function MembrosDoServidor({ servidor, membros, erro, aoFalhar }: PropsMe
               </button>
             </>
           )}
-          <button type="button" onClick={() => setAberto({ acao: 'remover', membro: m })}>
-            Remover do servidor
-          </button>
+          {podeRemover(m) && (
+            <button type="button" onClick={() => setAberto({ acao: 'remover', membro: m })}>
+              Remover do servidor
+            </button>
+          )}
         </Menu>
       )}
     </li>
