@@ -222,6 +222,7 @@ export function registrarJogos(): Jogos {
     servidor: SERVIDOR,
     cofre,
     abrirNavegador: (endereco) => shell.openExternal(endereco),
+    buscar: (url, opcoes) => net.fetch(url, opcoes),
     aoReceberJogos: () => void atualizarConquistas(),
     aoMudar: () => {
       trocarBiblioteca()

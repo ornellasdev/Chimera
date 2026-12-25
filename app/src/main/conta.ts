@@ -89,6 +89,7 @@ interface Opcoes {
   servidor: string
   cofre: Cofre
   abrirNavegador(endereco: string): Promise<void>
+  buscar?: (url: string, opcoes: RequestInit) => Promise<Response>
   aoMudar(): void
   /** Os jogos que a Steam não entregou no login chegaram. */
   aoReceberJogos?(): void
@@ -520,7 +521,7 @@ export class Conta {
     let resposta: Response
     let corpo: unknown
     try {
-      resposta = await fetch(this.opcoes.servidor + caminho, {
+      resposta = await (this.opcoes.buscar ?? fetch)(this.opcoes.servidor + caminho, {
         ...opcoes,
         headers: { ...opcoes.headers, ...(idioma() === 'en' && { 'Kymera-Idioma': 'en' }) },
         signal: AbortSignal.timeout(ESPERA_SERVIDOR_MS)
