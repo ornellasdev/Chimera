@@ -1007,6 +1007,8 @@ export interface SaveNaTela {
   pasta: string | null
   /** O jogo já foi jogado, e falta a pessoa dizer onde o save dele fica. */
   faltaPasta?: boolean
+  /** Pastas em que o jogo gravou durante a partida, para a pessoa dizer qual é a do save. */
+  sugestoes?: string[]
 }
 
 export interface SavesNaTela {
@@ -1043,6 +1045,10 @@ export interface ApiDosSaves {
   apagar(copia: string): Promise<Resultado>
   /** Abre a janela do sistema. */
   escolherPasta(chave: string): Promise<Resultado>
+  /** Só aceita uma das pastas de `sugestoes`. */
+  usarSugestao(chave: string, pasta: string): Promise<Resultado>
+  /** A pessoa diz que nenhuma das sugestões é a do save. */
+  recusarSugestoes(chave: string): Promise<Resultado>
   esquecerPasta(chave: string): Promise<Resultado>
 }
 
@@ -1059,6 +1065,8 @@ export const ACOES_DOS_SAVES = [
   'manter',
   'apagar',
   'escolherPasta',
+  'usarSugestao',
+  'recusarSugestoes',
   'esquecerPasta'
 ] as const satisfies (keyof ApiDosSaves)[]
 

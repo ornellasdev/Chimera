@@ -98,14 +98,14 @@ describe('Sessoes', () => {
       expect(aoTerminar).not.toHaveBeenCalled()
       agora = 65_000
       decidir(true)
-      await vi.waitFor(() => expect(aoTerminar).toHaveBeenCalledExactlyOnceWith(id))
+      await vi.waitFor(() => expect(aoTerminar).toHaveBeenCalledExactlyOnceWith(id, expect.any(Number)))
       expect(segundos()).toBe(65)
     })
 
     it('não conta a espera se nada mais abriu', async () => {
       agora = 20_000
       decidir(false)
-      await vi.waitFor(() => expect(aoTerminar).toHaveBeenCalledExactlyOnceWith(id))
+      await vi.waitFor(() => expect(aoTerminar).toHaveBeenCalledExactlyOnceWith(id, expect.any(Number)))
       expect(segundos()).toBe(5)
       expect(sessoes.rodando(id)).toBe(false)
     })

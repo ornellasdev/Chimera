@@ -486,12 +486,16 @@ export function registrarJogos(): Jogos {
       driveDe = drive
       if (drive) void progresso.sincronizar()
     },
-    aoNaoGuardar: ({ nome, erro }) => {
+    aoNaoGuardar: ({ nome, erro, duvida }) => {
       if (!Notification.isSupported()) return
       avisoDoSave?.close()
       avisoDoSave = new Notification({
         title: t('O save de {nome} não foi guardado', { nome }),
-        body: erro ? traduzirMensagem(erro) : t('O Kymera não achou a pasta do save. Clique para escolher.')
+        body: erro
+          ? traduzirMensagem(erro)
+          : duvida
+            ? t('O Kymera achou pastas em que o save pode estar. Clique para dizer qual é.')
+            : t('O Kymera não achou a pasta do save. Clique para escolher.')
       })
       avisoDoSave.on('click', () => {
         mostrarKymera()
@@ -871,8 +875,9 @@ export function registrarJogos(): Jogos {
       amigos.algoMudou()
       void lerSaves()
     },
-    aoTerminar: (id) => {
-      void saves.jogoFechou(id)
+    aoTerminar: (id, desde) => {
+      // Se ele acabou de aprender onde o save fica, as conquistas já saem dessa pasta.
+      void saves.jogoFechou(id, desde).then(lerSaves)
       void lerSaves().then(() => progresso.sincronizar())
     }
   })

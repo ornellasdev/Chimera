@@ -1,3 +1,8 @@
+# 0.40.2
+
+- Kymera learns by itself where the save of a game you added by hand is, from the folders the game writes to while you play.
+- If more than one folder could be the right one, it asks once in the Saves tab, and you choose with one click.
+
 # 0.40.1
 
 - Saves from games you added by hand go to Google Drive again when the game closes. On Linux, Kymera mistook many of them for another game and looked for the save in the wrong place.

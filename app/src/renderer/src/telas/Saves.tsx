@@ -89,10 +89,11 @@ function Lista({ saves, jogos, falar }: { saves: SavesNaTela; jogos: JogoNaTela[
   const { erro, atualizando, automatico, livre, email } = saves
   const api = window.kymera.saves
   const esperando = saves.jogos.filter((s) => copiasDeFora(s).length > 0)
-  const daqui = saves.jogos.filter((s) => s.jogo && s.situacao !== 'sem-save' && !esperando.includes(s))
+  const temDuvida = (s: SaveNaTela) => !!s.sugestoes?.length && !esperando.includes(s)
+  const daqui = saves.jogos.filter((s) => s.jogo && s.situacao !== 'sem-save' && !esperando.includes(s) && !temDuvida(s))
   const deFora = saves.jogos.filter((s) => !s.jogo)
-  const faltaPasta = saves.jogos.filter((s) => s.faltaPasta && s.situacao === 'sem-save')
-  const sem = saves.jogos.filter((s) => s.situacao === 'sem-save' && !s.faltaPasta)
+  const faltaPasta = saves.jogos.filter((s) => (s.faltaPasta && s.situacao === 'sem-save') || temDuvida(s))
+  const sem = saves.jogos.filter((s) => s.situacao === 'sem-save' && !faltaPasta.includes(s))
   const porGuardar = daqui.filter((s) => s.situacao === 'sem-copia' || s.situacao === 'mudou')
   const linhas = (lista: SaveNaTela[]) =>
     lista.map((save) => <Linha key={save.chave} save={save} jogo={jogos.find((j) => j.id === save.jogo)} falar={falar} />)
@@ -168,8 +169,9 @@ function Lista({ saves, jogos, falar }: { saves: SavesNaTela; jogos: JogoNaTela[
   )
 }
 
-function descrever({ situacao, copias, local, fazendo, jogo, faltaPasta }: SaveNaTela): string {
+function descrever({ situacao, copias, local, fazendo, jogo, faltaPasta, sugestoes }: SaveNaTela): string {
   if (fazendo) return fazendo === 'guardando' ? t('Guardando na nuvem…') : t('Restaurando…')
+  if (sugestoes?.length) return t('O jogo gravou nestas pastas durante a partida. Qual é a do save?')
   const [ultima] = copias
   const mudou = local ? t('Mudou {momento}', { momento: formatarMomento(local.mudouEm) }) : ''
   switch (situacao) {
@@ -238,6 +240,26 @@ function Linha({ save, jogo, falar }: { save: SaveNaTela; jogo: JogoNaTela | und
           {noRegistro && situacao !== 'sem-save' && (
             <p>{t('Parte do progresso deste jogo fica no registro do Windows, que o Kymera não copia.')}</p>
           )}
+          {save.sugestoes?.map((sugerida) => (
+            <p key={sugerida} className="caminho">
+              {sugerida}
+              <button
+                type="button"
+                className="mais"
+                aria-label={t('Usar {pasta}', { pasta: sugerida })}
+                onClick={() => falar(api.usarSugestao(chave, sugerida))}
+              >
+                {t('Usar esta')}
+              </button>
+            </p>
+          ))}
+          {!!save.sugestoes?.length && (
+            <p className="caminho">
+              <button type="button" className="mais" style={{ marginLeft: 0 }} onClick={() => falar(api.recusarSugestoes(chave))}>
+                {t('Nenhuma destas')}
+              </button>
+            </p>
+          )}
           {pasta && (
             <p className="caminho">
               {pasta}
@@ -253,7 +275,7 @@ function Linha({ save, jogo, falar }: { save: SaveNaTela; jogo: JogoNaTela | und
             botao(t('Guardar'), t('Guardar {nome}', { nome }), <CloudUpload aria-hidden size={18} />, () => falar(api.guardar(chave)))}
           {situacao === 'na-nuvem' && ultima?.serve &&
             botao(t('Restaurar'), t('Restaurar {nome}', { nome }), <Undo2 aria-hidden size={18} />, () => setDialogo({ tipo: 'restaurar', copia: ultima }))}
-          {jogo && (situacao === 'sem-save' || erro || (situacao === 'na-nuvem' && !ultima?.serve)) &&
+          {jogo && (situacao === 'sem-save' || save.sugestoes?.length || erro || (situacao === 'na-nuvem' && !ultima?.serve)) &&
             botao(t('Escolher pasta'), t('Escolher pasta de {nome}', { nome }), <FolderOpen aria-hidden size={18} />, () => falar(api.escolherPasta(chave)))}
           {copias.length > 0 && (
             <button
