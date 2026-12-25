@@ -1,0 +1,42 @@
+name: Testes rápidos
+
+# Em um repositório privado, os minutos do GitHub são contados. Um PR faz só estes testes, em um minuto
+# ou dois, e os completos rodam ao publicar uma versão ou ao iniciar "Aplicativo" e "Android" à mão.
+on:
+  pull_request:
+    paths: ['app/**', 'android/**', '.github/workflows/testes.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Um trabalho só, porque cada um é cobrado em minutos inteiros.
+  testes:
+    if: github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            android/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - run: npm run tipos
+        working-directory: app
+      - run: npm run teste
+        working-directory: app
+      - run: npm ci
+        working-directory: android
+      - run: npm run tipos
+        working-directory: android
+      - run: npm run teste
+        working-directory: android

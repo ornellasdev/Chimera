@@ -1,7 +1,8 @@
 name: Publicar versão
 
 # Quando a versão em app/package.json muda na main, publica os instaladores em Releases.
-# É de lá que os aplicativos instalados baixam as atualizações.
+# É de lá que os aplicativos instalados baixam as atualizações, sem senha nenhuma. Por isso o
+# repositório das versões é sempre público, mesmo que o do código seja privado.
 on:
   push:
     branches: [main]
@@ -10,6 +11,10 @@ on:
 
 permissions:
   contents: read
+
+env:
+  # O mesmo endereço de app/electron-builder.yml e do Android.
+  VERSOES: ornellasdev/KymeraLauncher
 
 jobs:
   conferir:
@@ -22,11 +27,16 @@ jobs:
       - uses: actions/checkout@v7
       - id: versao
         env:
-          GH_TOKEN: ${{ github.token }}
+          # Com o código em outro repositório, KYMERA_TOKEN_VERSOES é um token que só escreve no das versões.
+          GH_TOKEN: ${{ github.repository == env.VERSOES && github.token || secrets.KYMERA_TOKEN_VERSOES }}
         run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Falta o segredo KYMERA_TOKEN_VERSOES, com acesso a $VERSOES. Veja app/README.md."
+            exit 1
+          fi
           versao=$(jq -r .version app/package.json)
           echo "versao=$versao" >> "$GITHUB_OUTPUT"
-          publicadas=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq '.[].tag_name')
+          publicadas=$(gh api "repos/$VERSOES/releases" --paginate --jq '.[].tag_name')
           if grep -qxF "v$versao" <<< "$publicadas"; then
             echo "A versão $versao já foi publicada."
           else
@@ -51,6 +61,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     concurrency: publicar-versao
     steps:
       - uses: actions/checkout@v7
@@ -59,7 +70,7 @@ jobs:
           path: pacotes
           merge-multiple: true
       - env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.repository == env.VERSOES && github.token || secrets.KYMERA_TOKEN_VERSOES }}
           VERSAO: ${{ needs.conferir.outputs.versao }}
         run: |
           # A Microsoft Store recebe o próprio pacote, que não serve para baixar daqui.
@@ -68,5 +79,17 @@ jobs:
           test -f pacotes/latest.yml && test -f pacotes/latest-linux.yml
           test -f "pacotes/Kymera-Launcher-$VERSAO.apk"
           tail -n +2 app/build/novidades.md > notas.md
-          gh release create "v$VERSAO" pacotes/* --target "$GITHUB_SHA" \
+          # O commit só existe no repositório do código.
+          alvo=()
+          if [ "$GITHUB_REPOSITORY" = "$VERSOES" ]; then alvo=(--target "$GITHUB_SHA"); fi
+          gh release create "v$VERSAO" pacotes/* --repo "$VERSOES" "${alvo[@]}" \
             --title "Kymera Launcher $VERSAO" --notes-file notas.md --latest
+      # Já estão na versão publicada, e em um repositório privado ocupam os 500 MB grátis.
+      - name: Apagar as cópias dos pacotes
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          artefatos="repos/$GITHUB_REPOSITORY/actions/artifacts"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[].id' |
+            while read -r id; do gh api -X DELETE "$artefatos/$id"; done

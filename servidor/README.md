@@ -13,7 +13,7 @@ npm run teste:deno
 
 ## Chaves
 
-Este código é público. As chaves ficam só no Supabase.
+As chaves ficam só no Supabase, nunca no código.
 
 | Variável | Para quê |
 |---|---|

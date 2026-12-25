@@ -24,7 +24,9 @@ env:
   CERTIFICADO: 87595bd3565208342ec0e1643aa34339f777519f3276134d382f6416249e4166
 
 jobs:
+  # Com o código privado, um PR faz só os testes de testes.yml.
   apk:
+    if: github.event_name != 'pull_request' || !github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -91,7 +93,7 @@ jobs:
         if: github.workflow != 'Android'
         with:
           name: kymera-android
-          retention-days: 3
+          retention-days: ${{ github.event.repository.private && 1 || 3 }}
           if-no-files-found: error
           path: android/pacote/*.apk
       - name: Ligar um Android simulado

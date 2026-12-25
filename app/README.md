@@ -57,6 +57,11 @@ O Kymera procura uma versão nova 5 segundos depois de abrir e a cada 6 horas, n
 
 Para publicar uma versão, mude `version` em `package.json` e escreva as novidades em `build/novidades.md`, com o número da versão no título. As novidades que estavam ali passam para o começo de `build/historico.md`, que o aplicativo mostra em "Versões anteriores". Quando a mudança chega à `main`, o fluxo "Publicar versão" gera os pacotes e cria a versão no GitHub. As mesmas novidades aparecem no pop-up do aplicativo.
 
+As versões ficam sempre em `ornellasdev/KymeraLauncher`, que precisa ser público: o aplicativo as baixa sem senha, e uma chave dentro dele poderia ser copiada por qualquer pessoa. O código pode ficar em outro repositório, privado. Nesse caso:
+
+- O repositório do código precisa do segredo `KYMERA_TOKEN_VERSOES`: um token do GitHub do tipo "fine-grained", só para `ornellasdev/KymeraLauncher`, com a permissão "Contents" em "Read and write". Quando ele vence, "Publicar versão" falha até ser trocado.
+- Os PRs fazem só os testes rápidos, porque os minutos do GitHub passam a ser contados. Os completos rodam ao publicar uma versão. Para rodá-los antes, inicie os fluxos "Aplicativo" e "Android" à mão, no branch do PR.
+
 `KYMERA_ATUALIZACOES` troca o endereço das versões ou, vazia, desliga a procura.
 
 ## Linux
