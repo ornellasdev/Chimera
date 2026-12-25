@@ -5,7 +5,8 @@ import {
   PROTOCOLO_CAPA,
   type AmigosNaTela,
   type Modo,
-  type Resultado
+  type Resultado,
+  type Verificacao
 } from '../compartilhado/api'
 import type { Resposta } from './conta'
 
@@ -28,6 +29,8 @@ interface Pessoa {
   id: string
   nome: string
   avatar: string | null
+  /** Falta nos servidores mais antigos. */
+  verificacao?: Verificacao | null
 }
 
 interface Lista {
@@ -69,9 +72,10 @@ export class Amigos {
 
   naTela(): AmigosNaTela {
     const { codigo, amigos, recebidos, enviados } = this.lista ?? VAZIA
-    const pessoa = ({ id, nome, avatar }: Pessoa) => ({
+    const pessoa = ({ id, nome, avatar, verificacao }: Pessoa) => ({
       id,
       nome,
+      verificacao: verificacao ?? null,
       // A interface não acessa a internet nem conhece o endereço da foto.
       avatar: avatar && `${PROTOCOLO_CAPA}://amigo/${id}/${encodeURIComponent(avatar.split('/').pop()!)}`
     })

@@ -25,6 +25,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { LETRAS_POR_MENSAGEM } from '../../../compartilhado/api'
 import { OPACIDADE_MINIMA, teclasDoAtalho, type EstadoDoOverlay, type Peca, type PedidoDoOverlay, type PessoaNoOverlay } from '../../../compartilhado/overlay'
 import { Foto } from '../componentes/ListaAmigos'
+import { NomeDaPessoa } from '../componentes/Verificado'
 import logo from '../logo-pequena.svg'
 import { Medidas, Mensagem, Ondas, Progresso, VideoAoVivo } from './partes'
 
@@ -296,7 +297,9 @@ function Transmissao({ estado }: { estado: EstadoDoOverlay }) {
         {transmitem.length === 0 && <p className="nada">Ninguém está transmitindo na chamada.</p>}
         {transmitem.map((p) => (
           <div key={p.id} className="para-assistir">
-            <span>{p.nome}</span>
+            <span>
+              <NomeDaPessoa pessoa={p} />
+            </span>
             <button type="button" className="principal" onClick={() => pedir({ tipo: 'assistir', pessoa: p.id })}>
               Assistir
             </button>

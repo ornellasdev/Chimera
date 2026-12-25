@@ -27,6 +27,8 @@ export interface Conta {
   suspensa: boolean
   /** Plano que vale agora. Sem `ate`, ele não vence. */
   assinatura: { plano: 'lite' | 'plus' | 'pro'; ate: string | null } | null
+  /** O selo que vale agora. Só a administração dá. */
+  verificacao: 'criador' | 'personalidade' | 'staff' | null
   steamId: string | null
   logins: { provedor: NomeDoProvedor; rotulo: string | null }[]
 }
@@ -205,7 +207,7 @@ export class Contas {
     const app = new Hono<{ Variables: Variaveis }>()
 
     app.get('/perfil', async (c) => {
-      const { id, steamId, logins, nomeEscolhido, fotoEscolhida, descricao, fundo, administra, assinatura, ...guardado } = await c.get('conta')()
+      const { id, steamId, logins, nomeEscolhido, fotoEscolhida, descricao, fundo, administra, assinatura, verificacao: selo, ...guardado } = await c.get('conta')()
       let { nome, avatar } = guardado
       if (steamId) {
         // Com a Steam fora do ar, vale o que o banco guardou.
@@ -216,7 +218,9 @@ export class Contas {
         }
       }
       const semNome = !nomeEscolhido && !steamId
-      return c.json({ id, steamId, nome, avatar, logins, semNome, fotoEscolhida, descricao, fundo, administra, assinatura })
+      // O selo é do nome guardado. Um nome novo da Steam ainda não foi confirmado.
+      const verificacao = nome === guardado.nome ? selo : null
+      return c.json({ id, steamId, nome, avatar, logins, semNome, fotoEscolhida, descricao, fundo, administra, assinatura, verificacao })
     })
 
     /** Muda só o que vier no pedido, tudo de uma vez. A foto `null` tira a enviada e volta à da Steam. */

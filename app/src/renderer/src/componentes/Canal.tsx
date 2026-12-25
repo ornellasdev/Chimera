@@ -5,6 +5,7 @@ import { corDoNome, formatarDia, formatarHora } from '../mensagens'
 import { Miniaturas } from './Anexos'
 import { Foto } from './ListaAmigos'
 import { BotaoConvidar, MembrosDoServidor } from './Servidores'
+import { NomeDaPessoa } from './Verificado'
 
 /** O que a coluna ao lado das mensagens mostra. */
 export type Lateral = 'membros' | 'fixadas' | 'busca'
@@ -167,7 +168,7 @@ function Achadas({ mensagens, aoIr }: { mensagens: MensagemNaTela[]; aoIr: (mens
             {autor && <Foto key={autor.avatar} pessoa={autor} />}
             <span>
               <span className="autor">
-                <strong style={{ color: corDoNome(autor?.id ?? '') }}>{autor?.nome}</strong>
+                <strong style={{ color: corDoNome(autor?.id ?? '') }}>{autor && <NomeDaPessoa pessoa={autor} />}</strong>
                 <time dateTime={em}>
                   {formatarDia(em)}, {formatarHora(em)}
                 </time>

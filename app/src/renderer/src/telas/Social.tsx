@@ -10,6 +10,7 @@ import { BotaoCriarPartida, ListaDePartidas } from '../componentes/Partidas'
 import { PerfilDoAmigo } from '../componentes/PerfilDoAmigo'
 import { conversaCom } from '../mensagens'
 import { Vazio } from '../componentes/Vazio'
+import { NomeDaPessoa } from '../componentes/Verificado'
 import { BotaoLigar } from '../componentes/Voz'
 import { Sala } from '../componentes/Sala'
 import { useVoz } from '../voz/contexto'
@@ -98,7 +99,9 @@ export function Social({ amigos, conversas, aberta, aoAbrir, lugar, aoIrPara, ab
               <button type="button" aria-current={amigo.id === atual?.amigo.id ? 'true' : undefined} onClick={() => aoAbrir(amigo.id)}>
                 <Foto key={amigo.avatar} pessoa={amigo} estado={amigo.estado} />
                 <span>
-                  <strong>{amigo.nome}</strong>
+                  <strong>
+                    <NomeDaPessoa pessoa={amigo} />
+                  </strong>
                   <span>
                     {conversa ? `${conversa.ultima.minha ? 'Você: ' : ''}${resumir(conversa.ultima)}` : descreverAmigo(amigo)}
                   </span>
@@ -137,7 +140,9 @@ export function Social({ amigos, conversas, aberta, aoAbrir, lugar, aoIrPara, ab
               <button type="button" className="abrir-perfil" title="Ver perfil" onClick={() => setVendo(true)}>
                 <Foto key={amigo.avatar} pessoa={amigo} estado={amigo.estado} />
                 <div>
-                  <h2>{amigo.nome}</h2>
+                  <h2>
+                    <NomeDaPessoa pessoa={amigo} size={18} />
+                  </h2>
                   <p>{descreverAmigo(amigo)}</p>
                 </div>
               </button>

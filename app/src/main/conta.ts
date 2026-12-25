@@ -7,6 +7,7 @@ import {
   PROTOCOLO_CAPA,
   PROVEDORES,
   type AssinaturaNaTela,
+  type Verificacao,
   type ConquistaNaTela,
   type Conquistas,
   type ContaNaTela,
@@ -49,6 +50,8 @@ interface Perfil {
   /** Faltam nas contas salvas até a versão 0.23.0. */
   administra?: boolean
   assinatura?: AssinaturaNaTela | null
+  /** Falta nas contas salvas até a versão 0.31.0. */
+  verificacao?: Verificacao | null
 }
 
 /** Login que o servidor já confirmou. Só vira sessão junto com o verificador. */
@@ -194,6 +197,7 @@ export class Conta {
       fundo: perfil?.fundo ?? null,
       administra: perfil?.administra ?? false,
       assinatura: perfil?.assinatura ?? null,
+      verificacao: perfil?.verificacao ?? null,
       jogosPrivados: this.guardado?.jogos === null,
       // Sem a Steam, não há conquistas para contar.
       nivelPronto: this.nivelPronto || !perfil?.steamId

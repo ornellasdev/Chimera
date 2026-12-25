@@ -3,6 +3,7 @@ import {
   type AmigosNaTela,
   type AnexosNaTela,
   type AssinaturaNaTela,
+  type Verificacao,
   type AvisoDaVoz,
   type Carregamento,
   type EstadoDaVoz,
@@ -175,6 +176,8 @@ interface DadosDaConta {
     /** Faltam nas contas salvas até a versão 0.23.0. */
     administra?: boolean
     assinatura?: AssinaturaNaTela | null
+    /** Falta nas contas salvas até a versão 0.31.0. */
+    verificacao?: Verificacao | null
   }
   /** `null` quando os detalhes de jogos da conta são privados na Steam. */
   jogos: JogoDaConta[] | null
@@ -1300,6 +1303,7 @@ export class Motor implements ApiDoCelular {
       fundo: perfil?.fundo ?? null,
       administra: perfil?.administra ?? false,
       assinatura: perfil?.assinatura ?? null,
+      verificacao: perfil?.verificacao ?? null,
       jogosPrivados: this.dados?.jogos === null,
       // Sem a Steam, não há conquistas para contar.
       nivelPronto: this.nivelPronto || !perfil?.steamId

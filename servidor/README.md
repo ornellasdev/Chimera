@@ -70,7 +70,7 @@ As sessões das versões até a 0.15.0 só dizem o SteamID. Elas continuam valen
 
 ## Administração
 
-Uma conta só administra a plataforma. Ela tem o maior plano, sem prazo, e as rotas de `/eu/admin`: dar, trocar e tirar assinaturas, suspender, reativar e apagar contas, e, em qualquer servidor, trocar o dono, remover pessoas e apagar. O papel é lido no banco a cada pedido, e um teste confere que todas essas rotas recusam as outras contas. Nenhuma delas mostra mensagens, e-mails, SteamID ou quem está online.
+Uma conta só administra a plataforma. Ela tem o maior plano, sem prazo, e as rotas de `/eu/admin`: dar, trocar e tirar assinaturas e selos de verificação, suspender, reativar e apagar contas, e, em qualquer servidor, trocar o dono, remover pessoas e apagar. O papel é lido no banco a cada pedido, e um teste confere que todas essas rotas recusam as outras contas. Nenhuma delas mostra mensagens, e-mails, SteamID ou quem está online.
 
 Nenhuma rota nem função do banco dá esse papel. Quem tem acesso ao projeto do Supabase o dá pelo editor de SQL, com o número da conta:
 
@@ -79,6 +79,7 @@ update public.pessoas set administra = true where id = '…';
 ```
 
 - **Assinaturas:** uma linha em `assinaturas` por pessoa, com `lite`, `plus` ou `pro`. Vencida, ela deixa de valer sozinha. `/eu/perfil` diz o plano. Ainda não há cobrança, e nenhum recurso depende dele.
+- **Selos:** `criador`, `personalidade` e `staff` nas contas, e `oficial` nos servidores. Todos veem o selo ao lado do nome. Ele confirma um nome: `pessoas.nome_verificado` e `servidores.oficial_como` guardam qual, e com outro nome o selo não sai do banco. Volta com o nome de antes, ou quando a administração confirma o novo. Se o nome mudar enquanto ela decide, a resposta é 409.
 - **Suspensão:** a pessoa recebe 401 em tudo o que usa a conta e não cria outra sessão. Nada é apagado. Juntar a conta suspensa a outra suspende a outra também.
 - **Apagar:** é o mesmo que a própria pessoa faria, e não impede uma conta nova. A conta que administra não pode ser apagada nem suspensa.
 

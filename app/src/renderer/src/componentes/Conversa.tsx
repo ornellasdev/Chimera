@@ -25,6 +25,7 @@ import { Dialogo } from './Dialogo'
 import { EscolherEmoji } from './EscolherEmoji'
 import { EscolherGif } from './EscolherGif'
 import { Foto } from './ListaAmigos'
+import { NomeDaPessoa } from './Verificado'
 import { Menu } from './Menu'
 
 /** Mensagem que ainda não chegou ao servidor. */
@@ -314,7 +315,9 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
                   <div>
                     {novoBloco && (
                       <p className="autor">
-                        <strong style={{ color: m.minha ? undefined : corDoNome(autor.id) }}>{autor.nome}</strong>
+                        <strong style={{ color: m.minha ? undefined : corDoNome(autor.id) }}>
+                          <NomeDaPessoa pessoa={autor} />
+                        </strong>
                         {papel === 'dono' && <Crown role="img" aria-label="Dono do servidor" size={16} />}
                         <time dateTime={m.em}>{formatarHora(m.em)}</time>
                       </p>
@@ -387,7 +390,9 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
               <div>
                 {i === 0 && !ultimaMinha && (
                   <p className="autor">
-                    <strong>{eu.nome}</strong>
+                    <strong>
+                      <NomeDaPessoa pessoa={eu} />
+                    </strong>
                   </p>
                 )}
                 {p.texto && <p className="texto">{p.texto}</p>}

@@ -47,7 +47,7 @@ const pessoa = (id, nome) => ({ id, nome, avatar: null })
 const criarAmigos = () => ({
   codigo: 'ABCD2345',
   amigos: [
-    { ...pessoa('bia', 'Bia'), descricao: 'Só jogo de história.\nChame depois das 21h.', estado: 'online', jogo: { nome: 'Farol', appId: null } },
+    { ...pessoa('bia', 'Bia'), verificacao: 'criador', descricao: 'Só jogo de história.\nChame depois das 21h.', estado: 'online', jogo: { nome: 'Farol', appId: null } },
     { ...pessoa('caio', 'Caio'), estado: 'ausente', jogo: null },
     { ...pessoa('davi', 'Davi'), estado: 'offline', jogo: null }
   ],
@@ -69,7 +69,7 @@ export async function criarServidor() {
   const temSteam = () => conta.logins.some((l) => l.provedor === 'steam')
   const entrarCom = (nome) => {
     conta.logins.push({ provedor: nome, rotulo: nome === 'email' ? 'ana@exemplo.com' : 'Ana' })
-    if (nome === 'steam') Object.assign(conta, { nome: 'Ana', semNome: false, administra: true, assinatura: { plano: 'pro', ate: null } })
+    if (nome === 'steam') Object.assign(conta, { nome: 'Ana', semNome: false, administra: true, assinatura: { plano: 'pro', ate: null }, verificacao: 'staff' })
   }
   const administracao = criarAdministracao()
   const paginas = criarPaginas()
@@ -208,7 +208,8 @@ export async function criarServidor() {
     const daPagina = paginas(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), url.searchParams, corpo && JSON.parse(corpo))
     if (daPagina) return json(daPagina)
     const daAdministracao = administracao(
-      pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), url.searchParams.get('busca'), corpo && JSON.parse(corpo)
+      pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), url.searchParams.get('busca'), corpo && JSON.parse(corpo),
+      url.searchParams.has('selo')
     )
     if (daAdministracao) return json(daAdministracao)
     const dasPartidas = await partidas(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo))
