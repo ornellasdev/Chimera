@@ -15,6 +15,7 @@ import { useGuardado } from '../../useGuardado'
 import { Avatar } from '../Avatar'
 import { Dialogo } from '../Dialogo'
 import { IconeLoja } from '../Loja'
+import { ComMiniPerfil } from '../MiniPerfil'
 import { NomeDaPessoa } from '../Verificado'
 
 interface Props {
@@ -294,10 +295,14 @@ function Analise({ analise, daSteam, ocultarSpoiler, aoVotar, aoEditar, aoDenunc
   return (
     <li>
       <header>
-        {daSteam ? <IconeLoja origem="steam" size={36} /> : <Avatar conta={{ nome, avatar: autor?.avatar ?? null }} />}
+        {daSteam ? <IconeLoja origem="steam" size={36} /> : (
+          <ComMiniPerfil pessoa={autor} contorno>
+            <Avatar conta={{ nome, avatar: autor?.avatar ?? null }} />
+          </ComMiniPerfil>
+        )}
         <p>
           <strong>
-            <NomeDaPessoa pessoa={{ nome: minha ? `${nome} (você)` : nome, verificacao: daSteam ? null : autor?.verificacao }} />
+            <NomeDaPessoa pessoa={{ id: autor?.id ?? '', avatar: autor?.avatar ?? null, nome: minha ? `${nome} (você)` : nome, verificacao: daSteam ? null : autor?.verificacao }} />
           </strong>
           <span>
             {segundos !== null && `${formatarTempo(segundos)} de jogo · `}

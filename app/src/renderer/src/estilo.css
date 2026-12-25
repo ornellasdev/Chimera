@@ -104,7 +104,7 @@ nav button[aria-current] {
 }
 
 nav button[aria-current]::after,
-.conta > [aria-current]::after {
+.conta button[aria-current]::after {
   content: '';
   position: absolute;
   inset: auto 12px 0;
@@ -458,7 +458,7 @@ footer.voz strong {
   padding-left: 12px;
 }
 
-.conta > button {
+.conta button[aria-label='Perfil'] {
   position: relative;
   display: flex;
   align-items: center;
@@ -469,13 +469,13 @@ footer.voz strong {
   font-weight: 600;
 }
 
-.conta > button > span:last-child {
+.conta button[aria-label='Perfil'] > span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.conta > button .avatar {
+.conta button[aria-label='Perfil'] .avatar {
   width: 44px;
   height: 44px;
   border: 2px solid var(--nivel, transparent);

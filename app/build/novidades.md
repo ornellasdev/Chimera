@@ -1,6 +1,6 @@
-# 0.36.0
+# 0.37.0
 
-- Agora dá para mostrar aos amigos a música que toca no seu Spotify, no computador e no celular. Ela aparece na lista de amigos e no perfil, e um clique abre a música no Spotify.
-- A opção começa desligada e fica em Configurações. Você não precisa entrar na sua conta do Spotify, e só os amigos que você aceitou veem.
-- No celular, é preciso ligar também a opção "Device Broadcast Status" dentro do Spotify. O Kymera explica como.
-- Fechar o Kymera no computador não esconde mais o jogo que você abre no celular.
+- Passe o mouse em cima de uma foto ou de um nome para ver o mini perfil: o jogo aberto, a música do Spotify e a descrição, juntos.
+- Ele abre na lista de amigos, nas conversas, nos servidores, nas chamadas, nas partidas, nas análises e no seu próprio nome, no alto da tela.
+- No celular, toque na foto ou no nome.
+- A música e a descrição continuam só para os amigos que você aceitou. Quem está no mesmo servidor vê só a situação e o jogo, como antes.

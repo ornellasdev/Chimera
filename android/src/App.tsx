@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { NovidadesNaTela } from '@app/compartilhado/api'
 import { JogosEmComum } from '@app/renderer/src/componentes/JogosEmComum'
 import { ListaDePartidas, ProvedorDePartidas } from '@app/renderer/src/componentes/Partidas'
+import { ProvedorDoMiniPerfil } from '@app/renderer/src/componentes/MiniPerfil'
 import { ProvedorDeProtecao } from '@app/renderer/src/componentes/Protecao'
 import { useAmigos } from '@app/renderer/src/useAmigos'
 import { useColecao } from '@app/renderer/src/colecao'
@@ -188,6 +189,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
     <ContextoDosServidores value={{ servidores, abrirServidor }}>
     <ContextoDaPessoa value={pessoaDaConta(conta)}>
     <ContextoDosAlertas value={alertas}>
+    <ProvedorDoMiniPerfil conta={conta} jogos={jogos} amigos={amigos}>
     <ProvedorDeProtecao entrou aoFalhar={setErro}>
     <ProvedorDaVoz
       aoFalhar={setErro}
@@ -323,6 +325,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
     </ProvedorDePartidas>
     </ProvedorDaVoz>
     </ProvedorDeProtecao>
+    </ProvedorDoMiniPerfil>
     </ContextoDosAlertas>
     </ContextoDaPessoa>
     </ContextoDosServidores>

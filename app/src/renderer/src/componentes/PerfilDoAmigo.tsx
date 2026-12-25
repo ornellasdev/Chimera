@@ -1,4 +1,5 @@
 import type { AmigoNaTela } from '../../../compartilhado/api'
+import { ContextoDoMiniPerfil } from '../miniPerfil'
 import { Dialogo } from './Dialogo'
 import { descreverAmigo, Foto } from './ListaAmigos'
 import { MusicaDoSpotify } from './MusicaDoSpotify'
@@ -16,7 +17,10 @@ export function PerfilDoAmigo({ amigo, aoFechar }: { amigo: AmigoNaTela; aoFecha
       aoFechar={aoFechar}
     >
       <div className="perfil-do-amigo">
-        <Foto key={amigo.avatar} pessoa={amigo} estado={amigo.estado} />
+        {/* O perfil inteiro já mostra o que o mini perfil mostraria. */}
+        <ContextoDoMiniPerfil value={null}>
+          <Foto key={amigo.avatar} pessoa={amigo} estado={amigo.estado} />
+        </ContextoDoMiniPerfil>
         <p>{descreverAmigo(amigo)}</p>
       </div>
       <Selos conta={amigo} />

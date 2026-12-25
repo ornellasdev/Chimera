@@ -19,6 +19,7 @@ import {
 import { Vazio } from '../componentes/Vazio'
 import { PainelDeVoz } from '../componentes/Voz'
 import { mensagensDoCanal } from '../mensagens'
+import { ContextoDosMembros } from '../miniPerfil'
 import { useGuardado } from '../useGuardado'
 import type { SalaAberta } from '../voz/chamada'
 
@@ -72,6 +73,7 @@ export function Servidor({ entrou, servidor, amigos, lugar, aoAbrir, aoAdicionar
   // Um canal apagado dá lugar ao primeiro.
   const canal = naPagina ? undefined : (servidor.canais.find((c) => c.id === lugar) ?? primeiro)
   return (
+    <ContextoDosMembros value={membros.membros}>
     <div className="social no-servidor">
       <nav aria-label={servidor.nome}>
         <CapaDoServidor servidor={servidor}>
@@ -96,6 +98,7 @@ export function Servidor({ entrou, servidor, amigos, lugar, aoAbrir, aoAdicionar
         <Vazio icone={Hash} titulo="Nenhum canal ainda" texto="As conversas do servidor acontecem nos canais." />
       )}
     </div>
+    </ContextoDosMembros>
   )
 }
 

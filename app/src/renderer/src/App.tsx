@@ -10,6 +10,7 @@ import { DialogoNome } from './componentes/Entrar'
 import { DialogoAtualizacao, DialogoNovidades } from './componentes/DialogosVersao'
 import { Entrada } from './telas/Entrada'
 import { Menu } from './componentes/Menu'
+import { ComMiniPerfil, ProvedorDoMiniPerfil } from './componentes/MiniPerfil'
 import { SeloAlpha } from './componentes/Alpha'
 import type { LugarNoServidor } from './componentes/Servidores'
 import { DialogoAdicionarServidor } from './componentes/AdicionarServidor'
@@ -260,6 +261,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
     <ContextoDosServidores value={{ servidores, abrirServidor }}>
     <ContextoDaPessoa value={pessoaDaConta(conta)}>
     <ContextoDosAlertas value={alertas}>
+    <ProvedorDoMiniPerfil conta={conta} jogos={jogos ?? NENHUM_JOGO} amigos={amigos}>
     <ProvedorDeProtecao entrou={conta.nome != null} aoFalhar={setErro}>
     <ProvedorDaVoz aoFalhar={setErro} Transmitir={TransmitirTela}>
     <ProvedorDePartidas jogos={jogos ?? NENHUM_JOGO} amigos={amigos?.amigos ?? []} aoFalhar={setErro}>
@@ -340,16 +342,18 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
           </button>
         </Menu>
         <div className="conta">
-          <button
-            type="button"
-            aria-label="Perfil"
-            style={faixa ? coresDaFaixa(faixa) : undefined}
-            aria-current={tela === 'perfil' ? 'page' : undefined}
-            onClick={() => abrirPerfil()}
-          >
-            <Avatar conta={conta} />
-            <span>{conta.nome ?? 'Entrar'}</span>
-          </button>
+          <ComMiniPerfil pessoa={conta.nome === null ? null : pessoaDaConta(conta)} contorno>
+            <button
+              type="button"
+              aria-label="Perfil"
+              style={faixa ? coresDaFaixa(faixa) : undefined}
+              aria-current={tela === 'perfil' ? 'page' : undefined}
+              onClick={() => abrirPerfil()}
+            >
+              <Avatar conta={conta} />
+              <span>{conta.nome ?? 'Entrar'}</span>
+            </button>
+          </ComMiniPerfil>
           {conta.nome !== null && (
             <Menu nome="Menu da conta" icone={<ChevronDown aria-hidden size={20} />}>
               <button type="button" onClick={() => abrirPerfil()}>
@@ -544,6 +548,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
     </ProvedorDePartidas>
     </ProvedorDaVoz>
     </ProvedorDeProtecao>
+    </ProvedorDoMiniPerfil>
     </ContextoDosAlertas>
     </ContextoDaPessoa>
     </ContextoDosServidores>

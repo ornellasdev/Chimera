@@ -1,0 +1,105 @@
+/* O quadro que abre com o mouse em cima de uma foto ou de um nome, no computador e no celular. */
+
+.mini-perfil {
+  position: fixed;
+  inset: auto;
+  width: min(300px, calc(100vw - 16px));
+  max-height: calc(100vh - 16px);
+  margin: 0;
+  padding: 16px;
+  overflow: hidden auto;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--elevada);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 0.5);
+  color: var(--texto);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  text-align: left;
+}
+
+.mini-perfil:popover-open {
+  display: grid;
+  gap: 14px;
+}
+
+.mini-perfil > header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.mini-perfil > header > div {
+  min-width: 0;
+}
+
+.mini-perfil > header strong {
+  display: block;
+  overflow: hidden;
+  font-size: 1.125rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-perfil > header p,
+.mini-perfil small,
+.aviso-do-mini-perfil {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.mini-perfil .foto {
+  position: relative;
+  flex: none;
+  overflow: visible;
+  border: 0;
+}
+
+.mini-perfil .foto,
+.mini-perfil .foto .avatar {
+  width: 60px;
+  height: 60px;
+  font-size: 1.25rem;
+}
+
+/* O fundo de sempre some na cor do quadro. */
+.mini-perfil .foto .avatar {
+  background: var(--fundo);
+}
+
+.mini-perfil .estado {
+  width: 16px;
+  height: 16px;
+  border-color: var(--elevada);
+}
+
+.jogo-do-mini-perfil {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.jogo-do-mini-perfil > svg {
+  flex: none;
+}
+
+.jogo-do-mini-perfil :is(small, strong) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.mini-perfil .musica.inteira {
+  margin-top: 0;
+}
+
+/* Só leva o mouse e o toque ao que está dentro, sem mudar o desenho. */
+.contorno-do-mini-perfil {
+  display: contents;
+}
+
+/* Na tela de toque, a foto do amigo abre o quadro, e o resto da linha abre a conversa. */
+@media (hover: none) {
+  .lista-amigos .foto {
+    z-index: 1;
+  }
+}
