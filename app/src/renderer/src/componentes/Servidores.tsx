@@ -49,28 +49,29 @@ import { useProtecao } from '../useProtecao'
 import { useVoz } from '../voz/contexto'
 import { Menu } from './Menu'
 import { PessoasNaSala } from './Voz'
+import { t } from '../../../compartilhado/idioma'
 
 const DESENHOS: Record<Simbolo, { nome: string; icone: LucideIcon }> = {
-  gato: { nome: 'Gato', icone: Cat },
-  cachorro: { nome: 'Cachorro', icone: Dog },
-  passaro: { nome: 'Pássaro', icone: Bird },
-  peixe: { nome: 'Peixe', icone: Fish },
-  coelho: { nome: 'Coelho', icone: Rabbit },
-  fantasma: { nome: 'Fantasma', icone: Ghost },
-  caveira: { nome: 'Caveira', icone: Skull },
-  montanha: { nome: 'Montanha', icone: Mountain },
-  chama: { nome: 'Chama', icone: Flame },
-  raio: { nome: 'Raio', icone: Zap },
-  espada: { nome: 'Espadas', icone: Swords },
-  controle: { nome: 'Controle', icone: Gamepad2 }
+  gato: { nome: t('Gato'), icone: Cat },
+  cachorro: { nome: t('Cachorro'), icone: Dog },
+  passaro: { nome: t('Pássaro'), icone: Bird },
+  peixe: { nome: t('Peixe'), icone: Fish },
+  coelho: { nome: t('Coelho'), icone: Rabbit },
+  fantasma: { nome: t('Fantasma'), icone: Ghost },
+  caveira: { nome: t('Caveira'), icone: Skull },
+  montanha: { nome: t('Montanha'), icone: Mountain },
+  chama: { nome: t('Chama'), icone: Flame },
+  raio: { nome: t('Raio'), icone: Zap },
+  espada: { nome: t('Espadas'), icone: Swords },
+  controle: { nome: t('Controle'), icone: Gamepad2 }
 }
 const NOMES_DAS_CORES: Record<Cor, string> = {
-  roxo: 'Roxo',
-  laranja: 'Laranja',
-  azul: 'Azul',
-  cinza: 'Cinza',
-  vermelho: 'Vermelho',
-  verde: 'Verde'
+  roxo: t('Roxo'),
+  laranja: t('Laranja'),
+  azul: t('Azul'),
+  cinza: t('Cinza'),
+  vermelho: t('Vermelho'),
+  verde: t('Verde')
 }
 
 const acoes = () => window.kymera.servidores
@@ -120,10 +121,10 @@ export function CamposDoServidor({ cara, aoMudar }: { cara: CaraDoServidor; aoMu
   return (
     <>
       <CampoNome nome={nome} aoMudar={(novo) => aoMudar({ ...cara, nome: novo })}>
-        Nome do servidor
+        {t('Nome do servidor')}
       </CampoNome>
       <fieldset className="escolhas">
-        <legend>Símbolo</legend>
+        <legend>{t('Símbolo')}</legend>
         {SIMBOLOS.map((s) => (
           <label key={s} title={DESENHOS[s].nome}>
             <input type="radio" name="simbolo" checked={s === simbolo} onChange={() => aoMudar({ ...cara, simbolo: s })} />
@@ -133,7 +134,7 @@ export function CamposDoServidor({ cara, aoMudar }: { cara: CaraDoServidor; aoMu
         ))}
       </fieldset>
       <fieldset className="escolhas">
-        <legend>Cor</legend>
+        <legend>{t('Cor')}</legend>
         {CORES.map((c) => (
           <label key={c} title={NOMES_DAS_CORES[c]}>
             <input type="radio" name="cor" checked={c === cor} onChange={() => aoMudar({ ...cara, cor: c })} />
@@ -149,7 +150,7 @@ export function CamposDoServidor({ cara, aoMudar }: { cara: CaraDoServidor; aoMu
 function DialogoMudarServidor({ servidor, aoFechar }: { servidor: ServidorNaTela; aoFechar: () => void }) {
   const [cara, setCara] = useState<CaraDoServidor>({ nome: servidor.nome, simbolo: servidor.simbolo, cor: servidor.cor })
   return (
-    <Dialogo titulo="Mudar servidor" confirmar="Salvar" aoConfirmar={() => acoes().mudar(servidor.id, cara)} aoFechar={aoFechar}>
+    <Dialogo titulo={t('Mudar servidor')} confirmar={t('Salvar')} aoConfirmar={() => acoes().mudar(servidor.id, cara)} aoFechar={aoFechar}>
       <CamposDoServidor cara={cara} aoMudar={setCara} />
     </Dialogo>
   )
@@ -185,26 +186,26 @@ function DialogoCanal({ servidor, canal, tipoNovo = 'texto', aoCriar, aoFechar }
   }
   return (
     <Dialogo
-      titulo={canal ? 'Renomear canal' : 'Criar canal'}
-      confirmar={canal ? 'Salvar' : 'Criar'}
+      titulo={canal ? t('Renomear canal') : t('Criar canal')}
+      confirmar={canal ? t('Salvar') : t('Criar')}
       aoConfirmar={confirmar}
       aoFechar={aoFechar}
     >
       <CampoNome nome={nome} aoMudar={setNome}>
-        Nome do canal
+        {t('Nome do canal')}
       </CampoNome>
       {!canal && disponivel && (
         <fieldset className="tipos">
-          <legend>Tipo</legend>
+          <legend>{t('Tipo')}</legend>
           <label>
             <input type="radio" name="tipo" checked={tipo === 'texto'} onChange={() => setTipo('texto')} />
             <Hash aria-hidden size={18} />
-            Texto
+            {t('Texto')}
           </label>
           <label>
             <input type="radio" name="tipo" checked={tipo === 'voz'} onChange={() => setTipo('voz')} />
             <Volume2 aria-hidden size={18} />
-            Voz
+            {t('Voz')}
           </label>
         </fieldset>
       )}
@@ -220,33 +221,33 @@ export function OpcoesDoServidor({ servidor, aoCriarCanal }: { servidor: Servido
   const dono = servidor.papel === 'dono'
   return (
     <>
-      <Menu nome={`Opções de ${servidor.nome}`} icone={<ChevronDown aria-hidden size={22} />}>
+      <Menu nome={t('Opções de {nome}', { nome: servidor.nome })} icone={<ChevronDown aria-hidden size={22} />}>
         {servidor.papel !== 'membro' && (
           <button type="button" onClick={() => setAberto('convite')}>
-            Convidar pessoas
+            {t('Convidar pessoas')}
           </button>
         )}
         {dono && (
           <>
             <button type="button" onClick={() => setAberto('canal')}>
-              Criar canal
+              {t('Criar canal')}
             </button>
             <button type="button" onClick={() => setAberto('mudar')}>
-              Mudar nome e símbolo
+              {t('Mudar nome e símbolo')}
             </button>
             <button type="button" onClick={() => setAberto('apagar')}>
-              Apagar servidor
+              {t('Apagar servidor')}
             </button>
           </>
         )}
         {!dono && (
           <button type="button" onClick={() => setAberto('sair')}>
-            Sair do servidor
+            {t('Sair do servidor')}
           </button>
         )}
         {!dono && protecao && (
           <button type="button" onClick={() => protecao.denunciar({ tipo: 'servidor', id: servidor.id, servidor: servidor.nome })}>
-            Denunciar servidor
+            {t('Denunciar servidor')}
           </button>
         )}
       </Menu>
@@ -255,25 +256,25 @@ export function OpcoesDoServidor({ servidor, aoCriarCanal }: { servidor: Servido
       {aberto === 'mudar' && <DialogoMudarServidor servidor={servidor} aoFechar={fechar} />}
       {aberto === 'apagar' && (
         <Dialogo
-          titulo={`Apagar ${servidor.nome}?`}
-          confirmar="Apagar"
+          titulo={t('Apagar {nome}?', { nome: servidor.nome })}
+          confirmar={t('Apagar')}
           perigo
           aoConfirmar={() => acoes().apagar(servidor.id)}
           aoFechar={fechar}
         >
-          <p>Os canais e todas as mensagens somem para todos, e não dá para desfazer.</p>
-          <p>Para sair sem apagar, passe o servidor para outra pessoa na lista de membros.</p>
+          <p>{t('Os canais e todas as mensagens somem para todos, e não dá para desfazer.')}</p>
+          <p>{t('Para sair sem apagar, passe o servidor para outra pessoa na lista de membros.')}</p>
         </Dialogo>
       )}
       {aberto === 'sair' && (
         <Dialogo
-          titulo={`Sair de ${servidor.nome}?`}
-          confirmar="Sair"
+          titulo={t('Sair de {nome}?', { nome: servidor.nome })}
+          confirmar={t('Sair|servidor')}
           perigo
           aoConfirmar={() => acoes().sair(servidor.id)}
           aoFechar={fechar}
         >
-          <p>Suas mensagens ficam nos canais. Para voltar, você vai precisar de um convite.</p>
+          <p>{t('Suas mensagens ficam nos canais. Para voltar, você vai precisar de um convite.')}</p>
         </Dialogo>
       )}
     </>
@@ -295,15 +296,15 @@ export function OpcoesDoCanal({ servidor, canal, children }: PropsDasOpcoes) {
   if (!dono && !children) return null
   return (
     <>
-      <Menu nome={`Opções de ${canal.nome}`} icone={<Ellipsis aria-hidden size={20} />}>
+      <Menu nome={t('Opções de {nome}', { nome: canal.nome })} icone={<Ellipsis aria-hidden size={20} />}>
         {children}
         {dono && (
           <>
             <button type="button" onClick={() => setAberto('renomear')}>
-              Renomear canal
+              {t('Renomear canal')}
             </button>
             <button type="button" onClick={() => setAberto('apagar')}>
-              Apagar canal
+              {t('Apagar canal')}
             </button>
           </>
         )}
@@ -311,16 +312,16 @@ export function OpcoesDoCanal({ servidor, canal, children }: PropsDasOpcoes) {
       {aberto === 'renomear' && <DialogoCanal servidor={servidor} canal={canal} aoFechar={fechar} />}
       {aberto === 'apagar' && (
         <Dialogo
-          titulo={`Apagar o canal ${canal.nome}?`}
-          confirmar="Apagar"
+          titulo={t('Apagar o canal {nome}?', { nome: canal.nome })}
+          confirmar={t('Apagar')}
           perigo
           aoConfirmar={() => acoes().apagarCanal(canal.id)}
           aoFechar={fechar}
         >
           <p>
             {canal.tipo === 'voz'
-              ? 'Quem estiver na sala sai da chamada, e as mensagens dela somem para todos.'
-              : 'Todas as mensagens dele somem para todos, e não dá para desfazer.'}
+              ? t('Quem estiver na sala sai da chamada, e as mensagens dela somem para todos.')
+              : t('Todas as mensagens dele somem para todos, e não dá para desfazer.')}
           </p>
         </Dialogo>
       )}
@@ -329,9 +330,9 @@ export function OpcoesDoCanal({ servidor, canal, children }: PropsDasOpcoes) {
 }
 
 const PAGINAS = {
-  eventos: { nome: 'Eventos', icone: CalendarDays },
-  jogos: { nome: 'Jogos em comum', icone: Gamepad2 },
-  membros: { nome: 'Membros', icone: Users }
+  eventos: { nome: t('Eventos'), icone: CalendarDays },
+  jogos: { nome: t('Jogos em comum'), icone: Gamepad2 },
+  membros: { nome: t('Membros'), icone: Users }
 }
 export type PaginaDoServidor = keyof typeof PAGINAS
 /** O id do canal aberto, ou uma das páginas do servidor. */
@@ -362,9 +363,9 @@ export function CanaisDoServidor({ servidor, paginas, aberto, aoAbrir }: PropsCa
           )
         })}
       </ul>
-      <GrupoDeCanais {...comuns} tipo="texto" titulo="Canais de texto" />
+      <GrupoDeCanais {...comuns} tipo="texto" titulo={t('Canais de texto')} />
       {/* As salas só aparecem quando dá para conversar nelas. */}
-      {disponivel && <GrupoDeCanais {...comuns} tipo="voz" titulo="Canais de voz" />}
+      {disponivel && <GrupoDeCanais {...comuns} tipo="voz" titulo={t('Canais de voz')} />}
     </>
   )
 }
@@ -376,12 +377,13 @@ function GrupoDeCanais({ servidor, aberto, aoAbrir, tipo, titulo }: PropsCanais 
   const dono = servidor.papel === 'dono'
   if (canais.length === 0 && !dono) return null
   const Icone = tipo === 'voz' ? Volume2 : Hash
+  const criar = tipo === 'voz' ? t('Criar canal de voz') : t('Criar canal de texto')
   return (
     <section className="grupo-de-canais" aria-label={titulo}>
       <header>
         <h2>{titulo}</h2>
         {dono && (
-          <button type="button" className="icone" aria-label={`Criar canal de ${tipo}`} title={`Criar canal de ${tipo}`} onClick={() => setCriando(true)}>
+          <button type="button" className="icone" aria-label={criar} title={criar} onClick={() => setCriando(true)}>
             <Plus aria-hidden size={20} />
           </button>
         )}
@@ -397,7 +399,7 @@ function GrupoDeCanais({ servidor, aberto, aoAbrir, tipo, titulo }: PropsCanais 
             >
               <Icone aria-hidden size={20} />
               <span>{canal.nome}</span>
-              {canal.silenciado ? <BellOff role="img" aria-label="Silenciado" size={16} /> : <Novas quantas={canal.novas} />}
+              {canal.silenciado ? <BellOff role="img" aria-label={t('Silenciado')} size={16} /> : <Novas quantas={canal.novas} />}
             </button>
             {tipo === 'voz' && (
               <PessoasNaSala
@@ -467,7 +469,7 @@ export function MembrosDoServidor({ servidor, membros, erro, aoFalhar }: PropsMe
     const resultado = await acoes().mudarPapel(servidor.id, membro.id, papel)
     if (!resultado.ok) aoFalhar(resultado.erro)
   }
-  if (!membros) return <p role={erro ? 'alert' : 'status'}>{erro ?? 'Buscando os membros…'}</p>
+  if (!membros) return <p role={erro ? 'alert' : 'status'}>{erro ?? t('Buscando os membros…')}</p>
 
   const termo = normalizar(busca.trim())
   const achados = membros.filter((m) => normalizar(m.nome).includes(termo))
@@ -485,33 +487,33 @@ export function MembrosDoServidor({ servidor, membros, erro, aoFalhar }: PropsMe
       <div>
         <strong title={m.nome}>
           <NomeDaPessoa pessoa={m} />
-          {m.eu && ' (você)'}
-          {m.papel === 'dono' && <Crown role="img" aria-label="Dono do servidor" size={16} />}
+          {m.eu && t(' (você)')}
+          {m.papel === 'dono' && <Crown role="img" aria-label={t('Dono do servidor')} size={16} />}
         </strong>
         {m.estado && (
           <p title={m.jogo?.nome}>
             {m.jogo && (m.jogo.noCelular ? <Smartphone aria-hidden size={16} /> : <Gamepad2 aria-hidden size={16} />)}
-            <span>{m.bloqueada ? 'Bloqueado por você' : (m.jogo?.nome ?? descreverAmigo({ estado: m.estado, jogo: null }))}</span>
+            <span>{m.bloqueada ? t('Bloqueado por você') : (m.jogo?.nome ?? descreverAmigo({ estado: m.estado, jogo: null }))}</span>
           </p>
         )}
       </div>
       {m.jogo?.capa && <CapaPequena key={m.jogo.capa} endereco={m.jogo.capa} />}
       {!m.eu && (
-        <Menu nome={`Opções de ${m.nome}`} icone={<Ellipsis aria-hidden size={20} />}>
+        <Menu nome={t('Opções de {nome}', { nome: m.nome })} icone={<Ellipsis aria-hidden size={20} />}>
           <OpcoesDeProtecao pessoa={m} />
           {dono && (
             <>
               <button type="button" onClick={() => void mudarPapel(m, m.papel === 'membro' ? 'moderador' : 'membro')}>
-                {m.papel === 'membro' ? 'Tornar moderador' : 'Tirar de moderador'}
+                {m.papel === 'membro' ? t('Tornar moderador') : t('Tirar de moderador')}
               </button>
               <button type="button" onClick={() => setAberto({ acao: 'passar', membro: m })}>
-                Passar o servidor
+                {t('Passar o servidor')}
               </button>
             </>
           )}
           {podeRemover(m) && (
             <button type="button" onClick={() => setAberto({ acao: 'remover', membro: m })}>
-              Remover do servidor
+              {t('Remover do servidor')}
             </button>
           )}
         </Menu>
@@ -529,42 +531,42 @@ export function MembrosDoServidor({ servidor, membros, erro, aoFalhar }: PropsMe
     <div className="lista-amigos membros">
       <label className="busca">
         <Search aria-hidden size={18} />
-        <input type="search" placeholder="Buscar membros" aria-label="Buscar membros" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <input type="search" placeholder={t('Buscar membros')} aria-label={t('Buscar membros')} value={busca} onChange={(e) => setBusca(e.target.value)} />
       </label>
-      {grupo('Administração', achados.filter((m) => m.papel === 'dono'))}
-      {grupo('Moderação', achados.filter((m) => m.papel === 'moderador'))}
-      {grupo(semSituacao ? 'Membros' : 'Online', presentes)}
+      {grupo(t('Administração'), achados.filter((m) => m.papel === 'dono'))}
+      {grupo(t('Moderação'), achados.filter((m) => m.papel === 'moderador'))}
+      {grupo(semSituacao ? t('Membros') : 'Online', presentes)}
       {offline.length > 0 && (
         <details open={termo !== '' || undefined}>
           <summary>
             Offline
-            <span className="so-leitor">, {contar(offline.length, 'pessoa', 'pessoas')}</span>
+            <span className="so-leitor">, {contar(offline.length, t('pessoa'), t('pessoas'))}</span>
             <ChevronDown aria-hidden size={20} />
           </summary>
           <ul>{offline.map(linha)}</ul>
         </details>
       )}
-      {achados.length === 0 && <p>Ninguém com esse nome.</p>}
+      {achados.length === 0 && <p>{t('Ninguém com esse nome.')}</p>}
       {aberto?.acao === 'remover' && (
         <Dialogo
-          titulo={`Remover ${aberto.membro.nome}?`}
-          confirmar="Remover"
+          titulo={t('Remover {nome}?', { nome: aberto.membro.nome })}
+          confirmar={t('Remover')}
           perigo
           aoConfirmar={() => acoes().removerMembro(servidor.id, aberto.membro.id)}
           aoFechar={() => setAberto(null)}
         >
-          <p>O convite atual também deixa de valer, para a pessoa não voltar com ele.</p>
+          <p>{t('O convite atual também deixa de valer, para a pessoa não voltar com ele.')}</p>
         </Dialogo>
       )}
       {aberto?.acao === 'passar' && (
         <Dialogo
-          titulo={`Passar o servidor para ${aberto.membro.nome}?`}
-          confirmar="Passar"
+          titulo={t('Passar o servidor para {nome}?', { nome: aberto.membro.nome })}
+          confirmar={t('Passar')}
           perigo
           aoConfirmar={() => acoes().mudarPapel(servidor.id, aberto.membro.id, 'dono')}
           aoFechar={() => setAberto(null)}
         >
-          <p>Essa pessoa passa a mandar no servidor, e você vira moderador.</p>
+          <p>{t('Essa pessoa passa a mandar no servidor, e você vira moderador.')}</p>
         </Dialogo>
       )}
     </div>
@@ -577,7 +579,7 @@ export function BotaoConvidar({ servidor }: { servidor: ServidorNaTela }) {
   if (servidor.papel === 'membro') return null
   return (
     <>
-      <button type="button" className="icone" aria-label="Convidar pessoas" title="Convidar pessoas" onClick={() => setAberto(true)}>
+      <button type="button" className="icone" aria-label={t('Convidar pessoas')} title={t('Convidar pessoas')} onClick={() => setAberto(true)}>
         <UserPlus aria-hidden size={22} />
       </button>
       {aberto && <DialogoConvites servidor={servidor} aoFechar={() => setAberto(false)} />}

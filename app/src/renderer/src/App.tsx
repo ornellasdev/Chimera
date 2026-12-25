@@ -47,12 +47,13 @@ import { useJogos } from './useJogos'
 import { useRetro } from './useRetro'
 import { ContextoDosServidores, useServidores } from './useServidores'
 import { copiasDeFora, ContextoDosSaves, useSavesDoComputador } from './useSaves'
+import { t } from '../../compartilhado/idioma'
 
 const ABAS = [
-  { id: 'inicio', nome: 'Início' },
-  { id: 'biblioteca', nome: 'Biblioteca' },
+  { id: 'inicio', nome: t('Início') },
+  { id: 'biblioteca', nome: t('Biblioteca') },
   { id: 'social', nome: 'Social' },
-  { id: 'conquistas', nome: 'Conquistas' },
+  { id: 'conquistas', nome: t('Conquistas') },
   { id: 'saves', nome: 'Saves' }
 ] as const
 
@@ -281,7 +282,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
           </span>
           <SeloAlpha />
         </div>
-        <nav aria-label="Principal">
+        <nav aria-label={t('Principal')}>
           {ABAS.map((aba) => (
             <button
               key={aba.id}
@@ -291,9 +292,9 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             >
               {aba.nome}
               {aba.id === 'saves' && savesEsperando > 0 && (
-                <span className="novas" title="Saves mais novos na nuvem">
+                <span className="novas" title={t('Saves mais novos na nuvem')}>
                   {savesEsperando}
-                  <span className="so-leitor"> {savesEsperando === 1 ? 'save para escolher' : 'saves para escolher'}</span>
+                  <span className="so-leitor"> {savesEsperando === 1 ? t('save para escolher') : t('saves para escolher')}</span>
                 </span>
               )}
             </button>
@@ -304,8 +305,8 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
           <input
             ref={busca}
             type="search"
-            placeholder="Buscar jogos"
-            aria-label="Buscar jogos"
+            placeholder={t('Buscar jogos')}
+            aria-label={t('Buscar jogos')}
             title="Ctrl + K"
             value={vista.busca}
             onChange={(e) => {
@@ -317,62 +318,62 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
         <button
           type="button"
           className="icone"
-          aria-label="Tela cheia"
-          title="Tela cheia (F11)"
+          aria-label={t('Tela cheia')}
+          title={t('Tela cheia (F11)')}
           onClick={() => void window.kymera.alternarTelaCheia()}
         >
           <Monitor aria-hidden size={24} />
         </button>
-        <Menu nome="Avisos" icone={<Bell aria-hidden size={24} />} aviso={etapa !== null || pedidos.length > 0 || precosBons.length > 0}>
+        <Menu nome={t('Avisos')} icone={<Bell aria-hidden size={24} />} aviso={etapa !== null || pedidos.length > 0 || precosBons.length > 0}>
           {pedidos.map((p) => (
             <button key={p.id} type="button" onClick={() => abrirPerfil('amigos')}>
-              <strong>Pedido de amizade</strong>
+              <strong>{t('Pedido de amizade')}</strong>
               {p.nome}
             </button>
           ))}
           {precosBons.map((a) => (
             <button key={a.appId} type="button" onClick={() => abrirDaLoja(a)}>
-              <strong>{a.nome} chegou ao seu preço</strong>
-              {a.preco ? `${formatarPreco(a.preco.centavos)} na Steam` : 'Grátis na Steam'}
+              <strong>{t('{nome} chegou ao seu preço', { nome: a.nome })}</strong>
+              {a.preco ? t('{preco} na Steam', { preco: formatarPreco(a.preco.centavos) }) : t('Grátis na Steam')}
             </button>
           ))}
           {etapa ? (
             <button type="button" onClick={abrirAtualizacao}>
-              <strong>Kymera {atualizacao?.versao}</strong>
-              {etapa === 'baixar' ? 'Há uma versão nova para baixar.' : 'A versão nova está pronta.'}
+              <strong>{t('Kymera {versao}', { versao: atualizacao?.versao })}</strong>
+              {etapa === 'baixar' ? t('Há uma versão nova para baixar.') : t('A versão nova está pronta.')}
             </button>
           ) : (
-            pedidos.length + precosBons.length === 0 && <p>Nenhum aviso novo.</p>
+            pedidos.length + precosBons.length === 0 && <p>{t('Nenhum aviso novo.')}</p>
           )}
           <button type="button" onClick={abrirNovidades}>
-            Novidades e histórico
+            {t('Novidades e histórico')}
           </button>
         </Menu>
         <div className="conta">
           <ComMiniPerfil pessoa={conta.nome === null ? null : pessoaDaConta(conta)} contorno>
             <button
               type="button"
-              aria-label="Perfil"
+              aria-label={t('Perfil')}
               style={faixa ? coresDaFaixa(faixa) : undefined}
               aria-current={tela === 'perfil' ? 'page' : undefined}
               onClick={() => abrirPerfil()}
             >
               <Avatar conta={conta} />
-              <span>{conta.nome ?? 'Entrar'}</span>
+              <span>{conta.nome ?? t('Entrar')}</span>
             </button>
           </ComMiniPerfil>
           {conta.nome !== null && (
-            <Menu nome="Menu da conta" icone={<ChevronDown aria-hidden size={20} />}>
+            <Menu nome={t('Menu da conta')} icone={<ChevronDown aria-hidden size={20} />}>
               <button type="button" onClick={() => abrirPerfil()}>
-                Ver perfil
+                {t('Ver perfil')}
               </button>
               {conta.administra && (
                 <button type="button" onClick={() => irPara('administracao')}>
-                  Administração
+                  {t('Administração')}
                 </button>
               )}
               {amigos && (
-                <div className="modos" role="group" aria-label="Como você aparece">
+                <div className="modos" role="group" aria-label={t('Como você aparece')}>
                   {MODOS.map((modo) => (
                     <button
                       key={modo}
@@ -387,7 +388,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
                 </div>
               )}
               <button type="button" onClick={() => void window.kymera.sair()}>
-                Sair
+                {t('Sair')}
               </button>
             </Menu>
           )}
@@ -478,7 +479,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
         {tela === 'administracao' && conta.administra && (
           <>
             <header className="cabecalho">
-              <h1>Administração</h1>
+              <h1>{t('Administração')}</h1>
             </header>
             <PainelDeAdministracao />
           </>
@@ -488,6 +489,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             atualizacao={atualizacao}
             abrirAtualizacao={abrirAtualizacao}
             abrirNovidades={abrirNovidades}
+            abrirPerfil={() => abrirPerfil()}
             conta={conta}
             jogos={jogos ?? []}
             aoFalhar={setErro}
@@ -548,7 +550,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
       {erro && (
         <div className="aviso" role="alert">
           <p>{erro}</p>
-          <button type="button" className="icone" aria-label="Fechar aviso" onClick={() => setErro(null)}>
+          <button type="button" className="icone" aria-label={t('Fechar aviso')} onClick={() => setErro(null)}>
             <X aria-hidden size={18} />
           </button>
         </div>

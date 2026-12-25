@@ -1,9 +1,13 @@
+import type { Idioma } from './idioma.ts'
+
 const LOGIN = 'https://steamcommunity.com/openid/login'
 const API = 'https://api.steampowered.com'
 const OPENID = 'http://specs.openid.net/auth/2.0'
 const ESPERA_MS = 15_000
-/** Nomes e descrições em português do Brasil, quando o jogo tem. */
-const IDIOMA = 'brazilian'
+/** Para nomes e descrições, quando o jogo tem. */
+const LINGUAS: Record<Idioma, string> = { pt: 'brazilian', en: 'english' }
+/** As mesmas línguas, na numeração da Oficina. */
+const LINGUAS_DA_OFICINA: Record<Idioma, string> = { pt: '22', en: '0' }
 const CAMPOS_ASSINADOS = ['op_endpoint', 'claimed_id', 'identity', 'return_to', 'response_nonce']
 
 export interface PerfilSteam {
@@ -163,8 +167,8 @@ export class ApiSteam {
   }
 
   /** Cada conquista do jogo, na ordem da Steam, com os ícones de `icones`. */
-  async listarConquistas(steamId: string, appId: string, icones: Map<string, Icones>): Promise<Conquista[]> {
-    const lista = await this.#conquistasDaPessoa(steamId, appId)
+  async listarConquistas(steamId: string, appId: string, icones: Map<string, Icones>, idioma: Idioma): Promise<Conquista[]> {
+    const lista = await this.#conquistasDaPessoa(steamId, appId, idioma)
     return lista.map((c) => {
       const doJogo = icones.get(c.apiname)
       const feita = c.achieved === 1
@@ -181,7 +185,7 @@ export class ApiSteam {
 
   /** Ícones das conquistas de um jogo, pelo nome interno. São iguais para todas as pessoas. */
   async icones(appId: string): Promise<Map<string, Icones>> {
-    const { game } = await this.#consultar('ISteamUserStats/GetSchemaForGame/v2/', { appid: appId, l: IDIOMA })
+    const { game } = await this.#consultar('ISteamUserStats/GetSchemaForGame/v2/', { appid: appId, l: LINGUAS.pt })
     const lista: any[] = game?.availableGameStats?.achievements ?? []
     return new Map(
       lista.map((c) => [c.name, { feita: c.icon || null, pendente: c.icongray || null, secreta: c.hidden === 1 }])
@@ -189,7 +193,7 @@ export class ApiSteam {
   }
 
   /** Mods prontos para usar na Oficina do jogo. Os que têm conteúdo adulto ficam de fora. */
-  async mods(appId: string, busca: string, pagina: number): Promise<ModsDaOficina> {
+  async mods(appId: string, busca: string, pagina: number, idioma: Idioma): Promise<ModsDaOficina> {
     const { response } = await this.#consultar('IPublishedFileService/QueryFiles/v1/', {
       appid: appId,
       query_type: busca ? PELO_TEXTO : EM_ALTA,
@@ -201,8 +205,7 @@ export class ApiSteam {
       filetype: '0',
       return_short_description: '1',
       return_previews: '0',
-      // Português do Brasil, na numeração desta consulta.
-      language: '22'
+      language: LINGUAS_DA_OFICINA[idioma]
     })
     const lista: any[] = response?.publishedfiledetails ?? []
     return {
@@ -219,10 +222,10 @@ export class ApiSteam {
     }
   }
 
-  async #conquistasDaPessoa(steamId: string, appId: string): Promise<any[]> {
+  async #conquistasDaPessoa(steamId: string, appId: string, idioma: Idioma = 'pt'): Promise<any[]> {
     const { playerstats } = await this.#consultar(
       'ISteamUserStats/GetPlayerAchievements/v1/',
-      { steamid: steamId, appid: appId, l: IDIOMA },
+      { steamid: steamId, appid: appId, l: LINGUAS[idioma] },
       400
     )
     if (playerstats?.success === true) return playerstats.achievements ?? []

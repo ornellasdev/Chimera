@@ -1265,6 +1265,15 @@ header.capa-do-servidor > h1 {
   accent-color: var(--destaque);
 }
 
+.idiomas {
+  display: grid;
+  gap: 4px;
+}
+
+.idiomas .com-som {
+  min-height: 44px;
+}
+
 .com-som small {
   display: block;
   color: var(--texto-suave);

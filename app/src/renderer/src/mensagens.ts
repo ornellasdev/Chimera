@@ -9,6 +9,7 @@ import {
   type ResultadoEnvio,
   type ResultadoMensagens
 } from '../../compartilhado/api'
+import { localidade, t } from '../../compartilhado/idioma'
 
 /** Depois desta pausa, a hora aparece de novo. */
 const PAUSA_MS = 10 * 60_000
@@ -40,16 +41,16 @@ export interface Lugar {
   ouvir(avisar: () => void): () => void
 }
 
-const ALGUEM: PessoaNaTela = { id: '', nome: 'Alguém', avatar: null }
+const ALGUEM: PessoaNaTela = { id: '', nome: t('Alguém'), avatar: null }
 
 export const conversaCom = ({ id, nome, avatar, verificacao }: PessoaNaTela): Lugar => ({
   id,
   tipo: 'conversa',
-  titulo: `Conversa com ${nome}`,
-  campo: `Mensagem para ${nome}`,
-  convite: `Conversar com ${nome}`,
+  titulo: t('Conversa com {nome}', { nome }),
+  campo: t('Mensagem para {nome}', { nome }),
+  convite: t('Conversar com {nome}', { nome }),
   outro: { id, nome, avatar, verificacao },
-  aoApagar: `Ela some para você e para ${nome}.`,
+  aoApagar: t('Ela some para você e para {nome}.', { nome }),
   apagaTodas: false,
   ler: (antes) => window.kymera.lerConversa(id, antes),
   enviar: (mensagem, chave) => window.kymera.enviarMensagem(id, mensagem, chave),
@@ -62,11 +63,11 @@ export const conversaCom = ({ id, nome, avatar, verificacao }: PessoaNaTela): Lu
 export const mensagensDoCanal = (canal: Pick<CanalNaTela, 'id' | 'nome' | 'tipo'>, cuida: boolean): Lugar => ({
   id: `canal:${canal.id}`,
   tipo: 'canal',
-  titulo: `Mensagens de ${canal.nome}`,
-  campo: `Mensagem em ${canal.nome}`,
-  convite: canal.tipo === 'voz' ? 'Enviar mensagem' : `Conversar em #${canal.nome}`,
+  titulo: t('Mensagens de {nome}', { nome: canal.nome }),
+  campo: t('Mensagem em {nome}', { nome: canal.nome }),
+  convite: canal.tipo === 'voz' ? t('Enviar mensagem') : t('Conversar em #{nome}', { nome: canal.nome }),
   outro: ALGUEM,
-  aoApagar: 'Ela some para todos do servidor.',
+  aoApagar: t('Ela some para todos do servidor.'),
   apagaTodas: cuida,
   ler: (antes) => window.kymera.servidores.lerCanal(canal.id, antes),
   enviar: (mensagem, chave) => window.kymera.servidores.enviarNoCanal(canal.id, mensagem, chave),
@@ -118,11 +119,11 @@ export function separar(anterior: MensagemNaTela | undefined, mensagem: Mensagem
 
 export function formatarDia(iso: string, agora = new Date()): string {
   const ontem = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - 1)
-  if (dia(iso) === agora.toDateString()) return 'Hoje'
-  if (dia(iso) === ontem.toDateString()) return 'Ontem'
+  if (dia(iso) === agora.toDateString()) return t('Hoje')
+  if (dia(iso) === ontem.toDateString()) return t('Ontem')
   const data = new Date(iso)
   const ano = data.getFullYear() === agora.getFullYear() ? undefined : 'numeric'
-  return data.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: ano })
+  return data.toLocaleDateString(localidade(), { weekday: 'long', day: 'numeric', month: 'long', year: ano })
 }
 
 const CORES_DOS_NOMES = ['#d98cff', '#7bf3bb', '#5cc8ff', '#ffb35c', '#ff8fb0', '#f0d264', '#9fb4ff', '#7fe3e3']
@@ -144,4 +145,4 @@ export function mudarReacao(reacoes: ReacaoNaTela[], emoji: string, por: boolean
 }
 
 export const formatarHora = (iso: string) =>
-  new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  new Date(iso).toLocaleTimeString(localidade(), { hour: '2-digit', minute: '2-digit' })

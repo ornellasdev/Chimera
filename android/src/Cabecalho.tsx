@@ -1,5 +1,6 @@
 import { ArrowLeft, RefreshCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { t } from '@app/compartilhado/idioma'
 
 interface Props {
   titulo: string
@@ -20,7 +21,7 @@ export function Cabecalho({ titulo, detalhe, aoVoltar, aoAtualizar, children }: 
   return (
     <header className="cabecalho">
       {aoVoltar && (
-        <button type="button" className="icone" aria-label="Voltar" onClick={aoVoltar}>
+        <button type="button" className="icone" aria-label={t('Voltar')} onClick={aoVoltar}>
           <ArrowLeft aria-hidden size={24} />
         </button>
       )}
@@ -33,7 +34,7 @@ export function Cabecalho({ titulo, detalhe, aoVoltar, aoAtualizar, children }: 
         <button
           type="button"
           className={atualizando ? 'icone girando' : 'icone'}
-          aria-label="Atualizar"
+          aria-label={t('Atualizar')}
           disabled={atualizando}
           onClick={atualizar}
         >

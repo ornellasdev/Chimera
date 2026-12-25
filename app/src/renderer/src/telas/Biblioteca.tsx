@@ -18,20 +18,21 @@ import { IconeLoja } from '../componentes/Loja'
 import { Vazio } from '../componentes/Vazio'
 import { contar } from '../formato'
 import { escolherJogos, passaNoFiltro, type Filtro, type Ordem } from '../jogos'
+import { t } from '../../../compartilhado/idioma'
 
 const FILTROS: { id: Filtro; nome: string; icone: LucideIcon }[] = [
-  { id: 'todos', nome: 'Todos os jogos', icone: LayoutGrid },
-  { id: 'instalados', nome: 'Instalados', icone: Download },
-  { id: 'favoritos', nome: 'Favoritos', icone: Heart },
-  { id: 'nunca-jogados', nome: 'Nunca jogados', icone: Sparkles },
-  { id: 'completos', nome: '100% completos', icone: Trophy }
+  { id: 'todos', nome: t('Todos os jogos'), icone: LayoutGrid },
+  { id: 'instalados', nome: t('Instalados'), icone: Download },
+  { id: 'favoritos', nome: t('Favoritos'), icone: Heart },
+  { id: 'nunca-jogados', nome: t('Nunca jogados'), icone: Sparkles },
+  { id: 'completos', nome: t('100% completos'), icone: Trophy }
 ]
 const ORIGENS: { id: JogoNaTela['origem']; nome: string }[] = [
   { id: 'steam', nome: 'Steam' },
   { id: 'epic', nome: 'Epic' },
   { id: 'gog', nome: 'GOG' },
-  { id: 'manual', nome: 'Jogos do PC' },
-  { id: 'emulador', nome: 'Outro programa' }
+  { id: 'manual', nome: t('Jogos do PC') },
+  { id: 'emulador', nome: t('Outro programa') }
 ]
 
 export interface Vista {
@@ -68,7 +69,7 @@ export function Biblioteca({
     <div className="acoes">
       <button type="button" className="principal" onClick={() => setAdicionando(true)}>
         <Plus aria-hidden size={18} />
-        Adicionar jogo
+        {t('Adicionar jogo')}
       </button>
     </div>
   )
@@ -84,56 +85,56 @@ export function Biblioteca({
   return (
     <>
       <header className="cabecalho">
-        <h1>Minha biblioteca</h1>
-        <span>{contar(jogos.length, 'jogo', 'jogos')}</span>
+        <h1>{t('Minha biblioteca')}</h1>
+        <span>{contar(jogos.length, t('jogo'), t('jogos'))}</span>
         {jogos.length > 0 && botoes}
       </header>
 
       {jogos.length === 0 ? (
         <Vazio
           icone={Gamepad2}
-          titulo="Sua biblioteca está vazia"
-          texto="Traga os jogos das suas lojas ou deste computador."
+          titulo={t('Sua biblioteca está vazia')}
+          texto={t('Traga os jogos das suas lojas ou deste computador.')}
         >
           {botoes}
         </Vazio>
       ) : (
         <div className="estante">
-          <aside className="filtros" aria-label="Filtros">
+          <aside className="filtros" aria-label={t('Filtros')}>
             {FILTROS.map(({ id, nome, icone: Icone }) => botaoFiltro(id, nome, <Icone aria-hidden size={18} />))}
             {(origens.length > 1 || origens.some((o) => o.id === filtro)) && (
               <>
-                <h2>Origem</h2>
+                <h2>{t('Origem')}</h2>
                 {origens.map(({ id, nome }) => botaoFiltro(id, nome, <IconeLoja origem={id} />))}
               </>
             )}
           </aside>
-          <section aria-label="Jogos">
+          <section aria-label={t('Jogos')}>
             <div className="ordem">
               <span role="status">
                 {visiveis.length < jogos.length &&
-                  contar(visiveis.length, 'resultado', 'resultados')}
-                {busca.trim() && ` para “${busca.trim()}”`}
+                  contar(visiveis.length, t('resultado'), t('resultados'))}
+                {busca.trim() && t(' para “{busca}”', { busca: busca.trim() })}
               </span>
               <select
-                aria-label="Ordenar por"
+                aria-label={t('Ordenar por')}
                 value={ordem}
                 onChange={(e) => aoMudarVista({ ordem: e.target.value as Ordem })}
               >
-                <option value="recentes">Mais recentes</option>
-                <option value="nome">Nome</option>
-                <option value="tempo">Mais jogados</option>
+                <option value="recentes">{t('Mais recentes')}</option>
+                <option value="nome">{t('Nome')}</option>
+                <option value="tempo">{t('Mais jogados')}</option>
               </select>
             </div>
             {visiveis.length === 0 ? (
-              <Vazio icone={SearchX} titulo="Nenhum jogo encontrado" texto="Tente outro nome ou filtro.">
+              <Vazio icone={SearchX} titulo={t('Nenhum jogo encontrado')} texto={t('Tente outro nome ou filtro.')}>
                 <div className="acoes">
                   <button
                     type="button"
                     className="secundario"
                     onClick={() => aoMudarVista({ busca: '', filtro: 'todos' })}
                   >
-                    Ver todos os jogos
+                    {t('Ver todos os jogos')}
                   </button>
                 </div>
               </Vazio>

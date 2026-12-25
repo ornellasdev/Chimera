@@ -83,7 +83,7 @@ final class Lembretes {
     void mostrar(JSONObject lembrete) throws JSONException {
         NotificationManager notificacoes = contexto.getSystemService(NotificationManager.class);
         notificacoes.createNotificationChannel(
-            new NotificationChannel(CANAL, contexto.getString(R.string.canal_das_partidas), NotificationManager.IMPORTANCE_HIGH)
+            new NotificationChannel(CANAL, Idioma.texto(contexto, R.string.canal_das_partidas), NotificationManager.IMPORTANCE_HIGH)
         );
         if (!NotificationManagerCompat.from(contexto).areNotificationsEnabled()) return;
         String codigo = lembrete.getString("codigo");
@@ -99,7 +99,7 @@ final class Lembretes {
             NOTIFICACAO,
             new NotificationCompat.Builder(contexto, CANAL)
                 .setSmallIcon(R.drawable.logo)
-                .setContentTitle(contexto.getString(R.string.partida_comeca, lembrete.getString("titulo"), hora))
+                .setContentTitle(Idioma.texto(contexto, R.string.partida_comeca, lembrete.getString("titulo"), hora))
                 .setContentText(lembrete.getString("jogo"))
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)

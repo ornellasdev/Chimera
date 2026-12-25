@@ -14,6 +14,7 @@ import type {
 } from '../compartilhado/api'
 import type { Resposta } from './conta'
 import type { LojaSteam } from './loja-steam'
+import { t } from '../compartilhado/idioma'
 
 interface Opcoes {
   loja: LojaSteam
@@ -158,7 +159,7 @@ export class Pagina implements ApiDaPagina {
           const achado = precos.get(jogo)
           const preco = achado?.preco ?? null
           const chegou = achado?.gratis === true || (preco !== null && preco.centavos <= centavos)
-          return { appId: jogo, nome: achado?.nome ?? 'Jogo fora da loja', centavos, preco, chegou }
+          return { appId: jogo, nome: achado?.nome ?? t('Jogo fora da loja'), centavos, preco, chegou }
         })
       }
     } catch (erro) {

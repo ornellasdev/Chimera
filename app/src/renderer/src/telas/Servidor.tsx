@@ -22,6 +22,7 @@ import { mensagensDoCanal } from '../mensagens'
 import { ContextoDosMembros } from '../miniPerfil'
 import { useGuardado } from '../useGuardado'
 import type { SalaAberta } from '../voz/chamada'
+import { t } from '../../../compartilhado/idioma'
 
 /** A partir desta largura, a coluna dos membros cabe ao lado das mensagens. */
 const CABEM_OS_MEMBROS = '(min-width: 1181px)'
@@ -45,11 +46,11 @@ export function Servidor({ entrou, servidor, amigos, lugar, aoAbrir, aoAdicionar
   const membros = useMembros(entrou ? servidor : null)
   if (!entrou) {
     return (
-      <Vazio icone={Server} titulo="Reúna a galera em um servidor" texto="Entre na sua conta para criar um ou aceitar um convite.">
+      <Vazio icone={Server} titulo={t('Reúna a galera em um servidor')} texto={t('Entre na sua conta para criar um ou aceitar um convite.')}>
         <div className="acoes">
           <button type="button" className="secundario" onClick={abrirPerfil}>
             <LogIn aria-hidden size={18} />
-            Ir para o perfil
+            {t('Ir para o perfil')}
           </button>
         </div>
       </Vazio>
@@ -57,11 +58,11 @@ export function Servidor({ entrou, servidor, amigos, lugar, aoAbrir, aoAdicionar
   }
   if (!servidor) {
     return (
-      <Vazio icone={Server} titulo="Escolha um servidor" texto="Eles ficam na barra da esquerda. Crie o seu, ou entre em um com o código ou o link do convite.">
+      <Vazio icone={Server} titulo={t('Escolha um servidor')} texto={t('Eles ficam na barra da esquerda. Crie o seu, ou entre em um com o código ou o link do convite.')}>
         <div className="acoes">
           <button type="button" className="principal" onClick={aoAdicionar}>
             <Plus aria-hidden size={18} />
-            Adicionar servidor
+            {t('Adicionar servidor')}
           </button>
         </div>
       </Vazio>
@@ -85,17 +86,17 @@ export function Servidor({ entrou, servidor, amigos, lugar, aoAbrir, aoAdicionar
         <PainelDeVoz aoAbrir={abrirSala} soLigado />
       </nav>
       {lugar === 'eventos' ? (
-        <section className="com-partidas" aria-label="Eventos">
+        <section className="com-partidas" aria-label={t('Eventos')}>
           <ListaDePartidas servidor={servidor.id} rascunho={{ canal: primeiro?.id }} aoFalhar={aoFalhar} />
         </section>
       ) : lugar === 'jogos' ? (
-        <section className="com-partidas" aria-label="Jogos em comum">
+        <section className="com-partidas" aria-label={t('Jogos em comum')}>
           <JogosEmComum pessoas={membros.membros?.filter((m) => !m.eu) ?? null} amigos={amigos} canal={primeiro?.id} />
         </section>
       ) : canal ? (
         <Canal key={canal.id} servidor={servidor} canal={canal} lidos={membros} aoFalhar={aoFalhar} />
       ) : (
-        <Vazio icone={Hash} titulo="Nenhum canal ainda" texto="As conversas do servidor acontecem nos canais." />
+        <Vazio icone={Hash} titulo={t('Nenhum canal ainda')} texto={t('As conversas do servidor acontecem nos canais.')} />
       )}
     </div>
     </ContextoDosMembros>

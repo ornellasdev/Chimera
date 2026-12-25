@@ -286,6 +286,10 @@ describe('conta', () => {
     assert.ok(pedidos.every((p) => p.searchParams.get('l') === 'brazilian'))
     await app.request('/kymera/eu/conquistas/100', { headers })
     assert.equal(pedidos.length, 2)
+    // Quem usa em inglês não recebe a lista guardada em português.
+    await app.request('/kymera/eu/conquistas/100', { headers: { ...headers, 'Kymera-Idioma': 'en' } })
+    assert.equal(pedidos.length, 3)
+    assert.equal(pedidos[2]!.searchParams.get('l'), 'english')
   })
 
   it('devolve uma lista vazia para jogos sem conquistas e recusa jogos inválidos', async () => {

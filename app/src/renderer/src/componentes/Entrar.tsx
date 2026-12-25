@@ -3,10 +3,10 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { siEpicgames, siSteam } from 'simple-icons'
 import type { Provedor, ResultadoLogin } from '../../../compartilhado/api'
-import { NOMES_DOS_LOGINS } from '../formato'
 import { Dialogo } from './Dialogo'
 import { Humano } from './Humano'
 import { Vazio } from './Vazio'
+import { t } from '../../../compartilhado/idioma'
 
 const DESENHOS = { steam: siSteam, epic: siEpicgames }
 
@@ -39,17 +39,23 @@ export function IconeLogin({ provedor }: { provedor: Provedor }) {
 /** O que mostrar enquanto a pessoa entra pelo navegador. */
 export function NoNavegador() {
   return (
-    <Vazio icone={LogIn} titulo="Continue no navegador" texto="Entre na sua conta pela página que abriu.">
+    <Vazio icone={LogIn} titulo={t('Continue no navegador')} texto={t('Entre na sua conta pela página que abriu.')}>
       <div className="acoes">
         <button type="button" className="secundario" onClick={() => void window.kymera.cancelarEntrada()}>
-          Cancelar
+          {t('Cancelar')}
         </button>
       </div>
     </Vazio>
   )
 }
 
-const ARTIGOS = { steam: 'a ', google: 'o ', epic: 'a ', email: '' }
+/** O texto de cada botão. O português põe um artigo antes do nome de cada lugar. */
+const ROTULOS: Record<Provedor, Record<Props['verbo'], string>> = {
+  steam: { 'Entrar com': t('Entrar com a Steam'), Ligar: t('Ligar Steam') },
+  google: { 'Entrar com': t('Entrar com o Google'), Ligar: t('Ligar Google') },
+  epic: { 'Entrar com': t('Entrar com a Epic Games'), Ligar: t('Ligar Epic Games') },
+  email: { 'Entrar com': t('Entrar com e-mail'), Ligar: t('Ligar e-mail') }
+}
 
 interface Props {
   provedores: Provedor[]
@@ -76,8 +82,7 @@ export function BotoesDeLogin({ provedores, humano, verbo, aoTerminar }: Props) 
             }
           >
             <IconeLogin provedor={provedor} />
-            {verbo} {verbo === 'Entrar com' ? ARTIGOS[provedor] : ''}
-            {NOMES_DOS_LOGINS[provedor]}
+            {ROTULOS[provedor][verbo]}
           </button>
         ))}
       </div>
@@ -119,16 +124,16 @@ function DialogoEmail({ humano, aoTerminar, aoFechar }: Pick<Props, 'humano' | '
     return (
       <Dialogo
         key="email"
-        titulo="Usar o seu e-mail"
-        confirmar="Enviar código"
+        titulo={t('Usar o seu e-mail')}
+        confirmar={t('Enviar código')}
         ocupado={humano !== null && token === null}
         fecharAoConfirmar={false}
         aoConfirmar={pedir}
         aoFechar={aoFechar}
       >
-        <p>Você recebe um código para entrar. Não precisa criar senha.</p>
+        <p>{t('Você recebe um código para entrar. Não precisa criar senha.')}</p>
         <label className="campo">
-          E-mail
+          {t('E-mail')}
           <input
             type="email"
             value={email}
@@ -146,18 +151,17 @@ function DialogoEmail({ humano, aoTerminar, aoFechar }: Pick<Props, 'humano' | '
   return (
     <Dialogo
       key="codigo"
-      titulo="Digite o código"
-      confirmar="Continuar"
+      titulo={t('Digite o código')}
+      confirmar={t('Continuar')}
       fecharAoConfirmar={false}
       aoConfirmar={entrar}
       aoFechar={aoFechar}
     >
       <p>
-        Enviamos 6 números para <strong>{email}</strong>. Eles valem por 10 minutos. Se não chegar, veja a
-        caixa de spam.
+        {t('Enviamos 6 números para')} <strong>{email}</strong>{t('. Eles valem por 10 minutos. Se não chegar, veja a caixa de spam.')}
       </p>
       <label className="campo">
-        Código
+        {t('Código')}
         <input
           className="numero"
           value={numero}
@@ -170,7 +174,7 @@ function DialogoEmail({ humano, aoTerminar, aoFechar }: Pick<Props, 'humano' | '
         />
       </label>
       <button type="button" className="mais" onClick={() => setEnviado(false)}>
-        Trocar o e-mail ou pedir outro código
+        {t('Trocar o e-mail ou pedir outro código')}
       </button>
     </Dialogo>
   )
@@ -180,13 +184,13 @@ export function DialogoNome({ atual, aoFechar }: { atual: string; aoFechar: () =
   const [nome, setNome] = useState(atual)
   return (
     <Dialogo
-      titulo="Como você quer ser chamado?"
-      confirmar="Salvar"
+      titulo={t('Como você quer ser chamado?')}
+      confirmar={t('Salvar')}
       aoConfirmar={() => window.kymera.escolherNome(nome)}
       aoFechar={aoFechar}
     >
       <label className="campo">
-        Nome no Kymera
+        {t('Nome no Kymera')}
         <input
           value={nome}
           required
@@ -196,7 +200,7 @@ export function DialogoNome({ atual, aoFechar }: { atual: string; aoFechar: () =
           onChange={(e) => setNome(e.target.value)}
         />
       </label>
-      <p className="nota">Seus amigos veem este nome. Você pode trocar em Editar perfil.</p>
+      <p className="nota">{t('Seus amigos veem este nome. Você pode trocar em Editar perfil.')}</p>
     </Dialogo>
   )
 }

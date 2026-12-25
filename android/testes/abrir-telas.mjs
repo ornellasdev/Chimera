@@ -6,6 +6,7 @@ import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import { criarAdministracao } from '../../app/testes/administracao-de-mentira.mjs'
 import { buscarNoKlipy, criarAnexos, desenharGif, fazerPng, GIF_PEQUENO } from '../../app/testes/anexos-de-mentira.mjs'
+import { acharPortugues, lerTela } from '../../app/testes/em-portugues.mjs'
 import { criarDrive } from '../../app/testes/drive-de-mentira.mjs'
 import { criarEstudio } from '../../app/testes/estudio-de-mentira.mjs'
 import { criarPartidas } from '../../app/testes/partidas-de-mentira.mjs'
@@ -122,7 +123,8 @@ async function responder(url, metodo, corpo) {
       enviados: [pessoa('Fabi', 9)]
     }
   }
-  if (pathname.endsWith('/eu/drive')) return { acesso: 'acesso-certo', segundos: 3600, renovacao: 'x' }
+  // Renova quando o aplicativo abre de novo, como na troca de idioma.
+  if (/\/eu\/drive(\/renovar)?$/.test(pathname)) return { acesso: 'acesso-certo', segundos: 3600, renovacao: 'x' }
   if (pathname.endsWith('/eu/jogos')) return { jogos: JOGOS }
   if (pathname.endsWith('/eu/conquistas')) {
     await contagens
@@ -707,15 +709,34 @@ try {
     await pagina.getByRole('button', { name: 'Voltar' }).click()
     await abas.getByRole('button', { name: 'Perfil' }).click()
     await pagina.getByRole('button', { name: 'Configurações' }).click()
+    const abrirCategoria = (nome) => pagina.getByRole('button', { name: new RegExp(`^${nome}`) }).click()
+    const trocarCategoria = async (nome) => {
+      await pagina.getByRole('button', { name: 'Voltar' }).click()
+      await abrirCategoria(nome)
+    }
+    await pagina.getByText('Aparência').waitFor()
+    await conferir('configuracoes')
+    // A busca acha a categoria pelo que há dentro dela, sem os acentos.
+    await pagina.getByRole('searchbox').fill('camera')
+    await pagina.getByText('Aparência').waitFor({ state: 'detached' })
+    await pagina.getByText('Voz e vídeo').waitFor()
+    await pagina.getByRole('searchbox').fill('')
+    await abrirCategoria('Aparência')
     await pagina.getByRole('switch', { name: 'Fundo preto puro' }).click()
     assert.equal(await pagina.evaluate(() => document.documentElement.dataset.fundo), 'grafite')
+    await trocarCategoria('Conta')
     await pagina.getByRole('button', { name: 'Ligar Google' }).waitFor()
+    await conferir('conta')
+    await trocarCategoria('Notificações')
     await pagina.getByText('Ligado, mesmo com o Kymera fechado.').waitFor()
-    await conferir('configuracoes')
+    await trocarCategoria('Dados e privacidade')
+    await conferir('privacidade')
+    await trocarCategoria('Atividade')
     await pagina.getByRole('switch', { name: 'Mostrar a música do Spotify' }).click()
     await conferir('ligar-musica')
     await pagina.getByRole('button', { name: 'Mostrar a música', exact: true }).click()
     await pagina.getByRole('switch', { name: 'Mostrar a música do Spotify', checked: true }).waitFor()
+    await trocarCategoria('Bloqueios e denúncias')
     await pagina.getByRole('list', { name: 'Pessoas bloqueadas' }).getByText('Caio').scrollIntoViewIfNeeded()
     await conferir('bloqueados')
     await pagina.getByRole('button', { name: 'Desbloquear Caio' }).click()
@@ -723,7 +744,7 @@ try {
     await pagina.getByRole('button', { name: /^Denúncias e decisões/ }).click()
     await conferir('denuncias')
     await pagina.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click()
-    await pagina.getByRole('button', { name: 'Abrir a administração' }).click()
+    await trocarCategoria('Administração')
     await pagina.getByRole('button', { name: 'Opções de Bia' }).click()
     await conferir('administracao')
     await pagina.getByRole('button', { name: 'Dar selo' }).click()
@@ -738,6 +759,11 @@ try {
     await pagina.getByText('Servidores', { exact: true }).first().click()
     await pagina.getByText('Dono: Bia').waitFor()
     await conferir('administracao-servidores')
+    await pagina.getByRole('button', { name: 'Opções de Taverna do Farol' }).click()
+    await pagina.getByRole('button', { name: 'Dar selo' }).click()
+    await conferir('selo-de-servidor')
+    await pagina.getByRole('dialog').getByRole('button', { name: 'Salvar' }).click()
+    await pagina.getByRole('img', { name: 'Comunidade verificada' }).waitFor()
     await pagina.locator('.partes').getByText('Denúncias').click()
     await pagina.getByRole('button', { name: 'Analisar a denúncia sobre Caio' }).first().waitFor()
     await conferir('administracao-denuncias')
@@ -746,11 +772,13 @@ try {
     await conferir('analisar-denuncia')
     await pagina.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click()
     await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await abrirCategoria('Voz e vídeo')
     await pagina.getByRole('button', { name: 'Ver a câmera' }).click()
     await pagina.waitForFunction(() => document.querySelector('.teste video')?.videoWidth > 2)
     await pagina.getByLabel('Sua câmera').scrollIntoViewIfNeeded()
     await conferir('aparelhos')
     await pagina.getByRole('button', { name: 'Fechar a câmera' }).click()
+    await trocarCategoria('Sobre e atualizações')
     await pagina.getByRole('button', { name: 'Novidades e histórico' }).click()
     await conferir('novidades')
     await pagina.getByText('Versões anteriores').click()
@@ -763,6 +791,35 @@ try {
     await conferir('atualizacao')
     await pagina.getByRole('button', { name: 'Depois' }).click()
     publicada = 'v0.0.1'
+
+    // O inglês passa pelas mesmas medidas, porque os textos têm outros tamanhos.
+    await trocarCategoria('Idioma')
+    await pagina.getByRole('radio', { name: 'English' }).click()
+    const aba = (rotulo) => pagina.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: new RegExp(`^${rotulo}`) })
+    await aba('Library').waitFor()
+    assert.equal(await pagina.locator('html').getAttribute('lang'), 'en-US')
+    const conferirIngles = async (tela) => {
+      await conferir(`en-${tela}`)
+      const textos = await lerTela(pagina)
+      if (process.env.KYMERA_VER_TEXTOS) console.log(`## ${tela}\n${textos.join('\n')}`)
+      assert.deepEqual(acharPortugues(textos), [], `${nome}: em português na tela "${tela}"`)
+    }
+    for (const rotulo of ['Home', 'Library', 'Servers', 'Friends', 'Profile']) {
+      await aba(rotulo).click()
+      await conferirIngles(rotulo.toLowerCase())
+    }
+    await pagina.getByRole('button', { name: 'Settings' }).click()
+    await conferirIngles('configuracoes')
+    for (const categoria of ['Account', 'Data and privacy', 'Activity', 'Notifications', 'Appearance', 'Voice and video', 'About and updates', 'Language']) {
+      await pagina.getByRole('button', { name: categoria }).first().click()
+      await conferirIngles(categoria.toLowerCase().replaceAll(' ', '-'))
+      if (categoria !== 'Language') await pagina.getByRole('button', { name: 'Back' }).click()
+    }
+    await pagina.getByRole('radio', { name: 'Português (Brasil)' }).click()
+    await pagina.getByRole('navigation', { name: 'Principal' }).waitFor()
+    await pagina.getByRole('button', { name: 'Perfil', exact: true }).click()
+    await pagina.getByRole('button', { name: 'Configurações' }).click()
+    await abrirCategoria('Conta')
     await pagina.getByRole('button', { name: 'Sair', exact: true }).click()
     await pagina.getByRole('dialog').getByRole('button', { name: 'Sair' }).click()
     await pagina.getByRole('button', { name: 'Entrar com a Steam' }).waitFor()

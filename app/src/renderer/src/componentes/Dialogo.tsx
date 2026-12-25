@@ -2,6 +2,7 @@ import { ArrowLeft, LoaderCircle, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { Resultado } from '../../../compartilhado/api'
+import { t } from '../../../compartilhado/idioma'
 
 interface Props {
   titulo: string
@@ -28,7 +29,7 @@ export function Dialogo({
   titulo,
   subtitulo,
   confirmar,
-  cancelar = 'Cancelar',
+  cancelar = t('Cancelar'),
   ocupado = false,
   fecharAoConfirmar = true,
   perigo,
@@ -75,7 +76,7 @@ export function Dialogo({
         {aoVoltar || comX || subtitulo ? (
           <header className="do-dialogo">
             {aoVoltar && (
-              <button type="button" className="icone" aria-label="Voltar" onClick={aoVoltar}>
+              <button type="button" className="icone" aria-label={t('Voltar')} onClick={aoVoltar}>
                 <ArrowLeft aria-hidden size={20} />
               </button>
             )}
@@ -84,7 +85,7 @@ export function Dialogo({
               {subtitulo && <p>{subtitulo}</p>}
             </div>
             {comX && (
-              <button type="button" className="icone" aria-label="Fechar" onClick={aoFechar}>
+              <button type="button" className="icone" aria-label={t('Fechar')} onClick={aoFechar}>
                 <X aria-hidden size={22} />
               </button>
             )}

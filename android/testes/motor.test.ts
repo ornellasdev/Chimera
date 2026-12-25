@@ -19,6 +19,7 @@ function criarCelular() {
   }
   const cofre = { sessao: null as string | null }
   const celular = {
+    mudarIdioma: async () => {},
     lerSessao: async () => ({ sessao: cofre.sessao }),
     gravarSessao: async ({ sessao }) => void (cofre.sessao = sessao),
     apagarSessao: async () => void (cofre.sessao = null),
@@ -152,6 +153,7 @@ function criarCelular() {
       guarda,
       celular,
       abrirPagina: async (endereco) => void paginas.push(new URL(endereco)),
+      mudarIdioma: async () => {},
       aoFalhar: (erro) => falhas.push(erro),
       versao: estado.versao,
       novidades: ['Agora no celular.'],

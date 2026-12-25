@@ -7,7 +7,6 @@ import {
   app,
   clipboard,
   dialog,
-  ipcMain,
   net,
   Notification,
   powerMonitor,
@@ -60,6 +59,7 @@ import { arquivoDaConta } from './arquivo-da-conta'
 import { Anexos } from './anexos'
 import { avisarConquista, fecharAvisosDeConquista } from './avisos-de-conquista'
 import { avisarPartida, avisoDoConvite, avisoDoLembrete, fecharAvisosDePartida } from './avisos-de-partida'
+import { atender } from './canais'
 import { Conversas } from './conversas'
 import { Biblioteca } from './biblioteca'
 import { Colecao } from './colecao'
@@ -100,6 +100,7 @@ import { Spotify } from './spotify'
 import { lerJogoAbertoNaSteam } from './steam-aberto'
 import { vigiarPasta } from './vigia'
 import lugaresDosSaves from '../../dados/lugares-dos-saves.json?asset'
+import { t } from '../compartilhado/idioma'
 
 const INTERVALO_CONTAGEM_MS = 60_000
 const INTERVALO_STEAM_MS = 20_000
@@ -133,8 +134,8 @@ const cofre: Cofre = {
   }
 }
 
-const FILTROS: FileFilter[] =
-  process.platform === 'win32' ? [{ name: 'Programas', extensions: ['exe'] }] : []
+const filtros = (): FileFilter[] =>
+  process.platform === 'win32' ? [{ name: t('Programas'), extensions: ['exe'] }] : []
 
 function comandoDoPrograma(executavel: string, mangohud: string | null): Comando {
   if (process.platform !== 'linux') return montarComando(executavel, process.platform)
@@ -192,6 +193,8 @@ interface Jogos {
   abrirPartida(codigo: string): void
   /** O que aparece por cima do jogo. */
   overlay: Overlay
+  /** O overlay e o que vem da Steam estavam no idioma anterior. */
+  idiomaMudou(): void
   /** Avisa os amigos de que o Kymera vai fechar. Demora pouco mesmo sem internet. */
   despedir(): Promise<void>
 }
@@ -284,7 +287,7 @@ export function registrarJogos(): Jogos {
         return avisarPartida(
           {
             ...avisoDoConvite(nome, convite.partida),
-            acao: { nome: 'Participar', fazer: () => void participar() },
+            acao: { nome: t('Participar'), fazer: () => void participar() },
             aoAbrir: () => abrirPartida(codigo)
           },
           overlay
@@ -381,7 +384,7 @@ export function registrarJogos(): Jogos {
     if (janelaPrincipal()?.isFocused() || !Notification.isSupported()) return
     avisoDoRetro?.close()
     avisoDoRetro = new Notification({
-      title: quantas === 1 ? 'Você fez 1 conquista' : `Você fez ${quantas} conquistas`,
+      title: quantas === 1 ? t('Você fez 1 conquista') : t('Você fez {quantas} conquistas', { quantas }),
       body: jogo ?? 'RetroAchievements'
     })
     avisoDoRetro.on('click', mostrarKymera)
@@ -463,7 +466,7 @@ export function registrarJogos(): Jogos {
       const janela = janelaPrincipal()
       if (!janela) return null
       const { filePaths } = await dialog.showOpenDialog(janela, {
-        title: 'Escolher a pasta do save',
+        title: t('Escolher a pasta do save'),
         properties: ['openDirectory', 'showHiddenFiles']
       })
       return filePaths[0] ?? null
@@ -544,9 +547,9 @@ export function registrarJogos(): Jogos {
       const janela = janelaPrincipal()
       if (!janela) return null
       const { filePaths } = await dialog.showOpenDialog(janela, {
-        title: 'Escolher o .zip do mod',
+        title: t('Escolher o .zip do mod'),
         properties: ['openFile'],
-        filters: [{ name: 'Arquivos .zip', extensions: ['zip'] }]
+        filters: [{ name: t('Arquivos .zip'), extensions: ['zip'] }]
       })
       return filePaths[0] ?? null
     },
@@ -777,7 +780,7 @@ export function registrarJogos(): Jogos {
     aoSinalizar: (janela, sinal) => enviar(CANAIS.overlaySinalizou, { janela, sinal }),
     mostrarKymera
   })
-  ipcMain.handle(CANAIS.overlay, (_, pedida: unknown, ...dados: unknown[]) => {
+  atender(CANAIS.overlay, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DO_OVERLAY.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
     return (overlay[acao] as (...dados: unknown[]) => unknown).apply(overlay, dados)
@@ -810,7 +813,7 @@ export function registrarJogos(): Jogos {
     return resultado
   }
 
-  ipcMain.handle(CANAIS.listarJogos, listar)
+  atender(CANAIS.listarJogos, listar)
 
   const escolher = async (
     title: string,
@@ -830,34 +833,34 @@ export function registrarJogos(): Jogos {
   const comNome = (caminho: string | null, nomear: (caminho: string) => string): ExecutavelEscolhido | null =>
     caminho ? { caminho, nomeSugerido: nomear(caminho) } : null
 
-  ipcMain.handle(CANAIS.escolherExecutavel, async () =>
-    comNome(await escolherArquivo('Escolher o arquivo do jogo', FILTROS), (c) => sugerirNome(c, process.platform))
+  atender(CANAIS.escolherExecutavel, async () =>
+    comNome(await escolherArquivo(t('Escolher o arquivo do jogo'), filtros()), (c) => sugerirNome(c, process.platform))
   )
-  ipcMain.handle(CANAIS.escolherPastaDoJogo, async (): Promise<PastaDeJogo | null> => {
-    const pasta = await escolher('Escolher a pasta do jogo', 'openDirectory')
+  atender(CANAIS.escolherPastaDoJogo, async (): Promise<PastaDeJogo | null> => {
+    const pasta = await escolher(t('Escolher a pasta do jogo'), 'openDirectory')
     if (!pasta) return null
     const achado = await procurarProgramas(pasta, process.platform)
     for (const { caminho } of achado.achados) escolhidos.add(caminho)
     return achado
   })
-  ipcMain.handle(CANAIS.escolherRom, async () =>
-    comNome(await escolherArquivo('Escolher o arquivo do jogo'), (c) => parse(c).name.replace(/_+/g, ' ').trim())
+  atender(CANAIS.escolherRom, async () =>
+    comNome(await escolherArquivo(t('Escolher o arquivo do jogo')), (c) => parse(c).name.replace(/_+/g, ' ').trim())
   )
   const lembrarEmulador = (caminho: string): EmuladorNaTela => {
     escolhidos.add(caminho)
     return descreverEmulador(caminho, process.platform)
   }
-  ipcMain.handle(CANAIS.verEmuladores, (): EmuladorNaTela[] => {
+  atender(CANAIS.verEmuladores, (): EmuladorNaTela[] => {
     const usados = biblioteca.listar().flatMap(({ emulador }) => (emulador && existsSync(emulador) ? [emulador] : []))
     const instalados = process.platform === 'linux' ? procurarEmuladores(limparAmbiente(process.env)) : []
     return [...new Set([...usados.reverse(), ...instalados.map((e) => e.caminho)])].map(lembrarEmulador)
   })
-  ipcMain.handle(CANAIS.escolherEmulador, async (): Promise<EmuladorNaTela | null> => {
-    const caminho = await escolherArquivo('Escolher o programa', FILTROS)
+  atender(CANAIS.escolherEmulador, async (): Promise<EmuladorNaTela | null> => {
+    const caminho = await escolherArquivo(t('Escolher o programa'), filtros())
     return caminho ? lembrarEmulador(caminho) : null
   })
-  ipcMain.handle(CANAIS.escolherNucleo, () =>
-    escolherArquivo('Escolher o núcleo do RetroArch', [{ name: 'Núcleos', extensions: ['so', 'dll'] }])
+  atender(CANAIS.escolherNucleo, () =>
+    escolherArquivo(t('Escolher o núcleo do RetroArch'), [{ name: t('Núcleos'), extensions: ['so', 'dll'] }])
   )
 
   /** Tudo o que será executado precisa ter passado por uma janela do sistema ou pela busca do Kymera. */
@@ -868,7 +871,7 @@ export function registrarJogos(): Jogos {
     if (!descreverEmulador(emulador, process.platform).pedeNucleo) return { tipo, emulador }
     return typeof nucleo === 'string' && escolhidos.has(nucleo) ? { tipo, emulador, nucleo } : null
   }
-  ipcMain.handle(CANAIS.adicionarJogo, (_, nome: unknown, executavel: unknown, pedido: unknown): Resultado => {
+  atender(CANAIS.adicionarJogo, (_, nome: unknown, executavel: unknown, pedido: unknown): Resultado => {
     if (typeof nome !== 'string' || typeof executavel !== 'string' || !escolhidos.has(executavel)) {
       return { ok: false, erro: 'Escolha o arquivo do jogo.' }
     }
@@ -879,11 +882,11 @@ export function registrarJogos(): Jogos {
     return adicionado
   })
 
-  ipcMain.handle(CANAIS.renomearJogo, (_, id: unknown, nome: unknown) =>
+  atender(CANAIS.renomearJogo, (_, id: unknown, nome: unknown) =>
     eAvisar(biblioteca.renomear(String(id), String(nome)))
   )
 
-  ipcMain.handle(CANAIS.removerJogo, (_, id: unknown): Resultado => {
+  atender(CANAIS.removerJogo, (_, id: unknown): Resultado => {
     const steam = buscarSteam(String(id))
     if (steam) return eAvisar(biblioteca.ocultarSteam(steam.appId))
     if (sessoes.rodando(String(id))) return { ok: false, erro: 'Feche o jogo antes de remover.' }
@@ -891,14 +894,14 @@ export function registrarJogos(): Jogos {
     return eAvisar(biblioteca.remover(String(id)))
   })
 
-  ipcMain.handle(CANAIS.favoritarJogo, (_, id: unknown, favorito: unknown): Resultado => {
+  atender(CANAIS.favoritarJogo, (_, id: unknown, favorito: unknown): Resultado => {
     if (!listar().some((j) => j.id === id)) {
       return { ok: false, erro: 'Esse jogo não está mais na biblioteca.' }
     }
     return eAvisar(biblioteca.favoritar(String(id), favorito === true))
   })
 
-  ipcMain.handle(CANAIS.abrirJogo, (_, pedido: unknown): Resultado | Promise<Resultado> => {
+  atender(CANAIS.abrirJogo, (_, pedido: unknown): Resultado | Promise<Resultado> => {
     const id = String(pedido)
     const steam = buscarSteam(id)
     if (steam) return abrirSteam(steam)
@@ -910,7 +913,7 @@ export function registrarJogos(): Jogos {
     return sessoes.abrir(id, () => abrirJogoAdicionado(jogo, overlay.contaFps(id) ? prepararMangohud() : null))
   })
 
-  ipcMain.handle(CANAIS.importarJogos, async (): Promise<Resultado> => {
+  atender(CANAIS.importarJogos, async (): Promise<Resultado> => {
     await atualizarLojas()
     if (jogosDasLojas.length > 0) {
       const ativadas = eAvisar(biblioteca.ativarLojas())
@@ -949,7 +952,7 @@ export function registrarJogos(): Jogos {
 
   /** Ícones do último jogo aberto no perfil. A interface só conhece a posição de cada um. */
   let icones: { appId: string; enderecos: (string | null)[] } = { appId: '', enderecos: [] }
-  ipcMain.handle(CANAIS.verConquistas, async (_, id: unknown): Promise<ResultadoConquistas> => {
+  atender(CANAIS.verConquistas, async (_, id: unknown): Promise<ResultadoConquistas> => {
     if (jogosContados().some((j) => j.id === id)) return { ok: true, conquistas: progresso.conquistas(String(id)) }
     const deEmulador = biblioteca.buscar(String(id))
     if (deEmulador?.tipo === 'emulador') return retro.verPeloNome(deEmulador.nome)
@@ -971,14 +974,14 @@ export function registrarJogos(): Jogos {
     }
   })
 
-  ipcMain.handle(CANAIS.pagina, (_, pedida: unknown, ...dados: unknown[]) => {
+  atender(CANAIS.pagina, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DA_PAGINA.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
     // Sem conta, nada é buscado na internet.
     if (!conta.conectada) return { ok: false, erro: 'Entre na sua conta para ver a página do jogo.' }
     return (pagina[acao] as (...dados: unknown[]) => unknown).apply(pagina, dados)
   })
-  ipcMain.handle(CANAIS.mods, (_, pedida: unknown, ...dados: unknown[]) => {
+  atender(CANAIS.mods, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DOS_MODS.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
     return (mods[acao] as (...dados: unknown[]) => unknown).apply(mods, dados)
@@ -986,7 +989,7 @@ export function registrarJogos(): Jogos {
 
   /** Lê a conta salva. Enquanto isso, não dá para saber se é preciso entrar. */
   const carregada = conta.carregar()
-  ipcMain.handle(CANAIS.verConta, async (): Promise<ContaNaTela> => {
+  atender(CANAIS.verConta, async (): Promise<ContaNaTela> => {
     await carregada
     void conta.buscarProvedores()
     return conta.naTela()
@@ -1012,26 +1015,26 @@ export function registrarJogos(): Jogos {
     const ativada = eAvisar(biblioteca.ativarSteam())
     return resultado.ok ? ativada : resultado
   }
-  ipcMain.handle(CANAIS.entrar, async (_, pedido: unknown): Promise<ResultadoLogin> => {
+  atender(CANAIS.entrar, async (_, pedido: unknown): Promise<ResultadoLogin> => {
     const provedor = PROVEDORES.find((p) => p === pedido)
     if (!provedor || provedor === 'email') return { ok: false, erro: 'Opção inválida.' }
     return mudarConta(() => conta.entrar(provedor))
   })
-  ipcMain.handle(CANAIS.pedirCodigoEmail, (_, email: unknown, humano: unknown) =>
+  atender(CANAIS.pedirCodigoEmail, (_, email: unknown, humano: unknown) =>
     conta.pedirCodigoEmail(String(email), typeof humano === 'string' ? humano : null)
   )
-  ipcMain.handle(CANAIS.entrarComEmail, (_, numero: unknown) =>
+  atender(CANAIS.entrarComEmail, (_, numero: unknown) =>
     mudarConta(() => conta.entrarComEmail(String(numero)))
   )
-  ipcMain.handle(CANAIS.juntarContas, () => mudarConta(() => conta.juntar()))
-  ipcMain.handle(CANAIS.desligarLogin, (_, pedido: unknown) => {
+  atender(CANAIS.juntarContas, () => mudarConta(() => conta.juntar()))
+  atender(CANAIS.desligarLogin, (_, pedido: unknown) => {
     const provedor: Provedor | undefined = PROVEDORES.find((p) => p === pedido)
     if (!provedor) return { ok: false, erro: 'Opção inválida.' }
     return mudarConta(() => conta.desligarLogin(provedor))
   })
-  ipcMain.handle(CANAIS.escolherNome, (_, nome: unknown) => conta.escolherNome(String(nome)))
-  ipcMain.handle(CANAIS.editarPerfil, (_, mudancas: unknown) => conta.editarPerfil(Object(mudancas)))
-  ipcMain.handle(CANAIS.cancelarEntrada, () => conta.cancelar())
+  atender(CANAIS.escolherNome, (_, nome: unknown) => conta.escolherNome(String(nome)))
+  atender(CANAIS.editarPerfil, (_, mudancas: unknown) => conta.editarPerfil(Object(mudancas)))
+  atender(CANAIS.cancelarEntrada, () => conta.cancelar())
   const sair = () => {
     aviso?.close()
     fecharAvisosDePartida()
@@ -1041,21 +1044,21 @@ export function registrarJogos(): Jogos {
     pararBusca()
     colecao.apagar()
   }
-  ipcMain.handle(CANAIS.sair, () => {
+  atender(CANAIS.sair, () => {
     // O pedido já leva a sessão, então a saída não precisa esperar.
     void amigos.despedir()
     sair()
   })
 
-  ipcMain.handle(CANAIS.verAmigos, (): AmigosNaTela => amigos.naTela())
-  ipcMain.handle(CANAIS.adicionarAmigo, (_, codigo: unknown) => amigos.adicionar(String(codigo)))
-  ipcMain.handle(CANAIS.aceitarAmigo, (_, id: unknown) => amigos.aceitar(String(id)))
-  ipcMain.handle(CANAIS.desfazerAmigo, (_, id: unknown) => amigos.desfazer(String(id)))
-  ipcMain.handle(CANAIS.copiarCodigo, () => clipboard.writeText(amigos.naTela().codigo))
-  ipcMain.handle(CANAIS.trocarCodigo, () => amigos.trocarCodigo())
-  ipcMain.handle(CANAIS.mudarModo, (_, modo: unknown) => amigos.mudarModo(modo))
-  ipcMain.handle(CANAIS.mostrarMusica, (_, mostrar: unknown) => amigos.mostrarMusica(mostrar === true))
-  ipcMain.handle(CANAIS.ouvirMusica, async (_, musica: Musica): Promise<Resultado> => {
+  atender(CANAIS.verAmigos, (): AmigosNaTela => amigos.naTela())
+  atender(CANAIS.adicionarAmigo, (_, codigo: unknown) => amigos.adicionar(String(codigo)))
+  atender(CANAIS.aceitarAmigo, (_, id: unknown) => amigos.aceitar(String(id)))
+  atender(CANAIS.desfazerAmigo, (_, id: unknown) => amigos.desfazer(String(id)))
+  atender(CANAIS.copiarCodigo, () => clipboard.writeText(amigos.naTela().codigo))
+  atender(CANAIS.trocarCodigo, () => amigos.trocarCodigo())
+  atender(CANAIS.mudarModo, (_, modo: unknown) => amigos.mudarModo(modo))
+  atender(CANAIS.mostrarMusica, (_, mostrar: unknown) => amigos.mostrarMusica(mostrar === true))
+  atender(CANAIS.ouvirMusica, async (_, musica: Musica): Promise<Resultado> => {
     try {
       await shell.openExternal(enderecoDaMusica(musica))
       return { ok: true }
@@ -1064,65 +1067,65 @@ export function registrarJogos(): Jogos {
       return { ok: false, erro: 'Não foi possível abrir o Spotify.' }
     }
   })
-  ipcMain.handle(CANAIS.verConversas, () => conversas.naTela())
-  ipcMain.handle(CANAIS.lerConversa, (_, amigo: unknown, antes: unknown) =>
+  atender(CANAIS.verConversas, () => conversas.naTela())
+  atender(CANAIS.lerConversa, (_, amigo: unknown, antes: unknown) =>
     conversas.ler(String(amigo), Number(antes) || undefined)
   )
-  ipcMain.handle(CANAIS.enviarMensagem, (_, amigo: unknown, mensagem: MensagemNova, chave: unknown) =>
+  atender(CANAIS.enviarMensagem, (_, amigo: unknown, mensagem: MensagemNova, chave: unknown) =>
     conversas.enviar(String(amigo), mensagem, String(chave))
   )
-  ipcMain.handle(CANAIS.marcarLida, (_, amigo: unknown, ate: unknown) => conversas.marcarLida(String(amigo), Number(ate)))
-  ipcMain.handle(CANAIS.apagarMensagem, (_, id: unknown) => conversas.apagar(Number(id)))
-  ipcMain.handle(CANAIS.reagirNaConversa, (_, id: unknown, emoji: unknown, por: unknown) =>
+  atender(CANAIS.marcarLida, (_, amigo: unknown, ate: unknown) => conversas.marcarLida(String(amigo), Number(ate)))
+  atender(CANAIS.apagarMensagem, (_, id: unknown) => conversas.apagar(Number(id)))
+  atender(CANAIS.reagirNaConversa, (_, id: unknown, emoji: unknown, por: unknown) =>
     conversas.reagir(Number(id), String(emoji), por === true)
   )
-  ipcMain.handle(CANAIS.anexos, (_, pedida: unknown, ...dados: unknown[]) => {
+  atender(CANAIS.anexos, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DOS_ANEXOS.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
     return (anexos[acao] as (...dados: unknown[]) => unknown).apply(anexos, dados)
   })
-  ipcMain.handle(CANAIS.servidores, (_, pedida: unknown, ...dados: unknown[]) => {
+  atender(CANAIS.servidores, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DOS_SERVIDORES.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
     return (servidores[acao] as (...dados: unknown[]) => unknown).apply(servidores, dados)
   })
-  ipcMain.handle(CANAIS.administracao, (_, pedida: unknown, ...dados: unknown[]) => {
+  atender(CANAIS.administracao, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DA_ADMINISTRACAO.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
     return (administracao[acao] as (...dados: unknown[]) => unknown).apply(administracao, dados)
   })
-  ipcMain.handle(CANAIS.protecao, (_, pedida: unknown, ...dados: unknown[]) => {
+  atender(CANAIS.protecao, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DA_PROTECAO.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
     return (protecao[acao] as (...dados: unknown[]) => unknown).apply(protecao, dados)
   })
-  ipcMain.handle(CANAIS.partidas, (_, pedida: unknown, ...dados: unknown[]) => {
+  atender(CANAIS.partidas, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DAS_PARTIDAS.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
     return (partidas[acao] as (...dados: unknown[]) => unknown).apply(partidas, dados)
   })
-  ipcMain.handle(CANAIS.pegarPartida, () => {
+  atender(CANAIS.pegarPartida, () => {
     const codigo = partidaAberta
     partidaAberta = null
     return codigo
   })
-  ipcMain.handle(CANAIS.voz, (_, pedida: unknown, ...dados: unknown[]) => {
+  atender(CANAIS.voz, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DA_VOZ.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
     return (voz[acao] as (...dados: unknown[]) => unknown).apply(voz, dados)
   })
-  ipcMain.handle(CANAIS.retro, (_, pedida: unknown, ...dados: unknown[]) => {
+  atender(CANAIS.retro, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DO_RETRO.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
     return (retro[acao] as (...dados: unknown[]) => unknown).apply(retro, dados)
   })
-  ipcMain.handle(CANAIS.saves, (_, pedida: unknown, ...dados: unknown[]) => {
+  atender(CANAIS.saves, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DOS_SAVES.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
     return (saves[acao] as (...dados: unknown[]) => unknown).apply(saves, dados)
   })
-  ipcMain.handle(CANAIS.copiarTexto, (_, texto: unknown) => clipboard.writeText(String(texto)))
-  ipcMain.handle(CANAIS.apagarDadosDeAmigos, async (): Promise<Resultado> => {
+  atender(CANAIS.copiarTexto, (_, texto: unknown) => clipboard.writeText(String(texto)))
+  atender(CANAIS.apagarDadosDeAmigos, async (): Promise<Resultado> => {
     const apagado = await amigos.apagar()
     if (apagado.ok) {
       await saves.desligar()
@@ -1132,8 +1135,8 @@ export function registrarJogos(): Jogos {
     return apagado
   })
 
-  ipcMain.handle(CANAIS.verColecao, verColecao)
-  ipcMain.handle(CANAIS.verCarregamento, () => carregamento)
+  atender(CANAIS.verColecao, verColecao)
+  atender(CANAIS.verCarregamento, () => carregamento)
   void carregada.then(abrirRetro)
   void carregada
     .then(() => conta.atualizar())
@@ -1230,6 +1233,14 @@ export function registrarJogos(): Jogos {
     algumAberto: () => sessoes.algumaAberta,
     abrirPartida,
     overlay,
+    idiomaMudou: () => {
+      overlay.abrirDeNovo()
+      lojaSteam.esquecer()
+      // Os nomes das conquistas também vêm da Steam no idioma da pessoa.
+      pararBusca()
+      colecao.apagar()
+      void atualizarConquistas()
+    },
     despedir: () =>
       Promise.race([
         Promise.all([amigos.despedir(), voz.despedir()]).then(() => {}),

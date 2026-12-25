@@ -3,7 +3,9 @@ import { useState } from 'react'
 import type { ContaNaTela } from '../../../compartilhado/api'
 import { SeloAlpha } from '../componentes/Alpha'
 import { BotoesDeLogin } from '../componentes/Entrar'
+import { IdiomaNaEntrada } from '../componentes/EscolherIdioma'
 import desenho from '../logo.svg?raw'
+import { t } from '../../../compartilhado/idioma'
 
 /** A logo, com a luz do Kymera no lugar do branco. */
 const QUIMERA = desenho.replace('fill="#fff"', 'fill="url(#luz-da-quimera)"').replace(
@@ -34,29 +36,29 @@ export function Entrada({ conta, erro = null }: Props) {
           </p>
           {conta.abrindo && (
             <>
-              <h1>Abrindo a sua biblioteca</h1>
+              <h1>{t('Abrindo a sua biblioteca')}</h1>
               <p role="status" className="abrindo">
                 <LoaderCircle aria-hidden size={22} className="roda" />
-                Buscando o seu perfil e os seus jogos.
+                {t('Buscando o seu perfil e os seus jogos.')}
               </p>
             </>
           )}
           {conta.entrando ? (
             !conta.abrindo && (
               <>
-                <h1>Continue no navegador</h1>
-                <p role="status">Entre na sua conta pela página que abriu. Depois, volte para cá.</p>
+                <h1>{t('Continue no navegador')}</h1>
+                <p role="status">{t('Entre na sua conta pela página que abriu. Depois, volte para cá.')}</p>
                 <button type="button" className="secundario" onClick={() => void window.kymera.cancelarEntrada()}>
-                  Cancelar
+                  {t('Cancelar')}
                 </button>
               </>
             )
           ) : (
             // Só escondido, porque o diálogo do e-mail mostra o que não der certo.
             <div className="formas" hidden={conta.abrindo}>
-              <h1>Seus jogos e seus amigos, juntos.</h1>
-              <p>Entre para abrir a sua biblioteca. Na primeira vez, a conta é criada na hora.</p>
-              <p>Ao entrar, você confirma que tem 18 anos ou mais.</p>
+              <h1>{t('Seus jogos e seus amigos, juntos.')}</h1>
+              <p>{t('Entre para abrir a sua biblioteca. Na primeira vez, a conta é criada na hora.')}</p>
+              <p>{t('Ao entrar, você confirma que tem 18 anos ou mais.')}</p>
               <BotoesDeLogin
                 provedores={conta.provedores}
                 humano={conta.humano}
@@ -70,6 +72,7 @@ export function Entrada({ conta, erro = null }: Props) {
               )}
             </div>
           )}
+          {!conta.abrindo && !conta.entrando && <IdiomaNaEntrada />}
         </main>
       )}
     </div>

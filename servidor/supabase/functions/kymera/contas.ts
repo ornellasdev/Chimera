@@ -6,6 +6,7 @@ import { lerEmail, type Carteiro } from './email.ts'
 import type { Porteiro } from './humano.ts'
 import type { Identidade } from './provedores.ts'
 import type { Selo } from './selo.ts'
+import { idiomaDe } from './idioma.ts'
 import type { PerfilSteam } from './steam.ts'
 
 export const PROVEDORES = ['steam', 'google', 'epic', 'email'] as const
@@ -33,7 +34,7 @@ export interface Conta {
   /** Plano que vale agora. Sem `ate`, ele não vence. */
   assinatura: { plano: 'lite' | 'plus' | 'pro'; ate: string | null } | null
   /** O selo que vale agora. Só a administração dá. */
-  verificacao: 'criador' | 'personalidade' | 'staff' | null
+  verificacao: 'criador' | 'personalidade' | 'parceiro' | 'staff' | 'identidade' | null
   steamId: string | null
   logins: { provedor: NomeDoProvedor; rotulo: string | null }[]
 }
@@ -192,7 +193,7 @@ export class Contas {
       const recusa = RECUSAS_EMAIL[situacao]
       if (recusa) return c.json({ erro: recusa }, 429)
       try {
-        await carteiro(email, numero)
+        await carteiro(email, numero, idiomaDe(c))
       } catch (erro) {
         console.error('E-mail:', erro)
         return c.json({ erro: 'Não foi possível enviar o e-mail. Tente de novo em um minuto.' }, 502)
@@ -248,8 +249,8 @@ export class Contas {
         }
       }
       const semNome = !nomeEscolhido && !steamId
-      // O selo é do nome guardado. Um nome novo da Steam ainda não foi confirmado.
-      const verificacao = nome === guardado.nome ? selo : null
+      // O selo é do nome guardado, menos o de identidade. Um nome novo da Steam ainda não foi confirmado.
+      const verificacao = nome === guardado.nome || selo === 'identidade' ? selo : null
       return c.json({ id, steamId, nome, avatar, logins, semNome, fotoEscolhida, descricao, fundo, administra, assinatura, verificacao })
     })
 

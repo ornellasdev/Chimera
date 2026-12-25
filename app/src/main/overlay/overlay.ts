@@ -291,6 +291,13 @@ export class Overlay implements ApiDoOverlay {
     return { config: this.config, ativo: this.janelas !== null, atalhoOcupado: this.atalhoOcupado, wayland, indisponivel, fps: this.opcoes.verFps() }
   }
 
+  /** O idioma mudou, e as janelas abertas estão no anterior. */
+  abrirDeNovo(): void {
+    this.fecharJanelas()
+    this.conferir()
+    this.atualizar()
+  }
+
   /** Ao sair da conta, os avisos dela somem. */
   esquecerAvisos(): void {
     for (const { id } of this.avisos) this.tirarAviso(id)

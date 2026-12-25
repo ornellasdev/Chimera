@@ -47,6 +47,7 @@ import { Vazio } from './Vazio'
 import { NomeDaPessoa } from './Verificado'
 import { Volume } from './Volume'
 import { AoVivo } from './Voz'
+import { t } from '../../../compartilhado/idioma'
 
 const PARADO_MS = 3_000
 /** A partir desta largura, o chat cabe ao lado das pessoas. */
@@ -60,8 +61,8 @@ const MesaDeSons = createLucideIcon('MesaDeSons', [
 ])
 
 const MODOS: { id: Modo; nome: string; icone: LucideIcon }[] = [
-  { id: 'sala', nome: 'Sala', icone: Users },
-  { id: 'destaque', nome: 'Destaque', icone: Star },
+  { id: 'sala', nome: t('Sala'), icone: Users },
+  { id: 'destaque', nome: t('Destaque'), icone: Star },
   { id: 'multiview', nome: 'Multiview', icone: Grid2x2 }
 ]
 
@@ -103,7 +104,7 @@ export function Sala({ sala, pessoas, jogoDe, antes, opcoes, chat, novas }: Prop
       <header>
         {antes ?? <Volume2 aria-hidden size={26} />}
         <h2>{sala.nome}</h2>
-        <span className="quantos" title={contar(presentes.length, 'pessoa', 'pessoas')}>
+        <span className="quantos" title={contar(presentes.length, t('pessoa'), t('pessoas'))}>
           <Users aria-hidden size={20} />
           {presentes.length}
           <span className="so-leitor"> {presentes.length === 1 ? 'pessoa' : 'pessoas'}</span>
@@ -111,7 +112,7 @@ export function Sala({ sala, pessoas, jogoDe, antes, opcoes, chat, novas }: Prop
         {dentro && estado.desde !== null && <Duracao desde={estado.desde} />}
         <span className="folga" />
         {dentro && (
-          <div className="modos-da-sala" role="group" aria-label="O que mostrar">
+          <div className="modos-da-sala" role="group" aria-label={t('O que mostrar')}>
             {MODOS.map(({ id, nome, icone: Icone }) => (
               <button key={id} type="button" aria-pressed={modo === id} onClick={() => chamada.verComo(id)}>
                 <Icone aria-hidden size={18} />
@@ -120,9 +121,9 @@ export function Sala({ sala, pessoas, jogoDe, antes, opcoes, chat, novas }: Prop
             ))}
           </div>
         )}
-        {modo === 'multiview' && <BotaoTelaCheia alvo={palco} nome="Todas em tela cheia" />}
+        {modo === 'multiview' && <BotaoTelaCheia alvo={palco} nome={t('Todas em tela cheia')} />}
         {!comChat && (
-          <button type="button" className="icone abrir-chat" aria-label="Abrir o chat" title="Abrir o chat" onClick={() => setComChat(true)}>
+          <button type="button" className="icone abrir-chat" aria-label={t('Abrir o chat')} title={t('Abrir o chat')} onClick={() => setComChat(true)}>
             <MessageSquareMore aria-hidden size={22} />
             <Novas quantas={novas} />
           </button>
@@ -138,11 +139,11 @@ export function Sala({ sala, pessoas, jogoDe, antes, opcoes, chat, novas }: Prop
       </div>
       {dentro ? <Controles pessoas={presentes} /> : <Entrar sala={sala} cheia={presentes.length >= 8} />}
       {comChat && (
-        <aside className="chat-da-sala" aria-label="Chat da sala">
+        <aside className="chat-da-sala" aria-label={t('Chat da sala')}>
           <header>
             <MessageSquareMore aria-hidden size={22} />
-            <h2>Chat da sala</h2>
-            <button type="button" className="icone" data-volta aria-label="Fechar o chat" title="Fechar o chat" onClick={() => setComChat(false)}>
+            <h2>{t('Chat da sala')}</h2>
+            <button type="button" className="icone" data-volta aria-label={t('Fechar o chat')} title={t('Fechar o chat')} onClick={() => setComChat(false)}>
               <X aria-hidden size={22} />
             </button>
           </header>
@@ -159,11 +160,11 @@ function Entrar({ sala, cheia }: { sala: SalaAberta; cheia: boolean }) {
     <div className="entrar-na-sala">
       <button type="button" className="principal" disabled={!disponivel || cheia} onClick={() => void chamada.entrar(sala)}>
         <Volume2 aria-hidden size={20} />
-        Entrar na sala
+        {t('Entrar na sala')}
       </button>
-      {cheia && <p>A sala está cheia. Cabem 8 pessoas.</p>}
-      {!disponivel && <p>As chamadas ainda não estão ligadas no Kymera.</p>}
-      {disponivel && !ipOculto() && <p>Quem estiver na sala pode ver o seu IP. Dá para ocultar nas Configurações.</p>}
+      {cheia && <p>{t('A sala está cheia. Cabem 8 pessoas.')}</p>}
+      {!disponivel && <p>{t('As chamadas ainda não estão ligadas no Kymera.')}</p>}
+      {disponivel && !ipOculto() && <p>{t('Quem estiver na sala pode ver o seu IP. Dá para ocultar nas Configurações.')}</p>}
     </div>
   )
 }
@@ -180,7 +181,7 @@ function Duracao({ desde }: { desde: number }) {
   const horas = Math.floor(segundos / 3_600)
   const minutos = Math.floor(segundos / 60) % 60
   return (
-    <time className="duracao" title="Há quanto tempo você está na sala">
+    <time className="duracao" title={t('Há quanto tempo você está na sala')}>
       {horas > 0 ? `${horas}:${dois(minutos)}` : minutos}:{dois(segundos % 60)}
     </time>
   )
@@ -194,7 +195,7 @@ function Quadros({ sala, pessoas, dentro }: { sala: SalaAberta; pessoas: PessoaN
   return (
     <>
       {pessoas.length === 0 ? (
-        <Vazio icone={Users} titulo="Ninguém na sala ainda" texto="Entre, e quem estiver no servidor vai ver você aqui." />
+        <Vazio icone={Users} titulo={t('Ninguém na sala ainda')} texto={t('Entre, e quem estiver no servidor vai ver você aqui.')} />
       ) : (
         <ul className="quadros" data-quantos={pessoas.length}>
           {pessoas.map((p) => (
@@ -202,28 +203,28 @@ function Quadros({ sala, pessoas, dentro }: { sala: SalaAberta; pessoas: PessoaN
           ))}
         </ul>
       )}
-      {dentro && 'amigo' in sala.onde && !pessoas.some((p) => !p.eu) && <p role="status">Esperando {sala.nome}…</p>}
+      {dentro && 'amigo' in sala.onde && !pessoas.some((p) => !p.eu) && <p role="status">{t('Esperando {nome}…', { nome: sala.nome })}</p>}
       {dentro && transmitindo.length > 0 && (
         <Menu
-          nome={transmitindo.length === 1 ? 'Ver a transmissão' : `Ver ${transmitindo.length} transmissões`}
+          nome={transmitindo.length === 1 ? t('Ver a transmissão') : t('Ver {quantos} transmissões', { quantos: transmitindo.length })}
           classe="ver-transmissoes"
           paraCima
           icone={
             <>
               <MonitorPlay aria-hidden size={22} />
-              {transmitindo.length === 1 ? 'Ver a transmissão' : `Ver ${transmitindo.length} transmissões`}
+              {transmitindo.length === 1 ? t('Ver a transmissão') : t('Ver {quantos} transmissões', { quantos: transmitindo.length })}
               <ChevronDown aria-hidden size={18} />
             </>
           }
         >
           {transmitindo.map((p) => (
             <button key={p.id} type="button" onClick={() => chamada.verComo('destaque', p.id)}>
-              {p.eu ? 'A sua' : p.nome}
+              {p.eu ? t('A sua') : p.nome}
             </button>
           ))}
           {transmitindo.length > 1 && (
             <button type="button" onClick={() => chamada.verComo('multiview')}>
-              Todas no Multiview
+              {t('Todas no Multiview')}
             </button>
           )}
         </Menu>
@@ -246,9 +247,9 @@ function Quadro({ pessoa, dentro }: { pessoa: PessoaNaVoz; dentro: boolean }) {
   return (
     <li className={falando ? 'quadro-da-pessoa falando' : 'quadro-da-pessoa'}>
       {camera ? (
-        <Imagem imagem={camera} rotulo={eu ? 'Sua câmera' : `Câmera de ${nome}`} classe={eu ? 'espelho' : undefined} />
+        <Imagem imagem={camera} rotulo={eu ? t('Sua câmera') : t('Câmera de {nome}', { nome })} classe={eu ? 'espelho' : undefined} />
       ) : previa ? (
-        <Imagem imagem={previa} rotulo="Sua tela" classe="inteira" />
+        <Imagem imagem={previa} rotulo={t('Sua tela')} classe="inteira" />
       ) : (
         <>
           {pessoa.avatar && <img className="fundo" src={pessoa.avatar} alt="" />}
@@ -256,27 +257,27 @@ function Quadro({ pessoa, dentro }: { pessoa: PessoaNaVoz; dentro: boolean }) {
         </>
       )}
       <p>
-        <Icone role="img" aria-label={surdo ? 'Sem ouvir' : mudo ? 'Microfone desligado' : 'Microfone ligado'} size={18} />
+        <Icone role="img" aria-label={surdo ? t('Sem ouvir') : mudo ? t('Microfone desligado') : t('Microfone ligado')} size={18} />
         <span>
           <NomeDaPessoa pessoa={pessoa} />
-          {eu && ' (você)'}
+          {eu && t(' (você)')}
         </span>
         {falando && (
-          <span className="ondas" role="img" aria-label="Falando">
+          <span className="ondas" role="img" aria-label={t('Falando')}>
             <i />
             <i />
             <i />
             <i />
           </span>
         )}
-        {dentro && estado.ligando.has(id) && <span role="status">Conectando…</span>}
+        {dentro && estado.ligando.has(id) && <span role="status">{t('Conectando…')}</span>}
       </p>
       {efeito && (
-        <span key={efeito.id} className="efeito-tocado" role="img" aria-label={`Tocou ${efeito.nome}`}>
+        <span key={efeito.id} className="efeito-tocado" role="img" aria-label={t('Tocou {nome}', { nome: efeito.nome })}>
           {efeito.emoji}
         </span>
       )}
-      {tela && <AoVivo nome={eu ? 'você' : nome} aoVer={dentro ? () => chamada.verComo('destaque', id) : undefined} />}
+      {tela && <AoVivo nome={eu ? t('você') : nome} aoVer={dentro ? () => chamada.verComo('destaque', id) : undefined} />}
     </li>
   )
 }
@@ -290,11 +291,11 @@ function Transmissoes({ pessoas, jogoDe }: { pessoas: PessoaNaVoz[]; jogoDe: Pro
   const grande = todas.find((p) => p.id === destaque)
   if (todas.length === 0) {
     return (
-      <Vazio icone={MonitorPlay} titulo="Ninguém está transmitindo agora" texto="Quando alguém começar, a transmissão aparece aqui.">
+      <Vazio icone={MonitorPlay} titulo={t('Ninguém está transmitindo agora')} texto={t('Quando alguém começar, a transmissão aparece aqui.')}>
         <div className="acoes">
           <button type="button" className="secundario" onClick={escolherTela}>
             <MonitorUp aria-hidden size={18} />
-            Transmitir a tela
+            {t('Transmitir a tela')}
           </button>
         </div>
       </Vazio>
@@ -335,37 +336,37 @@ function Transmissao({ pessoa, jogo, todas, tamanho }: PropsTransmissao) {
   const medida = eu ? melhorMedida(estado.enviando) : estado.recebendo.get(id)
   const pequena = tamanho === 'pequena'
   const outras = todas.filter((p) => p.id !== id)
-  const dono = eu ? 'Sua transmissão' : nome
+  const dono = eu ? t('Sua transmissão') : nome
   const fixar = (
     <button
       type="button"
       className="icone"
-      aria-label={pequena ? `Pôr ${dono} em destaque` : 'Deixar todas do mesmo tamanho'}
-      title={pequena ? 'Pôr em destaque' : 'Deixar todas do mesmo tamanho'}
+      aria-label={pequena ? t('Pôr {dono} em destaque', { dono }) : t('Deixar todas do mesmo tamanho')}
+      title={pequena ? t('Pôr em destaque') : t('Deixar todas do mesmo tamanho')}
       onClick={() => chamada.verComo('multiview', pequena ? id : null)}
     >
       {pequena ? <Pin aria-hidden size={20} /> : <PinOff aria-hidden size={20} />}
     </button>
   )
   return (
-    <figure ref={quadro} className={`transmissao ${tamanho === 'destaque' ? 'unica' : tamanho}${parado ? ' parado' : ''}`} aria-label={eu ? 'A sua transmissão' : `Transmissão de ${nome}`}>
+    <figure ref={quadro} className={`transmissao ${tamanho === 'destaque' ? 'unica' : tamanho}${parado ? ' parado' : ''}`} aria-label={eu ? t('A sua transmissão') : t('Transmissão de {nome}', { nome })}>
       {imagem ? (
-        <Imagem imagem={imagem} rotulo={eu ? 'Sua tela' : `Vídeo de ${nome}`} classe="inteira" aoClicarDuasVezes={() => alternarTelaCheia(quadro.current)} />
+        <Imagem imagem={imagem} rotulo={eu ? t('Sua tela') : t('Vídeo de {nome}', { nome })} classe="inteira" aoClicarDuasVezes={() => alternarTelaCheia(quadro.current)} />
       ) : (
-        <p role="status">Abrindo a transmissão de {nome}…</p>
+        <p role="status">{t('Abrindo a transmissão de {nome}…', { nome })}</p>
       )}
       <figcaption>
         <Foto key={pessoa.avatar} pessoa={pessoa} />
         <strong>
-          <ComMiniPerfil pessoa={pessoa}>{eu ? 'Você' : nome}</ComMiniPerfil>
+          <ComMiniPerfil pessoa={pessoa}>{eu ? t('Você') : nome}</ComMiniPerfil>
         </strong>
         {jogo && <span className="jogo">{jogo}</span>}
-        <span className="ao-vivo">Ao vivo</span>
+        <span className="ao-vivo">{t('Ao vivo')}</span>
         {tamanho === 'destaque' && outras.length > 0 && (
-          <Menu nome="Trocar de transmissão" icone={<ChevronDown aria-hidden size={20} />}>
+          <Menu nome={t('Trocar de transmissão')} icone={<ChevronDown aria-hidden size={20} />}>
             {outras.map((p) => (
               <button key={p.id} type="button" onClick={() => chamada.verComo('destaque', p.id)}>
-                {p.eu ? 'A sua' : p.nome}
+                {p.eu ? t('A sua') : p.nome}
               </button>
             ))}
           </Menu>
@@ -373,14 +374,14 @@ function Transmissao({ pessoa, jogo, todas, tamanho }: PropsTransmissao) {
         <span className="folga" />
         {tamanho === 'destaque' && <SeloDaQualidade medida={medida} />}
         {tamanho !== 'destaque' && todas.length > 1 && fixar}
-        {tamanho !== 'destaque' && <BotaoTelaCheia alvo={quadro} nome={`${dono} em tela cheia`} />}
+        {tamanho !== 'destaque' && <BotaoTelaCheia alvo={quadro} nome={t('{dono} em tela cheia', { dono })} />}
       </figcaption>
       <div className="pe-do-video">
         {eu ? <QuemEstaVendo pessoas={estado.pessoas} /> : <VolumeDaTransmissao pessoa={pessoa} soBotao={pequena} comNumero={tamanho === 'grande'} />}
         <span className="folga" />
         {tamanho === 'grande' && <SeloDaQualidade medida={medida} />}
         {!pequena && (
-          <Menu nome="Qualidade" paraCima icone={<Settings aria-hidden size={22} />}>
+          <Menu nome={t('Qualidade')} paraCima icone={<Settings aria-hidden size={22} />}>
             <QualidadeDaTransmissao pessoa={pessoa} />
           </Menu>
         )}
@@ -388,8 +389,8 @@ function Transmissao({ pessoa, jogo, todas, tamanho }: PropsTransmissao) {
           <button
             type="button"
             className="icone"
-            aria-label="Janela por cima dos outros programas"
-            title="Janela por cima dos outros programas"
+            aria-label={t('Janela por cima dos outros programas')}
+            title={t('Janela por cima dos outros programas')}
             aria-pressed={janelinha === id}
             disabled={!imagem}
             onClick={() => alternarJanelinha(id)}
@@ -397,7 +398,7 @@ function Transmissao({ pessoa, jogo, todas, tamanho }: PropsTransmissao) {
             <PictureInPicture2 aria-hidden size={22} />
           </button>
         )}
-        {tamanho === 'destaque' && <BotaoTelaCheia alvo={quadro} nome={`${dono} em tela cheia`} />}
+        {tamanho === 'destaque' && <BotaoTelaCheia alvo={quadro} nome={t('{dono} em tela cheia', { dono })} />}
       </div>
     </figure>
   )
@@ -411,24 +412,24 @@ function SeloDaQualidade({ medida }: { medida: Medida | null | undefined }) {
   if (!medida) return null
   return (
     <span className="selo-da-qualidade" title={descreverMedida(medida)}>
-      {medida.altura}p {medida.quadros} FPS
+      {t('{altura}p {quadros} FPS', { altura: medida.altura, quadros: medida.quadros })}
     </span>
   )
 }
 
 const LIMITES = {
-  internet: 'A internet está segurando a qualidade.',
-  aparelho: 'Este aparelho está segurando a qualidade.'
+  internet: t('A internet está segurando a qualidade.'),
+  aparelho: t('Este aparelho está segurando a qualidade.')
 } as const
 
 /** Para quem a própria tela vai. */
 function QuemEstaVendo({ pessoas }: { pessoas: PessoaNaVoz[] }) {
   const { estado } = useVoz()
   const limite = [...estado.enviando.values()].find((m) => m?.limite)?.limite
-  const nomes = [...estado.enviando.keys()].map((id) => pessoas.find((p) => p.id === id)?.nome ?? 'Alguém')
+  const nomes = [...estado.enviando.keys()].map((id) => pessoas.find((p) => p.id === id)?.nome ?? t('Alguém'))
   return (
     <p className="quem-ve">
-      {nomes.length === 0 ? 'Ninguém está vendo ainda.' : `Vendo agora: ${nomes.join(', ')}.`}
+      {nomes.length === 0 ? t('Ninguém está vendo ainda.') : t('Vendo agora: {nomes}.', { nomes: nomes.join(', ') })}
       {limite && <span>{LIMITES[limite]}</span>}
     </p>
   )
@@ -442,12 +443,12 @@ function QualidadeDaTransmissao({ pessoa: { id, eu, nome } }: { pessoa: PessoaNa
     const medida = recebendo.get(id)
     return (
       <div className="ajuste-da-qualidade">
-        <p>{medida ? `Chegando agora: ${descreverMedida(medida)}` : 'Esperando a imagem…'}</p>
+        <p>{medida ? t('Chegando agora: {medida}', { medida: descreverMedida(medida) }) : t('Esperando a imagem…')}</p>
         <EscolherQualidade
-          de={`do vídeo de ${nome}`}
+          de={t('do vídeo de {nome}', { nome })}
           valor={pedidas.get(id) ?? SEM_LIMITE}
           alturas={ALTURAS_DE_QUEM_VE}
-          semLimite="Automática"
+          semLimite={t('Automática')}
           aoMudar={(q) => chamada.pedirQualidade(id, q)}
         />
       </div>
@@ -456,17 +457,17 @@ function QualidadeDaTransmissao({ pessoa: { id, eu, nome } }: { pessoa: PessoaNa
   return (
     <div className="ajuste-da-qualidade">
       {enviando.size > 0 && (
-        <ul aria-label="Quem está vendo">
+        <ul aria-label={t('Quem está vendo')}>
           {[...enviando].map(([quem, medida]) => (
             <li key={quem}>
-              <span>{pessoas.find((p) => p.id === quem)?.nome ?? 'Alguém'}</span>
-              {medida ? descreverMedida(medida) : 'Começando…'}
+              <span>{pessoas.find((p) => p.id === quem)?.nome ?? t('Alguém')}</span>
+              {medida ? descreverMedida(medida) : t('Começando…')}
             </li>
           ))}
         </ul>
       )}
       <EscolherQualidade
-        de="da sua tela"
+        de={t('da sua tela')}
         valor={qualidade}
         alturas={escolhas.alturas}
         semLimite={escolhas.semLimite}
@@ -486,15 +487,15 @@ function VolumeDaTransmissao({ pessoa: { id, nome }, soBotao, comNumero }: Props
   const { chamada, estado } = useVoz()
   if (estado.telasMudas.has(id)) {
     return (
-      <p className="quem-ve" title="Quem transmite não mandou o som">
+      <p className="quem-ve" title={t('Quem transmite não mandou o som')}>
         <VolumeX aria-hidden size={20} />
-        {!soBotao && 'Sem som'}
+        {!soBotao && t('Sem som')}
       </p>
     )
   }
   const { tela } = estado.volumes.get(id) ?? VOLUME_CHEIO
   const calada = estado.semSom.has(id) || tela === 0
-  const rotulo = calada ? `Ligar o som de ${nome}` : `Desligar o som de ${nome}`
+  const rotulo = calada ? t('Ligar o som de {nome}', { nome }) : t('Desligar o som de {nome}', { nome })
   return (
     <div className="volume">
       <button
@@ -507,7 +508,7 @@ function VolumeDaTransmissao({ pessoa: { id, nome }, soBotao, comNumero }: Props
         {calada ? <VolumeX aria-hidden size={22} /> : <Volume2 aria-hidden size={22} />}
       </button>
       {!soBotao && (
-        <Volume rotulo={`Volume da transmissão de ${nome}`} valor={calada ? 0 : tela} comNumero={comNumero} aoMudar={(v) => chamada.mudarVolume(id, { tela: v })} />
+        <Volume rotulo={t('Volume da transmissão de {nome}', { nome })} valor={calada ? 0 : tela} comNumero={comNumero} aoMudar={(v) => chamada.mudarVolume(id, { tela: v })} />
       )}
     </div>
   )
@@ -523,26 +524,26 @@ function Controles({ pessoas }: { pessoas: PessoaNaVoz[] }) {
   /** Em um celular em pé, os aparelhos dividem o menu com os volumes. */
   const estreita = useLargura(TELA_ESTREITA)
   return (
-    <div className="controles" role="group" aria-label="Controles da chamada">
-      {!conectada && <p role="status">{situacao === 'entrando' ? 'Conectando…' : 'Reconectando…'}</p>}
+    <div className="controles" role="group" aria-label={t('Controles da chamada')}>
+      {!conectada && <p role="status">{situacao === 'entrando' ? t('Conectando…') : t('Reconectando…')}</p>}
       {modo !== 'sala' && <QuemTocou />}
       <span className="microfone">
-        <Controle nome="Microfone" ligado={!mudo} dica={mudo ? 'Ligar o microfone' : 'Desligar o microfone'} aoClicar={() => chamada.mudarMicrofone()}>
+        <Controle nome={t('Microfone')} ligado={!mudo} dica={mudo ? t('Ligar o microfone') : t('Desligar o microfone')} aoClicar={() => chamada.mudarMicrofone()}>
           {mudo ? <MicOff aria-hidden size={24} /> : <Mic aria-hidden size={24} />}
         </Controle>
         {!estreita && (
-          <Menu nome="Escolher microfone e som" paraCima icone={<ChevronDown aria-hidden size={18} />}>
+          <Menu nome={t('Escolher microfone e som')} paraCima icone={<ChevronDown aria-hidden size={18} />}>
             <EscolherAparelhos />
           </Menu>
         )}
       </span>
-      <Controle nome="Som da chamada" ligado={!surdo} dica={surdo ? 'Voltar a ouvir' : 'Parar de ouvir'} aoClicar={() => chamada.mudarFone()}>
+      <Controle nome={t('Som da chamada')} ligado={!surdo} dica={surdo ? t('Voltar a ouvir') : t('Parar de ouvir')} aoClicar={() => chamada.mudarFone()}>
         {surdo ? <HeadphoneOff aria-hidden size={24} /> : <Headphones aria-hidden size={24} />}
       </Controle>
       <Controle
-        nome="Câmera"
+        nome={t('Câmera')}
         ligado={minhaCamera !== null}
-        dica={minhaCamera ? 'Desligar a câmera' : 'Ligar a câmera'}
+        dica={minhaCamera ? t('Desligar a câmera') : t('Ligar a câmera')}
         desligado={!conectada}
         aoClicar={() => void (minhaCamera ? chamada.desligarCamera() : chamada.ligarCamera())}
       >
@@ -551,25 +552,25 @@ function Controles({ pessoas }: { pessoas: PessoaNaVoz[] }) {
       <button
         type="button"
         className={minhaTela ? 'icone transmitindo' : 'icone'}
-        aria-label={minhaTela ? 'Parar de transmitir' : 'Transmitir a tela'}
-        title={minhaTela ? 'Parar de transmitir' : 'Transmitir a tela'}
+        aria-label={minhaTela ? t('Parar de transmitir') : t('Transmitir a tela')}
+        title={minhaTela ? t('Parar de transmitir') : t('Transmitir a tela')}
         disabled={!conectada}
         onClick={() => (minhaTela ? void chamada.pararTela() : escolherTela())}
       >
         {minhaTela ? <MonitorX aria-hidden size={24} /> : <MonitorUp aria-hidden size={24} />}
       </button>
-      <Menu nome="Efeitos sonoros" paraCima fica icone={<MesaDeSons aria-hidden size={24} />}>
+      <Menu nome={t('Efeitos sonoros')} paraCima fica icone={<MesaDeSons aria-hidden size={24} />}>
         <EfeitosSonoros />
       </Menu>
       {(estreita || outras.length > 0) && (
-        <Menu nome={estreita ? 'Volumes e aparelhos' : 'Volume de cada pessoa'} paraCima icone={<SlidersHorizontal aria-hidden size={24} />}>
+        <Menu nome={estreita ? t('Volumes e aparelhos') : t('Volume de cada pessoa')} paraCima icone={<SlidersHorizontal aria-hidden size={24} />}>
           {outras.length > 0 && (
             <div className="volumes">
               {outras.map((p) => (
                 <div key={p.id}>
                   <ComMiniPerfil pessoa={p}>{p.nome}</ComMiniPerfil>
                   <Volume
-                    rotulo={`Volume de ${p.nome}`}
+                    rotulo={t('Volume de {nome}', { nome: p.nome })}
                     valor={(estado.volumes.get(p.id) ?? VOLUME_CHEIO).voz}
                     comNumero
                     aoMudar={(voz) => chamada.mudarVolume(p.id, { voz })}
@@ -581,7 +582,7 @@ function Controles({ pessoas }: { pessoas: PessoaNaVoz[] }) {
           {estreita && <EscolherAparelhos />}
         </Menu>
       )}
-      <button type="button" className="icone desligar" aria-label="Sair da chamada" title="Sair da chamada" onClick={() => void chamada.sair()}>
+      <button type="button" className="icone desligar" aria-label={t('Sair da chamada')} title={t('Sair da chamada')} onClick={() => void chamada.sair()}>
         <Phone aria-hidden size={26} />
       </button>
     </div>
@@ -592,9 +593,9 @@ function EscolherAparelhos() {
   const { chamada } = useVoz()
   return (
     <div className="aparelhos">
-      <Escolha tipo="audioinput" rotulo={escolheSaida ? 'Microfone' : 'Microfone e som'} vez={0} aoMudar={() => void chamada.trocarMicrofone()} />
-      {escolheSaida && <Escolha tipo="audiooutput" rotulo="Saída de som" vez={0} aoMudar={() => chamada.trocarSaida()} />}
-      <Escolha tipo="videoinput" rotulo="Câmera" vez={0} aoMudar={() => void chamada.trocarCamera()} />
+      <Escolha tipo="audioinput" rotulo={escolheSaida ? t('Microfone') : t('Microfone e som')} vez={0} aoMudar={() => void chamada.trocarMicrofone()} />
+      {escolheSaida && <Escolha tipo="audiooutput" rotulo={t('Saída de som')} vez={0} aoMudar={() => chamada.trocarSaida()} />}
+      <Escolha tipo="videoinput" rotulo={t('Câmera')} vez={0} aoMudar={() => void chamada.trocarCamera()} />
     </div>
   )
 }
@@ -643,7 +644,7 @@ function BotaoTelaCheia({ alvo, nome }: { alvo: RefObject<Element | null>; nome:
     document.addEventListener('fullscreenchange', mudou)
     return () => document.removeEventListener('fullscreenchange', mudou)
   }, [alvo])
-  const rotulo = cheia ? 'Sair da tela cheia' : nome
+  const rotulo = cheia ? t('Sair da tela cheia') : nome
   return (
     <button type="button" className="icone" aria-label={rotulo} title={rotulo} onClick={() => alternarTelaCheia(alvo.current)}>
       {cheia ? <Minimize aria-hidden size={22} /> : <Maximize aria-hidden size={22} />}

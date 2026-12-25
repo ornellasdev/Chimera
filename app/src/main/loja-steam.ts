@@ -7,6 +7,7 @@ import type {
   PrecoNaTela,
   SobreOJogo
 } from '../compartilhado/api'
+import { idioma } from '../compartilhado/idioma'
 
 const API = 'https://api.steampowered.com/IStoreBrowseService/GetItems/v1/'
 const CONQUISTAS = 'https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/'
@@ -28,7 +29,9 @@ const ANALISES_POR_VEZ = 20
 const VALIDADE_DA_PAGINA_MS = 10 * 60_000
 /** Marca da Steam para jogos de sexo explícito, que ficam fora da busca. */
 const SO_ADULTOS = 3
-const CONTEXTO = { language: 'brazilian', country_code: 'BR' }
+const lingua = () => (idioma() === 'en' ? 'english' : 'brazilian')
+/** Em inglês, a pessoa continua no Brasil, e os preços em reais. */
+const contexto = () => ({ language: lingua(), country_code: 'BR' })
 
 export interface ItemDaLoja {
   capa: string | null
@@ -174,6 +177,13 @@ export class LojaSteam {
 
   constructor(private readonly buscar: (url: string, opcoes: RequestInit) => Promise<Response>) {}
 
+  /** O que está guardado veio no idioma anterior. */
+  esquecer(): void {
+    this.itens.clear()
+    this.paginas.clear()
+    this.generos = null
+  }
+
   /** O que a loja sabe do jogo. Falha se a Steam não responder. */
   item(appId: string): Promise<ItemDaLoja> {
     let item = this.itens.get(appId)
@@ -195,7 +205,7 @@ export class LojaSteam {
    * jogo ficam de fora, porque não dá para saber de qual conquista se trata.
    */
   async raridades(appId: string): Promise<Map<string, number>> {
-    const dados = await this.pedir(CONQUISTAS, { appid: appId, language: 'brazilian' }, ESPERA_DA_RARIDADE_MS)
+    const dados = await this.pedir(CONQUISTAS, { appid: appId, language: lingua() }, ESPERA_DA_RARIDADE_MS)
     const conquistas = lista(dados?.response?.achievements)
     const nomes = conquistas.map((c) => c.localized_name)
     return new Map(
@@ -219,7 +229,7 @@ export class LojaSteam {
     const dados = await this.comJson(BUSCA, {
       search_term: busca,
       max_results: RESULTADOS_DA_BUSCA,
-      context: CONTEXTO,
+      context: contexto(),
       data_request: { include_assets: true },
       filters: { type_filters: { include_games: true } }
     })
@@ -239,7 +249,7 @@ export class LojaSteam {
     if (appIds.length === 0) return new Map()
     const dados = await this.comJson(API, {
       ids: appIds.map((id) => ({ appid: Number(id) })),
-      context: CONTEXTO,
+      context: contexto(),
       data_request: { include_basic_info: true }
     })
     return new Map(
@@ -257,7 +267,7 @@ export class LojaSteam {
   ): Promise<{ analises: AnaliseNaTela[]; proxima: string | null }> {
     const dados = await this.comJson(ANALISES, {
       appid: Number(appId),
-      languages: ['brazilian', 'portuguese'],
+      languages: idioma() === 'en' ? ['english'] : ['brazilian', 'portuguese'],
       // Os números são os da Steam. As mais úteis valem para o último ano.
       filter: ordem === 'uteis' ? 0 : 1,
       day_range: 365,
@@ -277,7 +287,7 @@ export class LojaSteam {
     const [dados, generos] = await Promise.all([
       this.comJson(API, {
         ids: [{ appid: Number(appId) }],
-        context: CONTEXTO,
+        context: contexto(),
         data_request: {
           include_assets: true,
           include_basic_info: true,
@@ -297,7 +307,7 @@ export class LojaSteam {
 
   private nomesDosGeneros(): Promise<Map<number, string>> {
     if (!this.generos) {
-      this.generos = this.pedir(GENEROS, { language: CONTEXTO.language }).then(
+      this.generos = this.pedir(GENEROS, { language: lingua() }).then(
         (dados) => new Map(lista(dados?.response?.tags).map((t) => [t.tagid, t.name]))
       )
       this.generos.catch(() => (this.generos = null))
@@ -335,7 +345,7 @@ export class LojaSteam {
   private async consultar(appIds: string[]): Promise<Map<string, ItemDaLoja>> {
     const dados = await this.comJson(API, {
       ids: appIds.map((id) => ({ appid: Number(id) })),
-      context: CONTEXTO,
+      context: contexto(),
       data_request: { include_assets: true, include_basic_info: true, include_release: true }
     })
     const itens: any[] = dados?.response?.store_items ?? []

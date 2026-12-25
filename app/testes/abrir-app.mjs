@@ -19,7 +19,7 @@ import { mostrarVerificacao } from './verificacao-de-mentira.mjs'
 const [executavel, capturas] = process.argv.slice(2)
 const windows = process.platform === 'win32'
 const pasta = realpathSync.native(mkdtempSync(join(tmpdir(), 'kymera-')))
-const args = [`--user-data-dir=${join(pasta, 'dados')}`]
+const args = [`--user-data-dir=${join(pasta, 'dados')}`, '--lang=pt-BR']
 if (process.env.KYMERA_SEM_SANDBOX) args.push('--no-sandbox')
 
 /** Jogo de mentira: no Linux fica aberto por 3 segundos; no Windows é o próprio Node, que fecha logo. */
@@ -213,8 +213,12 @@ try {
   await titulo(pagina, 'Perfil')
   await botao(pagina, 'Configurações').click()
   await pagina.getByTestId('versao').filter({ hasText: /^\d+\.\d+\.\d+$/ }).waitFor()
-  if (process.platform === 'linux') await pagina.getByText('Modo de desempenho').waitFor()
   await foto('configuracoes')
+  if (process.platform === 'linux') {
+    await botao(pagina, 'Jogos no Linux').click()
+    await pagina.getByText('Modo de desempenho').waitFor()
+    await botao(pagina, 'Sobre e atualizações').click()
+  }
   await botao(pagina, 'Novidades e histórico').click()
   await pagina.getByRole('heading', { name: /^Novidades da versão \d/ }).waitFor()
   await foto('novidades')
@@ -529,6 +533,8 @@ try {
   await vitrine.getByText('Primeira noite').waitFor()
   await vitrine.locator('img').first().waitFor()
   await pagina.getByRole('progressbar').waitFor({ state: 'hidden' })
+  await botao(pagina, 'Kymera Staff').click()
+  await pagina.locator('.selo-explicado').getByText('Kymera Staff').waitFor()
   await foto('perfil')
   const abas = pagina.getByRole('navigation', { name: 'Perfil' })
   await botao(abas, 'Conquistas').click()
@@ -984,8 +990,20 @@ try {
 
   // A música só é lida e contada aos amigos com a opção ligada. Aqui não há um Spotify aberto.
   const caixaDaMusica = (checked) =>
-    pagina.getByRole('checkbox', { name: /^Mostrar a música que estou ouvindo/, checked })
+    pagina.getByRole('switch', { name: /^Mostrar a música que estou ouvindo/, checked })
   await botao(pagina, 'Configurações').click()
+  await titulo(pagina, 'Conta')
+  // A busca acha a categoria pelo que há dentro dela, sem os acentos.
+  const categorias = pagina.getByRole('navigation', { name: 'Categorias das configurações' })
+  await categorias.getByRole('searchbox').fill('camera')
+  await botao(categorias, 'Conta').waitFor({ state: 'detached' })
+  await botao(categorias, 'Sons da chamada').click()
+  await titulo(pagina, 'Voz e vídeo')
+  await foto('configuracoes-busca')
+  await categorias.getByRole('searchbox').fill('')
+  await botao(categorias, 'Dados e privacidade').click()
+  await foto('configuracoes-privacidade')
+  await botao(categorias, 'Atividade').click()
   // A caixa só muda depois que o processo principal guarda a escolha.
   await caixaDaMusica(false).click()
   await caixaDaMusica(true).waitFor()
@@ -1005,9 +1023,9 @@ try {
   await botao(pessoasDoKymera, 'Opções de Ana').click()
   assert.equal(await botao(pessoasDoKymera, 'Apagar conta').count(), 0, 'ninguém suspende nem apaga a própria conta por aqui')
   await botao(pessoasDoKymera, 'Dar selo').click()
-  await dialogo.getByLabel('Selo').selectOption('staff')
+  await dialogo.getByLabel(/^Kymera Staff/).check()
   await botao(dialogo, 'Salvar').click()
-  await pessoasDoKymera.getByRole('img', { name: 'Staff da Kymera' }).waitFor()
+  await pessoasDoKymera.getByRole('img', { name: 'Kymera Staff' }).waitFor()
   // O Caio mudou de nome depois de receber o selo, e a administração confirma o nome novo.
   await pagina.getByLabel('Só com selo de verificação').check()
   await pessoasDoKymera.getByText('Bia', { exact: true }).waitFor({ state: 'detached' })
@@ -1063,8 +1081,10 @@ try {
   const todosOsServidores = pagina.getByRole('list', { name: 'Servidores' })
   await botao(todosOsServidores, 'Opções de Taverna do Farol').click()
   await foto('administracao-servidores')
-  await botao(todosOsServidores, 'Tornar servidor oficial').click()
-  await botao(dialogo, 'Tornar oficial').click()
+  await botao(todosOsServidores, 'Dar selo').click()
+  await dialogo.getByLabel(/^Servidor oficial/).check()
+  await foto('selo-de-servidor')
+  await botao(dialogo, 'Salvar').click()
   await todosOsServidores.getByRole('img', { name: 'Servidor oficial' }).waitFor()
   await botao(todosOsServidores, 'Opções de Taverna do Farol').click()
   await botao(todosOsServidores, 'Trocar o dono').click()

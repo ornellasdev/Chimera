@@ -6,7 +6,7 @@ As telas são em React e reaproveitam componentes e regras de [`app/`](../app/RE
 
 ## Ajustes para os Galaxy
 
-- **Tela AMOLED:** fundo preto puro, que apaga os pontos da tela. Dá para desligar em Configurações.
+- **Tela AMOLED:** fundo preto puro, que apaga os pontos da tela. Dá para desligar em Configurações, em "Aparência".
 - **Uma mão:** título grande no alto e navegação embaixo, como na One UI.
 - **Fold, tablets, DeX e celular deitado:** a navegação vai para o lado, e a lista usa mais colunas. Abrir ou fechar o aparelho não reinicia o aplicativo.
 - **Tela de fora do Flip:** as telas cabem em 480 px de altura ou menos.
@@ -61,6 +61,10 @@ A opção começa desligada e pede o "Acesso ao uso" do Android. `JogoService.ja
 ## Música do Spotify
 
 A opção começa desligada. `MusicaService.java` ouve os [avisos que o Spotify manda a outros aplicativos](https://developer.spotify.com/documentation/android/tutorials/android-media-notifications), que só existem se a pessoa ligar "Device Broadcast Status" dentro dele. Não pede nenhuma permissão nova: ler as notificações também funcionaria, mas daria ao Kymera acesso às de todos os aplicativos. Cada música vai para `POST /eu/musica` com o tempo que falta, e o servidor a esquece quando ela acaba.
+
+## Idiomas
+
+As telas usam os mesmos textos e as mesmas traduções do computador (veja "Idiomas" em `app/README.md`). O que o Android mostra sozinho, como avisos e atalhos, fica em `res/values/strings.xml` e `res/values-en/strings.xml`, e o código Java lê esses textos por `Idioma.texto(...)`, que segue a escolha feita no Kymera, e não a do sistema.
 
 ## Desenvolver
 

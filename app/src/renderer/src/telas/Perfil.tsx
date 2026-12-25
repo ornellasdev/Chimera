@@ -24,7 +24,8 @@ import { Arte } from '../componentes/Imagens'
 import { ListaAtividade } from '../componentes/ListaAtividade'
 import { IconeLoja } from '../componentes/Loja'
 import { MusicaDoSpotify } from '../componentes/MusicaDoSpotify'
-import { Selos } from '../componentes/Plano'
+import { SeloDoPlano } from '../componentes/Plano'
+import { TituloDoPerfil } from '../componentes/Verificado'
 import { Progresso } from '../componentes/Progresso'
 import { ListaAmigos } from '../componentes/ListaAmigos'
 import { Vazio } from '../componentes/Vazio'
@@ -32,6 +33,7 @@ import { NOMES_DAS_LOJAS } from '../formato'
 import { contarConquistas, jogadosRecentemente, maisJogados } from '../jogos'
 import { calcularNivel, coresDaFaixa, faixaDoNivel, raioInterno, REGRA_DO_NIVEL, type Nivel } from '../nivel'
 import { daConta, useGuardado } from '../useGuardado'
+import { localidade, t } from '../../../compartilhado/idioma'
 
 interface Props {
   conta: ContaNaTela
@@ -54,19 +56,19 @@ export function Perfil(props: Props) {
   return (
     <>
       <header className="cabecalho">
-        <h1>Perfil</h1>
+        <h1>{t('Perfil')}</h1>
       </header>
-      <Vazio icone={UserRound} titulo="Você ainda não entrou" texto="O login chega em uma próxima versão." />
+      <Vazio icone={UserRound} titulo={t('Você ainda não entrou')} texto={t('O login chega em uma próxima versão.')} />
     </>
   )
 }
 
 const ABAS = [
-  { id: 'geral', nome: 'Visão geral' },
-  { id: 'jogos', nome: 'Jogos' },
-  { id: 'conquistas', nome: 'Conquistas' },
-  { id: 'atividade', nome: 'Atividade' },
-  { id: 'amigos', nome: 'Amigos' }
+  { id: 'geral', nome: t('Visão geral') },
+  { id: 'jogos', nome: t('Jogos') },
+  { id: 'conquistas', nome: t('Conquistas') },
+  { id: 'atividade', nome: t('Atividade') },
+  { id: 'amigos', nome: t('Amigos') }
 ] as const
 
 export type AbaDoPerfil = (typeof ABAS)[number]['id']
@@ -93,8 +95,8 @@ function PerfilConectado(props: Props & { nome: string }) {
           <Avatar conta={conta} />
         </span>
         <div>
-          <h1>{nome}</h1>
-          <Selos conta={conta} />
+          <TituloDoPerfil nome={nome} selo={conta.verificacao} />
+          <SeloDoPlano assinatura={conta.assinatura} />
           <Situacao jogos={jogos} />
           {amigos?.musica.tocando && <MusicaDoSpotify musica={amigos.musica.tocando} inteira />}
           {conta.descricao && <p className="descricao">{conta.descricao}</p>}
@@ -102,17 +104,16 @@ function PerfilConectado(props: Props & { nome: string }) {
         </div>
         <button type="button" className="secundario" onClick={() => setEditando(true)}>
           <Pencil aria-hidden size={18} />
-          Editar perfil
+          {t('Editar perfil')}
         </button>
       </header>
       <Numeros jogos={jogos} retro={retro ?? []} nivel={nivel} />
       {conta.jogosPrivados && (
         <p className="nota">
-          A Steam não mostrou os jogos da sua conta. Na Steam, abra Editar perfil, Privacidade, e
-          deixe “Detalhes dos jogos” como Público. Depois, use “Importar jogos” na biblioteca.
+          {t('A Steam não mostrou os jogos da sua conta. Na Steam, abra Editar perfil, Privacidade, e deixe “Detalhes dos jogos” como Público. Depois, use “Importar jogos” na biblioteca.')}
         </p>
       )}
-      <nav className="abas" aria-label="Perfil">
+      <nav className="abas" aria-label={t('Perfil')}>
         {ABAS.map(({ id, nome }) => (
           <button
             key={id}
@@ -127,18 +128,18 @@ function PerfilConectado(props: Props & { nome: string }) {
       {aba === 'geral' && (
         <div className="geral">
           <Fileira
-            titulo="Mais jogados"
+            titulo={t('Mais jogados')}
             jogos={jogados}
             colunas={3}
-            mais={{ nome: 'Ver todos', abrir: () => setAba('jogos') }}
+            mais={{ nome: t('Ver todos'), abrir: () => setAba('jogos') }}
             {...comum}
           />
-          <section className="fileira" aria-label="Vitrine de conquistas">
+          <section className="fileira" aria-label={t('Vitrine de conquistas')}>
             <header>
-              <h2>Vitrine de conquistas</h2>
+              <h2>{t('Vitrine de conquistas')}</h2>
               {colecao.length > 0 && (
                 <button type="button" className="mais" onClick={() => setAba('conquistas')}>
-                  Ver todas
+                  {t('Ver todas')}
                   <ArrowRight aria-hidden size={16} />
                 </button>
               )}
@@ -148,8 +149,8 @@ function PerfilConectado(props: Props & { nome: string }) {
             ) : (
               <p className="nota">
                 {conta.logins.some((l) => l.provedor === 'steam')
-                  ? 'Suas conquistas mais raras aparecem aqui assim que a Steam responder.'
-                  : 'Ligue a Steam em Configurações ou jogue algo de fora dela para ver suas conquistas aqui.'}
+                  ? t('Suas conquistas mais raras aparecem aqui assim que a Steam responder.')
+                  : t('Ligue a Steam em Configurações ou jogue algo de fora dela para ver suas conquistas aqui.')}
               </p>
             )}
           </section>
@@ -168,7 +169,7 @@ function PerfilConectado(props: Props & { nome: string }) {
         <div className="aba-amigos">
           <button type="button" className="secundario" onClick={() => setAdicionando(true)}>
             <UserPlus aria-hidden size={18} />
-            Adicionar amigo
+            {t('Adicionar amigo')}
           </button>
           <ListaAmigos amigos={amigos} conversas={conversas} aoConversar={aoConversar} aoFalhar={aoFalhar} />
         </div>
@@ -198,7 +199,7 @@ function Situacao({ jogos }: { jogos: JogoNaTela[] }) {
   return (
     <p className={aberto ? 'situacao jogando' : 'situacao'}>
       <Gamepad2 aria-hidden size={22} />
-      {aberto ? 'Jogando' : 'Jogou por último'} {jogo.nome}
+      {aberto ? t('Jogando') : t('Jogou por último')} {jogo.nome}
     </p>
   )
 }
@@ -224,19 +225,19 @@ function Numeros({ jogos, retro, nivel }: { jogos: JogoNaTela[]; retro: JogoDoRe
   const conquistas = nivel && contagem.feitas
   const platinas = nivel && contagem.platinas
   const numeros: [string, LucideIcon, number | null, string][] = [
-    ['horas', Clock, horas, horas === 1 ? 'Hora jogada' : 'Horas jogadas'],
-    ['jogos', Gamepad2, jogos.length, jogos.length === 1 ? 'Jogo' : 'Jogos'],
-    ['conquistas-ganhas', Trophy, conquistas, conquistas === 1 ? 'Conquista' : 'Conquistas'],
-    ['platinas', Gem, platinas, platinas === 1 ? 'Platina' : 'Platinas']
+    ['horas', Clock, horas, horas === 1 ? t('Hora jogada') : t('Horas jogadas')],
+    ['jogos', Gamepad2, jogos.length, jogos.length === 1 ? t('Jogo') : t('Jogos')],
+    ['conquistas-ganhas', Trophy, conquistas, conquistas === 1 ? t('Conquista') : t('Conquistas')],
+    ['platinas', Gem, platinas, platinas === 1 ? t('Platina') : t('Platinas')]
   ]
   return (
     <ul className="numeros">
       {nivel ? <CartaoNivel nivel={nivel} /> : <NivelCarregando />}
       {numeros.map(([id, Icone, valor, texto]) => (
-        <li key={id} className={id} title={id === 'platinas' ? 'Jogos com todas as conquistas' : undefined}>
+        <li key={id} className={id} title={id === 'platinas' ? t('Jogos com todas as conquistas') : undefined}>
           <Icone aria-hidden size={34} strokeWidth={1.75} />
           <span>
-            <strong>{valor?.toLocaleString('pt-BR') ?? '…'}</strong> {texto}
+            <strong>{valor?.toLocaleString(localidade()) ?? '…'}</strong> {texto}
           </span>
         </li>
       ))}
@@ -254,9 +255,9 @@ function CartaoNivel({ nivel: { numero, feito, meta } }: { nivel: Nivel }) {
       </span>
       <div>
         <p>
-          <strong>Nível {numero}</strong>
+          <strong>{t('Nível {numero}', { numero })}</strong>
           <span>
-            {feito.toLocaleString('pt-BR')} / {meta.toLocaleString('pt-BR')} XP
+            {t('{feito} / {meta} XP', { feito: feito.toLocaleString(localidade()), meta: meta.toLocaleString(localidade()) })}
           </span>
         </p>
         <Progresso feitas={feito} total={meta} />

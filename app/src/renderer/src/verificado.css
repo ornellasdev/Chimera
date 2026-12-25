@@ -21,27 +21,75 @@
   flex: none;
 }
 
-/* O desenho é cheio, com a marca na cor do fundo. */
+/* A cor diz de quem é o selo, e o nome dele aparece ao parar o mouse. */
 .verificado {
   flex: none;
-  color: #5cc8ff;
+  fill: none;
 }
 
 .verificado path:first-child {
-  fill: currentColor;
+  fill: var(--cor-do-selo);
 }
 
 .verificado path:last-child {
-  stroke: var(--fundo);
+  stroke: var(--marca-do-selo, #fff);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.verificado.personalidade {
-  color: #ffc46b;
+.verificado.azul {
+  --cor-do-selo: #1d9bf0;
 }
 
-.verificado.staff,
-.verificado.oficial {
-  color: var(--destaque);
+.verificado.dourado {
+  --cor-do-selo: #d99a1c;
+}
+
+.verificado.vermelho {
+  --cor-do-selo: #e5303f;
+}
+
+.verificado.preto-e-branco {
+  --cor-do-selo: #fff;
+  --marca-do-selo: #000;
+}
+
+.titulo-do-perfil {
+  display: flex;
+  align-items: center;
+  justify-content: inherit;
+  gap: 2px;
+  max-width: 100%;
+}
+
+.titulo-do-perfil h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.titulo-do-perfil button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.selo-explicado {
+  display: flex;
+  align-items: center;
+  justify-content: inherit;
+  gap: 6px;
+  margin: 0;
+  color: var(--texto);
+  font-size: 0.875rem;
 }
 
 /* Este nome pode ter duas linhas, e o selo vem logo depois da última palavra. */

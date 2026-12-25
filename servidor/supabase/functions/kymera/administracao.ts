@@ -7,7 +7,8 @@ import { canalDoServidor } from './servidores.ts'
 import type { Faxina } from './voz.ts'
 
 const PLANOS = ['lite', 'plus', 'pro']
-const VERIFICACOES = ['criador', 'personalidade', 'staff']
+const VERIFICACOES = ['criador', 'personalidade', 'parceiro', 'staff']
+const SELOS_DE_SERVIDOR = ['comunidade', 'oficial']
 const DIAS_MAXIMO = 3650
 
 const SEM_PESSOA = 'Essa conta não existe mais, ou é a sua.'
@@ -115,11 +116,12 @@ export function rotasDeAdministracao(banco: Banco, segredo: string, campainha: C
 
   app.put('/admin/servidores/:servidor/selo', async (c) => {
     const corpo: any = await c.req.json().catch(() => null)
-    if (typeof corpo?.nome !== 'string' || typeof corpo.oficial !== 'boolean') return c.json({ erro: 'Selo inválido.' }, 400)
+    const { nome, selo } = corpo ?? {}
+    if (typeof nome !== 'string' || (selo !== null && !SELOS_DE_SERVIDOR.includes(selo))) return c.json({ erro: 'Selo inválido.' }, 400)
     const servidor = c.req.param('servidor')
     const aberto = await abrir(servidor)
     if (!aberto) return c.json({ erro: SEM_SERVIDOR }, 404)
-    const mudado = await banco('admin_oficializar', { p_servidor: servidor, p_nome: corpo.nome, p_oficial: corpo.oficial })
+    const mudado = await banco('admin_selar_servidor', { p_servidor: servidor, p_nome: nome, p_selo: selo })
     if (!mudado) return c.json({ erro: OUTRO_NOME }, 409)
     await mudou(servidor, aberto.giro)
     return c.json({ ok: true })

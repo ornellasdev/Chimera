@@ -12,6 +12,7 @@ import type {
 } from '../../../../compartilhado/api'
 import { contar, formatarTamanho } from '../../formato'
 import { Dialogo } from '../Dialogo'
+import { localidade, t } from '../../../../compartilhado/idioma'
 
 const MODS_POR_PAGINA = 24
 const ESPERA_DA_BUSCA_MS = 400
@@ -31,18 +32,18 @@ export function Mods({ jogo, pagina, abrirFora, aoFalhar }: Props) {
         jogo && <NoComputador api={mods} jogo={jogo} aoFalhar={aoFalhar} />
       ) : (
         <p className="nota">
-          Para colocar um mod no jogo, use o Kymera no computador. Aqui dá para ver os que existem.
+          {t('Para colocar um mod no jogo, use o Kymera no computador. Aqui dá para ver os que existem.')}
         </p>
       )}
       {pagina && <Oficina appId={pagina.appId} abrirFora={abrirFora} />}
       <section className="secao larga">
-        <h2>Outros lugares</h2>
+        <h2>{t('Outros lugares')}</h2>
         <p className="nota">
-          O Nexus Mods tem mods de muitos jogos.{' '}
-          {mods ? 'Baixe por lá e use “Incluir um .zip” aqui.' : 'Baixe por lá quando estiver no computador.'}
+          {t('O Nexus Mods tem mods de muitos jogos.')}{' '}
+          {mods ? t('Baixe por lá e use “Incluir um .zip” aqui.') : t('Baixe por lá quando estiver no computador.')}
         </p>
         <button type="button" className="secundario mostrar" onClick={() => abrirFora({ tipo: 'nexus' })}>
-          Abrir o Nexus Mods
+          {t('Abrir o Nexus Mods')}
           <ExternalLink aria-hidden size={16} />
         </button>
       </section>
@@ -75,16 +76,16 @@ function NoComputador({ api, jogo, aoFalhar }: { api: ApiDosMods; jogo: JogoNaTe
   return (
     <section className="secao larga">
       <header>
-        <h2>No seu computador</h2>
+        <h2>{t('No seu computador')}</h2>
         {instalado && (
           <div className="acoes">
             <button type="button" className="secundario" onClick={() => void escolher('pasta')}>
               <FolderOpen aria-hidden size={18} />
-              Incluir uma pasta
+              {t('Incluir uma pasta')}
             </button>
             <button type="button" className="principal" onClick={() => void escolher('zip')}>
               <FileArchive aria-hidden size={18} />
-              Incluir um .zip
+              {t('Incluir um .zip')}
             </button>
           </div>
         )}
@@ -92,13 +93,12 @@ function NoComputador({ api, jogo, aoFalhar }: { api: ApiDosMods; jogo: JogoNaTe
       {!instalado && mods.length === 0 ? (
         <p className="nota">
           {jogo.origem === 'emulador'
-            ? 'Este jogo abre com outro programa. Inclua os mods por ele.'
-            : 'Instale o jogo neste computador para incluir mods.'}
+            ? t('Este jogo abre com outro programa. Inclua os mods por ele.')
+            : t('Instale o jogo neste computador para incluir mods.')}
         </p>
       ) : mods.length === 0 ? (
         <p className="nota">
-          Escolha um mod que você baixou. O Kymera copia os arquivos para a pasta do jogo e guarda os originais,
-          para você desligar o mod quando quiser.
+          {t('Escolha um mod que você baixou. O Kymera copia os arquivos para a pasta do jogo e guarda os originais, para você desligar o mod quando quiser.')}
         </p>
       ) : (
         <ul className="mods-incluidos">
@@ -108,13 +108,13 @@ function NoComputador({ api, jogo, aoFalhar }: { api: ApiDosMods; jogo: JogoNaTe
               <p>
                 <strong>{mod.nome}</strong>
                 <span>
-                  {contar(mod.arquivos, 'arquivo', 'arquivos')} · desde {new Date(mod.quando).toLocaleDateString('pt-BR')}
+                  {t('{quantos} · desde {data}', { quantos: contar(mod.arquivos, t('arquivo'), t('arquivos')), data: new Date(mod.quando).toLocaleDateString(localidade()) })}
                 </span>
               </p>
               <input
                 type="checkbox"
                 role="switch"
-                aria-label={`Usar ${mod.nome}`}
+                aria-label={t('Usar {nome}', { nome: mod.nome })}
                 checked={mod.ligado}
                 disabled={ocupado || !instalado}
                 onChange={(e) =>
@@ -124,8 +124,8 @@ function NoComputador({ api, jogo, aoFalhar }: { api: ApiDosMods; jogo: JogoNaTe
               <button
                 type="button"
                 className="icone"
-                aria-label={`Remover ${mod.nome}`}
-                title="Remover"
+                aria-label={t('Remover {nome}', { nome: mod.nome })}
+                title={t('Remover')}
                 disabled={ocupado}
                 onClick={() => setRemovendo(mod)}
               >
@@ -147,13 +147,13 @@ function NoComputador({ api, jogo, aoFalhar }: { api: ApiDosMods; jogo: JogoNaTe
       )}
       {removendo && (
         <Dialogo
-          titulo={`Remover ${removendo.nome}?`}
-          confirmar="Remover"
+          titulo={t('Remover {nome}?', { nome: removendo.nome })}
+          confirmar={t('Remover')}
           perigo
           aoConfirmar={() => mudar(api.remover(jogo.id, removendo.id))}
           aoFechar={() => setRemovendo(null)}
         >
-          <p>Os arquivos do mod saem do jogo, e os originais voltam para o lugar.</p>
+          <p>{t('Os arquivos do mod saem do jogo, e os originais voltam para o lugar.')}</p>
         </Dialogo>
       )}
     </section>
@@ -177,19 +177,19 @@ function IncluirMod({ api, mod, aoTrocar, aoIncluir, aoFechar }: PropsDeIncluir)
     if (resultado.ok && resultado.mod) aoTrocar(resultado.mod)
   }
   return (
-    <Dialogo titulo="Incluir mod" confirmar="Incluir no jogo" aoConfirmar={() => aoIncluir(nome)} aoFechar={aoFechar}>
+    <Dialogo titulo={t('Incluir mod')} confirmar={t('Incluir no jogo')} aoConfirmar={() => aoIncluir(nome)} aoFechar={aoFechar}>
       <label className="campo">
-        Nome
+        {t('Nome')}
         <input value={nome} maxLength={80} onChange={(e) => setNome(e.target.value)} />
       </label>
       <div className="destino-do-mod">
         <p>
-          {contar(mod.arquivos, 'arquivo', 'arquivos')} ({formatarTamanho(mod.tamanho)}) em:
+          {t('{quantos} ({tamanho}) em:', { quantos: contar(mod.arquivos, t('arquivo'), t('arquivos')), tamanho: formatarTamanho(mod.tamanho) })}
         </p>
         <p className="caminho">{mod.destino}</p>
         <button type="button" className="secundario" onClick={() => void trocar()}>
           <FolderOpen aria-hidden size={18} />
-          Trocar de pasta
+          {t('Trocar de pasta')}
         </button>
         {erro && (
           <p className="erro" role="alert">
@@ -200,17 +200,16 @@ function IncluirMod({ api, mod, aoTrocar, aoIncluir, aoFechar }: PropsDeIncluir)
           {mod.exemplos.map((e) => (
             <li key={e}>{e}</li>
           ))}
-          {mod.arquivos > mod.exemplos.length && <li>e mais {contar(mod.arquivos - mod.exemplos.length, 'arquivo', 'arquivos')}</li>}
+          {mod.arquivos > mod.exemplos.length && <li>{t('e mais {quantos}', { quantos: contar(mod.arquivos - mod.exemplos.length, t('arquivo'), t('arquivos')) })}</li>}
         </ul>
       </div>
       <p>
         {mod.troca > 0
-          ? `Troca ${contar(mod.troca, 'arquivo', 'arquivos')} do jogo. Os originais ficam guardados.`
-          : 'Não troca nenhum arquivo do jogo.'}
+          ? t('Troca {quantos} do jogo. Os originais ficam guardados.', { quantos: contar(mod.troca, t('arquivo'), t('arquivos')) })
+          : t('Não troca nenhum arquivo do jogo.')}
       </p>
       <p className="dica">
-        Só use mods de quem você confia, porque eles podem ter vírus. Em jogos online, um mod pode causar
-        banimento.
+        {t('Só use mods de quem você confia, porque eles podem ter vírus. Em jogos online, um mod pode causar banimento.')}
       </p>
     </Dialogo>
   )
@@ -248,10 +247,10 @@ function Oficina({ appId, abrirFora }: { appId: string; abrirFora: (lugar: Lugar
   return (
     <section className="secao larga">
       <header>
-        <h2>Oficina da Steam</h2>
+        <h2>{t('Oficina da Steam')}</h2>
         {!vazia && lista && (
           <button type="button" className="mais" onClick={() => abrirFora({ tipo: 'oficina', appId })}>
-            Abrir na Steam
+            {t('Abrir na Steam')}
             <ExternalLink aria-hidden size={16} />
           </button>
         )}
@@ -260,24 +259,24 @@ function Oficina({ appId, abrirFora }: { appId: string; abrirFora: (lugar: Lugar
         <div className="nota" role="alert">
           <p>{erro}</p>
           <button type="button" className="secundario mostrar" onClick={() => setTentativa((t) => t + 1)}>
-            Tentar de novo
+            {t('Tentar de novo')}
           </button>
         </div>
       ) : !lista ? (
         <p className="nota" role="status">
-          Buscando os mods…
+          {t('Buscando os mods…')}
         </p>
       ) : vazia ? (
-        <p className="nota">Este jogo não tem mods na Oficina da Steam.</p>
+        <p className="nota">{t('Este jogo não tem mods na Oficina da Steam.')}</p>
       ) : (
         <>
-          <p className="nota">Para usar um destes, abra a página dele e clique em “Inscrever-se”. A Steam baixa e atualiza sozinha.</p>
+          <p className="nota">{t('Para usar um destes, abra a página dele e clique em “Inscrever-se”. A Steam baixa e atualiza sozinha.')}</p>
           <label className="busca">
             <Search aria-hidden size={18} />
             <input
               type="search"
-              placeholder="Buscar mods"
-              aria-label="Buscar mods"
+              placeholder={t('Buscar mods')}
+              aria-label={t('Buscar mods')}
               value={busca}
               onChange={(e) => {
                 setBusca(e.target.value)
@@ -293,15 +292,15 @@ function Oficina({ appId, abrirFora }: { appId: string; abrirFora: (lugar: Lugar
                     {mod.imagem ? <img src={mod.imagem} alt="" loading="lazy" /> : <Puzzle aria-hidden size={32} />}
                   </span>
                   <strong>{mod.nome}</strong>
-                  <span>{contar(mod.inscritos, 'inscrito', 'inscritos')}</span>
+                  <span>{contar(mod.inscritos, t('inscrito'), t('inscritos'))}</span>
                 </button>
               </li>
             ))}
           </ul>
-          {lista.total === 0 && <p className="nota">Nenhum mod encontrado.</p>}
+          {lista.total === 0 && <p className="nota">{t('Nenhum mod encontrado.')}</p>}
           {lista.mods.length > 0 && pagina * MODS_POR_PAGINA < lista.total && (
             <button type="button" className="secundario mostrar" onClick={() => setPagina(pagina + 1)}>
-              Mostrar mais
+              {t('Mostrar mais')}
             </button>
           )}
         </>

@@ -91,7 +91,7 @@ update public.pessoas set administra = true where id = '…';
 ```
 
 - **Assinaturas:** uma linha em `assinaturas` por pessoa, com `lite`, `plus` ou `pro`. Vencida, ela deixa de valer sozinha. `/eu/perfil` diz o plano. Ainda não há cobrança, e nenhum recurso depende dele.
-- **Selos:** `criador`, `personalidade` e `staff` nas contas, e `oficial` nos servidores. Todos veem o selo ao lado do nome. Ele confirma um nome: `pessoas.nome_verificado` e `servidores.oficial_como` guardam qual, e com outro nome o selo não sai do banco. Volta com o nome de antes, ou quando a administração confirma o novo. Se o nome mudar enquanto ela decide, a resposta é 409.
+- **Selos:** nas contas, `criador` e `personalidade` (azul), `parceiro` (dourado: publishers, developers e empresas parceiras) e `staff` (vermelho: quem trabalha ou modera na plataforma). Nos servidores, `comunidade` (azul: segue as regras dos servidores) e `oficial` (dourado). Todos veem o selo ao lado do nome. Ele confirma um nome: `pessoas.nome_verificado` e `servidores.oficial_como` guardam qual, e com outro nome o selo não sai do banco. Volta com o nome de antes, ou quando a administração confirma o novo. Se o nome mudar enquanto ela decide, a resposta é 409. O selo preto e branco, `identidade`, vem de `pessoas.identidade_verificada` e só aparece em quem não tem outro. Ainda não há como verificar a identidade, e nada liga essa coluna.
 - **Suspensão:** com um prazo em dias, que acaba sozinho, ou até a administração reativar. A pessoa recebe 401 em tudo o que usa a conta, com o motivo, o prazo e o e-mail para contestar, e não cria outra sessão. Nada é apagado. Juntar a conta suspensa a outra suspende a outra também.
 - **Apagar:** é o mesmo que a própria pessoa faria, e não impede uma conta nova. A conta que administra não pode ser apagada nem suspensa.
 
@@ -217,6 +217,10 @@ O nome do jogo, sem acentos nem sinais, liga o mesmo jogo em lojas diferentes. O
 - `GET /eu/jogos/:jogo/mods`: mods da Oficina da Steam, com a `STEAM_KEY`.
 
 `:jogo` é o número do jogo na loja da Steam.
+
+## Idiomas
+
+O aplicativo em inglês envia `Kymera-Idioma: en`, e a página de entrada recebe `?idioma=en`. Sem isso, tudo continua em português, como nas versões antigas. O servidor usa o idioma no e-mail do código, na página de verificação e nos textos que pede à Steam. Os erros saem sempre em português, e o aplicativo os traduz.
 
 ## Banco
 

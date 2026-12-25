@@ -1,5 +1,6 @@
 import { Notification } from 'electron'
 import type { PartidaNaTela } from '../compartilhado/api'
+import { t } from '../compartilhado/idioma'
 import { formatarQuando } from '../compartilhado/partida'
 import { mostrarKymera } from './janela-principal'
 import type { Overlay } from './overlay/overlay'
@@ -19,13 +20,13 @@ const descrever = ({ nome, jogo, quando }: PartidaNaTela) => `${nome} · ${jogo.
 
 export const avisoDoConvite = (de: string, partida: PartidaNaTela): Pick<AvisoDePartida, 'id' | 'titulo' | 'texto'> => ({
   id: `convite ${partida.codigo}`,
-  titulo: `${de} chamou você para jogar`,
+  titulo: t('{de} chamou você para jogar', { de }),
   texto: descrever(partida)
 })
 
 export const avisoDoLembrete = (partida: PartidaNaTela): Pick<AvisoDePartida, 'id' | 'titulo' | 'texto'> => ({
   id: `lembrete ${partida.codigo}`,
-  titulo: 'Sua partida já vai começar',
+  titulo: t('Sua partida já vai começar'),
   texto: descrever(partida)
 })
 
@@ -41,7 +42,7 @@ export function avisarPartida(
     mostrarKymera()
     aoAbrir()
   }
-  if (overlay.avisar({ id, titulo, texto, acao: acao ?? { nome: 'Ver partida', fazer: abrir } })) return
+  if (overlay.avisar({ id, titulo, texto, acao: acao ?? { nome: t('Ver partida'), fazer: abrir } })) return
   if (!Notification.isSupported()) return
   abertos.get(id)?.close()
   // No Linux, só um aviso urgente aparece por cima de um jogo em tela cheia.

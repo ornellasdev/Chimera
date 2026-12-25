@@ -5,6 +5,7 @@ import { lerConvite } from '../../../compartilhado/convite'
 import { ResumoDoConvite, useConvite } from './Convites'
 import { Dialogo } from './Dialogo'
 import { CamposDoServidor, SERVIDOR_NOVO } from './Servidores'
+import { t } from '../../../compartilhado/idioma'
 
 interface Props {
   /** O link que abriu o Kymera. */
@@ -22,7 +23,7 @@ export function DialogoAdicionarServidor({ convite = null, aoAbrir, aoFechar }: 
   const achado = useConvite(como === 'entrar' ? codigo : null)
 
   const confirmar = async (): Promise<Resultado> => {
-    if (como === 'entrar' && !codigo) return { ok: false, erro: 'Isso não parece um convite do Kymera. Confira o código ou o link.' }
+    if (como === 'entrar' && !codigo) return { ok: false, erro: t('Isso não parece um convite do Kymera. Confira o código ou o link.') }
     const { servidores } = window.kymera
     const resultado = await (como === 'criar' ? servidores.criar(cara) : servidores.aceitarConvite(codigo!))
     if (resultado.ok) aoAbrir(resultado.id)
@@ -30,22 +31,22 @@ export function DialogoAdicionarServidor({ convite = null, aoAbrir, aoFechar }: 
   }
   return (
     <Dialogo
-      titulo="Adicionar servidor"
-      confirmar={como === 'criar' ? 'Criar' : achado?.ok && achado.convite.dentro ? 'Abrir' : 'Entrar'}
+      titulo={t('Adicionar servidor')}
+      confirmar={como === 'criar' ? t('Criar') : achado?.ok && achado.convite.dentro ? t('Abrir') : t('Entrar|servidor')}
       aoConfirmar={confirmar}
       aoFechar={aoFechar}
     >
       <fieldset className="partes">
-        <legend className="so-leitor">O que você quer fazer</legend>
+        <legend className="so-leitor">{t('O que você quer fazer')}</legend>
         <label>
           <input type="radio" name="como" checked={como === 'criar'} onChange={() => setComo('criar')} />
           <Plus aria-hidden size={18} />
-          Criar novo
+          {t('Criar novo')}
         </label>
         <label>
           <input type="radio" name="como" checked={como === 'entrar'} onChange={() => setComo('entrar')} />
           <Ticket aria-hidden size={18} />
-          Usar convite
+          {t('Usar convite')}
         </label>
       </fieldset>
       {como === 'criar' ? (
@@ -53,10 +54,10 @@ export function DialogoAdicionarServidor({ convite = null, aoAbrir, aoFechar }: 
       ) : (
         <>
           <label className="campo">
-            Código ou link do convite
+            {t('Código ou link do convite')}
             <input
               value={texto}
-              placeholder="ABCD-2345 ou o link que você recebeu"
+              placeholder={t('ABCD-2345 ou o link que você recebeu')}
               maxLength={200}
               required
               autoFocus
@@ -65,9 +66,9 @@ export function DialogoAdicionarServidor({ convite = null, aoAbrir, aoFechar }: 
               onChange={(e) => setTexto(e.target.value)}
             />
           </label>
-          {codigo && !achado && <p role="status">Procurando o servidor…</p>}
+          {codigo && !achado && <p role="status">{t('Procurando o servidor…')}</p>}
           {achado && (achado.ok ? <ResumoDoConvite convite={achado.convite} /> : <p role="status">{achado.erro}</p>)}
-          <p>Quem está no servidor passa a ver o seu nome e a sua foto.</p>
+          <p>{t('Quem está no servidor passa a ver o seu nome e a sua foto.')}</p>
         </>
       )}
     </Dialogo>

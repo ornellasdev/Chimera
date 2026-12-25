@@ -7,6 +7,7 @@ import { useVoz } from '../voz/contexto'
 import { usarSaida } from '../voz/aparelhos'
 import { Foto } from './ListaAmigos'
 import { NomeDaPessoa } from './Verificado'
+import { t } from '../../../compartilhado/idioma'
 
 const INTERVALO_DO_TOQUE_MS = 3_000
 
@@ -20,28 +21,28 @@ export function PainelDeVoz({ aoAbrir, soLigado = false }: { aoAbrir: (sala: Sal
       <footer className="voz">
         <VolumeX aria-hidden size={20} />
         <p>
-          <strong>Voz desconectada</strong>
-          Nenhuma sala aberta
+          <strong>{t('Voz desconectada')}</strong>
+          {t('Nenhuma sala aberta')}
         </p>
       </footer>
     )
   }
   return (
     <footer className="voz ligada">
-      <button type="button" className="sala" title={`Abrir ${sala.nome}`} onClick={() => aoAbrir(sala)}>
+      <button type="button" className="sala" title={t('Abrir {nome}', { nome: sala.nome })} onClick={() => aoAbrir(sala)}>
         <Signal aria-hidden size={20} />
-        <strong role="status">{{ entrando: 'Conectando…', voltando: 'Reconectando…', conectada: 'Voz conectada', parada: '' }[situacao]}</strong>
+        <strong role="status">{{ entrando: t('Conectando…'), voltando: t('Reconectando…'), conectada: t('Voz conectada'), parada: '' }[situacao]}</strong>
         <span>
           {sala.nome}
-          {atraso !== null && <span title="Tempo de ida e volta até as outras pessoas">{` · ${atraso} ms`}</span>}
+          {atraso !== null && <span title={t('Tempo de ida e volta até as outras pessoas')}>{` · ${atraso} ms`}</span>}
         </span>
       </button>
       <button
         type="button"
         className="icone"
-        aria-label="Microfone"
+        aria-label={t('Microfone')}
         aria-pressed={!mudo}
-        title={mudo ? 'Ligar o microfone' : 'Desligar o microfone'}
+        title={mudo ? t('Ligar o microfone') : t('Desligar o microfone')}
         onClick={() => chamada.mudarMicrofone()}
       >
         {mudo ? <MicOff aria-hidden size={20} /> : <Mic aria-hidden size={20} />}
@@ -49,14 +50,14 @@ export function PainelDeVoz({ aoAbrir, soLigado = false }: { aoAbrir: (sala: Sal
       <button
         type="button"
         className="icone"
-        aria-label="Som da chamada"
+        aria-label={t('Som da chamada')}
         aria-pressed={!surdo}
-        title={surdo ? 'Voltar a ouvir' : 'Parar de ouvir'}
+        title={surdo ? t('Voltar a ouvir') : t('Parar de ouvir')}
         onClick={() => chamada.mudarFone()}
       >
         {surdo ? <HeadphoneOff aria-hidden size={20} /> : <Headphones aria-hidden size={20} />}
       </button>
-      <button type="button" className="icone desligar" aria-label="Sair da chamada" title="Sair da chamada" onClick={() => void chamada.sair()}>
+      <button type="button" className="icone desligar" aria-label={t('Sair da chamada')} title={t('Sair da chamada')} onClick={() => void chamada.sair()}>
         <Phone aria-hidden size={20} />
       </button>
     </footer>
@@ -81,11 +82,11 @@ export function PessoasNaSala({ pessoas, aoVer }: PropsPessoas) {
           <span>
             <NomeDaPessoa pessoa={p} />
           </span>
-          {p.camera && <Video role="img" aria-label="Com a câmera ligada" size={16} />}
+          {p.camera && <Video role="img" aria-label={t('Com a câmera ligada')} size={16} />}
           {p.surdo ? (
-            <HeadphoneOff role="img" aria-label="Sem ouvir" size={16} />
+            <HeadphoneOff role="img" aria-label={t('Sem ouvir')} size={16} />
           ) : (
-            p.mudo && <MicOff role="img" aria-label="Microfone desligado" size={16} />
+            p.mudo && <MicOff role="img" aria-label={t('Microfone desligado')} size={16} />
           )}
           {p.tela && <AoVivo nome={p.nome} aoVer={aoVer && (() => aoVer(p.id))} />}
         </li>
@@ -96,11 +97,11 @@ export function PessoasNaSala({ pessoas, aoVer }: PropsPessoas) {
 
 /** O selo de quem transmite. Dentro da sala, ele abre a transmissão. */
 export function AoVivo({ nome, aoVer }: { nome: string; aoVer?: () => void }) {
-  if (!aoVer) return <span className="ao-vivo">Ao vivo</span>
-  const rotulo = `Ver a transmissão de ${nome}`
+  if (!aoVer) return <span className="ao-vivo">{t('Ao vivo')}</span>
+  const rotulo = t('Ver a transmissão de {nome}', { nome })
   return (
     <button type="button" className="ao-vivo" aria-label={rotulo} title={rotulo} onClick={aoVer}>
-      Ao vivo
+      {t('Ao vivo')}
     </button>
   )
 }
@@ -109,7 +110,7 @@ export function AoVivo({ nome, aoVer }: { nome: string; aoVer?: () => void }) {
 export function BotaoLigar({ amigo }: { amigo: Pick<AmigoNaTela, 'id' | 'nome'> }) {
   const { chamada, disponivel } = useVoz()
   if (!disponivel || chamada.estaEm({ amigo: amigo.id })) return null
-  const rotulo = `Ligar para ${amigo.nome}`
+  const rotulo = t('Ligar para {nome}', { nome: amigo.nome })
   return (
     <button
       type="button"
@@ -141,22 +142,22 @@ export function ChamadaRecebida({ aoAtender }: { aoAtender: (amigo: string) => v
   }, [tocando])
   if (!amigo) return null
   return (
-    <section className="chamada-recebida" role="alertdialog" aria-label={`${amigo.nome} está ligando`}>
+    <section className="chamada-recebida" role="alertdialog" aria-label={t('{nome} está ligando', { nome: amigo.nome })}>
       <Foto key={amigo.avatar} pessoa={amigo} />
       <p>
         <strong>
           <NomeDaPessoa pessoa={amigo} />
         </strong>
-        está ligando para você
+        {t('está ligando para você')}
       </p>
-      <button type="button" className="icone recusar" aria-label="Recusar" title="Recusar" onClick={() => recusar(amigo.id)}>
+      <button type="button" className="icone recusar" aria-label={t('Recusar')} title={t('Recusar')} onClick={() => recusar(amigo.id)}>
         <PhoneOff aria-hidden size={22} />
       </button>
       <button
         type="button"
         className="icone atender"
-        aria-label="Atender"
-        title="Atender"
+        aria-label={t('Atender')}
+        title={t('Atender')}
         onClick={() => {
           atender(amigo.id, amigo.nome)
           aoAtender(amigo.id)

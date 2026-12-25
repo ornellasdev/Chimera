@@ -1,3 +1,4 @@
+import { localidade, t } from '../../../compartilhado/idioma'
 /** Um limite para a imagem. Nulo é o que a tela, ou a internet, permitir. */
 export interface Qualidade {
   /** O lado menor da imagem, em pontos: 1080 é o “1080p”, também em um celular em pé. */
@@ -116,8 +117,8 @@ export function descreverMedida({ altura, quadros, taxa }: Medida): string {
   const velocidade =
     taxa < 1_000_000
       ? `${Math.round(taxa / 1000)} kbps`
-      : `${(taxa / 1_000_000).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Mbps`
-  return `${altura}p, ${quadros} FPS, ${velocidade}`
+      : `${(taxa / 1_000_000).toLocaleString(localidade(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Mbps`
+  return t('{altura}p, {quadros} FPS, {velocidade}', { altura, quadros, velocidade })
 }
 
 /** O que a conexão contou em um instante. */

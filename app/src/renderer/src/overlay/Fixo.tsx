@@ -4,6 +4,7 @@ import { pecasNaTela, teclasDoAtalho, type EstadoDoOverlay, type Peca } from '..
 import { Foto } from '../componentes/ListaAmigos'
 import { NomeDaPessoa } from '../componentes/Verificado'
 import { Medidas, Mensagem, Ondas, posicao, Progresso, VideoAoVivo } from './partes'
+import { localidade, t } from '../../../compartilhado/idioma'
 
 const FALANDO = 4
 const MENSAGENS = 3
@@ -31,7 +32,7 @@ export function Fixo({ estado }: { estado: EstadoDoOverlay }) {
     transmissao: () => vendo && (
       <>
         <VideoAoVivo key={vendo.id} pessoa={vendo.id} nome={vendo.nome} />
-        <span className="ao-vivo">AO VIVO</span>
+        <span className="ao-vivo">{t('AO VIVO')}</span>
       </>
     ),
     chat: () => (
@@ -69,7 +70,7 @@ export function Fixo({ estado }: { estado: EstadoDoOverlay }) {
               <p>{a.texto}</p>
               {a.acao && (
                 <p className="dica">
-                  {teclasDoAtalho(atalho).join(' + ')} para {a.acao.toLocaleLowerCase('pt-BR')}
+                  {t('{atalho} para {acao}', { atalho: teclasDoAtalho(atalho).join(' + '), acao: a.acao.toLocaleLowerCase(localidade()) })}
                 </p>
               )}
             </section>

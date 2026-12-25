@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { t } from '../../../compartilhado/idioma'
 
 export type TipoDeAparelho = 'audioinput' | 'audiooutput' | 'videoinput'
 
@@ -22,16 +23,16 @@ const DO_KYMERA = 'Kymera-'
 
 /** Os nomes que o navegador do Android dá aos aparelhos. */
 const NOMES_DO_ANDROID: Record<string, string> = {
-  Speakerphone: 'Alto-falante',
-  'Headset earpiece': 'Fone de ouvido do celular',
-  'Wired headset': 'Fone com fio',
-  'Bluetooth headset': 'Fone Bluetooth',
-  'USB audio': 'Áudio USB'
+  Speakerphone: t('Alto-falante'),
+  'Headset earpiece': t('Fone de ouvido do celular'),
+  'Wired headset': t('Fone com fio'),
+  'Bluetooth headset': t('Fone Bluetooth'),
+  'USB audio': t('Áudio USB')
 }
 
 export function traduzirNome(nome: string): string {
   const camera = /^camera2? (\d+), facing (front|back)$/.exec(nome)
-  if (camera) return `Câmera ${camera[2] === 'front' ? 'frontal' : 'traseira'} (${camera[1]})`
+  if (camera) return camera[2] === 'front' ? t('Câmera frontal ({numero})', { numero: camera[1] }) : t('Câmera traseira ({numero})', { numero: camera[1] })
   return NOMES_DO_ANDROID[nome] ?? nome
 }
 
@@ -116,9 +117,9 @@ export async function usarSaida(som: HTMLAudioElement): Promise<void> {
 /** Diz o que impediu de abrir o microfone ou a câmera. */
 export function explicarFalha(erro: unknown, aparelho: 'o microfone' | 'a câmera'): string {
   const motivo = erro instanceof DOMException ? erro.name : ''
-  if (motivo === 'NotAllowedError') return `O Kymera não tem permissão para usar ${aparelho}.`
-  if (motivo === 'NotReadableError') return `Outro programa está usando ${aparelho}. Feche-o e tente de novo.`
-  return aparelho === 'a câmera' ? 'O Kymera não achou uma câmera.' : 'O Kymera não achou um microfone.'
+  if (motivo === 'NotAllowedError') return t('O Kymera não tem permissão para usar {aparelho}.', { aparelho: t(aparelho) })
+  if (motivo === 'NotReadableError') return t('Outro programa está usando {aparelho}. Feche-o e tente de novo.', { aparelho: t(aparelho) })
+  return aparelho === 'a câmera' ? t('O Kymera não achou uma câmera.') : t('O Kymera não achou um microfone.')
 }
 
 /** Mede o volume do microfone, de 0 a 1. */

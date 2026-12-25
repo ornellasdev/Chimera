@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { JogoDoRetro, JogoNaTela } from '../../compartilhado/api'
 import { contarConquistas } from './jogos'
+import { t } from '../../compartilhado/idioma'
 
 const XP_POR_CONQUISTA = 100
 const XP_POR_HORA = 50
@@ -8,9 +9,7 @@ const XP_DO_PRIMEIRO_NIVEL = 100
 const AUMENTO_POR_NIVEL = 8
 
 export const REGRA_DO_NIVEL =
-  `Cada conquista da Steam, do RetroAchievements ou do Kymera vale ${XP_POR_CONQUISTA} XP, e cada hora jogada, ${XP_POR_HORA} XP. ` +
-  `A platina dá mais ${XP_POR_CONQUISTA} XP por conquista do jogo. ` +
-  `Cada nível pede ${AUMENTO_POR_NIVEL} XP a mais que o anterior. A cor e a borda mudam a cada 10 níveis.`
+  t('Cada conquista da Steam, do RetroAchievements ou do Kymera vale {porConquista} XP, e cada hora jogada, {porHora} XP. A platina dá mais {porConquista} XP por conquista do jogo. Cada nível pede {aumento} XP a mais que o anterior. A cor e a borda mudam a cada 10 níveis.', { porConquista: XP_POR_CONQUISTA, porHora: XP_POR_HORA, aumento: AUMENTO_POR_NIVEL })
 
 export interface Nivel {
   numero: number

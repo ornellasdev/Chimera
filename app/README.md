@@ -46,6 +46,17 @@ A página tem as abas Visão geral, Análises, Onde comprar, Conquistas, Mídia 
 - **Alertas de preço:** ficam na conta. O preço da Steam é conferido ao abrir o Kymera e a cada 6 horas com ele aberto, e o aviso aparece no sino do computador e no início do celular.
 - **Mods** (`src/main/mods`): a pessoa escolhe um .zip ou uma pasta, confere o que vai mudar e confirma. Os arquivos trocados ficam guardados em `mods`, na pasta de dados, e voltam quando o mod é desligado ou removido. Um arquivo que a loja atualizou depois fica como está. Nada é gravado fora da pasta do jogo, e dois mods ligados não podem trocar o mesmo arquivo. No celular, a aba só mostra os mods da Oficina da Steam.
 
+## Idiomas
+
+O Kymera fala português e inglês. O texto em português é a chave: `t('Olá, {nome}', { nome })` mostra a frase como está em português e procura a tradução em `src/compartilhado/ingles.ts` quando o idioma é inglês. Uma frase sem tradução não passa em `npm run tipos`, e `testes/textos.test.ts` acha o texto de tela que ficou fora do `t()`.
+
+- Quando a mesma palavra pede duas traduções, o que vem depois de `|` diz qual é e não aparece na tela: `t('Sair|servidor')`.
+- Os erros do processo principal, do servidor e do Android são escritos em português e traduzidos ao chegar na tela, por `src/compartilhado/mensagens-em-ingles.ts`.
+- A escolha fica em `idioma.json`, e a janela abre de novo para trocar. Sem escolha, quem já usava o Kymera continua em português, e uma instalação nova segue o sistema.
+- As novidades de cada versão são escritas duas vezes: `build/novidades.md` e `build/novidades.en.md`. O histórico em inglês começa na 0.40.0.
+
+`testes/abrir-em-ingles.mjs` passa pelas telas em inglês e falha se achar um texto em português.
+
 ## Atualizações
 
 O Kymera procura uma versão nova 5 segundos depois de abrir e a cada 6 horas, na página de [versões do GitHub](https://github.com/ornellasdev/KymeraLauncher/releases). Ele mostra as novidades, baixa quando a pessoa aceita e confere o arquivo antes de instalar:
@@ -78,7 +89,7 @@ Jogos de Windows (`.exe`) abrem assim:
 
 No CachyOS, os jogos abertos pelo Kymera passam pelo `game-performance`, que liga o perfil de desempenho e impede a suspensão até o jogo fechar. Quem abre os jogos da Steam é a própria Steam: para eles, ponha `game-performance %command%` nas opções de inicialização.
 
-O que foi encontrado neste computador aparece em Configurações.
+O que foi encontrado neste computador aparece em Configurações, em "Jogos no Linux".
 
 ## Adicionar jogos
 
@@ -132,7 +143,7 @@ Os jogos da Steam são percebidos no Linux pelo processo `reaper SteamLaunch` e 
 
 ## Música do Spotify
 
-Com a opção ligada em Configurações, `src/main/spotify.ts` olha a cada 10 segundos o que toca no aplicativo do Spotify: no Linux, pelo MPRIS, com o `busctl` do systemd; no Windows, pelos controles de mídia do sistema, com o PowerShell. O Spotify aberto no navegador não conta. No Windows não vem o número da faixa, então o link abre a busca, e um podcast pode aparecer como música.
+Com a opção ligada em Configurações, na categoria "Atividade", `src/main/spotify.ts` olha a cada 10 segundos o que toca no aplicativo do Spotify: no Linux, pelo MPRIS, com o `busctl` do systemd; no Windows, pelos controles de mídia do sistema, com o PowerShell. O Spotify aberto no navegador não conta. No Windows não vem o número da faixa, então o link abre a busca, e um podcast pode aparecer como música.
 
 A API do Spotify ficou de fora: sem uma aprovação, ela só atende [cinco pessoas por aplicativo](https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security). A marca e o link seguem as [regras de marca do Spotify](https://developer.spotify.com/documentation/design), e a capa do álbum não aparece.
 

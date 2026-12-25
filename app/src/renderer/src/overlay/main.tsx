@@ -1,3 +1,4 @@
+import '../idioma'
 import '@fontsource-variable/figtree'
 import './overlay.css'
 import '../verificado.css'

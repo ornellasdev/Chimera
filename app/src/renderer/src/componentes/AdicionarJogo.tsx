@@ -21,12 +21,13 @@ import { NOMES_DAS_LOJAS, contar } from '../formato'
 import { Dialogo } from './Dialogo'
 import { CampoNome } from './DialogosJogo'
 import { IconeLoja } from './Loja'
+import { t } from '../../../compartilhado/idioma'
 
 type Forma = 'pc' | 'importar'
 
 const FORMAS: { id: Forma; nome: string; texto: string; icone: LucideIcon }[] = [
-  { id: 'pc', nome: 'Jogo do PC', texto: 'Escolha um executável ou uma pasta.', icone: Folder },
-  { id: 'importar', nome: 'Importar de outro launcher', texto: 'Encontre jogos da Steam, Epic e GOG.', icone: Copy }
+  { id: 'pc', nome: t('Jogo do PC'), texto: t('Escolha um executável ou uma pasta.'), icone: Folder },
+  { id: 'importar', nome: t('Importar de outro launcher'), texto: t('Encontre jogos da Steam, Epic e GOG.'), icone: Copy }
 ]
 
 interface Props {
@@ -42,8 +43,8 @@ export function AdicionarJogo({ jogos, aoFechar }: Props) {
   if (forma === 'importar') return <Importar jogos={jogos} {...passo} />
   return (
     <Dialogo
-      titulo="Adicionar jogo"
-      subtitulo="Como você quer adicionar o jogo à sua biblioteca?"
+      titulo={t('Adicionar jogo')}
+      subtitulo={t('Como você quer adicionar o jogo à sua biblioteca?')}
       confirmar={null}
       comX
       aoFechar={aoFechar}
@@ -66,7 +67,7 @@ export function AdicionarJogo({ jogos, aoFechar }: Props) {
       </ul>
       <p className="autorizacao">
         <ShieldCheck aria-hidden size={22} />
-        Use apenas arquivos que você tem autorização para usar.
+        {t('Use apenas arquivos que você tem autorização para usar.')}
       </p>
     </Dialogo>
   )
@@ -86,8 +87,8 @@ function Escolha(props: { rotulo: string; valor: string | null; vazio: string; i
       <div>
         {icone}
         <span title={valor ?? undefined}>{valor ?? vazio}</span>
-        <button type="button" aria-label={`${valor ? 'Alterar' : 'Escolher'}: ${rotulo}`} onClick={aoEscolher}>
-          {valor ? 'Alterar' : 'Escolher'}
+        <button type="button" aria-label={`${valor ? t('Alterar') : t('Escolher')}: ${rotulo}`} onClick={aoEscolher}>
+          {valor ? t('Alterar') : t('Escolher')}
         </button>
       </div>
     </div>
@@ -130,14 +131,14 @@ function EscolherExecutavel({ aoVoltar, aoFechar, aoUsarOutro }: Passo & { aoUsa
     escolher(nova.achados[0] ?? null)
   }
   const adicionar = async (): Promise<Resultado> => {
-    if (!escolhido) return { ok: false, erro: 'Escolha o arquivo do jogo.' }
+    if (!escolhido) return { ok: false, erro: t('Escolha o arquivo do jogo.') }
     return window.kymera.adicionarJogo(nome, escolhido.caminho)
   }
   return (
     <Dialogo
-      titulo="Jogo do PC"
-      subtitulo="Escolha o arquivo que abre o jogo ou a pasta em que ele está."
-      confirmar="Adicionar"
+      titulo={t('Jogo do PC')}
+      subtitulo={t('Escolha o arquivo que abre o jogo ou a pasta em que ele está.')}
+      confirmar={t('Adicionar')}
       ocupado={!escolhido || procurando}
       aoVoltar={aoVoltar}
       aoConfirmar={adicionar}
@@ -146,28 +147,27 @@ function EscolherExecutavel({ aoVoltar, aoFechar, aoUsarOutro }: Passo & { aoUsa
       <div className="duas-escolhas">
         <button type="button" className="secundario" onClick={porArquivo}>
           <Folder aria-hidden size={18} />
-          Escolher arquivo
+          {t('Escolher arquivo')}
         </button>
         <button type="button" className="secundario" onClick={porPasta}>
           <FolderSearch aria-hidden size={18} />
-          Escolher pasta
+          {t('Escolher pasta')}
         </button>
       </div>
       {!achado && !escolhido && !procurando && (
         <button type="button" className="mais" onClick={aoUsarOutro}>
-          Abrir com outro programa
+          {t('Abrir com outro programa')}
         </button>
       )}
-      {procurando && <p role="status">Procurando o jogo na pasta…</p>}
+      {procurando && <p role="status">{t('Procurando o jogo na pasta…')}</p>}
       {achado && achado.achados.length === 0 && (
         <p role="status">
-          Não achei um programa que abra o jogo em “{nomeDoArquivo(achado.pasta)}”. Se houver um instalador ou um arquivo
-          compactado, instale ou extraia o jogo e escolha a pasta nova.
+          {t('Não achei um programa que abra o jogo em “{pasta}”. Se houver um instalador ou um arquivo compactado, instale ou extraia o jogo e escolha a pasta nova.', { pasta: nomeDoArquivo(achado.pasta) })}
         </p>
       )}
       {achado && achado.achados.length > 1 && (
         <fieldset className="programas">
-          <legend>Qual destes abre o jogo?</legend>
+          <legend>{t('Qual destes abre o jogo?')}</legend>
           {achado.achados.map((programa) => (
             <label key={programa.caminho}>
               <input
@@ -219,7 +219,7 @@ function ComOutroPrograma({ aoVoltar, aoFechar }: Passo) {
     setCaminho(novo.caminho)
   }
   const adicionar = async (): Promise<Resultado> => {
-    if (!arquivo || !programa) return { ok: false, erro: 'Escolha o programa e o arquivo.' }
+    if (!arquivo || !programa) return { ok: false, erro: t('Escolha o programa e o arquivo.') }
     return window.kymera.adicionarJogo(nome, arquivo.caminho, {
       tipo: 'emulador',
       emulador: programa.caminho,
@@ -228,19 +228,19 @@ function ComOutroPrograma({ aoVoltar, aoFechar }: Passo) {
   }
   return (
     <Dialogo
-      titulo="Abrir com outro programa"
-      subtitulo="Escolha o programa e o arquivo. O Kymera não fornece jogos nem outros programas."
-      confirmar="Adicionar"
+      titulo={t('Abrir com outro programa')}
+      subtitulo={t('Escolha o programa e o arquivo. O Kymera não fornece jogos nem outros programas.')}
+      confirmar={t('Adicionar')}
       ocupado={!arquivo || !programa || (programa.pedeNucleo && !nucleo)}
       aoVoltar={aoVoltar}
       aoConfirmar={adicionar}
       aoFechar={aoFechar}
     >
       <div className="campo">
-        <label htmlFor="programa">Programa</label>
+        <label htmlFor="programa">{t('Programa')}</label>
         <div className="com-botao">
           <select id="programa" value={caminho} disabled={programas.length === 0} onChange={(e) => setCaminho(e.target.value)}>
-            {programas.length === 0 && <option value="">Nenhum escolhido</option>}
+            {programas.length === 0 && <option value="">{t('Nenhum escolhido')}</option>}
             {programas.map((p) => (
               <option key={p.caminho} value={p.caminho}>
                 {p.nome}
@@ -248,26 +248,26 @@ function ComOutroPrograma({ aoVoltar, aoFechar }: Passo) {
             ))}
           </select>
           <button type="button" className="secundario" onClick={escolherPrograma}>
-            Escolher outro
+            {t('Escolher outro')}
           </button>
         </div>
       </div>
       {programa?.pedeNucleo && (
         <>
           <Escolha
-            rotulo="Núcleo"
+            rotulo={t('Núcleo')}
             valor={nucleo && nomeDoArquivo(nucleo)}
-            vazio="Nenhum núcleo escolhido"
+            vazio={t('Nenhum núcleo escolhido')}
             icone={<Box aria-hidden size={20} />}
             aoEscolher={async () => setNucleo((await window.kymera.escolherNucleo()) ?? nucleo)}
           />
-          <p className="nota">O {programa.nome} precisa de um núcleo para abrir o arquivo.</p>
+          <p className="nota">{t('O {nome} precisa de um núcleo para abrir o arquivo.', { nome: programa.nome })}</p>
         </>
       )}
       <Escolha
-        rotulo="Arquivo"
+        rotulo={t('Arquivo')}
         valor={arquivo && nomeDoArquivo(arquivo.caminho)}
-        vazio="Nenhum arquivo escolhido"
+        vazio={t('Nenhum arquivo escolhido')}
         icone={<File aria-hidden size={20} />}
         aoEscolher={escolherArquivo}
       />
@@ -298,21 +298,21 @@ function Importar({ jogos, aoVoltar, aoFechar }: Passo & { jogos: JogoNaTela[] }
   const deuCerto = resultado?.ok === true
   return (
     <Dialogo
-      titulo="Importar de outro launcher"
+      titulo={t('Importar de outro launcher')}
       subtitulo={
         sistema === 'linux'
-          ? 'O Kymera procura os jogos da Steam. No Linux, a Epic e a GOG não têm launcher próprio.'
-          : 'O Kymera procura os jogos da Steam, da Epic e da GOG.'
+          ? t('O Kymera procura os jogos da Steam. No Linux, a Epic e a GOG não têm launcher próprio.')
+          : t('O Kymera procura os jogos da Steam, da Epic e da GOG.')
       }
-      confirmar={deuCerto || !resultado ? 'Concluir' : 'Procurar de novo'}
-      cancelar={deuCerto || !resultado ? null : 'Fechar'}
+      confirmar={deuCerto || !resultado ? t('Concluir') : t('Procurar de novo')}
+      cancelar={deuCerto || !resultado ? null : t('Fechar')}
       ocupado={!resultado}
       fecharAoConfirmar={deuCerto}
       aoVoltar={aoVoltar}
       aoConfirmar={deuCerto ? async () => ({ ok: true }) : importar}
       aoFechar={aoFechar}
     >
-      {!resultado && <p role="status">Procurando os seus jogos…</p>}
+      {!resultado && <p role="status">{t('Procurando os seus jogos…')}</p>}
       {resultado && !resultado.ok && <p role="status">{resultado.erro}</p>}
       {deuCerto && (
         <ul className="lojas-importadas">
@@ -320,7 +320,7 @@ function Importar({ jogos, aoVoltar, aoFechar }: Passo & { jogos: JogoNaTela[] }
             <li key={loja}>
               <IconeLoja origem={loja} size={24} />
               <strong>{NOMES_DAS_LOJAS[loja]}</strong>
-              <span>{contar(jogos.filter((j) => j.origem === loja).length, 'jogo', 'jogos')} na biblioteca</span>
+              <span>{t('{quantos} na biblioteca', { quantos: contar(jogos.filter((j) => j.origem === loja).length, t('jogo'), t('jogos')) })}</span>
             </li>
           ))}
         </ul>

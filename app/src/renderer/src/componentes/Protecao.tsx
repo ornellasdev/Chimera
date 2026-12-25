@@ -13,26 +13,27 @@ import { ContextoDaProtecao, useProtecao, type AlvoDaDenuncia, type Protecao } f
 import { Dialogo } from './Dialogo'
 import { Foto } from './ListaAmigos'
 import { NomeDaPessoa } from './Verificado'
+import { localidade, t } from '../../../compartilhado/idioma'
 
 export const NOMES_DOS_MOTIVOS: Record<MotivoDaDenuncia, string> = {
-  assedio: 'Assédio, ameaça ou perseguição',
-  odio: 'Ódio ou discriminação',
-  menor: 'Abuso de criança ou adolescente',
-  intima: 'Imagem íntima sem autorização',
-  crime: 'Crime ou organização criminosa',
-  sexual: 'Conteúdo sexual ou violento',
-  autoral: 'Direitos autorais',
-  golpe: 'Golpe ou spam',
-  falsa: 'Se passa por outra pessoa',
-  idade: 'Parece ser menor de idade',
-  outro: 'Outro motivo'
+  assedio: t('Assédio, ameaça ou perseguição'),
+  odio: t('Ódio ou discriminação'),
+  menor: t('Abuso de criança ou adolescente'),
+  intima: t('Imagem íntima sem autorização'),
+  crime: t('Crime ou organização criminosa'),
+  sexual: t('Conteúdo sexual ou violento'),
+  autoral: t('Direitos autorais'),
+  golpe: t('Golpe ou spam'),
+  falsa: t('Se passa por outra pessoa'),
+  idade: t('Parece ser menor de idade'),
+  outro: t('Outro motivo')
 }
 export const NOMES_DOS_TIPOS: Record<TipoDaDenuncia, string> = {
-  conversa: 'Mensagem em uma conversa',
-  canal: 'Mensagem em um servidor',
-  analise: 'Análise',
-  pessoa: 'Perfil',
-  servidor: 'Servidor'
+  conversa: t('Mensagem em uma conversa'),
+  canal: t('Mensagem em um servidor'),
+  analise: t('Análise'),
+  pessoa: t('Perfil'),
+  servidor: t('Servidor')
 }
 
 /** As decisões não são urgentes, e cada busca é uma chamada do plano grátis. */
@@ -108,17 +109,16 @@ export function ProvedorDeProtecao({ entrou, aoFalhar, children }: { entrou: boo
       )}
       {aberto && typeof aberto === 'object' && 'bloquear' in aberto && (
         <Dialogo
-          titulo={`Bloquear ${aberto.bloquear.nome}?`}
-          confirmar="Bloquear"
+          titulo={t('Bloquear {nome}?', { nome: aberto.bloquear.nome })}
+          confirmar={t('Bloquear')}
           perigo
           aoConfirmar={() => bloquear(aberto.bloquear)}
           aoFechar={fechar}
         >
           <p>
-            Vocês deixam de ser amigos, e essa pessoa não consegue mais mandar pedidos, mensagens, chamadas nem convites para
-            você. Nos servidores em comum, as mensagens dela ficam escondidas.
+            {t('Vocês deixam de ser amigos, e essa pessoa não consegue mais mandar pedidos, mensagens, chamadas nem convites para você. Nos servidores em comum, as mensagens dela ficam escondidas.')}
           </p>
-          <p>Ela não é avisada. Você pode desbloquear nas configurações.</p>
+          <p>{t('Ela não é avisada. Você pode desbloquear nas configurações.')}</p>
         </Dialogo>
       )}
       {aberto && typeof aberto === 'object' && 'denunciar' in aberto && (
@@ -135,19 +135,19 @@ export function ProvedorDeProtecao({ entrou, aoFalhar, children }: { entrou: boo
 }
 
 const TITULOS: Record<TipoDaDenuncia, (alvo: AlvoDaDenuncia) => string> = {
-  conversa: ({ pessoa }) => `Denunciar a mensagem de ${pessoa?.nome}`,
-  canal: ({ pessoa }) => `Denunciar a mensagem de ${pessoa?.nome}`,
-  analise: ({ pessoa }) => `Denunciar a análise de ${pessoa?.nome}`,
-  pessoa: ({ pessoa }) => `Denunciar ${pessoa?.nome}`,
-  servidor: ({ servidor }) => `Denunciar o servidor ${servidor}`
+  conversa: ({ pessoa }) => t('Denunciar a mensagem de {nome}', { nome: pessoa?.nome }),
+  canal: ({ pessoa }) => t('Denunciar a mensagem de {nome}', { nome: pessoa?.nome }),
+  analise: ({ pessoa }) => t('Denunciar a análise de {nome}', { nome: pessoa?.nome }),
+  pessoa: ({ pessoa }) => t('Denunciar {nome}', { nome: pessoa?.nome }),
+  servidor: ({ servidor }) => t('Denunciar o servidor {servidor}', { servidor })
 }
 /** O que a administração recebe. */
 const O_QUE_VAI: Record<TipoDaDenuncia, string> = {
-  conversa: 'só esta mensagem, com as imagens dela. O resto da conversa continua só entre vocês',
-  canal: 'só esta mensagem, com as imagens dela, e o nome do canal. O resto da conversa não vai junto',
-  analise: 'só esta análise',
-  pessoa: 'o nome, a foto e a descrição do perfil. Suas conversas não vão junto',
-  servidor: 'o nome e o símbolo do servidor. As mensagens não vão junto'
+  conversa: t('só esta mensagem, com as imagens dela. O resto da conversa continua só entre vocês'),
+  canal: t('só esta mensagem, com as imagens dela, e o nome do canal. O resto da conversa não vai junto'),
+  analise: t('só esta análise'),
+  pessoa: t('o nome, a foto e a descrição do perfil. Suas conversas não vão junto'),
+  servidor: t('o nome e o símbolo do servidor. As mensagens não vão junto')
 }
 
 interface PropsDeDenunciar {
@@ -167,8 +167,8 @@ function DialogoDenunciar({ alvo, jaBloqueada, bloquear, aoEnviar, aoFechar }: P
   const { pessoa } = alvo
 
   const enviar = async (): Promise<Resultado> => {
-    if (!motivo) return { ok: false, erro: 'Escolha o motivo.' }
-    if (motivo === 'outro' && !texto.trim()) return { ok: false, erro: 'Conte o que aconteceu.' }
+    if (!motivo) return { ok: false, erro: t('Escolha o motivo.') }
+    if (motivo === 'outro' && !texto.trim()) return { ok: false, erro: t('Conte o que aconteceu.') }
     const r = await api().denunciar({ tipo: alvo.tipo, alvo: alvo.id, motivo, texto: texto.trim() })
     if (!r.ok) return r
     const bloqueio = bloqueia && pessoa ? await bloquear(pessoa) : null
@@ -178,22 +178,22 @@ function DialogoDenunciar({ alvo, jaBloqueada, bloquear, aoEnviar, aoFechar }: P
   }
   if (enviada) {
     return (
-      <Dialogo key="enviada" titulo="Denúncia enviada" confirmar="Fechar" cancelar={null} aoConfirmar={async () => ({ ok: true })} aoFechar={aoFechar}>
-        <p>Uma pessoa da administração vai analisar. A decisão aparece aqui no Kymera, com o motivo.</p>
-        <p>Quem você denunciou não fica sabendo que foi você.</p>
-        {bloqueia && !enviada.erro && pessoa && <p>Você também bloqueou {pessoa.nome}.</p>}
+      <Dialogo key="enviada" titulo={t('Denúncia enviada')} confirmar={t('Fechar')} cancelar={null} aoConfirmar={async () => ({ ok: true })} aoFechar={aoFechar}>
+        <p>{t('Uma pessoa da administração vai analisar. A decisão aparece aqui no Kymera, com o motivo.')}</p>
+        <p>{t('Quem você denunciou não fica sabendo que foi você.')}</p>
+        {bloqueia && !enviada.erro && pessoa && <p>{t('Você também bloqueou {nome}.', { nome: pessoa.nome })}</p>}
         {enviada.erro && (
           <p className="erro" role="alert">
-            Não deu para bloquear: {enviada.erro}
+            {t('Não deu para bloquear: {erro}', { erro: enviada.erro })}
           </p>
         )}
       </Dialogo>
     )
   }
   return (
-    <Dialogo titulo={TITULOS[alvo.tipo](alvo)} confirmar="Enviar denúncia" perigo fecharAoConfirmar={false} aoConfirmar={enviar} aoFechar={aoFechar}>
+    <Dialogo titulo={TITULOS[alvo.tipo](alvo)} confirmar={t('Enviar denúncia')} perigo fecharAoConfirmar={false} aoConfirmar={enviar} aoFechar={aoFechar}>
       <fieldset className="motivos">
-        <legend>Qual é o problema?</legend>
+        <legend>{t('Qual é o problema?')}</legend>
         {MOTIVOS_DA_DENUNCIA.map((m) => (
           <label key={m}>
             <input type="radio" name="motivo" checked={motivo === m} onChange={() => setMotivo(m)} />
@@ -202,31 +202,31 @@ function DialogoDenunciar({ alvo, jaBloqueada, bloquear, aoEnviar, aoFechar }: P
         ))}
       </fieldset>
       <label className="campo">
-        {motivo === 'outro' ? 'Conte o que aconteceu' : 'Quer contar mais? (opcional)'}
+        {motivo === 'outro' ? t('Conte o que aconteceu') : t('Quer contar mais? (opcional)')}
         <textarea rows={3} maxLength={LETRAS_NA_DENUNCIA} value={texto} onChange={(e) => setTexto(e.target.value)} />
       </label>
       {pessoa && !jaBloqueada && (
         <label className="marcar">
           <input type="checkbox" checked={bloqueia} onChange={(e) => setBloqueia(e.target.checked)} />
-          Bloquear também {pessoa.nome}
+          {t('Bloquear também {nome}', { nome: pessoa.nome })}
         </label>
       )}
-      <p className="dica">A administração do Kymera recebe {O_QUE_VAI[alvo.tipo]}.</p>
+      <p className="dica">{t('A administração do Kymera recebe {valor}.', { valor: O_QUE_VAI[alvo.tipo] })}</p>
     </Dialogo>
   )
 }
 
 /** O que foi decidido, para quem denunciou ou para quem publicou. */
 export function descreverDecisao({ papel, tipo, emAnalise, decisao, dias }: DenunciaNaTela): string {
-  if (!decisao) return 'Em análise'
-  if (emAnalise) return 'Em nova análise'
-  if (decisao === 'manter') return papel === 'autor' ? 'A contestação foi aceita' : 'O conteúdo foi mantido'
-  const removido = tipo === 'pessoa' ? 'A foto e a descrição foram removidas' : tipo === 'servidor' ? 'O servidor foi removido' : 'O conteúdo foi removido'
+  if (!decisao) return t('Em análise')
+  if (emAnalise) return t('Em nova análise')
+  if (decisao === 'manter') return papel === 'autor' ? t('A contestação foi aceita') : t('O conteúdo foi mantido')
+  const removido = tipo === 'pessoa' ? t('A foto e a descrição foram removidas') : tipo === 'servidor' ? t('O servidor foi removido') : t('O conteúdo foi removido')
   if (decisao === 'remover') return removido
-  const conta = papel === 'autor' ? 'sua conta' : 'a conta'
-  const punicao = decisao === 'banir' ? `${conta} foi banida` : `${conta} foi suspensa por ${contar(dias ?? 0, 'dia', 'dias')}`
+  const conta = papel === 'autor' ? t('sua conta') : t('a conta')
+  const punicao = decisao === 'banir' ? t('{conta} foi banida', { conta }) : t('{conta} foi suspensa por {quantos}', { conta, quantos: contar(dias ?? 0, t('dia'), t('dias')) })
   // Punir o dono não apaga o servidor.
-  return tipo === 'servidor' ? punicao[0]!.toUpperCase() + punicao.slice(1) : `${removido}, e ${punicao}`
+  return tipo === 'servidor' ? punicao[0]!.toUpperCase() + punicao.slice(1) : t('{removido}, e {punicao}', { removido, punicao })
 }
 
 interface PropsDasDenuncias {
@@ -243,12 +243,12 @@ function DialogoDenuncias({ denuncias, aoMudar, aoFechar }: PropsDasDenuncias) {
     return (
       <Dialogo
         key="contestar"
-        titulo="Contestar a decisão"
-        confirmar="Enviar"
+        titulo={t('Contestar a decisão')}
+        confirmar={t('Enviar')}
         fecharAoConfirmar={false}
         aoVoltar={() => setContestando(null)}
         aoConfirmar={async () => {
-          if (!texto.trim()) return { ok: false, erro: 'Conte por que a decisão deve mudar.' }
+          if (!texto.trim()) return { ok: false, erro: t('Conte por que a decisão deve mudar.') }
           const r = await api().contestar(contestando.id, texto.trim())
           if (!r.ok) return r
           await aoMudar()
@@ -258,31 +258,31 @@ function DialogoDenuncias({ denuncias, aoMudar, aoFechar }: PropsDasDenuncias) {
         }}
         aoFechar={aoFechar}
       >
-        <p>Uma pessoa da administração lê o que você escrever e analisa de novo. Só dá para contestar uma vez.</p>
-        {contestando.papel === 'autor' && <p>O que foi removido não volta sozinho, mesmo que a decisão mude.</p>}
+        <p>{t('Uma pessoa da administração lê o que você escrever e analisa de novo. Só dá para contestar uma vez.')}</p>
+        {contestando.papel === 'autor' && <p>{t('O que foi removido não volta sozinho, mesmo que a decisão mude.')}</p>}
         <label className="campo">
-          Por que a decisão deve mudar?
+          {t('Por que a decisão deve mudar?')}
           <textarea autoFocus rows={4} maxLength={LETRAS_NA_DENUNCIA} value={texto} onChange={(e) => setTexto(e.target.value)} />
         </label>
       </Dialogo>
     )
   }
   return (
-    <Dialogo key="lista" titulo="Denúncias e decisões" confirmar="Fechar" cancelar={null} aoConfirmar={async () => ({ ok: true })} aoFechar={aoFechar}>
-      {denuncias.length === 0 && <p>Você não fez nenhuma denúncia, e nada seu foi removido.</p>}
+    <Dialogo key="lista" titulo={t('Denúncias e decisões')} confirmar={t('Fechar')} cancelar={null} aoConfirmar={async () => ({ ok: true })} aoFechar={aoFechar}>
+      {denuncias.length === 0 && <p>{t('Você não fez nenhuma denúncia, e nada seu foi removido.')}</p>}
       <ul className="denuncias">
         {denuncias.map((d) => (
           <li key={d.id} className={d.nova ? 'nova' : undefined}>
             <strong>{descreverDecisao(d)}</strong>
             <p className="dica">
-              {d.papel === 'autor' ? 'Publicado por você' : `Sua denúncia${d.nome ? ` sobre ${d.nome}` : ''}`} · {NOMES_DOS_TIPOS[d.tipo]} ·{' '}
-              {NOMES_DOS_MOTIVOS[d.motivo]} · {new Date(d.quando).toLocaleDateString('pt-BR')}
+              {d.papel === 'autor' ? t('Publicado por você') : t('Sua denúncia{valor}', { valor: d.nome ? t(' sobre {nome}', { nome: d.nome }) : '' })} · {NOMES_DOS_TIPOS[d.tipo]} ·{' '}
+              {NOMES_DOS_MOTIVOS[d.motivo]} · {new Date(d.quando).toLocaleDateString(localidade())}
             </p>
             {d.trecho && <blockquote>{d.trecho}</blockquote>}
-            {d.explicacao && !d.emAnalise && <p>Motivo da decisão: {d.explicacao}</p>}
+            {d.explicacao && !d.emAnalise && <p>{t('Motivo da decisão: {explicacao}', { explicacao: d.explicacao })}</p>}
             {d.podeContestar && (
               <button type="button" className="secundario" onClick={() => setContestando(d)}>
-                Contestar
+                {t('Contestar')}
               </button>
             )}
           </li>
@@ -304,10 +304,10 @@ export function OpcoesDeProtecao({ pessoa, aoEscolher }: { pessoa: PessoaNaTela;
   return (
     <>
       <button type="button" onClick={escolher(() => protecao.denunciar({ tipo: 'pessoa', id: pessoa.id, pessoa }))}>
-        Denunciar
+        {t('Denunciar')}
       </button>
       <button type="button" onClick={escolher(() => (bloqueada ? protecao.desbloquear(pessoa) : protecao.bloquear(pessoa)))}>
-        {bloqueada ? 'Desbloquear' : 'Bloquear'}
+        {bloqueada ? t('Desbloquear') : t('Bloquear')}
       </button>
     </>
   )
@@ -321,24 +321,24 @@ export function AjustesDeProtecao() {
   return (
     <div className="ajustes-de-protecao">
       {bloqueadas.length === 0 ? (
-        <p className="dica">Você não bloqueou ninguém. Para bloquear, abra as opções de uma pessoa.</p>
+        <p className="dica">{t('Você não bloqueou ninguém. Para bloquear, abra as opções de uma pessoa.')}</p>
       ) : (
-        <ul aria-label="Pessoas bloqueadas">
+        <ul aria-label={t('Pessoas bloqueadas')}>
           {bloqueadas.map((p) => (
             <li key={p.id}>
               <Foto key={p.avatar} pessoa={p} />
               <strong>
                 <NomeDaPessoa pessoa={p} />
               </strong>
-              <button type="button" className="secundario" aria-label={`Desbloquear ${p.nome}`} onClick={() => desbloquear(p)}>
-                Desbloquear
+              <button type="button" className="secundario" aria-label={t('Desbloquear {nome}', { nome: p.nome })} onClick={() => desbloquear(p)}>
+                {t('Desbloquear')}
               </button>
             </li>
           ))}
         </ul>
       )}
       <button type="button" className="secundario" onClick={verDenuncias}>
-        Denúncias e decisões{denuncias.length > 0 && ` (${denuncias.length})`}
+        {t('Denúncias e decisões')}{denuncias.length > 0 && ` (${denuncias.length})`}
       </button>
     </div>
   )

@@ -2,6 +2,7 @@ import { Lock, Trophy } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ConquistaNaTela, JogoNaTela, ResultadoConquistas } from '../../../compartilhado/api'
 import { Raridade } from './Conquistas'
+import { localidade, t } from '../../../compartilhado/idioma'
 
 /** Feitas primeiro, das mais novas às mais antigas, e as secretas no fim. */
 function ordenar(conquistas: ConquistaNaTela[]): ConquistaNaTela[] {
@@ -40,7 +41,7 @@ export function ListaDeConquistas({ chave, buscar }: { chave: string; buscar: ()
       <div className="nota" role="alert">
         <p>{erro}</p>
         <button type="button" className="secundario mostrar" onClick={() => setTentativa(tentativa + 1)}>
-          Tentar de novo
+          {t('Tentar de novo')}
         </button>
       </div>
     )
@@ -48,16 +49,16 @@ export function ListaDeConquistas({ chave, buscar }: { chave: string; buscar: ()
   if (!conquistas) {
     return (
       <p className="nota" role="status">
-        Buscando as conquistas…
+        {t('Buscando as conquistas…')}
       </p>
     )
   }
-  if (conquistas.length === 0) return <p className="nota">Este jogo não tem conquistas.</p>
+  if (conquistas.length === 0) return <p className="nota">{t('Este jogo não tem conquistas.')}</p>
   return (
     <>
       {conquistas[0]?.fonte === 'kymera' && (
         <p className="nota">
-          Estas conquistas são do Kymera e contam o seu tempo neste jogo. Elas não leem os arquivos dele nem aparecem na Steam.
+          {t('Estas conquistas são do Kymera e contam o seu tempo neste jogo. Elas não leem os arquivos dele nem aparecem na Steam.')}
         </p>
       )}
       <ul className="conquistas">
@@ -65,16 +66,16 @@ export function ListaDeConquistas({ chave, buscar }: { chave: string; buscar: ()
           <li key={i} className={c.feita ? undefined : 'pendente'}>
             <Icone conquista={c} />
             <div>
-              <strong>{c.nome ?? 'Conquista secreta'}</strong>
-              <p>{c.nome === null ? 'Continue jogando para descobrir.' : c.descricao}</p>
+              <strong>{c.nome ?? t('Conquista secreta')}</strong>
+              <p>{c.nome === null ? t('Continue jogando para descobrir.') : c.descricao}</p>
             </div>
             <Raridade valor={c.raridade} />
             <span>
               {c.feitaEm
-                ? `Feita em ${new Date(c.feitaEm).toLocaleDateString('pt-BR')}`
+                ? t('Feita em {data}', { data: new Date(c.feitaEm).toLocaleDateString(localidade()) })
                 : c.feita
-                  ? 'Feita'
-                  : (c.falta ?? 'Falta fazer')}
+                  ? t('Feita')
+                  : (c.falta ?? t('Falta fazer'))}
             </span>
           </li>
         ))}

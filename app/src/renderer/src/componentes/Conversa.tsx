@@ -28,6 +28,7 @@ import { EscolherGif } from './EscolherGif'
 import { Foto } from './ListaAmigos'
 import { NomeDaPessoa } from './Verificado'
 import { Menu } from './Menu'
+import { t } from '../../../compartilhado/idioma'
 
 /** Mensagem que ainda não chegou ao servidor. */
 interface Pendente {
@@ -173,7 +174,7 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
   const juntarImagens = async (arquivos: File[]) => {
     if (preparando || arquivos.length === 0) return
     const cabem = IMAGENS_POR_MENSAGEM - imagens.length
-    let erro = arquivos.length > cabem ? `Uma mensagem leva até ${IMAGENS_POR_MENSAGEM} imagens.` : null
+    let erro = arquivos.length > cabem ? t('Uma mensagem leva até {maximo} imagens.', { maximo: IMAGENS_POR_MENSAGEM }) : null
     setRecusa(null)
     setPreparando(true)
     const novas: ImagemPronta[] = []
@@ -249,8 +250,8 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
       const prazo = setTimeout(() => setAchada(null), 2_000)
       return () => clearTimeout(prazo)
     }
-    if (primeira === undefined || primeira < alvo.id || !historico.temAntigas) return aoFalhar('Essa mensagem não existe mais.')
-    if (tentativas.current++ >= PAGINAS_ATE_A_MENSAGEM) return aoFalhar('Essa mensagem está muito longe. Suba pela conversa para achá-la.')
+    if (primeira === undefined || primeira < alvo.id || !historico.temAntigas) return aoFalhar(t('Essa mensagem não existe mais.'))
+    if (tentativas.current++ >= PAGINAS_ATE_A_MENSAGEM) return aoFalhar(t('Essa mensagem está muito longe. Suba pela conversa para achá-la.'))
     void verAntigas(primeira).then((r) => r.ok || aoFalhar(r.erro))
     // Só interessa o pedido e cada página que chega.
   }, [alvo, primeira, historico === null])
@@ -283,16 +284,16 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
           {historico?.temAntigas && (
             <li className="meio">
               <button type="button" className="secundario" disabled={subindo} onClick={() => void subir()}>
-                Ver mensagens anteriores
+                {t('Ver mensagens anteriores')}
               </button>
             </li>
           )}
           {historico && mensagens.length + pendentes.length === 0 && (
-            <li className="meio">Nenhuma mensagem ainda. Escreva a primeira.</li>
+            <li className="meio">{t('Nenhuma mensagem ainda. Escreva a primeira.')}</li>
           )}
           {!historico && !erro && (
             <li className="meio" role="status">
-              Buscando as mensagens…
+              {t('Buscando as mensagens…')}
             </li>
           )}
           {mensagens.map((m, i) => {
@@ -310,9 +311,9 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
                   <li data-mensagem={m.id} className="mensagem escondida">
                     <time dateTime={m.em}>{formatarHora(m.em)}</time>
                     <p>
-                      Mensagem de uma pessoa bloqueada.{' '}
+                      {t('Mensagem de uma pessoa bloqueada.')}{' '}
                       <button type="button" onClick={() => setReveladas((r) => new Set(r).add(m.id))}>
-                        Mostrar
+                        {t('Mostrar')}
                       </button>
                     </p>
                   </li>
@@ -342,7 +343,7 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
                         <strong style={{ color: m.minha ? undefined : corDoNome(autor.id) }}>
                           <NomeDaPessoa pessoa={autor} />
                         </strong>
-                        {papel === 'dono' && <Crown role="img" aria-label="Dono do servidor" size={16} />}
+                        {papel === 'dono' && <Crown role="img" aria-label={t('Dono do servidor')} size={16} />}
                         <time dateTime={m.em}>{formatarHora(m.em)}</time>
                       </p>
                     )}
@@ -350,7 +351,7 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
                       <p className="texto">
                         {!novoBloco && <span className="so-leitor">{autor.nome}: </span>}
                         {m.texto}
-                        {m.fixada && <Pin role="img" aria-label="Fixada" size={14} />}
+                        {m.fixada && <Pin role="img" aria-label={t('Fixada')} size={14} />}
                       </p>
                     )}
                     <AnexosDaMensagem mensagem={m} autor={autor.nome} aoRecarregar={() => void carregar()} />
@@ -375,7 +376,7 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
                             {r.quantas}
                           </button>
                         ))}
-                        <Menu nome="Adicionar reação" solto classe="mais-reacao" icone={<SmilePlus aria-hidden size={18} />}>
+                        <Menu nome={t('Adicionar reação')} solto classe="mais-reacao" icone={<SmilePlus aria-hidden size={18} />}>
                           <EscolherEmoji aoEscolher={(emoji) => reagir(m, emoji)} />
                         </Menu>
                       </div>
@@ -383,7 +384,7 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
                   </div>
                   <div className="acoes-da-mensagem">
                     {m.reacoes && (
-                      <Menu nome="Reagir" solto icone={<SmilePlus aria-hidden size={18} />}>
+                      <Menu nome={t('Reagir')} solto icone={<SmilePlus aria-hidden size={18} />}>
                         <EscolherEmoji aoEscolher={(emoji) => reagir(m, emoji)} />
                       </Menu>
                     )}
@@ -391,8 +392,8 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
                       <button
                         type="button"
                         className="icone"
-                        aria-label={m.fixada ? 'Soltar mensagem' : 'Fixar mensagem'}
-                        title={m.fixada ? 'Soltar' : 'Fixar'}
+                        aria-label={m.fixada ? t('Soltar mensagem') : t('Fixar mensagem')}
+                        title={m.fixada ? t('Soltar') : t('Fixar')}
                         onClick={() => void fazer(lugar.fixar!(m.id, !m.fixada))}
                       >
                         {m.fixada ? <PinOff aria-hidden size={18} /> : <Pin aria-hidden size={18} />}
@@ -402,15 +403,15 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
                       <button
                         type="button"
                         className="icone"
-                        aria-label="Denunciar mensagem"
-                        title="Denunciar"
+                        aria-label={t('Denunciar mensagem')}
+                        title={t('Denunciar')}
                         onClick={() => protecao.denunciar({ tipo: lugar.tipo, id: String(m.id), pessoa: autor })}
                       >
                         <Flag aria-hidden size={18} />
                       </button>
                     )}
                     {(m.minha || lugar.apagaTodas) && (
-                      <button type="button" className="icone" aria-label="Apagar mensagem" title="Apagar" onClick={() => setApagando(m)}>
+                      <button type="button" className="icone" aria-label={t('Apagar mensagem')} title={t('Apagar')} onClick={() => setApagando(m)}>
                         <Trash2 aria-hidden size={18} />
                       </button>
                     )}
@@ -435,17 +436,17 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
                 {p.imagens.length > 0 && !p.erro && (
                   <p className="enviando" role="status">
                     <LoaderCircle aria-hidden size={16} className="roda" />
-                    Enviando…
+                    {t('Enviando…')}
                   </p>
                 )}
                 {p.erro && (
                   <div className="falha" role="alert">
                     <span>{p.erro}</span>
                     <button type="button" onClick={() => void mandar(p)}>
-                      Tentar de novo
+                      {t('Tentar de novo')}
                     </button>
                     <button type="button" onClick={() => setPendentes((l) => l.filter((x) => x.chave !== p.chave))}>
-                      Descartar
+                      {t('Descartar')}
                     </button>
                   </div>
                 )}
@@ -456,7 +457,7 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
             <li className="meio falha" role="alert">
               <span>{erro}</span>
               <button type="button" onClick={() => void carregar()}>
-                Tentar de novo
+                {t('Tentar de novo')}
               </button>
             </li>
           )}
@@ -467,7 +468,7 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
           <div className="para-enviar">
             {recusa && <p role="alert">{recusa}</p>}
             {imagens.length > 0 && <ImagensEscolhidas imagens={imagens} aoTirar={(id) => escolher(imagens.filter((i) => i.tela.id !== id))} />}
-            {preparando && <LoaderCircle role="status" aria-label="Preparando a imagem" size={24} className="roda" />}
+            {preparando && <LoaderCircle role="status" aria-label={t('Preparando a imagem')} size={24} className="roda" />}
           </div>
         )}
         {anexos.imagens && (
@@ -475,8 +476,8 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
             <button
               type="button"
               className="icone por-imagem"
-              aria-label="Colocar imagens"
-              title="Colocar imagens"
+              aria-label={t('Colocar imagens')}
+              title={t('Colocar imagens')}
               disabled={preparando || imagens.length >= IMAGENS_POR_MENSAGEM}
               onClick={() => arquivo.current?.click()}
             >
@@ -521,7 +522,7 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
         <button
           type="submit"
           className="enviar"
-          aria-label="Enviar"
+          aria-label={t('Enviar')}
           disabled={preparando || (!texto.trim() && imagens.length === 0)}
           onPointerDown={(e) => e.preventDefault()}
         >
@@ -531,13 +532,13 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
       {soltando && (
         <p className="soltar">
           <ImagePlus aria-hidden size={32} />
-          Solte para pôr na mensagem
+          {t('Solte para pôr na mensagem')}
         </p>
       )}
       {apagando && (
         <Dialogo
-          titulo="Apagar esta mensagem?"
-          confirmar="Apagar"
+          titulo={t('Apagar esta mensagem?')}
+          confirmar={t('Apagar')}
           perigo
           aoConfirmar={() => lugar.apagar(apagando.id)}
           aoFechar={() => setApagando(null)}
@@ -551,5 +552,5 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
 
 function descreverReacao({ nomes, quantas }: { nomes: string[]; quantas: number }): string {
   const resto = quantas - nomes.length
-  return resto > 0 ? `${nomes.join(', ')} e mais ${resto}` : nomes.join(', ')
+  return resto > 0 ? t('{nomes} e mais {resto}', { nomes: nomes.join(', '), resto }) : nomes.join(', ')
 }

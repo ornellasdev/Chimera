@@ -6,6 +6,7 @@ import { formatarPreco, lerPreco } from '../../formato'
 import { compararOfertas } from '../../ofertas'
 import { useAlertas, type EstadoDaPagina } from '../../usePagina'
 import { Dialogo } from '../Dialogo'
+import { localidade, t } from '../../../../compartilhado/idioma'
 
 const NO_RESUMO = 2
 const CONSOLES = [
@@ -35,17 +36,17 @@ function Preco({ preco: { centavos, cheio, desconto }, moeda }: { preco: PrecoNa
         <>
           <span className="desconto">-{desconto}%</span>
           <s>
-            <span className="so-leitor">Antes: </span>
+            <span className="so-leitor">{t('Antes:')} </span>
             {formatarPreco(cheio, moeda)}
           </s>
         </>
       )}
-      <strong>{centavos === 0 ? 'Grátis' : formatarPreco(centavos, moeda)}</strong>
+      <strong>{centavos === 0 ? t('Grátis') : formatarPreco(centavos, moeda)}</strong>
     </span>
   )
 }
 
-const precoSemOferta = ({ gratis }: PaginaNaTela) => (gratis ? 'Grátis' : 'Sem preço no Brasil')
+const precoSemOferta = ({ gratis }: PaginaNaTela) => (gratis ? t('Grátis') : t('Sem preço no Brasil'))
 
 /** O quadro da visão geral, com as lojas mais baratas. */
 export function ResumoDosPrecos({ estado, abrirFora, verMais }: Props & { verMais: ReactNode }) {
@@ -56,11 +57,11 @@ export function ResumoDosPrecos({ estado, abrirFora, verMais }: Props & { verMai
       <header>
         <h2>
           <ShoppingBag aria-hidden size={22} />
-          Onde comprar
+          {t('Onde comprar')}
         </h2>
         {verMais}
       </header>
-      <p className="nota">Brasil · Lojas oficiais e autorizadas</p>
+      <p className="nota">{t('Brasil · Lojas oficiais e autorizadas')}</p>
       <ul className="lojas-do-jogo">
         {ofertas.slice(0, NO_RESUMO).map((o) => (
           <li key={o.loja}>
@@ -70,7 +71,7 @@ export function ResumoDosPrecos({ estado, abrirFora, verMais }: Props & { verMai
                 <strong>{o.loja}</strong>
                 {o.plataforma}
               </span>
-              {o.melhor && <span className="selo">Melhor preço</span>}
+              {o.melhor && <span className="selo">{t('Melhor preço')}</span>}
               <Preco preco={o.preco} moeda={o.moeda} />
               <ExternalLink aria-hidden size={18} />
             </button>
@@ -99,7 +100,7 @@ export function ResumoDosPrecos({ estado, abrirFora, verMais }: Props & { verMai
                 <strong>{plataforma}</strong>
                 {loja}
               </span>
-              <span className="preco sem-preco">Veja na loja</span>
+              <span className="preco sem-preco">{t('Veja na loja')}</span>
               <ExternalLink aria-hidden size={18} />
             </button>
           </li>
@@ -120,7 +121,7 @@ export function OndeComprar({ estado, abrirFora }: Props) {
       <span className="loja">
         <IconeDaOferta loja={loja} size={28} />
         <strong>{loja}</strong>
-        {melhor && <span className="selo">Melhor preço</span>}
+        {melhor && <span className="selo">{t('Melhor preço')}</span>}
       </span>
       <span className="plataforma">{plataforma}</span>
       {preco}
@@ -138,13 +139,13 @@ export function OndeComprar({ estado, abrirFora }: Props) {
   return (
     <>
       <header className="titulo-da-aba">
-        <h2>Comparar preços</h2>
-        <p>Brasil, em reais</p>
+        <h2>{t('Comparar preços')}</h2>
+        <p>{t('Brasil, em reais')}</p>
         <BotaoDoAlerta pagina={pagina} />
       </header>
       <ul className="tabela-de-lojas">
         {ofertas.map((o) =>
-          linha(o.loja, o.plataforma, <Preco preco={o.preco} moeda={o.moeda} />, o.lugar, 'Ver oferta', o.melhor)
+          linha(o.loja, o.plataforma, <Preco preco={o.preco} moeda={o.moeda} />, o.lugar, t('Ver oferta'), o.melhor)
         )}
         {!pagina.edicoes[0] &&
           linha(
@@ -154,46 +155,45 @@ export function OndeComprar({ estado, abrirFora }: Props) {
               <strong>{precoSemOferta(pagina)}</strong>
             </span>,
             { tipo: 'steam', appId: pagina.appId },
-            'Ver na loja'
+            t('Ver na loja')
           )}
         {CONSOLES.map(({ tipo, loja, plataforma }) =>
           linha(
             loja,
             plataforma,
-            <span className="preco sem-preco">Veja o preço na loja</span>,
+            <span className="preco sem-preco">{t('Veja o preço na loja')}</span>,
             { tipo, nome: pagina.nome },
-            'Procurar'
+            t('Procurar')
           )
         )}
       </ul>
       {erroDasOfertas ? (
         <div className="nota" role="alert">
-          <p>Os preços das outras lojas não chegaram. {erroDasOfertas}</p>
+          <p>{t('Os preços das outras lojas não chegaram. {motivo}', { motivo: erroDasOfertas })}</p>
           <button type="button" className="secundario mostrar" onClick={tentar}>
-            Tentar de novo
+            {t('Tentar de novo')}
           </button>
         </div>
       ) : outras === undefined ? (
         <p className="nota" role="status">
-          Buscando os preços das outras lojas…
+          {t('Buscando os preços das outras lojas…')}
         </p>
       ) : outras === null ? (
-        <p className="nota">O preço mostrado é o da Steam. A comparação com outras lojas de PC ainda não está ligada.</p>
+        <p className="nota">{t('O preço mostrado é o da Steam. A comparação com outras lojas de PC ainda não está ligada.')}</p>
       ) : (
         <p className="nota">
-          A página do GG.deals mostra em qual loja está o menor preço. Fonte:{' '}
+          {t('A página do GG.deals mostra em qual loja está o menor preço. Fonte:')}{' '}
           <button type="button" className="elo" onClick={() => abrirFora({ tipo: 'ggdeals' })}>
             GG.deals
           </button>
         </p>
       )}
       <p className="nota">
-        O Xbox e a PlayStation não informam os preços a outros aplicativos. O botão procura o jogo na loja, que
-        pode não ter este.
+        {t('O Xbox e a PlayStation não informam os preços a outros aplicativos. O botão procura o jogo na loja, que pode não ter este.')}
       </p>
       {pagina.edicoes.length > 1 && (
         <section className="secao larga">
-          <h2>Edições na Steam</h2>
+          <h2>{t('Edições na Steam')}</h2>
           <ul className="tabela-de-lojas edicoes">
             {pagina.edicoes.map((e) => (
               <li key={e.nome}>
@@ -201,7 +201,7 @@ export function OndeComprar({ estado, abrirFora }: Props) {
                   <strong>{e.nome}</strong>
                 </span>
                 <span className="plataforma">
-                  {e.ate && `Desconto até ${new Date(e.ate).toLocaleDateString('pt-BR')}`}
+                  {e.ate && t('Desconto até {data}', { data: new Date(e.ate).toLocaleDateString(localidade()) })}
                 </span>
                 <Preco preco={e.preco} />
               </li>
@@ -222,7 +222,7 @@ function BotaoDoAlerta({ pagina }: { pagina: PaginaNaTela }) {
     <>
       <button type="button" className="secundario criar-alerta" onClick={() => setAberto(true)}>
         <Icone aria-hidden size={18} />
-        {alerta ? `Alerta em ${formatarPreco(alerta.centavos)}` : 'Criar alerta'}
+        {alerta ? t('Alerta em {preco}', { preco: formatarPreco(alerta.centavos) }) : t('Criar alerta')}
       </button>
       {aberto && <DialogoDoAlerta pagina={pagina} atual={alerta?.centavos ?? null} aoFechar={() => setAberto(false)} />}
     </>
@@ -242,20 +242,20 @@ function DialogoDoAlerta({ pagina, atual, aoFechar }: { pagina: PaginaNaTela; at
   }
   const criar = async (): Promise<Resultado> => {
     const centavos = lerPreco(valor)
-    if (!centavos) return { ok: false, erro: 'Escreva um preço, como 89,90.' }
-    if (agora !== undefined && centavos >= agora) return { ok: false, erro: 'Escolha um preço menor que o de agora.' }
+    if (!centavos) return { ok: false, erro: t('Escreva um preço, como 89,90.') }
+    if (agora !== undefined && centavos >= agora) return { ok: false, erro: t('Escolha um preço menor que o de agora.') }
     return mudar(window.kymera.pagina.criarAlerta(pagina.appId, centavos))
   }
   return (
     <Dialogo
-      titulo={`Alerta de preço de ${pagina.nome}`}
-      confirmar={atual === null ? 'Criar alerta' : 'Salvar'}
+      titulo={t('Alerta de preço de {nome}', { nome: pagina.nome })}
+      confirmar={atual === null ? t('Criar alerta') : t('Salvar')}
       ocupado={apagando}
       aoConfirmar={criar}
       aoFechar={aoFechar}
     >
       <label className="campo">
-        Avisar quando custar até
+        {t('Avisar quando custar até')}
         <input
           inputMode="decimal"
           autoFocus
@@ -266,10 +266,9 @@ function DialogoDoAlerta({ pagina, atual, aoFechar }: { pagina: PaginaNaTela; at
           onChange={(e) => setValor(e.target.value)}
         />
       </label>
-      {agora !== undefined && <p>Agora custa {formatarPreco(agora)} na Steam.</p>}
+      {agora !== undefined && <p>{t('Agora custa {preco} na Steam.', { preco: formatarPreco(agora) })}</p>}
       <p className="dica">
-        O Kymera confere o preço da Steam enquanto está aberto. O aviso aparece dentro dele, no computador e no
-        celular.
+        {t('O Kymera confere o preço da Steam enquanto está aberto. O aviso aparece dentro dele, no computador e no celular.')}
       </p>
       {atual !== null && (
         <button
@@ -284,7 +283,7 @@ function DialogoDoAlerta({ pagina, atual, aoFechar }: { pagina: PaginaNaTela; at
             setFalha(resultado.erro)
           }}
         >
-          Apagar alerta
+          {t('Apagar alerta')}
         </button>
       )}
       {falha && (

@@ -2,6 +2,7 @@ import { ShoppingBag } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { JogoDaPlayStore } from './motor/celular'
 import type { Motor } from './motor/motor'
+import { t } from '@app/compartilhado/idioma'
 
 interface Props {
   motor: Motor
@@ -27,14 +28,14 @@ export function JogosDoCelular({ motor, aoFalhar }: Props) {
     if (!resultado.ok) aoFalhar(resultado.erro)
   }
   return (
-    <section className="fileira do-celular" aria-label="Neste celular">
+    <section className="fileira do-celular" aria-label={t('Neste celular')}>
       <header>
-        <h2>Neste celular</h2>
+        <h2>{t('Neste celular')}</h2>
       </header>
       <ul>
         {jogos.map(({ pacote, nome, icone }) => (
           <li key={pacote} className="cartao">
-            <button type="button" aria-label={`Jogar ${nome}`} onClick={() => void fazer(motor.abrirJogoDoCelular(pacote))}>
+            <button type="button" aria-label={t('Jogar {nome}', { nome })} onClick={() => void fazer(motor.abrirJogoDoCelular(pacote))}>
               <img src={icone} alt="" />
               <strong>{nome}</strong>
             </button>

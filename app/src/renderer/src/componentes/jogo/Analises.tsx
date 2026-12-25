@@ -17,6 +17,7 @@ import { Dialogo } from '../Dialogo'
 import { IconeLoja } from '../Loja'
 import { ComMiniPerfil } from '../MiniPerfil'
 import { NomeDaPessoa } from '../Verificado'
+import { localidade, t } from '../../../../compartilhado/idioma'
 
 interface Props {
   pagina: PaginaNaTela
@@ -33,8 +34,8 @@ export function Recomendam({ porcento, quantas }: { porcento: number; quantas: n
     <div className="recomendam">
       <ThumbsUp aria-hidden size={28} />
       <p>
-        <strong>{porcento}% recomendam</strong>
-        <span>{contar(quantas, 'análise', 'análises')}</span>
+        <strong>{t('{porcento}% recomendam', { porcento })}</strong>
+        <span>{contar(quantas, t('análise'), t('análises'))}</span>
       </p>
       <span className="barra-de-notas" aria-hidden>
         <span style={{ width: `${porcento}%` }} />
@@ -154,20 +155,20 @@ export function Analises({ pagina: { appId, nome, notaDaSteam }, jogo, aoFalhar 
   return (
     <>
       <header className="titulo-da-aba">
-        <h2>Análises da comunidade</h2>
+        <h2>{t('Análises da comunidade')}</h2>
         {!minha && (
           <button type="button" className="principal" disabled={!doKymera} onClick={() => setDialogo('escrever')}>
             <Pencil aria-hidden size={16} />
-            Escrever análise
+            {t('Escrever análise')}
           </button>
         )}
       </header>
-      <div className="fontes" role="group" aria-label="De onde vêm as análises">
+      <div className="fontes" role="group" aria-label={t('De onde vêm as análises')}>
         <button type="button" aria-pressed={fonte === 'kymera'} onClick={() => setEscolhida('kymera')}>
-          Kymera <span>{doKymera?.total.toLocaleString('pt-BR')}</span>
+          Kymera <span>{doKymera?.total.toLocaleString(localidade())}</span>
         </button>
         <button type="button" aria-pressed={fonte === 'steam'} onClick={() => setEscolhida('steam')}>
-          Steam <span>{notaDaSteam?.total.toLocaleString('pt-BR')}</span>
+          Steam <span>{notaDaSteam?.total.toLocaleString(localidade())}</span>
         </button>
       </div>
       {fonte === 'steam'
@@ -175,21 +176,21 @@ export function Analises({ pagina: { appId, nome, notaDaSteam }, jogo, aoFalhar 
         : doKymera && doKymera.total > 0 && <Recomendam porcento={porcento(doKymera)} quantas={doKymera.total} />}
       <div className="filtros-das-analises">
         <select
-          aria-label="Quais análises"
+          aria-label={t('Quais análises')}
           value={String(filtro.recomenda)}
           onChange={(e) => setFiltro({ ...filtro, recomenda: e.target.value === 'null' ? null : e.target.value === 'true' })}
         >
-          <option value="null">Todas as análises</option>
-          <option value="true">Só quem recomenda</option>
-          <option value="false">Só quem não recomenda</option>
+          <option value="null">{t('Todas as análises')}</option>
+          <option value="true">{t('Só quem recomenda')}</option>
+          <option value="false">{t('Só quem não recomenda')}</option>
         </select>
         <select
-          aria-label="Ordem das análises"
+          aria-label={t('Ordem das análises')}
           value={filtro.ordem}
           onChange={(e) => setFiltro({ ...filtro, ordem: e.target.value as FiltroDasAnalises['ordem'] })}
         >
-          <option value="uteis">Mais úteis</option>
-          <option value="novas">Mais recentes</option>
+          <option value="uteis">{t('Mais úteis')}</option>
+          <option value="novas">{t('Mais recentes')}</option>
         </select>
         <label className="com-chave">
           <input
@@ -198,15 +199,15 @@ export function Analises({ pagina: { appId, nome, notaDaSteam }, jogo, aoFalhar 
             checked={mostrarSpoilers === null}
             onChange={(e) => setMostrarSpoilers(e.target.checked ? null : 'sim')}
           />
-          Ocultar spoilers
+          {t('Ocultar spoilers')}
         </label>
       </div>
-      {fonte === 'steam' && <p className="nota">Em português, escritas na Steam. A Steam não diz o nome de quem escreveu.</p>}
+      {fonte === 'steam' && <p className="nota">{t('Em português, escritas na Steam. A Steam não diz o nome de quem escreveu.')}</p>}
       {fonte === 'kymera' && erro ? (
         <div className="nota" role="alert">
           <p>{erro}</p>
           <button type="button" className="secundario mostrar" onClick={recarregar}>
-            Tentar de novo
+            {t('Tentar de novo')}
           </button>
         </div>
       ) : (
@@ -217,23 +218,23 @@ export function Analises({ pagina: { appId, nome, notaDaSteam }, jogo, aoFalhar 
           </ul>
           {!lista ? (
             <p className="nota" role="status">
-              Buscando as análises…
+              {t('Buscando as análises…')}
             </p>
           ) : (
             lista.length === 0 &&
             !(minha && fonte === 'kymera') && (
               <p className="nota">
                 {filtro.recomenda !== null
-                  ? 'Nenhuma análise com esse filtro.'
+                  ? t('Nenhuma análise com esse filtro.')
                   : fonte === 'steam'
-                    ? 'Ninguém escreveu em português na Steam.'
-                    : `Ninguém escreveu sobre ${nome} no Kymera ainda. A primeira análise pode ser a sua.`}
+                    ? t('Ninguém escreveu em português na Steam.')
+                    : t('Ninguém escreveu sobre {nome} no Kymera ainda. A primeira análise pode ser a sua.', { nome })}
               </p>
             )
           )}
           {temMais && (
             <button type="button" className="secundario mostrar" disabled={buscandoMais} onClick={() => void verMais()}>
-              Mostrar mais
+              {t('Mostrar mais')}
             </button>
           )}
         </>
@@ -253,8 +254,8 @@ export function Analises({ pagina: { appId, nome, notaDaSteam }, jogo, aoFalhar 
       )}
       {dialogo && dialogo !== 'escrever' && (
         <Dialogo
-          titulo="Apagar análise?"
-          confirmar="Apagar"
+          titulo={t('Apagar análise?')}
+          confirmar={t('Apagar')}
           perigo
           aoConfirmar={async () => {
             const resposta = await api.apagarAnalise(dialogo.apagar.id)
@@ -265,8 +266,8 @@ export function Analises({ pagina: { appId, nome, notaDaSteam }, jogo, aoFalhar 
         >
           <p>
             {dialogo.apagar.minha
-              ? 'Sua análise e os votos dela saem do Kymera.'
-              : `A análise de ${dialogo.apagar.autor?.nome ?? 'outra pessoa'} sai do Kymera para todo mundo.`}
+              ? t('Sua análise e os votos dela saem do Kymera.')
+              : t('A análise de {nome} sai do Kymera para todo mundo.', { nome: dialogo.apagar.autor?.nome ?? t('outra pessoa') })}
           </p>
         </Dialogo>
       )}
@@ -289,9 +290,9 @@ interface PropsDaAnalise {
 function Analise({ analise, daSteam, ocultarSpoiler, aoVotar, aoEditar, aoDenunciar, aoApagar }: PropsDaAnalise) {
   const { autor, minha, recomenda, texto, spoiler, segundos, em, uteis, util } = analise
   const [revelada, setRevelada] = useState(false)
-  const nome = daSteam ? 'Jogador da Steam' : (autor?.nome ?? 'Conta apagada')
+  const nome = daSteam ? t('Jogador da Steam') : (autor?.nome ?? t('Conta apagada'))
   const Polegar = recomenda ? ThumbsUp : ThumbsDown
-  const votos = `${uteis.toLocaleString('pt-BR')} ${uteis === 1 ? 'pessoa achou' : 'pessoas acharam'} útil`
+  const votos = uteis === 1 ? t('1 pessoa achou útil') : t('{pessoas} pessoas acharam útil', { pessoas: uteis.toLocaleString(localidade()) })
   return (
     <li>
       <header>
@@ -302,21 +303,21 @@ function Analise({ analise, daSteam, ocultarSpoiler, aoVotar, aoEditar, aoDenunc
         )}
         <p>
           <strong>
-            <NomeDaPessoa pessoa={{ id: autor?.id ?? '', avatar: autor?.avatar ?? null, nome: minha ? `${nome} (você)` : nome, verificacao: daSteam ? null : autor?.verificacao }} />
+            <NomeDaPessoa pessoa={{ id: autor?.id ?? '', avatar: autor?.avatar ?? null, nome: minha ? t('{nome} (você)', { nome }) : nome, verificacao: daSteam ? null : autor?.verificacao }} />
           </strong>
           <span>
-            {segundos !== null && `${formatarTempo(segundos)} de jogo · `}
-            {new Date(em).toLocaleDateString('pt-BR')}
+            {segundos !== null && t('{tempo} de jogo · ', { tempo: formatarTempo(segundos) })}
+            {new Date(em).toLocaleDateString(localidade())}
           </span>
         </p>
         <span className={recomenda ? 'veredito' : 'veredito nao'}>
           <Polegar aria-hidden size={20} />
-          {recomenda ? 'Recomenda' : 'Não recomenda'}
+          {recomenda ? t('Recomenda') : t('Não recomenda')}
         </span>
       </header>
       {spoiler && ocultarSpoiler && !revelada ? (
         <button type="button" className="secundario" onClick={() => setRevelada(true)}>
-          Contém spoiler. Mostrar
+          {t('Contém spoiler. Mostrar')}
         </button>
       ) : (
         <Texto texto={texto} />
@@ -330,21 +331,21 @@ function Analise({ analise, daSteam, ocultarSpoiler, aoVotar, aoEditar, aoDenunc
         ) : (
           <button type="button" className="uteis" aria-pressed={util} title={votos} onClick={aoVotar}>
             <ThumbsUp aria-hidden size={16} />
-            Útil <span>{uteis.toLocaleString('pt-BR')}</span>
+            {t('Útil')} <span>{uteis.toLocaleString(localidade())}</span>
           </button>
         )}
         {minha && (
-          <button type="button" className="icone" aria-label="Editar sua análise" title="Editar" onClick={aoEditar}>
+          <button type="button" className="icone" aria-label={t('Editar sua análise')} title={t('Editar')} onClick={aoEditar}>
             <Pencil aria-hidden size={16} />
           </button>
         )}
         {aoDenunciar && (
-          <button type="button" className="icone" aria-label={`Denunciar a análise de ${nome}`} title="Denunciar" onClick={aoDenunciar}>
+          <button type="button" className="icone" aria-label={t('Denunciar a análise de {nome}', { nome })} title={t('Denunciar')} onClick={aoDenunciar}>
             <Flag aria-hidden size={16} />
           </button>
         )}
         {aoApagar && (
-          <button type="button" className="icone" aria-label={`Apagar a análise de ${nome}`} title="Apagar" onClick={aoApagar}>
+          <button type="button" className="icone" aria-label={t('Apagar a análise de {nome}', { nome })} title={t('Apagar')} onClick={aoApagar}>
             <Trash2 aria-hidden size={16} />
           </button>
         )}
@@ -363,7 +364,7 @@ function Texto({ texto }: { texto: string }) {
       <p>{longo ? `${texto.slice(0, TEXTO_LONGO).trimEnd()}…` : texto}</p>
       {longo && (
         <button type="button" className="mais" onClick={() => setInteiro(true)}>
-          Ler tudo
+          {t('Ler tudo')}
         </button>
       )}
     </div>
@@ -385,38 +386,38 @@ function EscreverAnalise({ appId, nome, atual, segundos, aoSalvar, aoFechar }: P
   const [spoiler, setSpoiler] = useState(atual?.spoiler ?? false)
   return (
     <Dialogo
-      titulo={`Sua análise de ${nome}`}
-      confirmar={atual ? 'Salvar' : 'Publicar'}
+      titulo={t('Sua análise de {nome}', { nome })}
+      confirmar={atual ? t('Salvar') : t('Publicar')}
       aoConfirmar={async () => {
-        if (recomenda === null) return { ok: false, erro: 'Diga se você recomenda o jogo.' }
-        if (!texto.trim()) return { ok: false, erro: 'Escreva a sua análise.' }
+        if (recomenda === null) return { ok: false, erro: t('Diga se você recomenda o jogo.') }
+        if (!texto.trim()) return { ok: false, erro: t('Escreva a sua análise.') }
         const resposta = await window.kymera.pagina.escreverAnalise(appId, { recomenda, texto: texto.trim(), spoiler, segundos })
         if (resposta.ok) aoSalvar()
         return resposta
       }}
       aoFechar={aoFechar}
     >
-      <div className="voto" role="group" aria-label="Você recomenda?">
+      <div className="voto" role="group" aria-label={t('Você recomenda?')}>
         <button type="button" aria-pressed={recomenda === true} onClick={() => setRecomenda(true)}>
           <ThumbsUp aria-hidden size={20} />
-          Recomendo
+          {t('Recomendo')}
         </button>
         <button type="button" className="nao" aria-pressed={recomenda === false} onClick={() => setRecomenda(false)}>
           <ThumbsDown aria-hidden size={20} />
-          Não recomendo
+          {t('Não recomendo')}
         </button>
       </div>
       <label className="campo">
-        O que você achou?
+        {t('O que você achou?')}
         <textarea rows={6} maxLength={LETRAS_NA_ANALISE} value={texto} onChange={(e) => setTexto(e.target.value)} />
       </label>
       <label className="com-chave">
         <input type="checkbox" role="switch" checked={spoiler} onChange={(e) => setSpoiler(e.target.checked)} />
-        Conta algo da história (spoiler)
+        {t('Conta algo da história (spoiler)')}
       </label>
       <p className="dica">
-        Todos no Kymera podem ler, com o seu nome, a sua foto
-        {segundos === null ? '.' : ` e o seu tempo de jogo (${formatarTempo(segundos)}).`}
+        {t('Todos no Kymera podem ler, com o seu nome, a sua foto')}
+        {segundos === null ? '.' : t(' e o seu tempo de jogo ({tempo}).', { tempo: formatarTempo(segundos) })}
       </p>
     </Dialogo>
   )

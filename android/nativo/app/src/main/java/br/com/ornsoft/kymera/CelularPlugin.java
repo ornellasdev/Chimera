@@ -166,6 +166,13 @@ public class CelularPlugin extends Plugin {
         notifyListeners("janelinhaFechou", new JSObject());
     }
 
+    /** As notificações seguem o idioma do Kymera. As que já estão na tela só mudam na próxima vez. */
+    @PluginMethod
+    public void mudarIdioma(PluginCall chamada) {
+        Idioma.mudar(getContext(), chamada.getString("idioma", "pt"));
+        chamada.resolve();
+    }
+
     @PluginMethod
     public void lerSessao(PluginCall chamada) {
         String sessao = cofre().ler();

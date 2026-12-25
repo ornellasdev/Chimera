@@ -9,13 +9,14 @@ import { Analises, porcento, Recomendam } from './Analises'
 import { Midia } from './Midia'
 import { Mods } from './Mods'
 import { OndeComprar, ResumoDosPrecos } from './OndeComprar'
+import { localidade, t } from '../../../../compartilhado/idioma'
 
 const ABAS = [
-  { id: 'geral', nome: 'Visão geral' },
-  { id: 'analises', nome: 'Análises' },
-  { id: 'comprar', nome: 'Onde comprar' },
-  { id: 'conquistas', nome: 'Conquistas' },
-  { id: 'midia', nome: 'Mídia' },
+  { id: 'geral', nome: t('Visão geral') },
+  { id: 'analises', nome: t('Análises') },
+  { id: 'comprar', nome: t('Onde comprar') },
+  { id: 'conquistas', nome: t('Conquistas') },
+  { id: 'midia', nome: t('Mídia') },
   { id: 'mods', nome: 'Mods' }
 ] as const
 export type AbaDoJogo = (typeof ABAS)[number]['id']
@@ -54,23 +55,23 @@ export function AbasDoJogo({ jogo, estado, aba, aoMudarAba, aoFalhar }: Props) {
     <div className="nota" role="alert">
       <p>{erro}</p>
       <button type="button" className="secundario mostrar" onClick={tentar}>
-        Tentar de novo
+        {t('Tentar de novo')}
       </button>
     </div>
   ) : pagina === undefined ? (
     <p className="nota" role="status">
-      Buscando na loja da Steam…
+      {t('Buscando na loja da Steam…')}
     </p>
   ) : (
     <Vazio
       icone={Store}
-      titulo="Este jogo não está na loja da Steam"
-      texto="O Kymera procura pelo nome. Se ele estiver escrito de outro jeito, troque o nome do jogo e abra de novo."
+      titulo={t('Este jogo não está na loja da Steam')}
+      texto={t('O Kymera procura pelo nome. Se ele estiver escrito de outro jeito, troque o nome do jogo e abra de novo.')}
     />
   )
   return (
     <>
-      <nav ref={nav} className="abas abas-do-jogo" aria-label="Partes da página">
+      <nav ref={nav} className="abas abas-do-jogo" aria-label={t('Partes da página')}>
         {abas.map(({ id, nome }) => (
           <button key={id} type="button" aria-current={aberta === id ? 'page' : undefined} onClick={() => aoMudarAba(id)}>
             {nome}
@@ -81,7 +82,7 @@ export function AbasDoJogo({ jogo, estado, aba, aoMudarAba, aoFalhar }: Props) {
         {aberta === 'conquistas' && jogo && conquistas ? (
           <section className="secao">
             <header>
-              <h2>Conquistas</h2>
+              <h2>{t('Conquistas')}</h2>
               <Progresso {...conquistas} />
               <span>{Math.floor((conquistas.feitas / conquistas.total) * 100)}%</span>
             </header>
@@ -125,18 +126,18 @@ function VisaoGeral({ estado, abrirFora, aoMudarAba }: PropsDaVisao) {
     }
   }, [appId])
   const ficha = [
-    ['Desenvolvedora', sobre?.desenvolvedora],
-    ['Publicadora', sobre?.publicadora],
-    ['Lançamento', sobre?.lancadoEm && new Date(sobre.lancadoEm).toLocaleDateString('pt-BR', { dateStyle: 'medium' })]
+    [t('Desenvolvedora'), sobre?.desenvolvedora],
+    [t('Publicadora'), sobre?.publicadora],
+    [t('Lançamento'), sobre?.lancadoEm && new Date(sobre.lancadoEm).toLocaleDateString(localidade(), { dateStyle: 'medium' })]
   ].filter(([, valor]) => valor)
   return (
     <div className="visao-geral">
       <div>
         <section className="quadro-do-jogo sobre-o-jogo">
-          <h2>Sobre o jogo</h2>
-          <p>{sobre?.descricao ?? 'A loja da Steam não tem uma descrição deste jogo.'}</p>
+          <h2>{t('Sobre o jogo')}</h2>
+          <p>{sobre?.descricao ?? t('A loja da Steam não tem uma descrição deste jogo.')}</p>
           {generos.length > 0 && (
-            <ul className="generos" aria-label="Gêneros">
+            <ul className="generos" aria-label={t('Gêneros')}>
               {generos.map((g) => (
                 <li key={g}>{g}</li>
               ))}
@@ -153,26 +154,26 @@ function VisaoGeral({ estado, abrirFora, aoMudarAba }: PropsDaVisao) {
         </section>
         <section className="quadro-do-jogo">
           <header>
-            <h2>Análises da comunidade</h2>
-            <button type="button" className="mais" aria-label="Ver as análises" onClick={() => aoMudarAba('analises')}>
-              Ver todas
+            <h2>{t('Análises da comunidade')}</h2>
+            <button type="button" className="mais" aria-label={t('Ver as análises')} onClick={() => aoMudarAba('analises')}>
+              {t('Ver todas')}
               <ArrowRight aria-hidden size={18} />
             </button>
           </header>
           {doKymera && doKymera.total > 0 && (
             <div>
-              <h3>No Kymera</h3>
+              <h3>{t('No Kymera')}</h3>
               <Recomendam porcento={porcento(doKymera)} quantas={doKymera.total} />
             </div>
           )}
           {notaDaSteam && (
             <div>
-              <h3>Na Steam</h3>
+              <h3>{t('Na Steam')}</h3>
               <Recomendam porcento={notaDaSteam.positivas} quantas={notaDaSteam.total} />
             </div>
           )}
-          {doKymera?.total === 0 && <p className="nota">Ninguém escreveu no Kymera ainda.</p>}
-          {!notaDaSteam && <p className="nota">A Steam ainda não tem uma nota para este jogo.</p>}
+          {doKymera?.total === 0 && <p className="nota">{t('Ninguém escreveu no Kymera ainda.')}</p>}
+          {!notaDaSteam && <p className="nota">{t('A Steam ainda não tem uma nota para este jogo.')}</p>}
         </section>
       </div>
       <ResumoDosPrecos
@@ -180,7 +181,7 @@ function VisaoGeral({ estado, abrirFora, aoMudarAba }: PropsDaVisao) {
         abrirFora={abrirFora}
         verMais={
           <button type="button" className="mais" onClick={() => aoMudarAba('comprar')}>
-            Ver ofertas
+            {t('Ver ofertas')}
             <ArrowRight aria-hidden size={18} />
           </button>
         }

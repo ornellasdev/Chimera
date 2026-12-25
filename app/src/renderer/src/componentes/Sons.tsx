@@ -2,6 +2,7 @@ import { EFEITOS, tocarEfeito } from '../voz/efeitos'
 import { useVoz } from '../voz/contexto'
 import { mudarSons, tocarAviso, useSons } from '../voz/sons'
 import { Volume } from './Volume'
+import { t } from '../../../compartilhado/idioma'
 
 /** Os efeitos que todos da sala ouvem, dentro de um quadro do `Menu`. */
 export function EfeitosSonoros() {
@@ -20,12 +21,12 @@ export function EfeitosSonoros() {
         ))}
       </ul>
       <label>
-        Volume para você
+        {t('Volume para você')}
         <span className="volume">
-          <Volume rotulo="Volume dos efeitos para você" valor={efeitos} comNumero aoMudar={(v) => mudarSons({ efeitos: v })} />
+          <Volume rotulo={t('Volume dos efeitos para você')} valor={efeitos} comNumero aoMudar={(v) => mudarSons({ efeitos: v })} />
         </span>
       </label>
-      {estado.surdo && <p>Você não ouve os efeitos porque desligou o som da chamada.</p>}
+      {estado.surdo && <p>{t('Você não ouve os efeitos porque desligou o som da chamada.')}</p>}
     </div>
   )
 }
@@ -35,11 +36,11 @@ export function QuemTocou() {
   const { estado } = useVoz()
   const tocaram = estado.pessoas.flatMap((p) => ({ ...p, efeito: estado.efeitos.get(p.id) }))
   return (
-    <ul className="quem-tocou" aria-label="Efeitos sonoros tocados agora">
+    <ul className="quem-tocou" aria-label={t('Efeitos sonoros tocados agora')}>
       {tocaram.map(({ id, eu, nome, efeito }) => efeito && (
         <li key={id}>
           <span aria-hidden>{efeito.emoji}</span>
-          {eu ? 'Você' : nome}
+          {eu ? t('Você') : nome}
         </li>
       ))}
     </ul>
@@ -54,15 +55,15 @@ export function AjustarSons() {
   return (
     <div className="aparelhos">
       <Ajuste
-        rotulo="Avisos da chamada"
-        explicacao="Tocam quando alguém entra, sai, cai ou volta. No zero, ficam desligados."
+        rotulo={t('Avisos da chamada')}
+        explicacao={t('Tocam quando alguém entra, sai, cai ou volta. No zero, ficam desligados.')}
         valor={avisos}
         aoMudar={(v) => mudarSons({ avisos: v })}
         ouvir={() => tocarAviso('entrou')}
       />
       <Ajuste
-        rotulo="Efeitos sonoros"
-        explicacao="Os sons que as pessoas tocam na sala. No zero, você não ouve nenhum."
+        rotulo={t('Efeitos sonoros')}
+        explicacao={t('Os sons que as pessoas tocam na sala. No zero, você não ouve nenhum.')}
         valor={efeitos}
         aoMudar={(v) => mudarSons({ efeitos: v })}
         ouvir={() => tocarEfeito(DE_EXEMPLO)}
@@ -89,8 +90,8 @@ function Ajuste({ rotulo, explicacao, valor, aoMudar, ouvir }: PropsDoAjuste) {
         </span>
         <small>{explicacao}</small>
       </div>
-      <button type="button" className="secundario" aria-label={`Ouvir: ${rotulo}`} disabled={valor === 0} onClick={ouvir}>
-        Ouvir
+      <button type="button" className="secundario" aria-label={t('Ouvir: {rotulo}', { rotulo })} disabled={valor === 0} onClick={ouvir}>
+        {t('Ouvir')}
       </button>
     </div>
   )

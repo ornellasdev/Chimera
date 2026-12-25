@@ -147,7 +147,7 @@ public class ChamadaService extends Service {
     private Notification notificacao() {
         NotificationChannel canal = new NotificationChannel(
             CANAL,
-            getString(R.string.canal_da_chamada),
+            Idioma.texto(this, R.string.canal_da_chamada),
             NotificationManager.IMPORTANCE_LOW
         );
         getSystemService(NotificationManager.class).createNotificationChannel(canal);
@@ -165,10 +165,10 @@ public class ChamadaService extends Service {
         );
         return new NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(R.drawable.logo)
-            .setContentTitle(getString(R.string.em_chamada))
+            .setContentTitle(Idioma.texto(this, R.string.em_chamada))
             .setContentText(sala)
             .setContentIntent(abrir)
-            .addAction(0, getString(R.string.sair_da_chamada), sair)
+            .addAction(0, Idioma.texto(this, R.string.sair_da_chamada), sair)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setUsesChronometer(true)

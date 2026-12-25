@@ -1,4 +1,5 @@
 import type { LugarFora, OfertaNaTela, PaginaNaTela, PrecoNaTela } from '../../compartilhado/api'
+import { t } from '../../compartilhado/idioma'
 
 export interface Oferta {
   loja: string
@@ -15,7 +16,7 @@ export function compararOfertas(pagina: PaginaNaTela, outras: OfertaNaTela[]): O
   const { appId, edicoes } = pagina
   const ofertas: Omit<Oferta, 'melhor'>[] = outras.map(({ loja, moeda, endereco, ...preco }) => ({
     loja,
-    plataforma: 'Lojas oficiais',
+    plataforma: t('Lojas oficiais'),
     preco,
     moeda,
     lugar: { tipo: 'oferta', endereco }

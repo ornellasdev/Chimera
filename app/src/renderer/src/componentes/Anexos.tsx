@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { GifNaTela, ImagemNaTela, MensagemNaTela } from '../../../compartilhado/api'
 import type { ImagemPronta } from '../imagens'
 import { Janela } from './jogo/Janela'
+import { t } from '../../../compartilhado/idioma'
 
 /** O maior lugar que uma imagem ocupa na conversa. */
 const LARGURA = 420
@@ -30,7 +31,7 @@ export function AnexosDaMensagem({ mensagem: { imagens = [], gif }, autor, aoRec
   const [aberta, setAberta] = useState<number | null>(null)
   const atual = aberta === null ? undefined : imagens[aberta]
   const andar = (passo: number) => setAberta((a) => (a === null ? a : (a + passo + imagens.length) % imagens.length))
-  const nomear = (i: number) => `Imagem ${imagens.length > 1 ? `${i + 1} de ${imagens.length} ` : ''}de ${autor}`
+  const nomear = (i: number) => t('Imagem {valor}de {autor}', { valor: imagens.length > 1 ? t('{i} de {quantos} ', { i: i + 1, quantos: imagens.length }) : '', autor })
   return (
     <>
       {imagens.length > 0 && (
@@ -63,10 +64,10 @@ export function AnexosDaMensagem({ mensagem: { imagens = [], gif }, autor, aoRec
           />
           {imagens.length > 1 && (
             <div className="passar">
-              <button type="button" className="icone" aria-label="Imagem anterior" onClick={() => andar(-1)}>
+              <button type="button" className="icone" aria-label={t('Imagem anterior')} onClick={() => andar(-1)}>
                 <ChevronLeft aria-hidden size={26} />
               </button>
-              <button type="button" className="icone" aria-label="Próxima imagem" onClick={() => andar(1)}>
+              <button type="button" className="icone" aria-label={t('Próxima imagem')} onClick={() => andar(1)}>
                 <ChevronRight aria-hidden size={26} />
               </button>
             </div>
@@ -93,7 +94,7 @@ function Imagem({ imagem, nome, sozinha, aoAbrir, aoRecarregar }: PropsImagem) {
     return (
       <div className="sem-imagem" style={lugar}>
         <ImageOff aria-hidden size={24} />
-        <span>A imagem não abriu.</span>
+        <span>{t('A imagem não abriu.')}</span>
         {aoRecarregar && (
           <button
             type="button"
@@ -102,14 +103,14 @@ function Imagem({ imagem, nome, sozinha, aoAbrir, aoRecarregar }: PropsImagem) {
               aoRecarregar()
             }}
           >
-            Tentar de novo
+            {t('Tentar de novo')}
           </button>
         )}
       </div>
     )
   }
   return (
-    <button type="button" style={lugar} aria-label={`Abrir: ${nome}`} onClick={aoAbrir}>
+    <button type="button" style={lugar} aria-label={t('Abrir: {nome}', { nome })} onClick={aoAbrir}>
       <img src={imagem.previa} alt="" loading="lazy" draggable={false} onError={() => setFalhou(imagem.previa)} />
     </button>
   )
@@ -117,8 +118,8 @@ function Imagem({ imagem, nome, sozinha, aoAbrir, aoRecarregar }: PropsImagem) {
 
 function Gif({ gif }: { gif: GifNaTela }) {
   const [falhou, setFalhou] = useState(false)
-  if (falhou) return <p className="gif-perdido">GIF{gif.descricao && `: ${gif.descricao}`} (não abriu)</p>
-  return <img className="gif" src={gif.endereco} alt={`GIF: ${gif.descricao || 'sem descrição'}`} style={medir(gif)} loading="lazy" draggable={false} onError={() => setFalhou(true)} />
+  if (falhou) return <p className="gif-perdido">GIF{gif.descricao && `: ${gif.descricao}`} {t('(não abriu)')}</p>
+  return <img className="gif" src={gif.endereco} alt={t('GIF: {descricao}', { descricao: gif.descricao || t('sem descrição') })} style={medir(gif)} loading="lazy" draggable={false} onError={() => setFalhou(true)} />
 }
 
 /** As imagens de uma mensagem, bem pequenas, para uma lista. */
@@ -126,8 +127,8 @@ export function Miniaturas({ mensagem: { imagens = [], gif } }: { mensagem: Pick
   if (imagens.length === 0 && !gif) return null
   return (
     <span className="miniaturas">
-      {imagens.map(({ id, previa }) => (previa ? <img key={id} src={previa} alt="Imagem" loading="lazy" /> : <span key={id}>Imagem</span>))}
-      {gif && <img src={gif.endereco} alt={`GIF: ${gif.descricao}`} loading="lazy" />}
+      {imagens.map(({ id, previa }) => (previa ? <img key={id} src={previa} alt={t('Imagem')} loading="lazy" /> : <span key={id}>{t('Imagem')}</span>))}
+      {gif && <img src={gif.endereco} alt={t('GIF: {descricao}', { descricao: gif.descricao })} loading="lazy" />}
     </span>
   )
 }
@@ -135,11 +136,11 @@ export function Miniaturas({ mensagem: { imagens = [], gif } }: { mensagem: Pick
 /** As imagens escolhidas que ainda não foram. */
 export function ImagensEscolhidas({ imagens, aoTirar }: { imagens: ImagemPronta[]; aoTirar: (id: string) => void }) {
   return (
-    <ul className="escolhidas" aria-label="Imagens para enviar">
+    <ul className="escolhidas" aria-label={t('Imagens para enviar')}>
       {imagens.map(({ tela }, i) => (
         <li key={tela.id}>
-          <img src={tela.previa!} alt={`Imagem ${i + 1}`} />
-          <button type="button" className="icone" aria-label={`Tirar a imagem ${i + 1}`} title="Tirar" onClick={() => aoTirar(tela.id)}>
+          <img src={tela.previa!} alt={t('Imagem {i}', { i: i + 1 })} />
+          <button type="button" className="icone" aria-label={t('Tirar a imagem {i}', { i: i + 1 })} title={t('Tirar')} onClick={() => aoTirar(tela.id)}>
             <X aria-hidden size={16} />
           </button>
         </li>

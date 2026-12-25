@@ -4,6 +4,7 @@ import { maisNovas, maisRaras, type ConquistaComJogo } from '../colecao'
 import { formatarRaridade } from '../formato'
 import { useCarregamento } from '../useCarregamento'
 import { Vazio } from './Vazio'
+import { t } from '../../../compartilhado/idioma'
 
 const POR_VEZ = 50
 
@@ -21,7 +22,7 @@ export function Raridade({ valor }: { valor: number | null }) {
   if (valor === null) return null
   const texto = formatarRaridade(valor)
   return (
-    <span className="raridade" title={`${texto} dos jogadores têm esta conquista`}>
+    <span className="raridade" title={t('{texto} dos jogadores têm esta conquista', { texto })}>
       <Gem aria-hidden size={17} />
       {texto}
     </span>
@@ -59,8 +60,8 @@ export function TodasAsConquistas({ conquistas, aoAbrir }: Props) {
     return (
       <Vazio
         icone={LoaderCircle}
-        titulo="Carregando suas conquistas"
-        texto="As primeiras aparecem em alguns segundos."
+        titulo={t('Carregando suas conquistas')}
+        texto={t('As primeiras aparecem em alguns segundos.')}
       />
     )
   }
@@ -68,8 +69,8 @@ export function TodasAsConquistas({ conquistas, aoAbrir }: Props) {
     return (
       <Vazio
         icone={Trophy}
-        titulo="Nenhuma conquista ainda"
-        texto="As conquistas da Steam aparecem aos poucos depois que você a liga à sua conta. Nos jogos de fora dela, jogue para ganhar as do Kymera."
+        titulo={t('Nenhuma conquista ainda')}
+        texto={t('As conquistas da Steam aparecem aos poucos depois que você a liga à sua conta. Nos jogos de fora dela, jogue para ganhar as do Kymera.')}
       />
     )
   }
@@ -77,23 +78,23 @@ export function TodasAsConquistas({ conquistas, aoAbrir }: Props) {
   return (
     <section className="secao larga">
       <header>
-        <h2>Suas conquistas</h2>
+        <h2>{t('Suas conquistas')}</h2>
         <select
-          aria-label="Ordenar conquistas por"
+          aria-label={t('Ordenar conquistas por')}
           value={ordem}
           onChange={(e) => {
             setOrdem(e.target.value as typeof ordem)
             setQuantas(POR_VEZ)
           }}
         >
-          <option value="raras">Mais raras</option>
-          <option value="novas">Mais recentes</option>
+          <option value="raras">{t('Mais raras')}</option>
+          <option value="novas">{t('Mais recentes')}</option>
         </select>
       </header>
       <ListaVitrine conquistas={lista.slice(0, quantas)} aoAbrir={aoAbrir} />
       {lista.length > quantas && (
         <button type="button" className="secundario mostrar" onClick={() => setQuantas(quantas + POR_VEZ)}>
-          Mostrar mais
+          {t('Mostrar mais')}
         </button>
       )}
     </section>

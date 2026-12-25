@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import type { JogoNaTela } from '../../../compartilhado/api'
 import { copiasDeFora, useSaves } from '../useSaves'
 import { EscolherSave } from './DialogosDosSaves'
+import { t } from '../../../compartilhado/idioma'
 
 interface Props {
   jogo: JogoNaTela
@@ -23,11 +24,11 @@ export function BotaoJogar({ jogo, aoFalhar }: Props) {
       <button
         type="button"
         className="principal instalar"
-        aria-label={`Instalar ${jogo.nome}`}
+        aria-label={t('Instalar {nome}', { nome: jogo.nome })}
         onClick={abrir}
       >
         <Download aria-hidden size={16} />
-        Instalar
+        {t('Instalar')}
       </button>
     )
   }
@@ -37,12 +38,12 @@ export function BotaoJogar({ jogo, aoFalhar }: Props) {
         type="button"
         className="principal"
         disabled={jogo.rodando}
-        aria-label={jogo.rodando ? `${jogo.nome} está aberto` : `Jogar ${jogo.nome}`}
+        aria-label={jogo.rodando ? t('{nome} está aberto', { nome: jogo.nome }) : t('Jogar {nome}', { nome: jogo.nome })}
         // Jogar com o save antigo criaria dois caminhos diferentes para o mesmo jogo.
         onClick={() => (save && copiasDeFora(save).length > 0 ? setPerguntando(true) : void abrir())}
       >
         <Play aria-hidden size={16} fill="currentColor" />
-        {jogo.rodando ? 'Jogando' : 'Jogar'}
+        {jogo.rodando ? t('Jogando') : t('Jogar')}
       </button>
       {perguntando &&
         save &&

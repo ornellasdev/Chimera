@@ -1,35 +1,3 @@
-/* As partes das Configurações, à esquerda. */
-
-.configuracoes {
-  display: grid;
-  grid-template-columns: 210px minmax(0, 1fr);
-  gap: 28px;
-}
-
-.configuracoes > nav {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-}
-
-.configuracoes > nav button {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 14px;
-  border-radius: 8px;
-  text-align: left;
-}
-
-.configuracoes > nav button[aria-current] {
-  background: rgb(123 243 187 / 0.2);
-  color: var(--destaque);
-}
-
-.configuracoes > nav button::after {
-  display: none;
-}
-
 .ajustes-do-overlay,
 .ajustes-do-overlay section {
   display: grid;
@@ -67,15 +35,6 @@
 }
 
 @container (max-width: 900px) {
-  .configuracoes {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .configuracoes > nav {
-    grid-auto-flow: column;
-    justify-content: start;
-  }
-
   .ajustes-do-overlay .lados {
     grid-template-columns: minmax(0, 1fr);
   }

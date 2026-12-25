@@ -6,6 +6,7 @@ import { Miniaturas } from './Anexos'
 import { Foto } from './ListaAmigos'
 import { BotaoConvidar, MembrosDoServidor } from './Servidores'
 import { NomeDaPessoa } from './Verificado'
+import { t } from '../../../compartilhado/idioma'
 
 /** O que a coluna ao lado das mensagens mostra. */
 export type Lateral = 'membros' | 'fixadas' | 'busca'
@@ -18,7 +19,7 @@ interface PropsBotoes {
 }
 
 const ICONES = { fixadas: Pin, busca: Search, membros: Users }
-const NOMES = { fixadas: 'Mensagens fixadas', busca: 'Buscar mensagens', membros: 'Membros' }
+const NOMES = { fixadas: t('Mensagens fixadas'), busca: t('Buscar mensagens'), membros: t('Membros') }
 
 /** Deixa de contar as mensagens novas do canal, ou volta a contar. */
 export async function silenciarCanal(canal: CanalNaTela, aoFalhar: (erro: string) => void) {
@@ -50,8 +51,8 @@ export function BotoesDoCanal({ canal, lateral, aoMudar, aoFalhar }: PropsBotoes
       <button
         type="button"
         className="icone"
-        aria-label="Silenciar canal"
-        title={canal.silenciado ? 'Voltar a avisar das mensagens novas' : 'Silenciar o canal, só para você'}
+        aria-label={t('Silenciar canal')}
+        title={canal.silenciado ? t('Voltar a avisar das mensagens novas') : t('Silenciar o canal, só para você')}
         aria-pressed={canal.silenciado === true}
         onClick={() => void silenciarCanal(canal, aoFalhar)}
       >
@@ -84,7 +85,7 @@ export function LateralDoCanal({ servidor, canal, qual, membros, aoIr, aoFechar,
           <BotaoConvidar servidor={servidor} />
         ) : (
           // O gesto de voltar do celular fecha por este botão.
-          <button type="button" className="icone" data-volta aria-label="Fechar" title="Fechar" onClick={aoFechar}>
+          <button type="button" className="icone" data-volta aria-label={t('Fechar')} title={t('Fechar')} onClick={aoFechar}>
             <X aria-hidden size={22} />
           </button>
         )}
@@ -115,9 +116,9 @@ function Fixadas({ canal, cuida, aoIr }: { canal: CanalNaTela; cuida: boolean; a
     }
   }, [canal.id])
   if (erro) return <p role="alert">{erro}</p>
-  if (!mensagens) return <p role="status">Buscando as mensagens…</p>
+  if (!mensagens) return <p role="status">{t('Buscando as mensagens…')}</p>
   if (mensagens.length === 0) {
-    return <p>{cuida ? 'Nenhuma ainda. Para fixar, passe o mouse em uma mensagem, ou toque nela, e use o alfinete.' : 'Nenhuma ainda. Quem cuida do servidor pode fixar as importantes aqui.'}</p>
+    return <p>{cuida ? t('Nenhuma ainda. Para fixar, passe o mouse em uma mensagem, ou toque nela, e use o alfinete.') : t('Nenhuma ainda. Quem cuida do servidor pode fixar as importantes aqui.')}</p>
   }
   return <Achadas mensagens={mensagens} aoIr={aoIr} />
 }
@@ -145,15 +146,15 @@ function Busca({ canal, aoIr }: { canal: CanalNaTela; aoIr: (mensagem: number) =
             type="search"
             autoFocus
             maxLength={100}
-            placeholder={`Buscar em ${canal.nome}`}
-            aria-label="Buscar mensagens"
+            placeholder={t('Buscar em {nome}', { nome: canal.nome })}
+            aria-label={t('Buscar mensagens')}
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
           />
         </label>
       </form>
       {erro && <p role="alert">{erro}</p>}
-      <p role="status">{buscando ? 'Buscando…' : achadas?.length === 0 ? 'Nenhuma mensagem com esse texto.' : !achadas && !erro && 'Escreva o que procura e aperte Enter.'}</p>
+      <p role="status">{buscando ? t('Buscando…') : achadas?.length === 0 ? t('Nenhuma mensagem com esse texto.') : !achadas && !erro && t('Escreva o que procura e aperte Enter.')}</p>
       {achadas && <Achadas mensagens={achadas} aoIr={aoIr} />}
     </>
   )
@@ -164,7 +165,7 @@ function Achadas({ mensagens, aoIr }: { mensagens: MensagemNaTela[]; aoIr: (mens
     <ul className="achadas">
       {mensagens.map(({ id, autor, em, texto, imagens, gif }) => (
         <li key={id}>
-          <button type="button" title="Ir para a mensagem" onClick={() => aoIr(id)}>
+          <button type="button" title={t('Ir para a mensagem')} onClick={() => aoIr(id)}>
             {autor && <Foto key={autor.avatar} pessoa={autor} />}
             <span>
               <span className="autor">

@@ -5,6 +5,7 @@ import { Fileira } from '../componentes/Fileira'
 import { RetroAchievements } from '../componentes/RetroAchievements'
 import { contar } from '../formato'
 import { contarConquistas, pertoDeCompletar } from '../jogos'
+import { t } from '../../../compartilhado/idioma'
 
 interface Props {
   jogos: JogoNaTela[]
@@ -19,11 +20,11 @@ export function Conquistas({ jogos, retro, colecao, aoAbrir, aoFalhar }: Props) 
   return (
     <>
       <header className="cabecalho">
-        <h1>Conquistas</h1>
-        {total > 0 && <span>{contar(total, 'conquista', 'conquistas')}</span>}
+        <h1>{t('Conquistas')}</h1>
+        {total > 0 && <span>{contar(total, t('conquista'), t('conquistas'))}</span>}
       </header>
       <Fileira
-        titulo="Perto dos 100%"
+        titulo={t('Perto dos 100%')}
         jogos={pertoDeCompletar(jogos)}
         legenda="conquistas"
         aoAbrir={aoAbrir}

@@ -9,7 +9,8 @@ import { EditarPerfil } from '@app/renderer/src/componentes/EditarPerfil'
 import { Arte } from '@app/renderer/src/componentes/Imagens'
 import { ListaAtividade } from '@app/renderer/src/componentes/ListaAtividade'
 import { MusicaDoSpotify } from '@app/renderer/src/componentes/MusicaDoSpotify'
-import { Selos } from '@app/renderer/src/componentes/Plano'
+import { SeloDoPlano } from '@app/renderer/src/componentes/Plano'
+import { TituloDoPerfil } from '@app/renderer/src/componentes/Verificado'
 import { Progresso } from '@app/renderer/src/componentes/Progresso'
 import { iniciais } from '@app/renderer/src/formato'
 import { contarConquistas, maisJogados } from '@app/renderer/src/jogos'
@@ -17,6 +18,7 @@ import { calcularNivel, coresDaFaixa, faixaDoNivel, raioInterno, REGRA_DO_NIVEL,
 import { daConta, useGuardado } from '@app/renderer/src/useGuardado'
 import { useAmigos } from '@app/renderer/src/useAmigos'
 import { Fileira } from '../Cartao'
+import { localidade, t } from '@app/compartilhado/idioma'
 
 interface Props {
   conta: ContaNaTela
@@ -47,10 +49,10 @@ export function Perfil(props: Props) {
       <header>
         {capa && <Arte key={capa.id} jogo={capa} />}
         <div className="botoes">
-          <button type="button" className="icone" aria-label="Editar perfil" onClick={() => setEditando(true)}>
+          <button type="button" className="icone" aria-label={t('Editar perfil')} onClick={() => setEditando(true)}>
             <Pencil aria-hidden size={20} />
           </button>
-          <button type="button" className="icone" aria-label="Configurações" onClick={abrirConfiguracoes}>
+          <button type="button" className="icone" aria-label={t('Configurações')} onClick={abrirConfiguracoes}>
             <Settings aria-hidden size={22} />
           </button>
         </div>
@@ -61,43 +63,42 @@ export function Perfil(props: Props) {
           {faixa && <BordaNivel faixa={faixa} traco={1.6} />}
           <Foto key={conta.avatar} nome={nome} endereco={conta.avatar} />
         </span>
-        <h1>{nome}</h1>
-        <Selos conta={conta} />
+        <TituloDoPerfil nome={nome} selo={conta.verificacao} />
+        <SeloDoPlano assinatura={conta.assinatura} />
         {musica && <MusicaDoSpotify musica={musica} inteira />}
         {conta.descricao && <p className="descricao">{conta.descricao}</p>}
       </header>
       <Numeros jogos={jogos} retro={retro ?? []} nivel={nivel} />
       <button type="button" className="ir-para-saves" onClick={abrirSaves}>
         <CloudUpload aria-hidden size={22} strokeWidth={1.75} />
-        Saves na nuvem
+        {t('Saves na nuvem')}
         <ChevronRight aria-hidden size={20} />
       </button>
       <button type="button" className="ir-para-saves" onClick={abrirConquistas}>
         <Trophy aria-hidden size={22} strokeWidth={1.75} />
-        Conquistas e RetroAchievements
+        {t('Conquistas e RetroAchievements')}
         <ChevronRight aria-hidden size={20} />
       </button>
       {conta.jogosPrivados && (
         <p className="nota">
-          A Steam não mostrou os jogos da sua conta. Na Steam, abra Editar perfil, Privacidade, e deixe
-          “Detalhes dos jogos” como Público. Depois, toque em Atualizar na biblioteca.
+          {t('A Steam não mostrou os jogos da sua conta. Na Steam, abra Editar perfil, Privacidade, e deixe “Detalhes dos jogos” como Público. Depois, toque em Atualizar na biblioteca.')}
         </p>
       )}
       {colecao.length > 0 && (
         <section className="secao">
           <header>
-            <h2>Vitrine de conquistas</h2>
+            <h2>{t('Vitrine de conquistas')}</h2>
             <button type="button" className="mais" onClick={abrirConquistas}>
-              Ver todas
+              {t('Ver todas')}
             </button>
           </header>
           <ListaVitrine conquistas={vitrine(colecao).slice(0, 3)} aoAbrir={aoAbrir} />
         </section>
       )}
-      <Fileira titulo="Mais jogados" jogos={jogados} aoAbrir={aoAbrir} />
+      <Fileira titulo={t('Mais jogados')} jogos={jogados} aoAbrir={aoAbrir} />
       {(jogados.length > 0 || colecao.length > 0) && (
         <section className="secao">
-          <h2>Atividade</h2>
+          <h2>{t('Atividade')}</h2>
           <ListaAtividade jogos={jogos} colecao={colecao} aoAbrir={aoAbrir} />
         </section>
       )}
@@ -130,10 +131,10 @@ function Numeros({ jogos, retro, nivel }: { jogos: JogoNaTela[]; retro: JogoDoRe
   const conquistas = nivel && contagem.feitas
   const platinas = nivel && contagem.platinas
   const numeros: [LucideIcon, number | null, string][] = [
-    [Clock, horas, horas === 1 ? 'Hora' : 'Horas'],
-    [Gamepad2, jogos.length, jogos.length === 1 ? 'Jogo' : 'Jogos'],
-    [Trophy, conquistas, conquistas === 1 ? 'Conquista' : 'Conquistas'],
-    [Gem, platinas, platinas === 1 ? 'Platina' : 'Platinas']
+    [Clock, horas, horas === 1 ? t('Hora') : t('Horas')],
+    [Gamepad2, jogos.length, jogos.length === 1 ? t('Jogo') : t('Jogos')],
+    [Trophy, conquistas, conquistas === 1 ? t('Conquista') : t('Conquistas')],
+    [Gem, platinas, platinas === 1 ? t('Platina') : t('Platinas')]
   ]
   return (
     <ul className="numeros">
@@ -141,7 +142,7 @@ function Numeros({ jogos, retro, nivel }: { jogos: JogoNaTela[]; retro: JogoDoRe
       {numeros.map(([Icone, valor, texto]) => (
         <li key={texto}>
           <Icone aria-hidden size={22} strokeWidth={1.75} />
-          <strong>{valor?.toLocaleString('pt-BR') ?? '…'}</strong>
+          <strong>{valor?.toLocaleString(localidade()) ?? '…'}</strong>
           <span>{texto}</span>
         </li>
       ))}
@@ -159,14 +160,14 @@ function CartaoNivel({ nivel: { numero, feito, meta } }: { nivel: Nivel }) {
       </span>
       <div>
         <p>
-          <strong>Nível {numero}</strong>
+          <strong>{t('Nível {numero}', { numero })}</strong>
           <span>
-            {feito.toLocaleString('pt-BR')} / {meta.toLocaleString('pt-BR')} XP
+            {t('{feito} / {meta} XP', { feito: feito.toLocaleString(localidade()), meta: meta.toLocaleString(localidade()) })}
           </span>
         </p>
         <Progresso feitas={feito} total={meta} />
         <details>
-          <summary>Como subir de nível</summary>
+          <summary>{t('Como subir de nível')}</summary>
           <p>{REGRA_DO_NIVEL}</p>
         </details>
       </div>

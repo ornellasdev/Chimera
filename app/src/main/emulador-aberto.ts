@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join, win32 } from 'node:path'
 import { promisify } from 'node:util'
 import type { EmuladorAberto } from '../compartilhado/api'
+import { traduzirMensagem } from '../compartilhado/mensagens'
 
 const executar = promisify(execFile)
 
@@ -38,7 +39,7 @@ export function reconhecerAberto(programas: string[]): EmuladorAberto | null {
   // O `win32` entende as duas barras, e pelo Wine o caminho é de Windows.
   const nomes = programas.map((p) => win32.basename(p).toLowerCase())
   const achado = EMULADORES.find(({ programa }) => nomes.some((nome) => programa.test(nome)))
-  return achado ? { nome: achado.nome, temConquistas: achado.temConquistas } : null
+  return achado ? { nome: traduzirMensagem(achado.nome), temConquistas: achado.temConquistas } : null
 }
 
 /** O primeiro argumento de cada processo do Linux, que é o caminho do programa. */

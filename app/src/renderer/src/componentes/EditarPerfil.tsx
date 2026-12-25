@@ -12,6 +12,7 @@ import { Avatar } from './Avatar'
 import { Dialogo } from './Dialogo'
 import { Capa } from './Imagens'
 import { RecortarFoto, Zoom } from './RecortarFoto'
+import { t } from '../../../compartilhado/idioma'
 
 interface Props {
   conta: ContaNaTela & { nome: string }
@@ -40,7 +41,7 @@ export function EditarPerfil({ conta, jogos, fundo: fundoAtual, aoSalvar, aoFech
       const imagem = await abrirImagem(escolhido)
       setNova({ imagem, recorte: centralizar(imagem) })
     } catch {
-      setErroDaFoto('Não deu para abrir essa imagem. Escolha uma em JPG, PNG ou WebP.')
+      setErroDaFoto(t('Não deu para abrir essa imagem. Escolha uma em JPG, PNG ou WebP.'))
     }
   }
 
@@ -59,7 +60,7 @@ export function EditarPerfil({ conta, jogos, fundo: fundoAtual, aoSalvar, aoFech
   }
 
   return (
-    <Dialogo titulo="Editar perfil" confirmar="Salvar" aoConfirmar={salvar} aoFechar={aoFechar}>
+    <Dialogo titulo={t('Editar perfil')} confirmar={t('Salvar')} aoConfirmar={salvar} aoFechar={aoFechar}>
       <div className="editar-foto">
         {nova ? (
           <RecortarFoto {...nova} aoMudar={(recorte) => setNova({ ...nova, recorte })} />
@@ -69,16 +70,16 @@ export function EditarPerfil({ conta, jogos, fundo: fundoAtual, aoSalvar, aoFech
         <div>
           <button type="button" className="secundario" onClick={() => arquivo.current?.click()}>
             <ImagePlus aria-hidden size={18} />
-            Escolher foto
+            {t('Escolher foto')}
           </button>
           {nova ? (
             <button type="button" className="mais" onClick={() => setNova(null)}>
-              Descartar foto nova
+              {t('Descartar foto nova')}
             </button>
           ) : (
             conta.fotoEscolhida && (
               <button type="button" className="mais" onClick={() => setTirar(!tirar)}>
-                {tirar ? 'Manter a foto' : temSteam ? 'Voltar à foto da Steam' : 'Tirar foto'}
+                {tirar ? t('Manter a foto') : temSteam ? t('Voltar à foto da Steam') : t('Tirar foto')}
               </button>
             )
           )}
@@ -86,7 +87,7 @@ export function EditarPerfil({ conta, jogos, fundo: fundoAtual, aoSalvar, aoFech
             ref={arquivo}
             type="file"
             hidden
-            aria-label="Arquivo da foto"
+            aria-label={t('Arquivo da foto')}
             accept="image/jpeg,image/png,image/webp"
             onChange={(e) => {
               void escolherFoto(e.target.files?.[0])
@@ -98,36 +99,36 @@ export function EditarPerfil({ conta, jogos, fundo: fundoAtual, aoSalvar, aoFech
       </div>
       {nova && (
         <>
-          <p className="dica">Arraste a foto para escolher a parte que aparece.</p>
+          <p className="dica">{t('Arraste a foto para escolher a parte que aparece.')}</p>
           <Zoom {...nova} aoMudar={(recorte) => setNova({ ...nova, recorte })} />
         </>
       )}
-      {tirar && !nova && temSteam && <p className="dica">A foto da Steam volta quando você salvar.</p>}
+      {tirar && !nova && temSteam && <p className="dica">{t('A foto da Steam volta quando você salvar.')}</p>}
       {erroDaFoto && (
         <p className="erro" role="alert">
           {erroDaFoto}
         </p>
       )}
       <label className="campo">
-        Nome
+        {t('Nome')}
         <input value={nome} required maxLength={32} onChange={(e) => setNome(e.target.value)} />
       </label>
       {conta.verificacao && nome.trim() !== conta.nome && (
-        <p className="dica">O selo de verificação para de aparecer com outro nome, até a Kymera confirmar o novo.</p>
+        <p className="dica">{t('O selo de verificação para de aparecer com outro nome, até a Kymera confirmar o novo.')}</p>
       )}
       <div className="campo">
-        <label htmlFor="descricao-do-perfil">Descrição</label>
+        <label htmlFor="descricao-do-perfil">{t('Descrição')}</label>
         <textarea
           id="descricao-do-perfil"
           rows={3}
           value={descricao}
           maxLength={LETRAS_NA_DESCRICAO}
-          placeholder="Conte o que você gosta de jogar"
+          placeholder={t('Conte o que você gosta de jogar')}
           aria-describedby="descricao-quem-ve"
           onChange={(e) => setDescricao(e.target.value)}
         />
         <p id="descricao-quem-ve" className="dica">
-          Só os seus amigos veem a descrição.
+          {t('Só os seus amigos veem a descrição.')}
           <span>
             {descricao.length}/{LETRAS_NA_DESCRICAO}
           </span>
@@ -151,15 +152,15 @@ function EscolherFundo({ jogos, fundo, aoEscolher }: PropsFundo) {
   return (
     <>
       <label className="campo">
-        Jogo da capa do perfil
+        {t('Jogo da capa do perfil')}
         <input
           type="search"
-          placeholder="Buscar nos seus jogos"
+          placeholder={t('Buscar nos seus jogos')}
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
         />
       </label>
-      <div className="escolha" role="group" aria-label="Jogos">
+      <div className="escolha" role="group" aria-label={t('Jogos')}>
         {visiveis.map((jogo) => (
           <button
             key={jogo.id}
@@ -172,10 +173,10 @@ function EscolherFundo({ jogos, fundo, aoEscolher }: PropsFundo) {
             <Capa jogo={jogo} />
           </button>
         ))}
-        {visiveis.length === 0 && <p>Nenhum jogo encontrado.</p>}
+        {visiveis.length === 0 && <p>{t('Nenhum jogo encontrado.')}</p>}
       </div>
       <button type="button" className="mais" disabled={fundo === null} onClick={() => aoEscolher(null)}>
-        Usar sempre o mais jogado
+        {t('Usar sempre o mais jogado')}
       </button>
     </>
   )

@@ -15,4 +15,5 @@
     <string name="recusar">Recusar</string>
     <string name="canal_das_partidas">Lembretes de partidas</string>
     <string name="partida_comeca">%1$s começa às %2$s</string>
+    <string name="imagem">Imagem</string>
 </resources>

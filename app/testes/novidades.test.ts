@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import historico from '../build/historico.md?raw'
+import notasEmIngles from '../build/novidades.en.md?raw'
 import notas from '../build/novidades.md?raw'
 import { lerItens, lerVersoes } from '../src/compartilhado/novidades'
 import { NovidadesVistas } from '../src/main/novidades'
@@ -13,6 +14,8 @@ it('traz as novidades da versão que vai ser publicada', () => {
   const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
   expect(notas.split('\n')[0]?.trim(), 'atualize build/novidades.md junto com a versão').toBe(`# ${version}`)
   expect(lerItens(notas).length).toBeGreaterThan(0)
+  expect(notasEmIngles.split('\n')[0]?.trim(), 'atualize também build/novidades.en.md').toBe(`# ${version}`)
+  expect(lerItens(notasEmIngles)).toHaveLength(lerItens(notas).length)
 })
 
 it('guarda no histórico todas as versões anteriores, sem pular nenhuma', () => {

@@ -6,6 +6,7 @@ import { contar } from '@app/renderer/src/formato'
 import { contarConquistas, pertoDeCompletar } from '@app/renderer/src/jogos'
 import { Cabecalho } from '../Cabecalho'
 import { Fileira } from '../Cartao'
+import { t } from '@app/compartilhado/idioma'
 
 interface Props {
   jogos: JogoNaTela[]
@@ -21,11 +22,11 @@ export function Conquistas({ jogos, retro, colecao, aoAbrir, aoVoltar, aoFalhar 
   return (
     <>
       <Cabecalho
-        titulo="Conquistas"
-        detalhe={total > 0 ? contar(total, 'conquista', 'conquistas') : undefined}
+        titulo={t('Conquistas')}
+        detalhe={total > 0 ? contar(total, t('conquista'), t('conquistas')) : undefined}
         aoVoltar={aoVoltar}
       />
-      <Fileira titulo="Perto dos 100%" jogos={pertoDeCompletar(jogos)} legenda="conquistas" aoAbrir={aoAbrir} />
+      <Fileira titulo={t('Perto dos 100%')} jogos={pertoDeCompletar(jogos)} legenda="conquistas" aoAbrir={aoAbrir} />
       <RetroAchievements aoFalhar={aoFalhar} />
       <TodasAsConquistas conquistas={colecao} aoAbrir={aoAbrir} />
     </>

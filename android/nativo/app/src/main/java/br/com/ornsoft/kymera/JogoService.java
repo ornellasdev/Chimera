@@ -201,7 +201,7 @@ public class JogoService extends Service {
     private Notification notificacao() {
         NotificationChannel canal = new NotificationChannel(
             CANAL,
-            getString(R.string.canal_do_jogo),
+            Idioma.texto(this, R.string.canal_do_jogo),
             NotificationManager.IMPORTANCE_MIN
         );
         getSystemService(NotificationManager.class).createNotificationChannel(canal);
@@ -213,7 +213,7 @@ public class JogoService extends Service {
         );
         return new NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(R.drawable.logo)
-            .setContentTitle(getString(R.string.aviso_do_jogo))
+            .setContentTitle(Idioma.texto(this, R.string.aviso_do_jogo))
             .setContentIntent(abrir)
             .setOngoing(true)
             .setSilent(true)

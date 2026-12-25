@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kymera</string>
+    <string name="canal_das_mensagens">Messages</string>
+    <string name="canal_do_jogo">Open game</string>
+    <string name="aviso_do_jogo">Showing your game to friends</string>
+    <string name="canal_da_musica">Music</string>
+    <string name="aviso_da_musica">Showing your music to friends</string>
+    <string name="canal_da_chamada">Ongoing call</string>
+    <string name="em_chamada">On a call</string>
+    <string name="sair_da_chamada">Leave</string>
+    <string name="canal_das_ligacoes">Calls from friends</string>
+    <string name="esta_ligando">is calling you</string>
+    <string name="atender">Answer</string>
+    <string name="recusar">Decline</string>
+    <string name="canal_das_partidas">Match reminders</string>
+    <string name="partida_comeca">%1$s starts at %2$s</string>
+    <string name="imagem">Image</string>
+</resources>

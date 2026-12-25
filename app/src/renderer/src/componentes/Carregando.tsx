@@ -2,14 +2,15 @@ import { LoaderCircle } from 'lucide-react'
 import type { Carregamento } from '../../../compartilhado/api'
 import { useCarregamento } from '../useCarregamento'
 import { Progresso } from './Progresso'
+import { localidade, t } from '../../../compartilhado/idioma'
 
 const TITULOS: Record<Carregamento['etapa'], string> = {
-  contagem: 'Contando suas conquistas',
-  detalhes: 'Carregando suas conquistas'
+  contagem: t('Contando suas conquistas'),
+  detalhes: t('Carregando suas conquistas')
 }
 
 const quantos = ({ feitos, total }: Carregamento) =>
-  `${feitos.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} jogos`
+  t('{feitos} de {total} jogos', { feitos: feitos.toLocaleString(localidade()), total: total.toLocaleString(localidade()) })
 
 /** Aviso com o andamento das conquistas. Some sozinho quando elas terminam de chegar. */
 export function Carregando() {
@@ -48,7 +49,7 @@ export function NivelCarregando() {
       </span>
       <div role="status">
         <p>
-          <strong>Calculando o seu nível</strong>
+          <strong>{t('Calculando o seu nível')}</strong>
         </p>
         <Progresso feitas={carregamento?.feitos ?? 0} total={carregamento?.total ?? 1} />
       </div>

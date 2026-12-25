@@ -48,6 +48,7 @@ import { enderecoDaMusica, type Musica } from '@app/compartilhado/musica'
 import type { Celular, JogoAbertoNoCelular, JogoDaPlayStore, MusicaNoCelular } from './celular'
 import type { Guarda } from './guarda'
 import { Saves, type ApiDosSavesNoCelular } from './saves'
+import { idioma, localidade, t, type Idioma } from '@app/compartilhado/idioma'
 
 const PREFIXO_STEAM = 'steam:'
 /** Serve aos jogos que saíram da loja, que não respondem mais com o endereço das imagens. */
@@ -139,6 +140,7 @@ export type ApiDoCelular = Pick<
   | 'aoMudarAtualizacao'
   | 'verNovidades'
   | 'novidadesVistas'
+  | 'mudarIdioma'
 > & { saves: ApiDosSavesNoCelular }
 
 interface JogoDaConta {
@@ -216,6 +218,8 @@ interface Opcoes {
   buscar(url: string, opcoes?: RequestInit): Promise<Response>
   /** Abre a página por cima do aplicativo, no navegador da pessoa. */
   abrirPagina(endereco: string): Promise<void>
+  /** Guarda o idioma e abre o aplicativo de novo. */
+  mudarIdioma(idioma: Idioma): Promise<void>
   /** Falhas que não têm uma ação da pessoa esperando a resposta. */
   aoFalhar(erro: string): void
   /** O login feito no navegador é de outra conta da pessoa. Falta ela confirmar com `juntarContas`. */
@@ -506,7 +510,7 @@ export class Motor implements ApiDoCelular {
 
   /** Abre o navegador para entrar, ou para ligar mais um login à conta aberta. O resto acontece em `receberRetorno`, mesmo que o Android feche o aplicativo. */
   async entrar(provedor: Exclude<Provedor, 'email'>): Promise<ResultadoLogin> {
-    const resultado = await this.abrirNoNavegador('/entrar', { provedor })
+    const resultado = await this.abrirNoNavegador('/entrar', { provedor, ...(idioma() === 'en' && { idioma: 'en' }) })
     if (resultado.ok) this.mudarEntrando(true)
     return resultado
   }
@@ -521,7 +525,7 @@ export class Motor implements ApiDoCelular {
       return { ok: true }
     } catch (erro) {
       console.error('Login:', erro)
-      return { ok: false, erro: 'Não foi possível abrir o navegador.' }
+      return { ok: false, erro: t('Não foi possível abrir o navegador.') }
     }
   }
 
@@ -548,7 +552,7 @@ export class Motor implements ApiDoCelular {
 
   async juntarContas(): Promise<ResultadoLogin> {
     const comprovante = this.aJuntar
-    if (!comprovante) return { ok: false, erro: 'O login venceu. Tente de novo.' }
+    if (!comprovante) return { ok: false, erro: t('O login venceu. Tente de novo.') }
     try {
       await this.concluir(comprovante, true)
       return { ok: true }
@@ -559,7 +563,7 @@ export class Motor implements ApiDoCelular {
 
   async desligarLogin(provedor: Provedor): Promise<Resultado> {
     const { sessao } = this
-    if (!sessao) return { ok: false, erro: 'Entre na sua conta primeiro.' }
+    if (!sessao) return { ok: false, erro: t('Entre na sua conta primeiro.') }
     return this.tentar(async () => {
       const { token } = await this.pedir<{ token: string }>(`/eu/logins/${provedor}`, sessao, comCorpo('DELETE'))
       await this.trocarSessao(sessao, token)
@@ -637,7 +641,7 @@ export class Motor implements ApiDoCelular {
       if (login.para === 'drive') this.saves.mudarLigando(true)
       else this.mudarEntrando(true)
       if (Date.now() - login.quando > VALIDADE_LOGIN_MS) {
-        throw new ErroServidor('O login demorou demais. Tente de novo.')
+        throw new ErroServidor(t('O login demorou demais. Tente de novo.'))
       }
       const comprovante = { codigo, verificador: login.verificador }
       if (login.para === 'drive') {
@@ -798,7 +802,7 @@ export class Motor implements ApiDoCelular {
       await this.opcoes.celular.abrirFora({ endereco: `https://store.steampowered.com/app/${this.appId(id)}` })
       return { ok: true }
     } catch {
-      return { ok: false, erro: 'Não foi possível abrir a Steam.' }
+      return { ok: false, erro: t('Não foi possível abrir a Steam.') }
     }
   }
 
@@ -817,7 +821,7 @@ export class Motor implements ApiDoCelular {
     const doComputador = this.saves.progresso.find((p) => p.chave === id)
     if (doComputador) return { ok: true, conquistas: conquistasNaTela(doComputador) }
     const { sessao } = this
-    if (!sessao) return { ok: false, erro: 'Entre na sua conta para ver as conquistas.' }
+    if (!sessao) return { ok: false, erro: t('Entre na sua conta para ver as conquistas.') }
     try {
       return { ok: true, conquistas: (await this.listarConquistas(this.appId(id), sessao)).conquistas }
     } catch (erro) {
@@ -1167,11 +1171,17 @@ export class Motor implements ApiDoCelular {
     return this.opcoes.guarda.gravar('novidades', this.opcoes.versao)
   }
 
+  async mudarIdioma(idioma: Idioma): Promise<void> {
+    // Os nomes das conquistas vêm da Steam no idioma da pessoa.
+    await this.opcoes.guarda.apagar('colecao')
+    await this.opcoes.mudarIdioma(idioma)
+  }
+
   // Jogos do celular
 
   async listarJogosDoCelular(): Promise<JogoDaPlayStore[]> {
     const { jogos } = await this.opcoes.celular.listarJogos()
-    return jogos.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+    return jogos.sort((a, b) => a.nome.localeCompare(b.nome, localidade()))
   }
 
   async abrirJogoDoCelular(pacote: string): Promise<Resultado> {
@@ -1179,7 +1189,7 @@ export class Motor implements ApiDoCelular {
       await this.opcoes.celular.abrirJogo({ pacote })
       return { ok: true }
     } catch {
-      return { ok: false, erro: 'Esse jogo não está mais no celular.' }
+      return { ok: false, erro: t('Esse jogo não está mais no celular.') }
     }
   }
 
@@ -1188,7 +1198,7 @@ export class Motor implements ApiDoCelular {
       await this.opcoes.celular.abrirFora({ endereco: 'https://play.google.com/store/games' })
       return { ok: true }
     } catch {
-      return { ok: false, erro: 'Não foi possível abrir a Play Store.' }
+      return { ok: false, erro: t('Não foi possível abrir a Play Store.') }
     }
   }
 
@@ -1217,7 +1227,7 @@ export class Motor implements ApiDoCelular {
       else await this.opcoes.celular.desligarMusica()
     } catch (erro) {
       console.error('Música:', erro)
-      return { ok: false, erro: 'Não foi possível salvar a sua escolha.' }
+      return { ok: false, erro: t('Não foi possível salvar a sua escolha.') }
     }
     await this.verMusica()
     this.amigosMudaram.enviar(this.amigosNaTela())
@@ -1231,7 +1241,7 @@ export class Motor implements ApiDoCelular {
       await this.opcoes.celular.abrirFora({ endereco: enderecoDaMusica(musica) })
       return { ok: true }
     } catch {
-      return { ok: false, erro: 'Não foi possível abrir o Spotify.' }
+      return { ok: false, erro: t('Não foi possível abrir o Spotify.') }
     }
   }
 
@@ -1248,7 +1258,7 @@ export class Motor implements ApiDoCelular {
 
   private async pedirComSessao<T>(metodo: string, caminho: string, corpo?: unknown): Promise<Resposta<T>> {
     const { sessao } = this
-    if (!sessao) return { ok: false, erro: 'Entre na sua conta primeiro.' }
+    if (!sessao) return { ok: false, erro: t('Entre na sua conta primeiro.') }
     try {
       return { ok: true, dados: await this.pedir<T>(`/eu${caminho}`, sessao, comCorpo(metodo, corpo)) }
     } catch (erro) {
@@ -1473,16 +1483,20 @@ export class Motor implements ApiDoCelular {
     try {
       resposta = await this.opcoes.buscar(this.opcoes.servidor + caminho, {
         ...opcoes,
-        headers: { ...opcoes.headers, ...(sessao && { Authorization: `Bearer ${sessao}` }) }
+        headers: {
+          ...opcoes.headers,
+          ...(sessao && { Authorization: `Bearer ${sessao}` }),
+          ...(idioma() === 'en' && { 'Kymera-Idioma': 'en' })
+        }
       })
       corpo = await resposta.json()
     } catch {
-      throw new ErroServidor('Não foi possível falar com o Kymera. Confira a internet e tente de novo.')
+      throw new ErroServidor(t('Não foi possível falar com o Kymera. Confira a internet e tente de novo.'))
     }
     if (resposta.ok) return corpo as T
     const { erro, juntar } = (corpo ?? {}) as { erro?: unknown; juntar?: unknown }
     throw new ErroServidor(
-      typeof erro === 'string' ? erro : 'O servidor do Kymera falhou.',
+      typeof erro === 'string' ? erro : t('O servidor do Kymera falhou.'),
       resposta.status === 401,
       juntar === true,
       resposta.status
@@ -1497,6 +1511,6 @@ export class Motor implements ApiDoCelular {
   private mensagem(erro: unknown): string {
     if (erro instanceof ErroServidor) return erro.message
     console.error('Conta:', erro)
-    return 'Algo deu errado. Tente de novo.'
+    return t('Algo deu errado. Tente de novo.')
   }
 }

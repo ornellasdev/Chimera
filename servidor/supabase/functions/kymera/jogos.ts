@@ -3,6 +3,7 @@ import type { Banco } from './banco.ts'
 import { limpar, limparTexto, type Variaveis } from './contas.ts'
 import { Memoria } from './memoria.ts'
 import type { Precos } from './precos.ts'
+import { idiomaDe } from './idioma.ts'
 import type { ApiSteam, ModsDaOficina } from './steam.ts'
 
 const LETRAS_NA_ANALISE = 2000
@@ -102,7 +103,8 @@ export function rotasDeJogos(banco: Banco, steam: ApiSteam, precos: Precos | nul
     const jogo = c.req.param('jogo')
     const busca = limpar(c.req.query('busca'), 60)
     const pagina = /^[1-9]\d?$/.test(c.req.query('pagina') ?? '') ? Number(c.req.query('pagina')) : 1
-    return c.json(await mods.obter(`${jogo}:${pagina}:${busca}`, () => steam.mods(jogo, busca, pagina)))
+    const idioma = idiomaDe(c)
+    return c.json(await mods.obter(`${idioma}:${jogo}:${pagina}:${busca}`, () => steam.mods(jogo, busca, pagina, idioma)))
   })
 
   return app

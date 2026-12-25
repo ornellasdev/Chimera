@@ -5,6 +5,7 @@ import { AdicionarAmigo } from '@app/renderer/src/componentes/AdicionarAmigo'
 import { ListaAmigos } from '@app/renderer/src/componentes/ListaAmigos'
 import { useAmigos } from '@app/renderer/src/useAmigos'
 import { Cabecalho } from '../Cabecalho'
+import { t } from '@app/compartilhado/idioma'
 
 interface Props {
   conversas: ConversaNaTela[]
@@ -20,24 +21,24 @@ export function Amigos({ conversas, aoConversar, abrirPartidas, abrirComuns, aoF
   const online = amigos?.amigos.filter((a) => a.estado !== 'offline').length ?? 0
   return (
     <>
-      <Cabecalho titulo="Amigos" detalhe={online > 0 ? `${online} online` : undefined}>
-        <button type="button" className="icone" aria-label="Adicionar amigo" onClick={() => setAdicionando(true)}>
+      <Cabecalho titulo={t('Amigos')} detalhe={online > 0 ? t('{online} online', { online }) : undefined}>
+        <button type="button" className="icone" aria-label={t('Adicionar amigo')} onClick={() => setAdicionando(true)}>
           <UserPlus aria-hidden size={24} />
         </button>
       </Cabecalho>
       <div className="atalhos-dos-amigos">
         <button type="button" className="secundario" onClick={abrirPartidas}>
           <CalendarDays aria-hidden size={20} />
-          Partidas
+          {t('Partidas')}
         </button>
         <button type="button" className="secundario" onClick={abrirComuns}>
           <Gamepad2 aria-hidden size={20} />
-          Jogos em comum
+          {t('Jogos em comum')}
         </button>
       </div>
       {!amigos || amigos.situacao === 'carregando' ? (
         <p className="nota" role="status">
-          Buscando os amigos…
+          {t('Buscando os amigos…')}
         </p>
       ) : (
         <ListaAmigos amigos={amigos} conversas={conversas} aoConversar={aoConversar} aoFalhar={aoFalhar} />
