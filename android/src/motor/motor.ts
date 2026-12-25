@@ -44,7 +44,8 @@ import { Pagina } from '@app/main/pagina'
 import { Retro, type DadosDoRetro } from '@app/main/retro'
 import { Servidores } from '@app/main/servidores'
 import { Voz } from '@app/main/voz'
-import type { Celular, JogoAbertoNoCelular, JogoDaPlayStore } from './celular'
+import { enderecoDaMusica, type Musica } from '@app/compartilhado/musica'
+import type { Celular, JogoAbertoNoCelular, JogoDaPlayStore, MusicaNoCelular } from './celular'
 import type { Guarda } from './guarda'
 import { Saves, type ApiDosSavesNoCelular } from './saves'
 
@@ -196,6 +197,7 @@ interface ListaDeAmigos {
     descricao?: string
     estado: 'online' | 'ausente' | 'offline'
     jogo: { nome: string; appId: string | null; noCelular?: boolean } | null
+    musica?: Musica | null
   })[]
   recebidos: PessoaNaTela[]
   enviados: PessoaNaTela[]
@@ -295,6 +297,7 @@ export class Motor implements ApiDoCelular {
   /** E-mail que recebeu o último código. */
   private email: string | null = null
   private amigos: ListaDeAmigos | null = null
+  private musica: MusicaNoCelular | null = null
   private amigosFalharam = false
   private esperaDosAmigos: ReturnType<typeof setTimeout> | undefined
   private entrando = false
@@ -357,6 +360,10 @@ export class Motor implements ApiDoCelular {
 
   constructor(private readonly opcoes: Opcoes) {
     this.loja = new LojaSteam((url, o) => opcoes.buscar(url, o))
+    void opcoes.celular.addListener('musicaMudou', async () => {
+      await this.verMusica()
+      this.amigosMudaram.enviar(this.amigosNaTela())
+    })
     this.atualizacao = new Atualizacao({
       motor: opcoes.atualizador,
       // No celular, o jogo aberto é outro aplicativo e não depende do Kymera.
@@ -983,6 +990,7 @@ export class Motor implements ApiDoCelular {
 
   async verAmigos(): Promise<AmigosNaTela> {
     await this.pronto
+    await this.verMusica()
     void this.atualizarAmigos()
     return this.amigosNaTela()
   }
@@ -1056,7 +1064,13 @@ export class Motor implements ApiDoCelular {
       // O modo é escolhido em cada computador. Nenhuma tela do celular o mostra.
       modo: 'visivel',
       codigo,
-      amigos: amigos.map(({ estado, jogo, ...pessoa }) => ({
+      musica: {
+        mostrar: this.musica?.ligado ?? false,
+        tocando: this.musica?.tocando ?? null,
+        escondida: this.musica?.invisivel ?? false,
+        semSinal: this.musica?.ligado === true && !this.musica.ouviu
+      },
+      amigos: amigos.map(({ estado, jogo, musica, ...pessoa }) => ({
         ...pessoa,
         descricao: pessoa.descricao ?? '',
         // Sem conexão, não dá para saber quem está online.
@@ -1068,7 +1082,8 @@ export class Motor implements ApiDoCelular {
                 capa: jogo.appId && capaNaSteam(jogo.appId),
                 ...(jogo.noCelular && { noCelular: true })
               }
-            : null
+            : null,
+        musica: this.amigosFalharam ? null : (musica ?? null)
       })),
       recebidos,
       enviados
@@ -1189,6 +1204,34 @@ export class Motor implements ApiDoCelular {
     await this.pedirPelaPessoa('POST', '/celular', { jogo: null })
   }
 
+  private async verMusica(): Promise<void> {
+    this.musica = await this.opcoes.celular.verMusica().catch(() => null)
+  }
+
+  async mostrarMusica(mostrar: boolean): Promise<Resultado> {
+    try {
+      if (mostrar) await this.opcoes.celular.ligarMusica({ servidor: this.opcoes.servidor })
+      else await this.opcoes.celular.desligarMusica()
+    } catch (erro) {
+      console.error('Música:', erro)
+      return { ok: false, erro: 'Não foi possível salvar a sua escolha.' }
+    }
+    await this.verMusica()
+    this.amigosMudaram.enviar(this.amigosNaTela())
+    // Para a música sumir na hora. Sem internet, o servidor a esquece quando ela acabar.
+    if (!mostrar) await this.pedirPelaPessoa('POST', '/musica', { musica: null })
+    return { ok: true }
+  }
+
+  async ouvirMusica(musica: Musica): Promise<Resultado> {
+    try {
+      await this.opcoes.celular.abrirFora({ endereco: enderecoDaMusica(musica) })
+      return { ok: true }
+    } catch {
+      return { ok: false, erro: 'Não foi possível abrir o Spotify.' }
+    }
+  }
+
   // Dentro do motor
 
   private visivel(): boolean {
@@ -1289,6 +1332,7 @@ export class Motor implements ApiDoCelular {
     this.imagens = {}
     this.favoritos = []
     this.amigos = null
+    this.musica = null
     this.amigosFalharam = false
     this.atualizadoEm = 0
     this.saves.usarConta(null)

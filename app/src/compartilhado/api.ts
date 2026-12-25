@@ -1,3 +1,4 @@
+import type { Musica } from './musica'
 import type { ApiDoOverlay, JanelaDoOverlay, OverlayNaTela, PedidoAoKymera, SinalDoVideo, VezDoOverlay } from './overlay'
 
 export interface InfoApp {
@@ -196,11 +197,22 @@ export interface SituacaoNaTela {
 
 export interface AmigoNaTela extends PessoaNaTela, SituacaoNaTela {
   descricao: string
+  /** O que a pessoa escuta no Spotify, se ela quis mostrar. */
+  musica: Musica | null
 }
 
 export interface AmigosNaTela {
   situacao: 'carregando' | 'pronta' | 'sem-conexao'
   modo: Modo
+  /** A música da própria pessoa. Só existe depois que ela liga a opção. */
+  musica: {
+    mostrar: boolean
+    tocando: Musica | null
+    /** A pessoa está invisível, então os amigos não veem. */
+    escondida: boolean
+    /** Só no celular: o Spotify ainda não contou nada ao Kymera. */
+    semSinal?: boolean
+  }
   /** Código que a pessoa passa para receber pedidos. Vazio até o servidor responder. */
   codigo: string
   amigos: AmigoNaTela[]
@@ -1361,6 +1373,10 @@ export interface ApiKymera {
   /** O código antigo deixa de valer. */
   trocarCodigo(): Promise<Resultado>
   mudarModo(modo: Modo): Promise<Resultado>
+  /** Começa ou para de ler a música do Spotify e de mostrá-la aos amigos. */
+  mostrarMusica(mostrar: boolean): Promise<Resultado>
+  /** Abre a música no Spotify. */
+  ouvirMusica(musica: Musica): Promise<Resultado>
   /** Apaga do servidor a conta, com os logins e os amigos, e sai dela. */
   apagarDadosDeAmigos(): Promise<Resultado>
   /** Da mais recente para a mais antiga. Só entram os amigos com quem já há mensagens. */
@@ -1470,6 +1486,8 @@ export const CANAIS = {
   copiarCodigo: 'amigos:copiar-codigo',
   trocarCodigo: 'amigos:trocar-codigo',
   mudarModo: 'amigos:mudar-modo',
+  mostrarMusica: 'amigos:mostrar-musica',
+  ouvirMusica: 'amigos:ouvir-musica',
   apagarDadosDeAmigos: 'amigos:apagar',
   verConversas: 'conversas:ver',
   conversasMudaram: 'conversas:mudaram',

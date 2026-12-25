@@ -20,6 +20,19 @@ function lerJogo(jogo: any): { nome: string; appId: string | null } | null {
   return { nome, appId: /^\d{1,10}$/.test(jogo.appId) ? String(jogo.appId) : null }
 }
 
+/** Sem um aviso novo, a música do computador some junto com a pessoa. */
+const SEGUNDOS_DA_MUSICA = 7 * 60
+/** Uma faixa mais longa do que isso é rara, e o celular avisa de novo na próxima. */
+const LIMITE_DA_MUSICA = 60 * 60
+
+/** Música do Spotify, como o aplicativo informou, ou `null` se não houver uma válida. */
+function lerMusica(musica: any): { p_musica: string | null; p_artista: string | null; p_faixa: string | null } {
+  const nome = limpar(musica?.nome, 200)
+  const artista = limpar(musica?.artista, 200)
+  if (!nome || !artista) return { p_musica: null, p_artista: null, p_faixa: null }
+  return { p_musica: nome, p_artista: artista, p_faixa: /^[A-Za-z0-9]{22}$/.test(musica.faixa) ? musica.faixa : null }
+}
+
 /** Rotas dos amigos. Todas valem para quem está na sessão. */
 export function rotasDeAmigos(banco: Banco, perfil: (steamId: string) => Promise<PerfilSteam>) {
   const app = new Hono<{ Variables: Variaveis }>()
@@ -32,10 +45,20 @@ export function rotasDeAmigos(banco: Banco, perfil: (steamId: string) => Promise
     const { id, steamId } = await c.get('conta')()
     const lista = await banco('marcar_presenca', {
       p_eu: id,
-      p_estado: corpo.estado,
+      // Fechar o Kymera no computador não esconde o que a pessoa mostra pelo celular.
+      p_estado: corpo.estado === 'invisivel' && corpo.saindo === true ? 'saiu' : corpo.estado,
       p_jogo: jogo?.nome ?? null,
       p_jogo_steam: jogo?.appId ?? null
     })
+    // Só vem de quem ligou a opção.
+    if (corpo.musica !== undefined) {
+      await banco('marcar_musica', {
+        p_eu: id,
+        ...lerMusica(corpo.musica),
+        p_segundos: SEGUNDOS_DA_MUSICA,
+        p_no_celular: false
+      })
+    }
     if (lista.perfilVencido && steamId) {
       // Com a Steam fora do ar, os amigos veem o nome e a foto de antes.
       await perfil(steamId)
@@ -51,6 +74,19 @@ export function rotasDeAmigos(banco: Banco, perfil: (steamId: string) => Promise
     const corpo: any = await c.req.json().catch(() => null)
     const jogo = limpar(corpo?.jogo, 120) || null
     const invisivel = await banco('marcar_jogo_no_celular', { p_eu: (await c.get('conta')()).id, p_jogo: jogo })
+    return c.json({ invisivel: Boolean(invisivel) })
+  })
+
+  /** O celular diz qual música toca nele e quantos segundos faltam para ela acabar. */
+  app.post('/musica', async (c) => {
+    const corpo: any = await c.req.json().catch(() => null)
+    const segundos = Number.isFinite(corpo?.segundos) ? Math.round(corpo.segundos) : SEGUNDOS_DA_MUSICA
+    const invisivel = await banco('marcar_musica', {
+      p_eu: (await c.get('conta')()).id,
+      ...lerMusica(corpo?.musica),
+      p_segundos: Math.min(Math.max(segundos, 1), LIMITE_DA_MUSICA),
+      p_no_celular: true
+    })
     return c.json({ invisivel: Boolean(invisivel) })
   })
 

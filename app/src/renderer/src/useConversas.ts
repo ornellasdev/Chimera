@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
 import type { ConversaNaTela } from '../../compartilhado/api'
+import { acompanhar } from './acompanhar'
 
 /** Conversas sempre atualizadas, da mais recente para a mais antiga. */
 export function useConversas(): ConversaNaTela[] {
   const [conversas, setConversas] = useState<ConversaNaTela[]>([])
 
-  useEffect(() => {
-    const cancelar = window.kymera.aoMudarConversas(setConversas)
-    void window.kymera.verConversas().then(setConversas)
-    return cancelar
-  }, [])
+  useEffect(
+    () => acompanhar(() => window.kymera.verConversas(), (avisar) => window.kymera.aoMudarConversas(avisar), setConversas),
+    []
+  )
 
   return conversas
 }

@@ -8,12 +8,14 @@ import { ListaVitrine } from '@app/renderer/src/componentes/Conquistas'
 import { EditarPerfil } from '@app/renderer/src/componentes/EditarPerfil'
 import { Arte } from '@app/renderer/src/componentes/Imagens'
 import { ListaAtividade } from '@app/renderer/src/componentes/ListaAtividade'
+import { MusicaDoSpotify } from '@app/renderer/src/componentes/MusicaDoSpotify'
 import { Selos } from '@app/renderer/src/componentes/Plano'
 import { Progresso } from '@app/renderer/src/componentes/Progresso'
 import { iniciais } from '@app/renderer/src/formato'
 import { estaCompleto, maisJogados } from '@app/renderer/src/jogos'
 import { calcularNivel, coresDaFaixa, faixaDoNivel, raioInterno, REGRA_DO_NIVEL, type Nivel } from '@app/renderer/src/nivel'
 import { daConta, useGuardado } from '@app/renderer/src/useGuardado'
+import { useAmigos } from '@app/renderer/src/useAmigos'
 import { Fileira } from '../Cartao'
 
 interface Props {
@@ -30,6 +32,7 @@ interface Props {
 export function Perfil(props: Props) {
   const { conta, nome, jogos, colecao, aoAbrir, abrirConfiguracoes, abrirConquistas, abrirSaves } = props
   const [editando, setEditando] = useState(false)
+  const musica = useAmigos()?.musica.tocando
   // Até a 0.20.0, a arte escolhida ficava só neste aparelho. Ela vai para a conta quando a pessoa salvar o perfil.
   const [antigo, setAntigo] = useGuardado(daConta('perfil-fundo', conta.id))
   const fundo = conta.fundo ?? antigo
@@ -58,6 +61,7 @@ export function Perfil(props: Props) {
         </span>
         <h1>{nome}</h1>
         <Selos conta={conta} />
+        {musica && <MusicaDoSpotify musica={musica} inteira />}
         {conta.descricao && <p className="descricao">{conta.descricao}</p>}
       </header>
       <Numeros jogos={jogos} nivel={nivel} />

@@ -323,6 +323,8 @@ input::placeholder {
 
 .lista-amigos {
   display: grid;
+  /* Sem isto, o nome comprido de um jogo ou de uma música alarga a lista. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   max-width: 640px;
   color: var(--texto-suave);
@@ -2009,4 +2011,14 @@ input[type='range']::-webkit-slider-thumb {
 .atalhos-dos-amigos button {
   flex: 1;
   padding: 11px 8px;
+}
+
+/* O toque na música precisa de espaço, e não pode abrir a conversa por engano. */
+.lista-amigos .musica {
+  min-height: 48px;
+}
+
+.perfil > header .musica {
+  min-height: 48px;
+  margin-inline: auto;
 }

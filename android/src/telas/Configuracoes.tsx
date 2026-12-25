@@ -10,6 +10,7 @@ import { AjustesDeProtecao } from '@app/renderer/src/componentes/Protecao'
 import { AjustarSons } from '@app/renderer/src/componentes/Sons'
 import { SITUACAO } from '@app/renderer/src/telas/Configuracoes'
 import { EXPLICACAO_DO_IP, useIpOculto } from '@app/renderer/src/voz/ip'
+import { useAmigos } from '@app/renderer/src/useAmigos'
 import { Cabecalho } from '../Cabecalho'
 import { mudarFundo, pretoPuro } from '../fundo'
 import type { JogoAbertoNoCelular } from '../motor/celular'
@@ -81,6 +82,7 @@ export function Configuracoes(props: Props) {
       </label>
       <AvisarMensagens motor={motor} />
       <MostrarJogo motor={motor} />
+      <MostrarMusica aoFalhar={aoFalhar} />
       <label className="opcao">
         <span>
           <strong>Ocultar meu IP nas chamadas</strong>
@@ -181,6 +183,56 @@ function AvisarMensagens({ motor }: { motor: Motor }) {
         Mudar
       </button>
     </div>
+  )
+}
+
+/** Mostra aos amigos a música do Spotify. Começa desligado e depende de uma opção dentro do Spotify. */
+function MostrarMusica({ aoFalhar }: { aoFalhar: (erro: string) => void }) {
+  const musica = useAmigos()?.musica
+  const [explicando, setExplicando] = useState(false)
+  if (!musica) return null
+  const desligar = async () => {
+    const resultado = await window.kymera.mostrarMusica(false)
+    if (!resultado.ok) aoFalhar(resultado.erro)
+  }
+  const explicacao = musica.semSinal
+    ? 'O Spotify ainda não avisou nada. Toque uma música e confira se a opção de avisar outros aplicativos está ligada nele.'
+    : musica.mostrar && musica.escondida
+      ? 'Você está invisível no computador, então os amigos não veem.'
+      : 'Seus amigos veem o nome da música e o artista enquanto ela toca no Spotify.'
+  return (
+    <>
+      <label className="opcao">
+        <span>
+          <strong>Mostrar a música do Spotify</strong>
+          <small>{explicacao}</small>
+        </span>
+        <input
+          type="checkbox"
+          role="switch"
+          checked={musica.mostrar}
+          onChange={(e) => (e.target.checked ? setExplicando(true) : void desligar())}
+        />
+      </label>
+      {explicando && (
+        <Dialogo
+          titulo="Ligue também no Spotify"
+          confirmar="Mostrar a música"
+          aoConfirmar={() => window.kymera.mostrarMusica(true)}
+          aoFechar={() => setExplicando(false)}
+        >
+          <p>
+            O Spotify só conta a música a outros aplicativos se você deixar. Nas configurações dele, procure em
+            Reprodução a opção “Device Broadcast Status”, que pode aparecer traduzida, e ligue. A música
+            aparece a partir da próxima que tocar.
+          </p>
+          <p>
+            O Kymera não entra na sua conta do Spotify e não vê suas playlists nem o que você já ouviu. Um aviso discreto
+            fica nas notificações enquanto a opção está ligada.
+          </p>
+        </Dialogo>
+      )}
+    </>
   )
 }
 

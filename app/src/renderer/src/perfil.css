@@ -133,3 +133,54 @@ dialog:has(.editar-foto) .escolha {
   color: inherit;
   text-align: left;
 }
+
+/* Fica por cima do botão que cobre a linha do amigo. */
+.musica {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--texto-suave);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.musica svg {
+  flex: none;
+  color: #fff;
+}
+
+.musica > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.musica:hover > span {
+  text-decoration: underline;
+}
+
+.musica.inteira {
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.musica.inteira > span {
+  white-space: normal;
+}
+
+.musica.inteira :is(strong, span span, small) {
+  display: block;
+}
+
+.musica.inteira strong {
+  color: var(--texto);
+}

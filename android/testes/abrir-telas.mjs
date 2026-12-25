@@ -115,7 +115,8 @@ async function responder(url, metodo, corpo) {
         verificacao: i === 0 ? 'criador' : null,
         descricao: i === 0 ? 'Só jogo de história.\nChame depois das 21h.' : '',
         estado: ['online', 'ausente', 'offline'][i],
-        jogo: i === 0 ? { nome: 'Farol', appId: null, noCelular: true } : null
+        jogo: i === 0 ? { nome: 'Farol', appId: null, noCelular: true } : null,
+        musica: i < 2 ? { nome: 'Maré alta', artista: 'Os Faróis', faixa: null } : null
       })),
       recebidos: [pessoa('Edu', 8)],
       enviados: [pessoa('Fabi', 9)]
@@ -687,6 +688,10 @@ try {
     await pagina.getByRole('button', { name: 'Ligar Google' }).waitFor()
     await pagina.getByText('Ligado, mesmo com o Kymera fechado.').waitFor()
     await conferir('configuracoes')
+    await pagina.getByRole('switch', { name: 'Mostrar a música do Spotify' }).click()
+    await conferir('ligar-musica')
+    await pagina.getByRole('button', { name: 'Mostrar a música', exact: true }).click()
+    await pagina.getByRole('switch', { name: 'Mostrar a música do Spotify', checked: true }).waitFor()
     await pagina.getByRole('list', { name: 'Pessoas bloqueadas' }).getByText('Caio').scrollIntoViewIfNeeded()
     await conferir('bloqueados')
     await pagina.getByRole('button', { name: 'Desbloquear Caio' }).click()

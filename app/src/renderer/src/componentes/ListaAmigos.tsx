@@ -5,6 +5,7 @@ import { contar, iniciais, normalizar } from '../formato'
 import { AdicionarAmigo } from './AdicionarAmigo'
 import { Menu } from './Menu'
 import { MenuDoAmigo } from './MenuDoAmigo'
+import { MusicaDoSpotify } from './MusicaDoSpotify'
 import { OpcoesDeProtecao } from './Protecao'
 import { Vazio } from './Vazio'
 import { NomeDaPessoa } from './Verificado'
@@ -198,7 +199,7 @@ export const descreverAmigo = ({ jogo, estado }: SituacaoNaTela) =>
   jogo ? `Jogando ${jogo.nome}${jogo.noCelular ? ' no celular' : ''}` : ESTADOS[estado]
 
 function Amigo({ amigo, novas, aoConversar }: { amigo: AmigoNaTela; novas: number; aoConversar: () => void }) {
-  const { nome, estado, jogo } = amigo
+  const { nome, estado, jogo, musica } = amigo
   return (
     <li className={estado}>
       <Foto key={amigo.avatar} pessoa={amigo} estado={estado} />
@@ -214,6 +215,7 @@ function Amigo({ amigo, novas, aoConversar }: { amigo: AmigoNaTela; novas: numbe
           {jogo && <span className="so-leitor">Jogando {jogo.noCelular && 'no celular '}</span>}
           <span>{jogo?.nome ?? ESTADOS[estado]}</span>
         </p>
+        {musica && <MusicaDoSpotify musica={musica} />}
       </div>
       <Novas quantas={novas} />
       {jogo?.capa && <CapaPequena key={jogo.capa} endereco={jogo.capa} />}

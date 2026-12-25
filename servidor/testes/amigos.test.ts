@@ -84,7 +84,8 @@ describe('amigos', () => {
       verificacao: null,
       descricao: '',
       estado: 'online',
-      jogo: { nome: 'Farol', appId: '100' }
+      jogo: { nome: 'Farol', appId: '100' },
+      musica: null
     })
     assert.equal(JSON.stringify(await ana.ver()).replaceAll('.jpg', '').includes(ANA), false)
   })
@@ -118,6 +119,59 @@ describe('amigos', () => {
 
     await bia.pedir('POST', '/celular', { jogo: null })
     assert.equal((await verBia()).jogo, null)
+  })
+
+  it('mostra aos amigos a música do computador e a do celular, sem uma apagar a outra', async () => {
+    const { ana, bia } = await ficarAmigas()
+    const musicaDaBia = async () => (await ana.ver()).amigos[0].musica
+    const mare = { nome: 'Maré', artista: 'Os Faróis', faixa: 'a1B2c3D4e5F6g7H8i9J0k1' }
+    const noPc = (musica: unknown, resto = {}) => bia.pedir('POST', '/presenca', { estado: 'online', jogo: null, musica, ...resto })
+
+    assert.equal(await musicaDaBia(), null)
+    await noPc(mare)
+    assert.deepEqual(await musicaDaBia(), mare)
+    // Um aplicativo sem a opção ligada não fala da música.
+    await bia.ver()
+    assert.deepEqual(await musicaDaBia(), mare)
+    await noPc(null)
+    assert.equal(await musicaDaBia(), null)
+
+    const vila = { nome: 'Vila', artista: 'Ana & Rio', faixa: 'spotify:track:x' }
+    assert.deepEqual((await bia.pedir('POST', '/musica', { musica: vila, segundos: 90 })).corpo, { invisivel: false })
+    await noPc(null)
+    assert.deepEqual(await musicaDaBia(), { ...vila, faixa: null })
+    await bia.pedir('POST', '/musica', { musica: null })
+    assert.equal(await musicaDaBia(), null)
+
+    // Sem o artista, é um anúncio.
+    await noPc({ nome: 'Anúncio' })
+    assert.equal(await musicaDaBia(), null)
+  })
+
+  it('esquece a música quando o tempo dela acaba', async () => {
+    const { ana, bia } = await ficarAmigas()
+    await bia.pedir('POST', '/musica', { musica: { nome: 'Maré', artista: 'Os Faróis' }, segundos: 200 })
+    assert.equal((await ana.ver()).amigos[0].musica.nome, 'Maré')
+    await pg.query("update public.pessoas set musica_ate = musica_ate - interval '201 seconds'")
+    assert.equal((await ana.ver()).amigos[0].musica, null)
+  })
+
+  it('invisível esconde a música, e fechar o Kymera no computador não esconde a do celular', async () => {
+    const { ana, bia } = await ficarAmigas()
+    const musica = { nome: 'Maré', artista: 'Os Faróis' }
+    const verBia = async () => (await ana.ver()).amigos[0]
+    await bia.pedir('POST', '/musica', { musica })
+    await bia.ver('invisivel')
+    assert.equal((await verBia()).musica, null)
+    assert.deepEqual((await bia.pedir('POST', '/musica', { musica })).corpo, { invisivel: true })
+    assert.equal((await verBia()).musica, null)
+
+    await bia.ver()
+    await bia.pedir('POST', '/musica', { musica })
+    await bia.pedir('POST', '/presenca', { estado: 'invisivel', jogo: null, musica: null, saindo: true })
+    assert.equal((await verBia()).estado, 'offline')
+    assert.equal((await verBia()).musica.nome, 'Maré')
+    assert.deepEqual((await bia.pedir('POST', '/celular', { jogo: 'Vila' })).corpo, { invisivel: false })
   })
 
   it('invisível no computador também esconde o jogo do celular', async () => {

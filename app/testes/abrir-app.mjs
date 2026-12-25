@@ -574,6 +574,7 @@ try {
   const coluna = pagina.getByRole('complementary', { name: 'Amigos' })
   const online = coluna.getByRole('region', { name: 'Online' })
   await online.getByText('Farol').waitFor()
+  await botao(online, 'Ouvir no Spotify: Maré alta, de Os Faróis').waitFor()
   await online.getByText('Ausente').waitFor()
   await coluna.getByText('Offline — 1').click()
   await coluna.getByText('Davi').waitFor()
@@ -941,6 +942,20 @@ try {
   await botao(pagina, 'Menu da conta').click()
   await botao(pagina, 'Aparecer online').click()
   await esperarPresenca({ estado: 'online', jogo: null })
+
+  // A música só é lida e contada aos amigos com a opção ligada. Aqui não há um Spotify aberto.
+  const caixaDaMusica = (checked) =>
+    pagina.getByRole('checkbox', { name: /^Mostrar a música que estou ouvindo/, checked })
+  await botao(pagina, 'Configurações').click()
+  // A caixa só muda depois que o processo principal guarda a escolha.
+  await caixaDaMusica(false).click()
+  await caixaDaMusica(true).waitFor()
+  await esperarPresenca({ estado: 'online', jogo: null, musica: null })
+  await caixaDaMusica(true).scrollIntoViewIfNeeded()
+  await foto('configuracoes-spotify')
+  await caixaDaMusica(true).click()
+  await caixaDaMusica(false).waitFor()
+  await botao(pagina, 'Perfil').click()
   await botao(abas, 'Visão geral').click()
 
   // Administração: dar uma assinatura, reativar uma conta e cuidar de um servidor.
@@ -1162,7 +1177,7 @@ try {
   const terminou = app.waitForEvent('close')
   await pagina.close({ runBeforeUnload: false })
   await terminou
-  await esperarPresenca({ estado: 'invisivel', jogo: null })
+  await esperarPresenca({ estado: 'invisivel', jogo: null, saindo: true })
 
   // A conta continua depois de fechar, mesmo com o servidor fora do ar.
   servidor.fechar()

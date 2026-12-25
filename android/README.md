@@ -11,7 +11,7 @@ As telas são em React e reaproveitam componentes e regras de [`app/`](../app/RE
 - **Fold, tablets, DeX e celular deitado:** a navegação vai para o lado, e a lista usa mais colunas. Abrir ou fechar o aparelho não reinicia o aplicativo.
 - **Tela de fora do Flip:** as telas cabem em 480 px de altura ou menos.
 - **120 Hz:** só o que aparece na lista é desenhado, e não há desfoque.
-- **Bateria:** nada roda com o aplicativo fechado, a não ser que a pessoa ligue "Mostrar o jogo aberto no celular". Mesmo assim, nada roda com a tela apagada.
+- **Bateria:** nada roda com o aplicativo fechado, a não ser que a pessoa ligue "Mostrar o jogo aberto no celular" ou "Mostrar a música do Spotify". O jogo não é olhado com a tela apagada, e a música só acorda o Kymera quando muda.
 - **Acessibilidade:** botões de 48 px ou mais, e as telas aceitam a letra grande do sistema.
 - **Ícone:** acompanha as cores do tema.
 
@@ -57,6 +57,10 @@ A chamada é a mesma do computador, dentro das telas do Kymera. O que é do Andr
 ## Jogo aberto no celular
 
 A opção começa desligada e pede o "Acesso ao uso" do Android. `JogoService.java` olha a cada 20 segundos qual aplicativo está na frente e só informa o nome dos jogos instalados pela Play Store. O nome vai para `POST /eu/celular` quando muda e a cada 3 minutos.
+
+## Música do Spotify
+
+A opção começa desligada. `MusicaService.java` ouve os [avisos que o Spotify manda a outros aplicativos](https://developer.spotify.com/documentation/android/tutorials/android-media-notifications), que só existem se a pessoa ligar "Device Broadcast Status" dentro dele. Não pede nenhuma permissão nova: ler as notificações também funcionaria, mas daria ao Kymera acesso às de todos os aplicativos. Cada música vai para `POST /eu/musica` com o tempo que falta, e o servidor a esquece quando ela acaba.
 
 ## Desenvolver
 

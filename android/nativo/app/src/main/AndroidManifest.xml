@@ -106,6 +106,15 @@
         </service>
 
         <service
+            android:name=".MusicaService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Mostra aos amigos a música que toca no Spotify do celular" />
+        </service>
+
+        <service
             android:name=".ChamadaService"
             android:exported="false"
             android:foregroundServiceType="microphone|mediaPlayback|mediaProjection" />

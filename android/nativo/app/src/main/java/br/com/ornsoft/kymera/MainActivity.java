@@ -33,6 +33,7 @@ public class MainActivity extends BridgeActivity {
         naFrente = true;
         new Avisos(this).limpar();
         JogoService.comecar(this);
+        MusicaService.comecar(this);
     }
 
     @Override

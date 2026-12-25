@@ -121,11 +121,13 @@ A renovação sai daqui cifrada e só volta a valer com a sessão da mesma conta
 
 ## Amigos
 
-O banco guarda, de cada conta: nome, foto, descrição, jogo da capa, formas de entrar (SteamID, número da conta Google ou Epic, e-mail), código de convite, situação, jogo aberto, hora do último aviso, pedidos e amizades. Não há histórico: cada aviso substitui o anterior. `DELETE /eu` apaga tudo.
+O banco guarda, de cada conta: nome, foto, descrição, jogo da capa, formas de entrar (SteamID, número da conta Google ou Epic, e-mail), código de convite, situação, jogo aberto, música do Spotify de quem ligou a opção, hora do último aviso, pedidos e amizades. Não há histórico: cada aviso substitui o anterior. `DELETE /eu` apaga tudo.
 
 - **Pedidos:** só com o código da pessoa, que ela pode trocar. Antes do aceite, os dois lados veem apenas nome e foto.
 - **Situação, jogo e descrição:** só para amigos aceitos. Quem está invisível fica no banco como quem fechou o Kymera, sem hora nem jogo.
 - **Celular:** lê a lista por `GET /eu/amigos`, que não muda a situação, e diz o jogo aberto nele por `POST /eu/celular`. O jogo do computador vem primeiro, e quem está invisível no computador também fica no celular.
+- **Música do Spotify:** só para amigos aceitos e só de quem ligou a opção. O computador a manda em `musica`, dentro de `POST /eu/presenca`, e ela vale por 7 minutos. O celular a manda em `POST /eu/musica`, com os segundos que faltam para ela acabar. Um aparelho em silêncio não apaga a música do outro. Quem está invisível não mostra nada.
+- **Fechar o Kymera no computador:** ele manda `invisivel` com `saindo`, que tira a pessoa de online sem esconder o que ela mostra pelo celular.
 - **SteamID, e-mail e outros logins:** nunca vão para os amigos. Cada pessoa tem um número próprio no Kymera.
 
 ## Conversas
