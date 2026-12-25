@@ -1,6 +1,6 @@
 import { Lock, Trophy } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { ConquistaNaTela, JogoNaTela } from '../../../compartilhado/api'
+import type { ConquistaNaTela, JogoNaTela, ResultadoConquistas } from '../../../compartilhado/api'
 import { Raridade } from './Conquistas'
 
 /** Feitas primeiro, das mais novas às mais antigas, e as secretas no fim. */
@@ -12,6 +12,11 @@ function ordenar(conquistas: ConquistaNaTela[]): ConquistaNaTela[] {
 }
 
 export function ListaConquistas({ jogo }: { jogo: JogoNaTela }) {
+  return <ListaDeConquistas chave={jogo.id} buscar={() => window.kymera.verConquistas(jogo.id)} />
+}
+
+/** A lista é buscada de novo quando a chave muda. */
+export function ListaDeConquistas({ chave, buscar }: { chave: string; buscar: () => Promise<ResultadoConquistas> }) {
   const [conquistas, setConquistas] = useState<ConquistaNaTela[] | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [tentativa, setTentativa] = useState(0)
@@ -19,7 +24,7 @@ export function ListaConquistas({ jogo }: { jogo: JogoNaTela }) {
   useEffect(() => {
     let atual = true
     setErro(null)
-    void window.kymera.verConquistas(jogo.id).then((resultado) => {
+    void buscar().then((resultado) => {
       if (!atual) return
       if (resultado.ok) setConquistas(ordenar(resultado.conquistas))
       else setErro(resultado.erro)
@@ -27,7 +32,7 @@ export function ListaConquistas({ jogo }: { jogo: JogoNaTela }) {
     return () => {
       atual = false
     }
-  }, [jogo.id, tentativa])
+  }, [chave, tentativa])
 
   if (erro) {
     return (
