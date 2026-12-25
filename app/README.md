@@ -30,7 +30,7 @@ O nível do perfil é calculado no aplicativo: 100 XP por conquista e 50 por hor
 
 ## Progresso e conquistas do Kymera
 
-Os jogos de fora da Steam (adicionados, recompilações, Epic e GOG) têm 10 conquistas do próprio Kymera, iguais para todos: horas jogadas, dias diferentes e a volta depois de 30 dias. Elas contam só o tempo que o Kymera já mede. Nenhum arquivo do jogo é lido, nada muda na Steam, e os jogos de emulador ficam de fora.
+Os jogos de fora da Steam (adicionados, Epic e GOG) têm 10 conquistas do próprio Kymera, iguais para todos: horas jogadas, dias diferentes e a volta depois de 30 dias. Elas contam só o tempo que o Kymera já mede. Nenhum arquivo do jogo é lido, nada muda na Steam, e os jogos de emulador ficam de fora.
 
 - `src/compartilhado/progresso.ts` tem as conquistas e as contas, que o celular também usa.
 - `src/main/progresso.ts` guarda o progresso em `progresso-<id da conta>.json`. Remover um jogo não o apaga: ele volta se o jogo for adicionado de novo com o mesmo nome. As horas de antes contam, sem data e sem aviso.
@@ -84,8 +84,8 @@ O que foi encontrado neste computador aparece em Configurações.
 
 O botão "Adicionar jogo" reúne as formas de pôr um jogo na biblioteca:
 
-- **Jogo do PC e recompilação nativa:** a pessoa escolhe o arquivo ou uma pasta. `src/main/achados.ts` procura programas na pasta e deixa de lado instaladores e ferramentas que só acompanham o jogo. No Linux, um arquivo sem permissão de execução a recebe ao ser adicionado.
-- **Emulador:** a biblioteca guarda a ROM e o programa que a abre. `src/main/emuladores.ts` conhece os argumentos dos emuladores mais comuns; os outros recebem só o caminho da ROM. O RetroArch também pede o núcleo.
+- **Jogo do PC:** a pessoa escolhe o arquivo ou uma pasta. `src/main/achados.ts` procura programas na pasta e deixa de lado instaladores e ferramentas que só acompanham o jogo. No Linux, um arquivo sem permissão de execução a recebe ao ser adicionado.
+- **Abrir com outro programa:** fica dentro de "Jogo do PC". A biblioteca guarda o arquivo e o programa que o abre, que pode ser um emulador. `src/main/emuladores.ts` conhece os argumentos dos mais comuns; os outros programas recebem só o caminho do arquivo. O RetroArch também pede o núcleo.
 
 A interface só consegue adicionar arquivos que passaram por uma janela do sistema ou pela busca do Kymera.
 

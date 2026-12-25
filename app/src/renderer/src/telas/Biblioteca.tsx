@@ -30,9 +30,8 @@ const ORIGENS: { id: JogoNaTela['origem']; nome: string }[] = [
   { id: 'steam', nome: 'Steam' },
   { id: 'epic', nome: 'Epic' },
   { id: 'gog', nome: 'GOG' },
-  { id: 'emulador', nome: 'Emuladores' },
-  { id: 'recomp', nome: 'Recomps' },
-  { id: 'manual', nome: 'Jogos do PC' }
+  { id: 'manual', nome: 'Jogos do PC' },
+  { id: 'emulador', nome: 'Outro programa' }
 ]
 
 export interface Vista {
@@ -94,7 +93,7 @@ export function Biblioteca({
         <Vazio
           icone={Gamepad2}
           titulo="Sua biblioteca está vazia"
-          texto="Traga os jogos das suas lojas, deste computador ou de um emulador."
+          texto="Traga os jogos das suas lojas ou deste computador."
         >
           {botoes}
         </Vazio>

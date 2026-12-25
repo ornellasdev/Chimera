@@ -50,8 +50,9 @@ export function RetroAchievements({ aoFalhar }: Props) {
         <div className="ligar-retro">
           <Gamepad2 aria-hidden size={32} strokeWidth={1.5} />
           <p>
-            Joga em emulador? Ligue a sua conta para ver aqui as conquistas dos jogos clássicos. Quem as desbloqueia é o
-            emulador, com a mesma conta ligada nele. O Kymera não fornece emuladores nem jogos.
+            Jogar os clássicos da sua coleção ajuda as próximas gerações a conhecer a história dos videogames. Ligue a sua
+            conta para acompanhar as suas conquistas neles. Quem as desbloqueia é o emulador, com a mesma conta ligada nele.
+            O Kymera não fornece emuladores nem jogos.
           </p>
           <button type="button" className="principal" onClick={() => setAberto('ligar')}>
             Ligar conta

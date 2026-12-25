@@ -2,15 +2,14 @@ import {
   Box,
   ChevronRight,
   Copy,
+  File,
   Folder,
   FolderSearch,
-  Gamepad2,
   ShieldCheck,
   type LucideIcon
 } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type {
-  ComoAbrir,
   EmuladorNaTela,
   ExecutavelEscolhido,
   InfoApp,
@@ -23,13 +22,11 @@ import { Dialogo } from './Dialogo'
 import { CampoNome } from './DialogosJogo'
 import { IconeLoja } from './Loja'
 
-type Forma = 'pc' | 'importar' | 'emulador' | 'recomp'
+type Forma = 'pc' | 'importar'
 
 const FORMAS: { id: Forma; nome: string; texto: string; icone: LucideIcon }[] = [
   { id: 'pc', nome: 'Jogo do PC', texto: 'Escolha um executável ou uma pasta.', icone: Folder },
-  { id: 'importar', nome: 'Importar de outro launcher', texto: 'Encontre jogos da Steam, Epic e GOG.', icone: Copy },
-  { id: 'emulador', nome: 'Emulador', texto: 'Associe uma ROM ao emulador de sua escolha.', icone: Gamepad2 },
-  { id: 'recomp', nome: 'Recompilação nativa', texto: 'Selecione o executável de um recomp.', icone: Box }
+  { id: 'importar', nome: 'Importar de outro launcher', texto: 'Encontre jogos da Steam, Epic e GOG.', icone: Copy }
 ]
 
 interface Props {
@@ -41,9 +38,8 @@ interface Props {
 export function AdicionarJogo({ jogos, aoFechar }: Props) {
   const [forma, setForma] = useState<Forma | null>(null)
   const passo = { aoVoltar: () => setForma(null), aoFechar }
-  if (forma === 'pc' || forma === 'recomp') return <EscolherPrograma recomp={forma === 'recomp'} {...passo} />
+  if (forma === 'pc') return <JogoDoPc {...passo} />
   if (forma === 'importar') return <Importar jogos={jogos} {...passo} />
-  if (forma === 'emulador') return <Emulador {...passo} />
   return (
     <Dialogo
       titulo="Adicionar jogo"
@@ -100,8 +96,18 @@ function Escolha(props: { rotulo: string; valor: string | null; vazio: string; i
 
 const nomeDoArquivo = (caminho: string) => caminho.split(/[\\/]/).pop() ?? caminho
 
-/** Escolhe o programa do jogo por arquivo ou por pasta. */
-function EscolherPrograma({ recomp, aoVoltar, aoFechar }: Passo & { recomp: boolean }) {
+/** O jogo abre sozinho ou com outro programa. */
+function JogoDoPc({ aoVoltar, aoFechar }: Passo) {
+  const [comOutro, setComOutro] = useState(false)
+  return comOutro ? (
+    <ComOutroPrograma aoVoltar={() => setComOutro(false)} aoFechar={aoFechar} />
+  ) : (
+    <EscolherExecutavel aoVoltar={aoVoltar} aoFechar={aoFechar} aoUsarOutro={() => setComOutro(true)} />
+  )
+}
+
+/** Escolhe o executável do jogo por arquivo ou por pasta. */
+function EscolherExecutavel({ aoVoltar, aoFechar, aoUsarOutro }: Passo & { aoUsarOutro: () => void }) {
   const [achado, setAchado] = useState<PastaDeJogo | null>(null)
   const [escolhido, setEscolhido] = useState<ExecutavelEscolhido | null>(null)
   const [nome, setNome] = useState('')
@@ -125,17 +131,12 @@ function EscolherPrograma({ recomp, aoVoltar, aoFechar }: Passo & { recomp: bool
   }
   const adicionar = async (): Promise<Resultado> => {
     if (!escolhido) return { ok: false, erro: 'Escolha o arquivo do jogo.' }
-    const como: ComoAbrir | undefined = recomp ? { tipo: 'recomp' } : undefined
-    return window.kymera.adicionarJogo(nome, escolhido.caminho, como)
+    return window.kymera.adicionarJogo(nome, escolhido.caminho)
   }
   return (
     <Dialogo
-      titulo={recomp ? 'Recompilação nativa' : 'Jogo do PC'}
-      subtitulo={
-        recomp
-          ? 'O recomp abre direto, sem emulador. O Kymera não traz nem converte jogos.'
-          : 'Escolha o arquivo que abre o jogo ou a pasta em que ele está.'
-      }
+      titulo="Jogo do PC"
+      subtitulo="Escolha o arquivo que abre o jogo ou a pasta em que ele está."
       confirmar="Adicionar"
       ocupado={!escolhido || procurando}
       aoVoltar={aoVoltar}
@@ -152,6 +153,11 @@ function EscolherPrograma({ recomp, aoVoltar, aoFechar }: Passo & { recomp: bool
           Escolher pasta
         </button>
       </div>
+      {!achado && !escolhido && !procurando && (
+        <button type="button" className="mais" onClick={aoUsarOutro}>
+          Abrir com outro programa
+        </button>
+      )}
       {procurando && <p role="status">Procurando o jogo na pasta…</p>}
       {achado && achado.achados.length === 0 && (
         <p role="status">
@@ -185,74 +191,68 @@ function EscolherPrograma({ recomp, aoVoltar, aoFechar }: Passo & { recomp: bool
   )
 }
 
-function Emulador({ aoVoltar, aoFechar }: Passo) {
-  const [rom, setRom] = useState<ExecutavelEscolhido | null>(null)
+/** O arquivo do jogo e o programa que o abre. */
+function ComOutroPrograma({ aoVoltar, aoFechar }: Passo) {
+  const [arquivo, setArquivo] = useState<ExecutavelEscolhido | null>(null)
   const [nome, setNome] = useState('')
-  const [emuladores, setEmuladores] = useState<EmuladorNaTela[]>([])
+  const [programas, setProgramas] = useState<EmuladorNaTela[]>([])
   const [caminho, setCaminho] = useState('')
   const [nucleo, setNucleo] = useState<string | null>(null)
   useEffect(() => {
     void window.kymera.verEmuladores().then((lista) => {
-      setEmuladores(lista)
+      setProgramas(lista)
       setCaminho((atual) => atual || (lista[0]?.caminho ?? ''))
     })
   }, [])
-  const emulador = emuladores.find((e) => e.caminho === caminho)
+  const programa = programas.find((p) => p.caminho === caminho)
 
-  const escolherRom = async () => {
-    const nova = await window.kymera.escolherRom()
-    if (!nova) return
-    setRom(nova)
-    setNome(nova.nomeSugerido)
+  const escolherArquivo = async () => {
+    const novo = await window.kymera.escolherRom()
+    if (!novo) return
+    setArquivo(novo)
+    setNome(novo.nomeSugerido)
   }
-  const escolherEmulador = async () => {
+  const escolherPrograma = async () => {
     const novo = await window.kymera.escolherEmulador()
     if (!novo) return
-    setEmuladores((lista) => [novo, ...lista.filter((e) => e.caminho !== novo.caminho)])
+    setProgramas((lista) => [novo, ...lista.filter((p) => p.caminho !== novo.caminho)])
     setCaminho(novo.caminho)
   }
   const adicionar = async (): Promise<Resultado> => {
-    if (!rom || !emulador) return { ok: false, erro: 'Escolha a ROM e o emulador.' }
-    return window.kymera.adicionarJogo(nome, rom.caminho, {
+    if (!arquivo || !programa) return { ok: false, erro: 'Escolha o programa e o arquivo.' }
+    return window.kymera.adicionarJogo(nome, arquivo.caminho, {
       tipo: 'emulador',
-      emulador: emulador.caminho,
-      ...(nucleo && emulador.pedeNucleo && { nucleo })
+      emulador: programa.caminho,
+      ...(nucleo && programa.pedeNucleo && { nucleo })
     })
   }
   return (
     <Dialogo
-      titulo="Emulador"
-      subtitulo="Escolha a ROM e o emulador que a abre."
+      titulo="Abrir com outro programa"
+      subtitulo="Escolha o programa e o arquivo. O Kymera não fornece jogos nem outros programas."
       confirmar="Adicionar"
-      ocupado={!rom || !emulador || (emulador.pedeNucleo && !nucleo)}
+      ocupado={!arquivo || !programa || (programa.pedeNucleo && !nucleo)}
       aoVoltar={aoVoltar}
       aoConfirmar={adicionar}
       aoFechar={aoFechar}
     >
-      <Escolha
-        rotulo="ROM"
-        valor={rom && nomeDoArquivo(rom.caminho)}
-        vazio="Nenhum arquivo escolhido"
-        icone={<Gamepad2 aria-hidden size={20} />}
-        aoEscolher={escolherRom}
-      />
       <div className="campo">
-        <label htmlFor="emulador">Emulador</label>
+        <label htmlFor="programa">Programa</label>
         <div className="com-botao">
-          <select id="emulador" value={caminho} disabled={emuladores.length === 0} onChange={(e) => setCaminho(e.target.value)}>
-            {emuladores.length === 0 && <option value="">Nenhum encontrado</option>}
-            {emuladores.map((e) => (
-              <option key={e.caminho} value={e.caminho}>
-                {e.nome}
+          <select id="programa" value={caminho} disabled={programas.length === 0} onChange={(e) => setCaminho(e.target.value)}>
+            {programas.length === 0 && <option value="">Nenhum escolhido</option>}
+            {programas.map((p) => (
+              <option key={p.caminho} value={p.caminho}>
+                {p.nome}
               </option>
             ))}
           </select>
-          <button type="button" className="secundario" onClick={escolherEmulador}>
+          <button type="button" className="secundario" onClick={escolherPrograma}>
             Escolher outro
           </button>
         </div>
       </div>
-      {emulador?.pedeNucleo && (
+      {programa?.pedeNucleo && (
         <>
           <Escolha
             rotulo="Núcleo"
@@ -261,10 +261,17 @@ function Emulador({ aoVoltar, aoFechar }: Passo) {
             icone={<Box aria-hidden size={20} />}
             aoEscolher={async () => setNucleo((await window.kymera.escolherNucleo()) ?? nucleo)}
           />
-          <p className="nota">O {emulador.nome} precisa do núcleo que imita o console do jogo.</p>
+          <p className="nota">O {programa.nome} precisa de um núcleo para abrir o arquivo.</p>
         </>
       )}
-      {rom && <CampoNome key={rom.caminho} valor={nome} aoMudar={setNome} />}
+      <Escolha
+        rotulo="Arquivo"
+        valor={arquivo && nomeDoArquivo(arquivo.caminho)}
+        vazio="Nenhum arquivo escolhido"
+        icone={<File aria-hidden size={20} />}
+        aoEscolher={escolherArquivo}
+      />
+      {arquivo && <CampoNome key={arquivo.caminho} valor={nome} aoMudar={setNome} />}
     </Dialogo>
   )
 }
