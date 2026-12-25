@@ -1,4 +1,4 @@
-import type { ConquistaFeita, ConquistaNaTela, Conquistas, JogoNaTela } from './api'
+import type { ConquistaFeita, ConquistaNaTela, ConquistaPublicada, Conquistas, JogoNaTela } from './api'
 import { t } from './idioma'
 
 /** Origens com as conquistas do Kymera. As da Steam e dos emuladores têm as próprias. */
@@ -6,6 +6,15 @@ export const ORIGENS_DO_PROGRESSO = ['manual', 'epic', 'gog'] as const
 export type OrigemDoProgresso = (typeof ORIGENS_DO_PROGRESSO)[number]
 export const temProgresso = (origem: JogoNaTela['origem']): origem is OrigemDoProgresso =>
   ORIGENS_DO_PROGRESSO.some((o) => o === origem)
+
+/** Conquistas da Steam que o save do jogo provou. */
+export interface DoSave {
+  appId: string
+  /** Quantas o jogo tinha na Steam na última consulta. */
+  total: number
+  /** Pelo nome interno. A data falta nas que a pessoa já tinha quando o Kymera leu o save pela primeira vez. */
+  feitas: Record<string, ConquistaPublicada & { feitaEm: string | null }>
+}
 
 /** O que um computador sabe sobre um jogo. */
 export interface Registro {
@@ -21,6 +30,8 @@ export interface Registro {
   dias: string[]
   /** Data de cada conquista, ou `null` se o Kymera não viu a hora em que ela foi feita. */
   feitas: Record<string, string | null>
+  /** Só nos jogos em que o Kymera sabe ler o save. */
+  doSave?: DoSave
   /** O jogo saiu da biblioteca. O progresso fica, para o caso de ele voltar. */
   removido?: boolean
 }
@@ -60,7 +71,7 @@ const conquistasDoKymera = (): Conquista[] => [
   { id: VOLTA, nome: t('Quanto tempo!'), descricao: t('Volte ao jogo depois de {dias} dias longe dele.', { dias: DIAS_DE_VOLTA }) }
 ]
 
-type Medidas = Pick<Total, 'segundos' | 'dias' | 'feitas'>
+type Medidas = Pick<Total, 'segundos' | 'dias' | 'feitas' | 'doSave'>
 
 /** Quanto falta para a meta, em segundos ou em dias. */
 const falta = ({ segundos, dias }: Medidas, { de, valor }: NonNullable<Conquista['meta']>) =>
@@ -80,7 +91,25 @@ function juntarFeitas(listas: Registro['feitas'][]): Registro['feitas'] {
   const juntas: Registro['feitas'] = {}
   for (const [id, quando] of listas.flatMap((f) => Object.entries(f))) {
     const outra = juntas[id]
-    juntas[id] = quando && outra ? (quando < outra ? quando : outra) : (quando ?? outra ?? null)
+    juntas[id] = maisAntiga(quando, outra ?? null)
+  }
+  return juntas
+}
+
+/** A mais antiga das duas datas, porque a conquista foi feita uma vez só. */
+const maisAntiga = (a: string | null, b: string | null) => (a && b ? (a < b ? a : b) : (a ?? b))
+
+function juntarDoSave(listas: (DoSave | undefined)[]): DoSave | undefined {
+  const [primeira, ...outras] = listas.filter((d) => d !== undefined)
+  if (!primeira) return undefined
+  const juntas: DoSave = { ...primeira, feitas: { ...primeira.feitas } }
+  for (const { appId, total, feitas } of outras) {
+    if (appId !== juntas.appId) continue
+    juntas.total = Math.max(juntas.total, total)
+    for (const [id, feita] of Object.entries(feitas)) {
+      const outra = juntas.feitas[id]
+      juntas.feitas[id] = outra ? { ...outra, feitaEm: maisAntiga(outra.feitaEm, feita.feitaEm) } : feita
+    }
   }
   return juntas
 }
@@ -102,6 +131,7 @@ export function somar(registros: Registro[]): Total | null {
   const [recente] = [...registros].sort((a, b) => (b.ultimaVez ?? '').localeCompare(a.ultimaVez ?? ''))
   if (!recente) return null
   const { chave, nome, origem, ultimaVez } = recente
+  const doSave = juntarDoSave(registros.map((r) => r.doSave))
   return {
     chave,
     nome,
@@ -109,7 +139,8 @@ export function somar(registros: Registro[]): Total | null {
     ultimaVez,
     segundos: somarSegundos(registros),
     dias: juntarDias(registros.map((r) => r.dias)),
-    feitas: juntarFeitas(registros.map((r) => r.feitas))
+    feitas: juntarFeitas(registros.map((r) => r.feitas)),
+    ...(doSave && { doSave })
   }
 }
 
@@ -126,7 +157,7 @@ export function somarTudo(computadores: ProgressoDoComputador[]): Total[] {
 export function lerProgresso(dados: unknown): ProgressoDoComputador | null {
   const { computador, jogos } = Object(dados) as Partial<ProgressoDoComputador>
   if (typeof computador !== 'string' || !Array.isArray(jogos)) return null
-  return { computador, jogos: jogos.map(comOrigemDeHoje).filter(ehRegistro) }
+  return { computador, jogos: jogos.map(comOrigemDeHoje).filter(ehRegistro).map(semDoSaveRuim) }
 }
 
 /** Até a 0.33.0, `recomp` separava alguns jogos do PC. */
@@ -136,6 +167,33 @@ const comOrigemDeHoje = (v: unknown): unknown => {
 }
 
 const ehData = (v: unknown) => v === null || (typeof v === 'string' && !Number.isNaN(Date.parse(v)))
+
+const textoOuNada = (v: unknown) => v === null || typeof v === 'string'
+
+function ehDoSave(v: unknown): v is DoSave {
+  const d = Object(v) as Partial<Record<keyof DoSave, unknown>>
+  return (
+    typeof d.appId === 'string' &&
+    Number.isSafeInteger(d.total) &&
+    typeof d.feitas === 'object' &&
+    d.feitas !== null &&
+    Object.values(d.feitas).every(
+      (f) =>
+        typeof f?.nome === 'string' &&
+        textoOuNada(f.descricao) &&
+        textoOuNada(f.icone) &&
+        (f.raridade === null || Number.isFinite(f.raridade)) &&
+        ehData(f.feitaEm)
+    )
+  )
+}
+
+/** Só esta parte se perde, e o save a prova de novo. */
+function semDoSaveRuim(registro: Registro): Registro {
+  if (registro.doSave === undefined || ehDoSave(registro.doSave)) return registro
+  const { doSave: _, ...resto } = registro
+  return resto
+}
 
 function ehRegistro(v: unknown): v is Registro {
   const r = Object(v) as Partial<Record<keyof Registro, unknown>>
@@ -159,10 +217,16 @@ function ehRegistro(v: unknown): v is Registro {
 
 const SEM_NADA: Medidas = { segundos: 0, dias: [], feitas: {} }
 
-export const contagem = (total: Medidas | null): Conquistas => ({
-  feitas: conquistasDoKymera().filter((c) => c.id in (total ?? SEM_NADA).feitas).length,
-  total: conquistasDoKymera().length
-})
+/** As do Kymera e, onde ele lê o save, as da Steam. */
+export function contagem(total: Medidas | null): Conquistas {
+  const { feitas, doSave } = total ?? SEM_NADA
+  const daSteam = Object.keys(doSave?.feitas ?? {}).length
+  return {
+    feitas: conquistasDoKymera().filter((c) => c.id in feitas).length + daSteam,
+    // A Steam pode ter tirado uma que a pessoa já fez.
+    total: conquistasDoKymera().length + Math.max(doSave?.total ?? 0, daSteam)
+  }
+}
 
 function descreverFalta(total: Medidas, meta: NonNullable<Conquista['meta']>): string {
   const quanto = falta(total, meta)
@@ -189,7 +253,9 @@ export const conquistasNaTela = (total: Medidas | null): ConquistaNaTela[] => {
   })
 }
 
-export const feitasNaTela = (jogo: string, total: Medidas | null): ConquistaFeita[] =>
-  conquistasNaTela(total)
+export const feitasNaTela = (jogo: string, total: Medidas | null): ConquistaFeita[] => [
+  ...conquistasNaTela(total)
     .filter((c) => c.feita)
-    .map(({ nome, descricao, feitaEm }) => ({ jogo, nome: nome!, descricao, icone: null, feitaEm, raridade: null, fonte: 'kymera' }))
+    .map(({ nome, descricao, feitaEm }) => ({ jogo, nome: nome!, descricao, icone: null, feitaEm, raridade: null, fonte: 'kymera' as const })),
+  ...Object.values(total?.doSave?.feitas ?? {}).map((c) => ({ jogo, ...c }))
+]

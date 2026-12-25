@@ -50,6 +50,13 @@ export function responderDaLoja({ pathname, searchParams }, nome) {
   if (pathname.includes('GetTagList')) {
     return { response: { tags: ['Aventura', 'Mistério', 'Mundo aberto'].map((name, i) => ({ tagid: i + 1, name })) } }
   }
+  if (pathname.includes('GetGameAchievements')) {
+    const achievements = [['Primeira luz', 'Acenda o farol.', '71.4'], ['Maré alta', 'Atravesse a baía.', '12.5'], ['O fim', 'Descubra o segredo.', '3.1']]
+      .map(([localized_name, localized_desc, player_percent_unlocked], i) => ({
+        localized_name, localized_desc, player_percent_unlocked, icon: 'icone.jpg', hidden: i === 2, archived: false
+      }))
+    return { response: { achievements } }
+  }
   const pedido = JSON.parse(searchParams.get('input_json'))
   if (pathname.includes('SearchSuggestions')) {
     return { response: { store_items: [item('100'), ...Object.keys(NA_LOJA).map((id) => item(id))] } }

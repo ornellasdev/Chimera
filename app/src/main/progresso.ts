@@ -5,6 +5,7 @@ import type { ConquistaFeita, ConquistaNaTela } from '../compartilhado/api'
 import {
   conquistasNaTela,
   DIAS_GUARDADOS,
+  type DoSave,
   feitasNaTela,
   ficouLonge,
   lerProgresso,
@@ -15,6 +16,7 @@ import {
   type Registro,
   type Total
 } from '../compartilhado/progresso'
+import type { ConquistaNaLoja } from './loja-steam'
 import type { Drive } from './saves/drive'
 import { simplificar } from './saves/lugares'
 
@@ -115,6 +117,28 @@ export class Progresso {
     this.gravar()
     for (const { nome } of novas) this.opcoes.aoDesbloquear(nome, jogo.nome)
     if (novas.length > 0) this.opcoes.aoMudar()
+  }
+
+  /**
+   * O save provou estas conquistas da Steam. Uma vez feita, a conquista fica, mesmo que a pessoa apague o save. Na
+   * primeira leitura elas entram sem aviso e sem data, porque podem ser antigas.
+   */
+  receberDoSave(id: string, appId: string, publicadas: ConquistaNaLoja[], provadas: Set<string>, quando: Date): void {
+    const registro = this.dados.jogos.find((r) => r.jogo === id)
+    if (!registro) return
+    const antes = this.total(id)?.doSave
+    const guardado = registro.doSave?.appId === appId ? registro.doSave : null
+    const novas = publicadas.filter((c) => provadas.has(c.id) && !(c.id in (guardado?.feitas ?? {})))
+    if (guardado?.total === publicadas.length && novas.length === 0) return
+    const feitas: DoSave['feitas'] = { ...guardado?.feitas }
+    for (const { id: conquista, nome, descricao, icone, raridade } of novas) {
+      feitas[conquista] = { nome, descricao, icone, raridade, feitaEm: guardado ? quando.toISOString() : null }
+    }
+    registro.doSave = { appId, total: publicadas.length, feitas }
+    this.gravar()
+    // Em outro computador, a pessoa já foi avisada.
+    if (guardado) for (const c of novas) if (!(c.id in (antes?.feitas ?? {}))) this.opcoes.aoDesbloquear(c.nome, registro.nome)
+    this.opcoes.aoMudar()
   }
 
   /**

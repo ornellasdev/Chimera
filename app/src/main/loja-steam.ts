@@ -2,6 +2,7 @@ import type {
   AnaliseNaTela,
   EdicaoNaTela,
   FiltroDasAnalises,
+  ConquistaPublicada,
   JogoDaLoja,
   PaginaNaTela,
   PrecoNaTela,
@@ -32,6 +33,12 @@ const SO_ADULTOS = 3
 const lingua = () => (idioma() === 'en' ? 'english' : 'brazilian')
 /** Em inglês, a pessoa continua no Brasil, e os preços em reais. */
 const contexto = () => ({ language: lingua(), country_code: 'BR' })
+
+export interface ConquistaNaLoja extends ConquistaPublicada {
+  /** Nome interno, igual em todos os idiomas. */
+  id: string
+  secreta: boolean
+}
 
 export interface ItemDaLoja {
   capa: string | null
@@ -205,14 +212,30 @@ export class LojaSteam {
    * jogo ficam de fora, porque não dá para saber de qual conquista se trata.
    */
   async raridades(appId: string): Promise<Map<string, number>> {
-    const dados = await this.pedir(CONQUISTAS, { appid: appId, language: lingua() }, ESPERA_DA_RARIDADE_MS)
-    const conquistas = lista(dados?.response?.achievements)
+    const conquistas = await this.pedirConquistas(appId, ESPERA_DA_RARIDADE_MS)
     const nomes = conquistas.map((c) => c.localized_name)
     return new Map(
       conquistas
         .map((c): [string, number] => [c.localized_name, Number.parseFloat(c.player_percent_unlocked)])
         .filter(([nome, p]) => Number.isFinite(p) && nomes.indexOf(nome) === nomes.lastIndexOf(nome))
     )
+  }
+
+  /** As conquistas que o jogo tem hoje na Steam. Nada fica guardado, para uma nova aparecer logo. */
+  async conquistas(appId: string): Promise<ConquistaNaLoja[]> {
+    return (await this.pedirConquistas(appId))
+      .filter((c) => texto(c?.localized_name) && !c.archived)
+      .map((c) => {
+        const raridade = Number.parseFloat(c.player_percent_unlocked)
+        return {
+          id: String(c.internal_name),
+          nome: c.localized_name.trim(),
+          descricao: texto(c.localized_desc),
+          icone: texto(c.icon) && enderecoDoIcone(appId, c.icon),
+          raridade: Number.isFinite(raridade) ? raridade : null,
+          secreta: c.hidden === true
+        }
+      })
   }
 
   /** Tudo o que a página do jogo mostra, ou `null` se a loja não tiver o jogo. */
@@ -303,6 +326,11 @@ export class LojaSteam {
       this.nomesDosGeneros().catch(() => new Map<number, string>())
     ])
     return lerPagina(dados?.response?.store_items?.[0], generos)
+  }
+
+  private async pedirConquistas(appId: string, espera?: number): Promise<any[]> {
+    const dados = await this.pedir(CONQUISTAS, { appid: appId, language: lingua() }, espera)
+    return lista(dados?.response?.achievements)
   }
 
   private nomesDosGeneros(): Promise<Map<number, string>> {

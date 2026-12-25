@@ -30,11 +30,21 @@ O nível do perfil é calculado no aplicativo: 100 XP por conquista e 50 por hor
 
 ## Progresso e conquistas do Kymera
 
-Os jogos de fora da Steam (adicionados, Epic e GOG) têm 10 conquistas do próprio Kymera, iguais para todos: horas jogadas, dias diferentes e a volta depois de 30 dias. Elas contam só o tempo que o Kymera já mede. Um jogo adicionado à mão também conta quando a pessoa o abre por fora: pela Steam, ele é reconhecido pelo número que ela diz estar aberto, e por um atalho ou outro programa, pelo caminho do arquivo (`por-fora.ts`). O Kymera só compara a lista de programas abertos com a biblioteca, no próprio computador, a cada 10 segundos. Nenhum arquivo do jogo é lido, nada muda na Steam, e os jogos de emulador ficam de fora.
+Os jogos de fora da Steam (adicionados, Epic e GOG) têm 10 conquistas do próprio Kymera, iguais para todos: horas jogadas, dias diferentes e a volta depois de 30 dias. Elas contam só o tempo que o Kymera já mede. Um jogo adicionado à mão também conta quando a pessoa o abre por fora: pela Steam, ele é reconhecido pelo número que ela diz estar aberto, e por um atalho ou outro programa, pelo caminho do arquivo (`por-fora.ts`). O Kymera só compara a lista de programas abertos com a biblioteca, no próprio computador, a cada 10 segundos. Nada muda na Steam, e os jogos de emulador ficam de fora.
 
 - `src/compartilhado/progresso.ts` tem as conquistas e as contas, que o celular também usa.
 - `src/main/progresso.ts` guarda o progresso em `progresso-<id da conta>.json`. Remover um jogo não o apaga: ele volta se o jogo for adicionado de novo com o mesmo nome. As horas de antes contam, sem data e sem aviso.
 - Com o Google Drive ligado na aba Saves, cada computador grava o próprio arquivo, `Progresso dos jogos.json`, na pasta "Saves do Kymera", e o Kymera soma os de todos. O celular lê os mesmos arquivos. Nada passa pelo servidor do Kymera.
+
+### Conquistas pelo save
+
+Fora da Steam, um jogo não avisa o Kymera quando a pessoa faz uma conquista. Em jogos que anotam isso no próprio save, o Kymera lê a anotação e libera a conquista da Steam correspondente, com aviso e XP. Ninguém marca nada à mão, e nada muda na Steam. Só o save do próprio jogo é lido, nunca arquivos criados por cópias não autorizadas.
+
+- `src/main/conquistas-do-save.ts` tem um leitor por jogo, pelo número dele na Steam. Hoje só há o de Stardew Valley. Para incluir outro, o save precisa provar a conquista: na dúvida, ela fica de fora.
+- `src/main/vigia-do-save.ts` olha a data dos arquivos a cada 2 segundos com um jogo aberto. O limite é o próprio jogo: a conquista só aparece depois de ele salvar.
+- Na primeira leitura, o que já estava no save entra sem aviso e sem data. Uma conquista liberada fica, mesmo que o save seja apagado.
+- Tudo fica no mesmo arquivo do progresso, que vai para o Google Drive da pessoa e chega ao celular.
+- `testes/abrir-save.mjs` joga, salva e confere a conquista na tela.
 
 ## Página do jogo
 
@@ -42,6 +52,7 @@ A página tem as abas Visão geral, Análises, Onde comprar, Conquistas, Mídia 
 
 - **Steam** (`src/main/loja-steam.ts`): preço em reais, edições, descontos, gêneros, capturas, trailers, nota e análises em português. São consultas públicas, sem chave. As capturas que a Steam marca para adultos ficam de fora.
 - **Jogos de fora da Steam** (`src/main/pagina.ts`): são procurados na loja pelo nome. A página só aparece se houver um jogo, e um só, com o mesmo nome.
+- **Conquistas da Steam nos jogos de fora dela:** a aba Conquistas mostra, abaixo das do Kymera, a lista que a Steam publica, consultada a cada abertura. As secretas aparecem só como número. Veja como elas são liberadas em [Conquistas pelo save](#conquistas-pelo-save).
 - **Outras lojas de PC:** o menor preço em lojas oficiais vem do servidor, pelo GG.deals, se ele tiver a chave. Os termos pedem crédito com link em toda tela que mostre esse preço, e que o botão leve à página do GG.deals. Xbox e PlayStation não oferecem os preços a outros aplicativos, então o botão só procura o jogo na loja. O Kymera nunca mostra um preço estimado.
 - **Alertas de preço:** ficam na conta. O preço da Steam é conferido ao abrir o Kymera e a cada 6 horas com ele aberto, e o aviso aparece no sino do computador e no início do celular.
 - **Mods** (`src/main/mods`): a pessoa escolhe um .zip ou uma pasta, confere o que vai mudar e confirma. Os arquivos trocados ficam guardados em `mods`, na pasta de dados, e voltam quando o mod é desligado ou removido. Um arquivo que a loja atualizou depois fica como está. Nada é gravado fora da pasta do jogo, e dois mods ligados não podem trocar o mesmo arquivo. No celular, a aba só mostra os mods da Oficina da Steam.

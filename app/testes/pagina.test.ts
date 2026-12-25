@@ -67,6 +67,35 @@ describe('página do jogo', () => {
     expect(await pagina.ver('sumiu')).toMatchObject({ ok: false })
   })
 
+  it('mostra as conquistas da Steam sem contar as secretas, e vê uma nova na consulta seguinte', async () => {
+    const publicadas = [
+      { internal_name: 'luz', localized_name: 'Luz', localized_desc: 'Acenda.', icon: 'a.jpg', player_percent_unlocked: '8.2', hidden: false },
+      { internal_name: 'fim', localized_name: 'O fim', localized_desc: 'Segredo.', icon: 'b.jpg', player_percent_unlocked: '1', hidden: true },
+      { internal_name: 'antiga', localized_name: 'Antiga', localized_desc: '', icon: '', player_percent_unlocked: '1', hidden: false, archived: true }
+    ]
+    steam = (url) => (url.pathname.includes('GetGameAchievements') ? { response: { achievements: publicadas } } : responderDaLoja(url))
+    const midia = (e: string) => `capa:${e.split('/').pop()}`
+    const pagina = criar({ midia })
+    const luz = { nome: 'Luz', descricao: 'Acenda.', icone: 'capa:a.jpg', raridade: 8.2, feita: false, feitaEm: null }
+    const antes = await pagina.conquistas('meu')
+    expect(antes).toEqual({ ok: true, lista: { automatica: false, conquistas: [luz], secretas: 1 } })
+    expect(JSON.stringify(antes)).not.toContain('Segredo')
+    publicadas.push({ internal_name: 'nova', localized_name: 'Nova', localized_desc: '', icon: '', player_percent_unlocked: '', hidden: false })
+    expect(await pagina.conquistas('meu')).toMatchObject({
+      lista: { conquistas: [luz, { nome: 'Nova', descricao: null, icone: null, raridade: null }] }
+    })
+    // Uma secreta que o save já provou deixa de ser segredo.
+    const fim = { nome: 'O fim', descricao: null, icone: null, raridade: null, feitaEm: '2026-01-01T00:00:00.000Z' }
+    const lendo = criar({ midia, doSave: async () => ({ appId: '900', total: 3, feitas: { fim } }) })
+    expect(await lendo.conquistas('meu')).toMatchObject({
+      lista: { automatica: true, secretas: 0, conquistas: [luz, { nome: 'O fim', feita: true, feitaEm: fim.feitaEm }, {}] }
+    })
+    expect(await pagina.conquistas('outro')).toEqual({ ok: true, lista: null })
+    steam = () => null
+    expect(await pagina.conquistas('meu')).toMatchObject({ ok: false })
+    expect(await pagina.conquistas('sumiu')).toMatchObject({ ok: false })
+  })
+
   it('explica quando a Steam não responde, e tenta de novo depois', async () => {
     const pagina = criar()
     steam = () => null

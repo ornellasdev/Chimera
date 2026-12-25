@@ -133,7 +133,7 @@ async function responder(url, metodo, corpo) {
   }
   if (pathname.includes('/eu/conquistas/')) return { conquistas: LISTA }
   if (pathname.includes('GetGameAchievements')) {
-    return { response: { achievements: LISTA.map((c, i) => ({ localized_name: c.nome, player_percent_unlocked: String(60 / (i + 1)) })) } }
+    return { response: { achievements: LISTA.map((c, i) => ({ internal_name: String(i), localized_name: c.nome ?? 'O fim', localized_desc: c.descricao, icon: 'icone.jpg', hidden: c.nome === null, player_percent_unlocked: String(60 / (i + 1)) })) } }
   }
   const pedido = JSON.parse(searchParams.get('input_json') ?? '{}')
   // As capas de muitos jogos vêm em uma consulta. A página pede um jogo só, com tudo.
@@ -270,7 +270,12 @@ try {
       segundos: 11.5 * 3600,
       ultimaVez: new Date(Date.now() - 86_400_000).toISOString(),
       dias: ['2026-12-01', '2026-12-02'],
-      feitas: { 'horas-1': '2026-12-01T20:00:00.000Z', 'horas-5': '2026-12-02T20:00:00.000Z', 'horas-10': null }
+      feitas: { 'horas-1': '2026-12-01T20:00:00.000Z', 'horas-5': '2026-12-02T20:00:00.000Z', 'horas-10': null },
+      doSave: {
+        appId: '100',
+        total: 12,
+        feitas: { 1: { nome: 'Conquista 2', descricao: null, icone: null, raridade: 30, feitaEm: '2026-12-02T20:00:00.000Z' } }
+      }
     }
     drive.repetirEm('PC da sala', {
       appProperties: { kymera: 'progresso' },
@@ -706,6 +711,11 @@ try {
     await pagina.getByRole('button', { name: 'Conquistas', exact: true }).click()
     await pagina.getByText('Faltam 14 h').waitFor()
     await conferir('conquistas-do-kymera')
+    const daSteam = pagina.getByRole('region', { name: 'Conquistas na Steam' })
+    await daSteam.getByText('1 / 12').waitFor()
+    await daSteam.getByText('E mais 1 conquista secreta.').waitFor()
+    await daSteam.scrollIntoViewIfNeeded()
+    await conferir('conquistas-pelo-save')
     await pagina.getByRole('button', { name: 'Voltar' }).click()
     await abas.getByRole('button', { name: 'Perfil' }).click()
     await pagina.getByRole('button', { name: 'Configurações' }).click()

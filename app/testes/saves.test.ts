@@ -350,6 +350,8 @@ describe('jogo adicionado à mão', () => {
     const pasta = join(usuario, 'AppData/Local/Um jogo meu/Saves')
     expect(ver(pc, 'Um jogo meu')).toMatchObject({ situacao: 'em-dia', pasta, sugestoes: [] })
     expect(drive.copias()).toHaveLength(1)
+    // A leitura das conquistas também passa a olhar a pasta aprendida.
+    expect(pc.saves.onde((id) => id === 'Um jogo meu')).toMatchObject([{ lugares: [{ caminho: pasta }] }])
     expect(pc.estado.avisos).toEqual([])
 
     await pc.saves.esquecerPasta(ver(pc, 'Um jogo meu')!.chave)
