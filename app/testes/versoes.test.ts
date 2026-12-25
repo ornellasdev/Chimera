@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 
-const ler = (caminho: string) => readFileSync(new URL(`../../${caminho}`, import.meta.url), 'utf8')
+// No Windows, o Git troca as quebras de linha.
+const ler = (caminho: string) =>
+  readFileSync(new URL(`../../${caminho}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
 
 test('o fluxo publica as versões onde o computador e o celular as procuram', () => {
   const [, dono, repositorio] = /owner: (\S+)\n\s+repo: (\S+)/.exec(ler('app/electron-builder.yml'))!
