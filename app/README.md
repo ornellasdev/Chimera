@@ -104,6 +104,16 @@ O perfil oferece as formas de entrar que o servidor tiver configurado: Steam, Go
 
 Se os detalhes de jogos da conta forem privados na Steam, só os jogos instalados aparecem.
 
+## RetroAchievements
+
+`src/main/retro.ts` serve ao computador e ao celular. Ele lê a [API pública do site](https://github.com/RetroAchievements/api-docs) com a "Web API Key" da própria pessoa. Essa API só lê: quem confere e desbloqueia as conquistas é o emulador, com a conta ligada nele. A API que desbloqueia é reservada aos emuladores e aos jogos aprovados pelo site.
+
+A chave e as conquistas ficam só no aparelho, em `retro-<conta>.json`, com a chave cifrada pelo cofre de senhas do sistema. Nada disso passa pelo servidor do Kymera.
+
+Com a conta ligada, `src/main/emulador-aberto.ts` procura a cada 20 segundos um emulador entre os programas abertos. Enquanto houver um, o Kymera pergunta ao site, no máximo uma vez por minuto, qual é o jogo. O nome dele aparece para os amigos, com as mesmas escolhas de privacidade dos outros jogos.
+
+Um jogo de emulador da biblioteca é ligado ao do site pelo nome, sem contar acentos, pontuação e maiúsculas. Se o site tiver o mesmo nome em dois consoles, o Kymera não escolhe nenhum. Para testes, `KYMERA_RETRO` troca o endereço do site.
+
 ## Amigos
 
 Com a conta ligada, o aplicativo avisa o servidor a cada minuto, ou a cada 3 minutos em segundo plano, e recebe a situação dos amigos na mesma resposta. Ele avisa na hora quando um jogo abre ou fecha. A pessoa fica ausente depois de 10 minutos sem usar o computador, se nenhum jogo estiver aberto. Quem fecha o Kymera aparece como offline, mesmo que o jogo continue.
