@@ -157,8 +157,6 @@ const usarPaginaDoJogo = async () => {
   await foto('jogo-captura')
   await pagina.keyboard.press('Escape')
   await dialogo.waitFor({ state: 'detached' })
-  await botao(pagina, 'Tenho 18 anos ou mais, mostrar').click()
-  await botao(pagina, 'Ampliar a captura 6').waitFor()
   await foto('jogo-midia')
 
   await botao(partes, 'Mods').click()
