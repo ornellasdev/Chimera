@@ -29,7 +29,7 @@ As abas são as do computador, com o visual de `src/jogo.css`. A aba Mods só mo
 
 ## RetroAchievements
 
-Fica em Conquistas, no Perfil, com o mesmo código do computador. A chave e as conquistas ficam só no celular, no banco `retro-<conta>` do aplicativo. O celular não reconhece o emulador aberto, então só mostra o que o site já registrou.
+Fica em Conquistas, no Perfil, com o mesmo código do computador. A chave e as conquistas ficam só no celular, no banco `retro-<conta>` do aplicativo. O celular não reconhece o emulador aberto, então só mostra o que o site já registrou. As conquistas do site contam no nível e aparecem no perfil, como no computador.
 
 ## Conversas
 

@@ -57,8 +57,10 @@ export interface ConquistaNaTela {
 
 /** Conquista que a pessoa já fez, de qualquer jogo. */
 export interface ConquistaFeita {
-  /** Id do jogo na biblioteca. */
+  /** Id do jogo na biblioteca ou, com `deFora`, `PREFIXO_RETRO` e o número dele no site. */
   jogo: string
+  /** Só nos jogos do RetroAchievements que não estão na biblioteca. */
+  deFora?: { nome: string; capa: string | null }
   nome: string
   descricao: string | null
   icone: string | null
@@ -1256,6 +1258,9 @@ export const ACOES_DOS_MODS = [
   'ligar',
   'remover'
 ] as const satisfies (keyof ApiDosMods)[]
+
+/** Começo do id de um jogo do RetroAchievements que não está na biblioteca. */
+export const PREFIXO_RETRO = 'retro:'
 
 export interface JogoDoRetro {
   /** Número do jogo no site. */

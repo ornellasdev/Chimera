@@ -569,9 +569,9 @@ export function registrarJogos(): Jogos {
     ),
     // Sem ninguém na conta, nada de quem saiu aparece.
     ...(SERVIDOR && !conta.conectada ? [] : progresso.colecao()),
-    ...(SERVIDOR && !conta.conectada ? [] : biblioteca.listar())
-      .filter((j) => j.tipo === 'emulador')
-      .flatMap((j) => retro.feitas(j.id, j.nome))
+    ...retro.colecao(
+      SERVIDOR && !conta.conectada ? [] : biblioteca.listar().filter((j) => j.tipo === 'emulador')
+    )
   ]
 
   let carregamento: Carregamento | null = null

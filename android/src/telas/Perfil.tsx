@@ -1,6 +1,6 @@
 import { ChevronRight, Clock, CloudUpload, Gamepad2, Gem, Pencil, Settings, Trophy, type LucideIcon } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
-import type { ContaNaTela, JogoNaTela } from '@app/compartilhado/api'
+import type { ContaNaTela, JogoDoRetro, JogoNaTela } from '@app/compartilhado/api'
 import { vitrine, type ConquistaComJogo } from '@app/renderer/src/colecao'
 import { BordaNivel } from '@app/renderer/src/componentes/BordaNivel'
 import { NivelCarregando } from '@app/renderer/src/componentes/Carregando'
@@ -12,7 +12,7 @@ import { MusicaDoSpotify } from '@app/renderer/src/componentes/MusicaDoSpotify'
 import { Selos } from '@app/renderer/src/componentes/Plano'
 import { Progresso } from '@app/renderer/src/componentes/Progresso'
 import { iniciais } from '@app/renderer/src/formato'
-import { estaCompleto, maisJogados } from '@app/renderer/src/jogos'
+import { contarConquistas, maisJogados } from '@app/renderer/src/jogos'
 import { calcularNivel, coresDaFaixa, faixaDoNivel, raioInterno, REGRA_DO_NIVEL, type Nivel } from '@app/renderer/src/nivel'
 import { daConta, useGuardado } from '@app/renderer/src/useGuardado'
 import { useAmigos } from '@app/renderer/src/useAmigos'
@@ -22,6 +22,8 @@ interface Props {
   conta: ContaNaTela
   nome: string
   jogos: JogoNaTela[]
+  /** `null` até a primeira leitura terminar. */
+  retro: JogoDoRetro[] | null
   colecao: ConquistaComJogo[]
   aoAbrir: (id: string) => void
   abrirConfiguracoes: () => void
@@ -30,14 +32,14 @@ interface Props {
 }
 
 export function Perfil(props: Props) {
-  const { conta, nome, jogos, colecao, aoAbrir, abrirConfiguracoes, abrirConquistas, abrirSaves } = props
+  const { conta, nome, jogos, retro, colecao, aoAbrir, abrirConfiguracoes, abrirConquistas, abrirSaves } = props
   const [editando, setEditando] = useState(false)
   const musica = useAmigos()?.musica.tocando
   // Até a 0.20.0, a arte escolhida ficava só neste aparelho. Ela vai para a conta quando a pessoa salvar o perfil.
   const [antigo, setAntigo] = useGuardado(daConta('perfil-fundo', conta.id))
   const fundo = conta.fundo ?? antigo
   const jogados = maisJogados(jogos)
-  const nivel = conta.nivelPronto ? calcularNivel(jogos) : null
+  const nivel = conta.nivelPronto && retro ? calcularNivel(jogos, retro) : null
   const faixa = nivel && faixaDoNivel(nivel.numero)
   const capa = jogos.find((j) => j.id === fundo) ?? jogados[0]
   return (
@@ -64,7 +66,7 @@ export function Perfil(props: Props) {
         {musica && <MusicaDoSpotify musica={musica} inteira />}
         {conta.descricao && <p className="descricao">{conta.descricao}</p>}
       </header>
-      <Numeros jogos={jogos} nivel={nivel} />
+      <Numeros jogos={jogos} retro={retro ?? []} nivel={nivel} />
       <button type="button" className="ir-para-saves" onClick={abrirSaves}>
         <CloudUpload aria-hidden size={22} strokeWidth={1.75} />
         Saves na nuvem
@@ -93,7 +95,7 @@ export function Perfil(props: Props) {
         </section>
       )}
       <Fileira titulo="Mais jogados" jogos={jogados} aoAbrir={aoAbrir} />
-      {jogados.length > 0 && (
+      {(jogados.length > 0 || colecao.length > 0) && (
         <section className="secao">
           <h2>Atividade</h2>
           <ListaAtividade jogos={jogos} colecao={colecao} aoAbrir={aoAbrir} />
@@ -122,10 +124,11 @@ function Foto({ nome, endereco }: { nome: string; endereco: string | null }) {
 }
 
 /** Sem o nível, as conquistas ainda estão sendo contadas. */
-function Numeros({ jogos, nivel }: { jogos: JogoNaTela[]; nivel: Nivel | null }) {
+function Numeros({ jogos, retro, nivel }: { jogos: JogoNaTela[]; retro: JogoDoRetro[]; nivel: Nivel | null }) {
   const horas = Math.floor(jogos.reduce((soma, j) => soma + j.segundosJogados, 0) / 3600)
-  const conquistas = nivel && jogos.reduce((soma, j) => soma + (j.conquistas?.feitas ?? 0), 0)
-  const platinas = nivel && jogos.filter(estaCompleto).length
+  const contagem = contarConquistas(jogos, retro)
+  const conquistas = nivel && contagem.feitas
+  const platinas = nivel && contagem.platinas
   const numeros: [LucideIcon, number | null, string][] = [
     [Clock, horas, horas === 1 ? 'Hora' : 'Horas'],
     [Gamepad2, jogos.length, jogos.length === 1 ? 'Jogo' : 'Jogos'],

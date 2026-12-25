@@ -458,7 +458,10 @@ export class Motor implements ApiDoCelular {
       versao: opcoes.versao,
       buscar: (url, o) => opcoes.buscar(url, o),
       abrir: (endereco) => opcoes.celular.abrirFora({ endereco }),
-      aoMudar: (retro) => this.retroMudou.enviar(retro)
+      aoMudar: (retro) => {
+        this.retroMudou.enviar(retro)
+        this.colecaoMudou.enviar(this.colecaoNaTela())
+      }
     })
     this.saves = new Saves({
       guarda: opcoes.guarda,
@@ -1440,7 +1443,7 @@ export class Motor implements ApiDoCelular {
       // As versões até a 0.20.0 guardavam o endereço antigo dos ícones.
       lista.map((c) => ({ ...c, icone: c.icone && enderecoDoIcone(appId, c.icone), jogo: PREFIXO_STEAM + appId }))
     )
-    return [...daSteam, ...this.saves.progresso.flatMap((total) => feitasNaTela(total.chave, total))]
+    return [...daSteam, ...this.saves.progresso.flatMap((total) => feitasNaTela(total.chave, total)), ...this.retro.colecao()]
   }
 
   private maisJogados(): JogoDaConta[] {
