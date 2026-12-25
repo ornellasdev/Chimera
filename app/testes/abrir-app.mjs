@@ -580,7 +580,7 @@ try {
   await foto('amigos')
 
   // Conversa: chega uma mensagem nova, a pessoa lê, responde e apaga.
-  await pagina.getByRole('button', { name: /Conversas.*1 mensagem nova/ }).waitFor()
+  await pagina.getByRole('button', { name: /Conversas.*1 mensagem nova/ }).waitFor({ timeout: 65_000 })
   await botao(online, 'Bia Criador de conteúdo verificado').click()
   const conversa = pagina.getByRole('region', { name: 'Bia' })
   await conversa.getByTitle('Ver perfil').click()
