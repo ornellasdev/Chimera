@@ -1,0 +1,55 @@
+/* O selo de verificação ao lado de um nome, no computador, no overlay e no celular. */
+
+/* O nome comprido é cortado, e o selo de verificação continua à vista. */
+.com-selo {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+
+.com-selo > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lugar-do-selo {
+  display: inline-flex;
+  flex: none;
+}
+
+/* O desenho é cheio, com a marca na cor do fundo. */
+.verificado {
+  flex: none;
+  color: #5cc8ff;
+}
+
+.verificado path:first-child {
+  fill: currentColor;
+}
+
+.verificado path:last-child {
+  stroke: var(--fundo);
+}
+
+.verificado.personalidade {
+  color: #ffc46b;
+}
+
+.verificado.staff,
+.verificado.oficial {
+  color: var(--destaque);
+}
+
+/* Este nome pode ter duas linhas, e o selo vem logo depois da última palavra. */
+.capa-do-servidor .com-selo,
+.capa-do-servidor .com-selo > span {
+  display: inline;
+}
+
+.capa-do-servidor .verificado {
+  vertical-align: -4px;
+}

@@ -20,7 +20,7 @@ export function criarServidores(ana, anexos) {
   let avisar
   /** Quem está nas chamadas. Na sala da Taverna, o Caio está com a câmera, e ele e a Duda transmitem a tela. */
   const naVoz = (id, nome, mais) => ({ id, nome, avatar: null, mudo: false, surdo: false, tela: false, camera: false, entrou: 1, ...mais })
-  const sala = [naVoz('caio', 'Caio', { tela: true, camera: true }), naVoz('duda', 'Duda', { tela: true, mudo: true, entrou: 2 })]
+  const sala = [naVoz('caio', 'Caio', { tela: true, camera: true }), naVoz('duda', 'Duda', { verificacao: 'personalidade', tela: true, mudo: true, entrou: 2 })]
   let quando = 1
   let minha = null
   const servidores = []
@@ -31,14 +31,14 @@ export function criarServidores(ana, anexos) {
     minha: autor.id === ana,
     texto,
     em: '2026-02-01T12:00:00.000Z',
-    autor: { id: autor.id, nome: autor.nome, avatar: null },
+    autor: { id: autor.id, nome: autor.nome, avatar: null, verificacao: autor.verificacao ?? null },
     reacoes: [],
     fixada: false
   })
   const eu = pessoa(ana, 'Ana', 'dono')
-  const bia = pessoa('bia', 'Bia', 'dono')
+  const bia = { ...pessoa('bia', 'Bia', 'dono'), verificacao: 'criador' }
   const caio = pessoa('caio', 'Caio', 'membro')
-  const duda = pessoa('duda', 'Duda', 'moderador')
+  const duda = { ...pessoa('duda', 'Duda', 'moderador'), verificacao: 'personalidade' }
   /** O que cada um faz agora. O Davi não está. */
   const AGORA = {
     [ana]: { estado: 'online', jogo: null },
@@ -56,6 +56,7 @@ export function criarServidores(ana, anexos) {
     servidores.push({
       id: 'taverna',
       nome: 'Taverna do Farol',
+      oficial: true,
       simbolo: 'gato',
       cor: 'roxo',
       convite: 'TAVE2345',
@@ -69,9 +70,10 @@ export function criarServidores(ana, anexos) {
     })
     return { id: 'taverna' }
   }
-  const naLista = ({ id, nome, simbolo, cor, membros, canais }) => ({
+  const naLista = ({ id, nome, oficial = false, simbolo, cor, membros, canais }) => ({
     id,
     nome,
+    oficial,
     simbolo,
     cor,
     papel: membros.find((m) => m.id === ana).papel,
@@ -108,9 +110,9 @@ export function criarServidores(ana, anexos) {
   const espiar = (codigo) => {
     const dentro = servidores.find((s) => s.convite === codigo || s.links.some((l) => l.codigo === codigo))
     if (!dentro && codigo !== 'TAVE2345') return SEM_CONVITE
-    const { id, nome, simbolo, cor, membros } = dentro ?? { id: 'taverna', nome: 'Taverna do Farol', simbolo: 'gato', cor: 'roxo', membros: [bia, caio] }
+    const { id, nome, oficial = false, simbolo, cor, membros } = dentro ?? { id: 'taverna', nome: 'Taverna do Farol', oficial: true, simbolo: 'gato', cor: 'roxo', membros: [bia, caio] }
     const venceEm = dentro?.links.find((l) => l.codigo === codigo)?.venceEm ?? null
-    return { convite: { id, nome, simbolo, cor, pessoas: membros.length, venceEm, dentro: dentro !== undefined } }
+    return { convite: { id, nome, oficial, simbolo, cor, pessoas: membros.length, venceEm, dentro: dentro !== undefined } }
   }
 
   /** Devolve a resposta, ou nada se o caminho não for dos servidores. */

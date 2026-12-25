@@ -8,7 +8,7 @@
   margin: 8px 0 0;
 }
 
-.selo {
+.selos .selo {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -20,11 +20,11 @@
   font-weight: 600;
 }
 
-.selo svg {
+.selos .selo svg:not(.verificado) {
   color: var(--destaque);
 }
 
-.selo.plano svg {
+.selos .selo.plano svg {
   color: #ffc46b;
 }
 
@@ -84,6 +84,27 @@
 .administracao .procurar input {
   width: 100%;
   padding-left: 42px;
+}
+
+.administracao .so-com-selo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: start;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.administracao .so-com-selo input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--destaque);
+}
+
+.administracao .lista-amigos .selo-parado {
+  overflow: visible;
+  color: #ffc46b;
+  white-space: normal;
 }
 
 .administracao .simbolo {

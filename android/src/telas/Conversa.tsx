@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import type { ConversaNaTela } from '@app/compartilhado/api'
 import { Conversa as Mensagens } from '@app/renderer/src/componentes/Conversa'
 import { descreverAmigo, Foto } from '@app/renderer/src/componentes/ListaAmigos'
+import { NomeDaPessoa } from '@app/renderer/src/componentes/Verificado'
 import { MenuDoAmigo } from '@app/renderer/src/componentes/MenuDoAmigo'
 import { BotaoCriarPartida } from '@app/renderer/src/componentes/Partidas'
 import { PerfilDoAmigo } from '@app/renderer/src/componentes/PerfilDoAmigo'
@@ -69,7 +70,9 @@ export function Conversa({ motor, id, conversas, aoVoltar, aoFalhar }: Props) {
         <button type="button" className="abrir-perfil" title="Ver perfil" onClick={() => setVendo(true)}>
           <Foto key={amigo.avatar} pessoa={amigo} estado={amigo.estado} />
           <div>
-            <h1>{amigo.nome}</h1>
+            <h1>
+              <NomeDaPessoa pessoa={amigo} size={18} />
+            </h1>
             <p>{descreverAmigo(amigo)}</p>
           </div>
         </button>

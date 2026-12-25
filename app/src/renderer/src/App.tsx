@@ -507,7 +507,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
       </div>
       <ChamadaRecebida aoAtender={conversar} />
       <ContarAoOverlay
-        eu={{ id: 'eu', nome: conta.nome ?? 'Você', avatar: conta.avatar }}
+        eu={{ ...pessoaDaConta(conta), id: 'eu' }}
         jogos={jogos}
         colecao={colecao}
         conversas={conversas}

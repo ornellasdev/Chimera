@@ -2,6 +2,7 @@ import { Trophy } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { pecasNaTela, teclasDoAtalho, type EstadoDoOverlay, type Peca } from '../../../compartilhado/overlay'
 import { Foto } from '../componentes/ListaAmigos'
+import { NomeDaPessoa } from '../componentes/Verificado'
 import { Medidas, Mensagem, Ondas, posicao, Progresso, VideoAoVivo } from './partes'
 
 const FALANDO = 4
@@ -19,7 +20,9 @@ export function Fixo({ estado }: { estado: EstadoDoOverlay }) {
         {falando.map((p) => (
           <li key={p.id}>
             <Foto key={p.avatar} pessoa={p} />
-            <strong>{p.nome}</strong>
+            <strong>
+              <NomeDaPessoa pessoa={p} />
+            </strong>
             <Ondas />
           </li>
         ))}

@@ -61,7 +61,7 @@ async function responder(url, metodo, corpo) {
   const { pathname, searchParams } = url
   const daPagina = paginas(metodo, pathname.split('/eu')[1] ?? '', searchParams, corpo)
   if (daPagina) return daPagina
-  const daAdministracao = administracao(metodo, pathname.split('/eu')[1] ?? '', searchParams.get('busca'), corpo)
+  const daAdministracao = administracao(metodo, pathname.split('/eu')[1] ?? '', searchParams.get('busca'), corpo, searchParams.has('selo'))
   if (daAdministracao) return daAdministracao
   const dasPartidas = await partidas(metodo, pathname.split('/eu')[1] ?? '', corpo)
   if (dasPartidas) return dasPartidas
@@ -98,7 +98,7 @@ async function responder(url, metodo, corpo) {
     perfil = { ...perfil, ...resto, ...(foto && { avatar: `data:image/jpeg;base64,${foto}`, fotoEscolhida: true }) }
     return { ok: true }
   }
-  if (pathname.endsWith('/eu/perfil')) return { id: 'ana', steamId: '1', nome: 'Ana', avatar: null, administra: true, assinatura: { plano: 'pro', ate: null }, logins: [{ provedor: 'steam', rotulo: 'Ana' }, { provedor: 'email', rotulo: 'ana@exemplo.com' }], ...perfil }
+  if (pathname.endsWith('/eu/perfil')) return { id: 'ana', steamId: '1', nome: 'Ana', avatar: null, administra: true, assinatura: { plano: 'pro', ate: null }, verificacao: 'staff', logins: [{ provedor: 'steam', rotulo: 'Ana' }, { provedor: 'email', rotulo: 'ana@exemplo.com' }], ...perfil }
   if (pathname.endsWith('/entrar/opcoes')) return { provedores: ['steam', 'google', 'epic', 'email'], drive: true }
   if (pathname.endsWith('/eu/amigos')) {
     const pessoa = (nome, i) => ({ id: String(i), nome, avatar: null })
@@ -106,6 +106,7 @@ async function responder(url, metodo, corpo) {
       codigo: 'ABCD2345',
       amigos: ['Bia', 'Caio', 'Duda'].map((nome, i) => ({
         ...pessoa(nome, i),
+        verificacao: i === 0 ? 'criador' : null,
         descricao: i === 0 ? 'Só jogo de história.\nChame depois das 21h.' : '',
         estado: ['online', 'ausente', 'offline'][i],
         jogo: i === 0 ? { nome: 'Farol', appId: null, noCelular: true } : null
@@ -514,7 +515,7 @@ try {
     await pagina.getByText('Bia').waitFor()
     await conferir('amigos')
     // Um toque longo na linha, que o Android entrega como o botão direito.
-    await pagina.getByRole('button', { name: 'Bia', exact: true }).click({ button: 'right' })
+    await pagina.getByRole('button', { name: 'Bia Criador de conteúdo verificado', exact: true }).click({ button: 'right' })
     await conferir('toque-longo')
     await pagina.keyboard.press('Escape')
 
@@ -560,7 +561,7 @@ try {
     await pagina.getByRole('button', { name: 'Cancelar', exact: true }).click()
 
     await abas.getByText('2 mensagens novas').waitFor({ state: 'attached' })
-    await pagina.getByRole('button', { name: 'Bia', exact: true }).click()
+    await pagina.getByRole('button', { name: 'Bia Criador de conteúdo verificado', exact: true }).click()
     await pagina.getByText('Entro às 21h').waitFor()
     await pagina.getByTitle('Ver perfil').click()
     await pagina.getByRole('dialog', { name: 'Bia' }).getByText('Chame depois das 21h.').waitFor()
@@ -657,6 +658,11 @@ try {
     await pagina.getByRole('button', { name: 'Abrir a administração' }).click()
     await pagina.getByRole('button', { name: 'Opções de Bia' }).click()
     await conferir('administracao')
+    await pagina.getByRole('button', { name: 'Dar selo' }).click()
+    await conferir('selo')
+    await pagina.getByRole('dialog').getByRole('button', { name: 'Salvar' }).click()
+    await pagina.getByRole('list', { name: 'Pessoas' }).getByRole('img', { name: 'Criador de conteúdo verificado' }).waitFor()
+    await pagina.getByRole('button', { name: 'Opções de Bia' }).click()
     await pagina.getByRole('button', { name: 'Dar assinatura' }).click()
     await conferir('assinatura')
     await pagina.getByRole('dialog').getByRole('button', { name: 'Salvar' }).click()

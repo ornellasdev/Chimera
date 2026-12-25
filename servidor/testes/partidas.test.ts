@@ -108,7 +108,7 @@ describe('partidas', () => {
       {
         codigo, nome: 'Comboio noturno', jogo: { nome: 'Forza Horizon 5', appId: '1551360' }, quando: '', vagas: 3, lembrar: true,
         servidor, minha: false, dono: 'Pessoa 1', vai: false, voz: { canal: sala, nome: 'Sala da galera' },
-        pessoas: [{ id: ids.ana, nome: 'Pessoa 1', avatar: 'https://a/a.jpg' }]
+        pessoas: [{ id: ids.ana, nome: 'Pessoa 1', avatar: 'https://a/a.jpg', verificacao: null }]
       }
     )
     // Bia foi convidada, mas não está no servidor, então não vê a sala.

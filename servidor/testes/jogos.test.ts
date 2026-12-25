@@ -80,7 +80,7 @@ describe('jogos', () => {
     const { id: _, em: __, ...resto } = daBia
     assert.deepEqual(resto, {
       recomenda: true, texto: 'Lindo.\n\nJogue.', spoiler: true, segundos: 3600, mudouEm: null, minha: false,
-      autor: { id: bia.id, nome: 'Bia', avatar: 'https://a/a.jpg' }, uteis: 0, util: false
+      autor: { id: bia.id, nome: 'Bia', avatar: 'https://a/a.jpg', verificacao: null }, uteis: 0, util: false
     })
     // A própria vem separada, para aparecer sempre no começo.
     const paraCaio = await ver(caio)

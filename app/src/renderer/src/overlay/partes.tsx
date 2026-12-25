@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Desempenho, Lugar, MensagemNoOverlay } from '../../../compartilhado/overlay'
 import { Foto } from '../componentes/ListaAmigos'
+import { NomeDaPessoa } from '../componentes/Verificado'
 import { formatarHora } from '../mensagens'
 import { caminhosProntos } from './espelho'
 
@@ -89,7 +90,10 @@ export function Mensagem({ mensagem: { autor, texto, em }, oculta }: { mensagem:
     <li>
       <Foto key={autor.avatar} pessoa={autor} />
       <div>
-        <strong>{autor.nome}</strong> <time dateTime={em}>{formatarHora(em)}</time>
+        <strong>
+          <NomeDaPessoa pessoa={autor} />
+        </strong>{' '}
+        <time dateTime={em}>{formatarHora(em)}</time>
         <p className={oculta ? 'oculta' : undefined}>{oculta ? 'Mensagem oculta' : texto}</p>
       </div>
     </li>

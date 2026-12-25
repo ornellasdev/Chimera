@@ -6,6 +6,7 @@ import type { SalaAberta } from '../voz/chamada'
 import { useVoz } from '../voz/contexto'
 import { usarSaida } from '../voz/aparelhos'
 import { Foto } from './ListaAmigos'
+import { NomeDaPessoa } from './Verificado'
 
 const INTERVALO_DO_TOQUE_MS = 3_000
 
@@ -77,7 +78,9 @@ export function PessoasNaSala({ pessoas, aoVer }: PropsPessoas) {
       {pessoas.map((p) => (
         <li key={p.id} className={estado.falando.has(p.id) ? 'falando' : undefined}>
           <Foto key={p.avatar} pessoa={p} />
-          <span>{p.nome}</span>
+          <span>
+            <NomeDaPessoa pessoa={p} />
+          </span>
           {p.camera && <Video role="img" aria-label="Com a câmera ligada" size={16} />}
           {p.surdo ? (
             <HeadphoneOff role="img" aria-label="Sem ouvir" size={16} />
@@ -141,7 +144,9 @@ export function ChamadaRecebida({ aoAtender }: { aoAtender: (amigo: string) => v
     <section className="chamada-recebida" role="alertdialog" aria-label={`${amigo.nome} está ligando`}>
       <Foto key={amigo.avatar} pessoa={amigo} />
       <p>
-        <strong>{amigo.nome}</strong>
+        <strong>
+          <NomeDaPessoa pessoa={amigo} />
+        </strong>
         está ligando para você
       </p>
       <button type="button" className="icone recusar" aria-label="Recusar" title="Recusar" onClick={() => recusar(amigo.id)}>
