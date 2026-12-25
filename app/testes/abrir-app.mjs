@@ -268,7 +268,8 @@ try {
   }
   await pagina.getByText('Jogado hoje').waitFor()
   await foto('jogando')
-  await botao(pagina, 'Jogar Jogo de Teste').waitFor()
+  // No Windows, o Kymera espera para saber se o arquivo só abriu outro programa.
+  await botao(pagina, 'Jogar Jogo de Teste').waitFor({ timeout: windows ? 40_000 : undefined })
   await esperarOverlay(false)
 
   await abrirPagina(pagina, 'Jogo de Teste')

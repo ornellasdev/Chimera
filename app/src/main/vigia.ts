@@ -40,6 +40,9 @@ while ($ausencias -lt 2 -and -not (Sozinho)) {
 /** Tempo para o outro programa abrir. */
 const ESPERA_DA_LOJA_S = 10 * 60
 const ESPERA_DO_INICIADOR_S = 15
+/** Depois de um tempo aberto, ou o outro programa já abriu, ou aquele era o próprio jogo. */
+const ESPERA_CURTA_S = 2
+const PARTIDA_MS = 60_000
 
 const vigiadas = new Set<string>()
 
@@ -69,7 +72,8 @@ export function continuaNaPasta(pasta: string, desde: number): Promise<boolean> 
   if (process.platform !== 'win32') return Promise.resolve(false)
   return new Promise((responder) => {
     let abriu = false
-    rodar(pasta, { KYMERA_ESPERA: String(ESPERA_DO_INICIADOR_S), KYMERA_DESDE: String(desde) }, {
+    const espera = Date.now() - desde > PARTIDA_MS ? ESPERA_CURTA_S : ESPERA_DO_INICIADOR_S
+    rodar(pasta, { KYMERA_ESPERA: String(espera), KYMERA_DESDE: String(desde) }, {
       aoAbrir: () => (abriu = true),
       aoFechar: () => responder(abriu)
     })
