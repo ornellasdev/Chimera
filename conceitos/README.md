@@ -16,8 +16,6 @@ Logo antiga, de quando o projeto se chamava Chimera: [SVG](Chimera-02.svg), [PNG
 
 - [Tela inicial híbrida](Chimera-Inicio-Hibrido.png)
 - [Biblioteca universal](Chimera-Biblioteca.png)
-- [Adicionar jogo](Chimera-Adicionar-Jogo.png)
-- [Adicionar torrent](Chimera-Adicionar-Torrent.png)
 
 ## Página do jogo
 

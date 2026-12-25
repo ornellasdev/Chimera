@@ -1,6 +1,8 @@
 // Abre o aplicativo de verdade e usa as telas. Uso: node testes/abrir-app.mjs [executável] [pasta das capturas]
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { crc32 } from 'node:zlib'
@@ -9,9 +11,9 @@ import { desenharGif, fazerPng, GIF_PEQUENO } from './anexos-de-mentira.mjs'
 import { criarDrive } from './drive-de-mentira.mjs'
 import { criarEpic, criarGog } from './lojas-de-mentira.mjs'
 import { desenharImagem } from './paginas-de-mentira.mjs'
+import { CHAVE, criarRetro } from './retro-de-mentira.mjs'
 import { criarServidor } from './servidor-de-mentira.mjs'
 import { criarSteam } from './steam-de-mentira.mjs'
-import { criarTorrent } from './torrent-de-mentira.mjs'
 
 const [executavel, capturas] = process.argv.slice(2)
 const windows = process.platform === 'win32'
@@ -32,7 +34,12 @@ const ZIP_DO_MOD = criarZip('noite.txt', 'clara')
 const steam = criarSteam(pasta)
 const servidor = await criarServidor()
 const drive = await criarDrive()
-const torrent = await criarTorrent(pasta)
+const retro = criarRetro()
+const siteDoRetro = createServer((pedido, resposta) => {
+  const { status, corpo } = retro.responder(`http://127.0.0.1${pedido.url}`)
+  resposta.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(corpo))
+})
+await new Promise((pronto) => siteDoRetro.listen(0, '127.0.0.1', pronto))
 const env = {
   ...process.env,
   KYMERA_PASTA_STEAM: join(pasta, 'sem-steam'),
@@ -40,7 +47,7 @@ const env = {
   KYMERA_REGISTRO_GOG: join(pasta, 'sem-gog.reg'),
   KYMERA_SERVIDOR: '',
   KYMERA_DRIVE: drive.endereco,
-  KYMERA_TORRENT_FECHADO: '1',
+  KYMERA_RETRO: `http://127.0.0.1:${siteDoRetro.address().port}`,
   KYMERA_ATUALIZACOES: ''
 }
 
@@ -336,47 +343,8 @@ try {
   await pagina.getByRole('status').filter({ hasText: '1 resultado' }).waitFor()
   await pagina.getByRole('button', { name: /^Todos os jogos/ }).click()
 
-  // Um torrent pelo link: a pessoa revisa, baixa, para de compartilhar e adiciona o jogo.
-  const baixados = join(pasta, 'baixados')
-  mkdirSync(baixados)
-  await adicionarPor(pagina, 'Torrent')
-  await pagina.getByLabel('Link magnet').fill('https://exemplo.com')
-  await botao(pagina, 'Ver arquivos do link').click()
-  await pagina.getByText('Isso não parece um link magnet').waitFor()
-  await pagina.getByLabel('Link magnet').fill(torrent.link)
-  await foto('torrent-link')
-  await botao(pagina, 'Ver arquivos do link').click()
-  await pagina.getByText('Revise os arquivos antes de iniciar.').waitFor()
-  await escolher(baixados)
-  await botao(pagina, 'Alterar a pasta').click()
-  await pagina.getByText(baixados).waitFor()
-  await pagina.getByLabel('Continuar compartilhando após concluir').check()
-  await foto('torrent-revisar')
-  await botao(pagina, 'Iniciar download').click()
-  await titulo(pagina, 'Downloads')
-  await pagina.getByText('· compartilhando').waitFor()
-  await foto('downloads')
-  assert.equal(readFileSync(join(baixados, 'Barco Livre', 'dados', 'mapa.bin')).length, 3_000_000)
-  await pagina.getByLabel('Compartilhar').click()
-  await pagina.getByText('· compartilhando').waitFor({ state: 'detached' })
-  await botao(pagina, 'Adicionar Barco Livre à biblioteca').click()
-  assert.equal(await pagina.getByRole('textbox', { name: 'Nome' }).inputValue(), 'barco')
-  await botao(pagina, 'Adicionar').click()
-  await pagina.getByRole('dialog').waitFor({ state: 'detached' })
-  await botao(pagina, 'Remover Barco Livre').click()
-  await botao(pagina, 'Remover').click()
-  await pagina.getByText('Nenhum download').waitFor()
-  assert.ok(readFileSync(join(baixados, 'Barco Livre', 'dados', 'mapa.bin')).length > 0, 'os arquivos continuam na pasta')
-  // O mesmo jogo pelo arquivo .torrent não pode cobrir o que já está na pasta.
-  await escolher(torrent.arquivo)
-  await botao(pagina, 'Adicionar torrent').click()
-  await botao(pagina, 'Abrir arquivo .torrent').click()
-  await botao(pagina, 'Iniciar download').click()
-  await pagina.getByText('Já existe "Barco Livre" nessa pasta').waitFor()
-  await pagina.keyboard.press('Escape')
-  await botao(pagina, 'Minha biblioteca').click()
   await foto('biblioteca-adicionados')
-  for (const nome of ['Maré', 'Vale Perdido', 'barco']) {
+  for (const nome of ['Maré', 'Vale Perdido']) {
     await abrirPagina(pagina, nome)
     await botao(pagina, `Remover ${nome}`).click()
     await botao(pagina, 'Remover').click()
@@ -467,6 +435,7 @@ try {
         const desenho = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#c86"/></svg>'
         return Promise.resolve(desenhar(desenho))
       }
+      if (String(url).startsWith('https://media.retroachievements.org/')) return Promise.resolve(desenhar(imagem))
       if (String(url).includes('/store_item_assets/')) return Promise.resolve(desenhar(imagem))
       if (String(url).startsWith('https://api.steampowered.com/') && !String(url).includes('GetGameAchievements')) {
         return buscar.call(net, String(url).replace('https://api.steampowered.com', `${origem}/steam`), opcoes)
@@ -1011,6 +980,51 @@ try {
   await pagina.getByRole('button', { name: /^Instalados/ }).click()
   await pagina.getByRole('heading', { name: 'Maré' }).waitFor({ state: 'hidden' })
 
+  // RetroAchievements: a pessoa liga a conta, e o Kymera acha o emulador aberto fora dele.
+  await botao(pagina, 'Conquistas').click()
+  await foto('retro-desligado')
+  await botao(pagina, 'Ligar conta').click()
+  await dialogo.getByLabel('Seu nome no RetroAchievements').fill('ana')
+  await dialogo.getByLabel('Web API Key').fill('errada')
+  await botao(dialogo, 'Ligar').click()
+  await dialogo.getByText('não aceitou a chave').waitFor()
+  await dialogo.getByLabel('Web API Key').fill(CHAVE)
+  await foto('retro-ligar')
+  await botao(dialogo, 'Ligar').click()
+  await pagina.getByText('1.245 pontos no hardcore').waitFor()
+  await pagina.getByRole('button', { name: /^Sonic the Hedgehog/ }).click()
+  await dialogo.getByText('Isso foi fácil').waitFor()
+  await foto('retro-jogo')
+  await botao(dialogo, 'Fechar').click()
+  await dialogo.waitFor({ state: 'detached' })
+  if (!windows) {
+    retro.jogandoEm = new Date()
+    const emulador = spawn('bash', ['-c', 'exec -a retroarch sleep 60'])
+    await pagina.getByText('Jogando Sonic the Hedgehog (Mega Drive) no RetroArch').waitFor({ timeout: 30_000 })
+    await foto('retro')
+    await esperarPresenca({ estado: 'online', jogo: { nome: 'Sonic the Hedgehog', appId: null } })
+    emulador.kill()
+    await pagina.getByText('no RetroArch').waitFor({ state: 'detached', timeout: 30_000 })
+  }
+  // A ROM da biblioteca mostra as conquistas do jogo com o mesmo nome.
+  await botao(pagina, 'Biblioteca').click()
+  const sonic = join(pasta, 'Sonic_the_Hedgehog_(USA).md')
+  writeFileSync(sonic, 'x')
+  await adicionarPor(pagina, 'Emulador')
+  await escolher(sonic)
+  await botao(pagina, 'Escolher: ROM').click()
+  await escolher(emulador)
+  await botao(pagina, 'Escolher outro').click()
+  await pagina.getByRole('option', { name: 'emulador' }).waitFor({ state: 'attached' })
+  await botao(pagina, 'Adicionar').click()
+  await abrirPagina(pagina, 'Sonic the Hedgehog (USA)')
+  await botao(partes, 'Conquistas').click()
+  await pagina.getByText('Isso foi fácil').waitFor()
+  await foto('retro-na-biblioteca')
+  await botao(pagina, 'Remover Sonic the Hedgehog (USA)').click()
+  await botao(pagina, 'Remover').click()
+  await titulo(pagina, 'Minha biblioteca')
+
   // Saves: a pessoa liga o Drive, guarda, e depois recebe o save de outro computador antes de jogar.
   const pastaDoSave = join(pasta, 'saves do farol')
   const save = join(pastaDoSave, 'um.sav')
@@ -1154,6 +1168,6 @@ try {
   await app.close()
   servidor.fechar()
   drive.fechar()
-  await torrent.fechar()
+  siteDoRetro.close()
   rmSync(pasta, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 }

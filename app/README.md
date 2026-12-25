@@ -78,18 +78,8 @@ O botão "Adicionar jogo" reúne as formas de pôr um jogo na biblioteca:
 
 - **Jogo do PC e recompilação nativa:** a pessoa escolhe o arquivo ou uma pasta. `src/main/achados.ts` procura programas na pasta e deixa de lado instaladores e ferramentas que só acompanham o jogo. No Linux, um arquivo sem permissão de execução a recebe ao ser adicionado.
 - **Emulador:** a biblioteca guarda a ROM e o programa que a abre. `src/main/emuladores.ts` conhece os argumentos dos emuladores mais comuns; os outros recebem só o caminho da ROM. O RetroArch também pede o núcleo.
-- **Torrent:** veja abaixo.
 
 A interface só consegue adicionar arquivos que passaram por uma janela do sistema ou pela busca do Kymera.
-
-### Torrents
-
-A pessoa abre um arquivo .torrent ou cola um link magnet. O Kymera não tem busca, catálogo nem endereços de downloads. Os torrents usam o [WebTorrent](https://github.com/webtorrent/webtorrent) (MIT) em um processo separado (`src/main/downloads/`), que só fica aberto enquanto há algo para baixar, enviar ou procurar. O WebRTC, o uTP e a abertura de portas no roteador ficam de fora.
-
-- Um torrent não é baixado se já existir um arquivo ou uma pasta com o mesmo nome no lugar escolhido, para não trocar o que a pessoa tem.
-- Depois de terminar, os arquivos podem mudar com o uso do jogo. Compartilhar só envia as partes que continuam iguais e nunca baixa de novo.
-- A lista fica em `downloads-<id da conta>.json`, e as cópias dos arquivos .torrent, na pasta `torrents`. Ao sair da conta, tudo para.
-- O IP da pessoa aparece para os outros participantes, e o Kymera avisa antes. Para testes, `KYMERA_TORRENT_FECHADO=1` desliga a rede DHT.
 
 ## Importar jogos
 

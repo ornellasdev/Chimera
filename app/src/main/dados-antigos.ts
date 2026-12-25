@@ -1,4 +1,4 @@
-import { constants, copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 /** Nomes que o aplicativo, e a pasta de dados dele, já tiveram. O mais novo vem primeiro. */
@@ -21,5 +21,19 @@ export function trazerDadosAntigos(antigas: string[], nova: string): void {
       const { code } = erro as NodeJS.ErrnoException
       if (code !== 'ENOENT' && code !== 'EEXIST') console.error(`Não foi possível trazer ${nome}:`, erro)
     }
+  }
+}
+
+/**
+ * Apaga a lista de torrents e as cópias dos arquivos .torrent, que só as versões 0.25.0 a 0.29.0
+ * usavam. O que a pessoa baixou fica na pasta que ela escolheu.
+ */
+export function apagarListaDeTorrents(pasta: string): void {
+  try {
+    if (!existsSync(pasta)) return
+    const listas = readdirSync(pasta).filter((nome) => /^downloads(-[\w-]+)?\.json(\.tmp)?$/.test(nome))
+    for (const nome of ['torrents', ...listas]) rmSync(join(pasta, nome), { recursive: true, force: true })
+  } catch (erro) {
+    console.error('Não foi possível apagar a lista de torrents:', erro)
   }
 }

@@ -39,8 +39,6 @@ it('reconhece programas do Linux sem extensão', async () => {
     (await procurarProgramas(caminho, plataforma)).achados.map((a) => a.caminho)
   expect(await achar(join(pasta, 'Órbita'), 'linux')).toEqual([jogo])
   expect(await achar(join(pasta, 'Órbita'), 'win32')).toEqual([])
-  // Um torrent pode ter um arquivo só.
-  expect(await achar(jogo, 'linux')).toEqual([jogo])
 })
 
 it('dá o nome da pasta aos programas de nome genérico', async () => {
@@ -48,7 +46,6 @@ it('dá o nome da pasta aos programas de nome genérico', async () => {
   const jogo = escrever('Órbita/game.exe')
   const { achados } = await procurarProgramas(join(pasta, 'Órbita'), process.platform)
   expect(achados).toEqual([{ caminho: jogo, nomeSugerido: 'Órbita' }])
-  expect((await procurarProgramas(jogo, process.platform)).achados).toEqual([{ caminho: jogo, nomeSugerido: 'game' }])
 })
 
 it('monta o comando de cada emulador', () => {

@@ -372,48 +372,6 @@ export interface EmuladorNaTela {
 /** Como o arquivo escolhido é aberto. Sem isto, é um jogo comum do PC. */
 export type ComoAbrir = { tipo: 'recomp' } | { tipo: 'emulador'; emulador: string; nucleo?: string }
 
-export interface ArquivoDoTorrent {
-  /** Com as pastas, a partir de onde é salvo. */
-  nome: string
-  tamanho: number
-}
-
-/** Torrent aberto, para a pessoa revisar antes de baixar. */
-export interface TorrentNaTela {
-  id: string
-  nome: string
-  tamanho: number
-  arquivos: ArquivoDoTorrent[]
-}
-
-export interface PastaDosDownloads {
-  pasta: string
-  /** Espaço livre em bytes, ou `null` se não der para saber. */
-  livre: number | null
-}
-
-export interface DownloadNaTela {
-  id: string
-  nome: string
-  /** `conferindo` enquanto o que já está no disco é comparado com o torrent. */
-  estado: 'conferindo' | 'baixando' | 'pausado' | 'erro' | 'concluido' | 'compartilhando'
-  erro: string | null
-  tamanho: number
-  baixado: number
-  /** Bytes por segundo. */
-  velocidade: number
-  envio: number
-  /** Bytes enviados desde que o Kymera abriu. */
-  enviado: number
-  /** Pessoas conectadas agora. */
-  pessoas: number
-  /** Segundos que faltam, ou `null` se não der para saber. */
-  restante: number | null
-  pasta: string
-  /** Continua enviando a outras pessoas depois de terminar. */
-  compartilhar: boolean
-}
-
 export interface AtualizacaoNaTela {
   /** `indisponivel` quando esta cópia não se atualiza sozinha. */
   estado:
@@ -458,45 +416,6 @@ export type ResultadoEnvio = { ok: true; id: number } | { ok: false; erro: strin
 export type ResultadoMensagens = { ok: true; mensagens: MensagemNaTela[] } | { ok: false; erro: string }
 
 export type ResultadoCom<T> = ({ ok: true } & T) | { ok: false; erro: string }
-
-/** Torrents da pessoa. Só existe no computador. */
-export interface ApiDosDownloads {
-  ver(): Promise<DownloadNaTela[]>
-  /** Escolhe um arquivo .torrent. O torrent é `null` se a pessoa desistir. */
-  abrirArquivo(): Promise<ResultadoCom<{ torrent: TorrentNaTela | null }>>
-  /** Pede a lista de arquivos a quem tem o torrent, o que já mostra o IP a essas pessoas. */
-  abrirMagnet(link: string): Promise<ResultadoCom<{ torrent: TorrentNaTela }>>
-  /** Esquece o torrent aberto e para de procurar o do link. */
-  desistir(): Promise<void>
-  verPasta(): Promise<PastaDosDownloads>
-  escolherPasta(): Promise<PastaDosDownloads | null>
-  /** Baixa o torrent aberto. */
-  comecar(id: string, compartilhar: boolean): Promise<Resultado>
-  pausar(id: string): Promise<Resultado>
-  continuar(id: string): Promise<Resultado>
-  compartilhar(id: string, sim: boolean): Promise<Resultado>
-  /** Tira da lista. Com `apagar`, os arquivos vão para a lixeira. */
-  remover(id: string, apagar: boolean): Promise<Resultado>
-  abrirPasta(id: string): Promise<Resultado>
-  /** Procura o jogo no que foi baixado. Nada é aberto. */
-  procurarJogo(id: string): Promise<ResultadoCom<{ achado: PastaDeJogo }>>
-}
-
-export const ACOES_DOS_DOWNLOADS = [
-  'ver',
-  'abrirArquivo',
-  'abrirMagnet',
-  'desistir',
-  'verPasta',
-  'escolherPasta',
-  'comecar',
-  'pausar',
-  'continuar',
-  'compartilhar',
-  'remover',
-  'abrirPasta',
-  'procurarJogo'
-] as const satisfies readonly (keyof ApiDosDownloads)[]
 
 /** Servidores com canais. O computador e o celular usam a mesma implementação. */
 export interface ApiDosServidores {
@@ -1315,8 +1234,6 @@ export interface ApiKymera {
   aoMudarRetro(avisar: (retro: RetroNaTela) => void): () => void
   saves: ApiDosSaves
   aoMudarSaves(avisar: (saves: SavesNaTela) => void): () => void
-  downloads: ApiDosDownloads
-  aoMudarDownloads(avisar: (downloads: DownloadNaTela[]) => void): () => void
   /** Só no computador: a pessoa clicou no aviso de uma mensagem. */
   aoAbrirConversa(avisar: (amigo: string) => void): () => void
   verAtualizacao(): Promise<AtualizacaoNaTela>
@@ -1409,8 +1326,6 @@ export const CANAIS = {
   retroMudou: 'retro:mudou',
   saves: 'saves:pedir',
   savesMudaram: 'saves:mudaram',
-  downloads: 'downloads:pedir',
-  downloadsMudaram: 'downloads:mudaram',
   verAtualizacao: 'atualizacao:ver',
   procurarAtualizacao: 'atualizacao:procurar',
   baixarAtualizacao: 'atualizacao:baixar',

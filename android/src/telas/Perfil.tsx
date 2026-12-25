@@ -66,6 +66,11 @@ export function Perfil(props: Props) {
         Saves na nuvem
         <ChevronRight aria-hidden size={20} />
       </button>
+      <button type="button" className="ir-para-saves" onClick={abrirConquistas}>
+        <Trophy aria-hidden size={22} strokeWidth={1.75} />
+        Conquistas e RetroAchievements
+        <ChevronRight aria-hidden size={20} />
+      </button>
       {conta.jogosPrivados && (
         <p className="nota">
           A Steam não mostrou os jogos da sua conta. Na Steam, abra Editar perfil, Privacidade, e deixe
