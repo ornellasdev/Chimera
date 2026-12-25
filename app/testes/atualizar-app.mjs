@@ -77,6 +77,7 @@ try {
   await foto('disponivel')
   await botao('Depois').click()
   await botao('Configurações').click()
+  await pagina.getByRole('button', { name: /^Sobre e atualizações/ }).click()
   await pagina.getByText('Há uma versão nova.').waitFor()
   await foto('configuracoes-nova')
   await botao('Ver atualização').click()

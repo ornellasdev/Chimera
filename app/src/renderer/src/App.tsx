@@ -488,6 +488,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             atualizacao={atualizacao}
             abrirAtualizacao={abrirAtualizacao}
             abrirNovidades={abrirNovidades}
+            abrirPerfil={() => abrirPerfil()}
             conta={conta}
             jogos={jogos ?? []}
             aoFalhar={setErro}

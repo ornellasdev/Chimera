@@ -2,60 +2,21 @@ import { useState } from 'react'
 import type { ContaNaTela, Provedor, ResultadoLogin } from '../../../compartilhado/api'
 import { NOMES_DOS_LOGINS } from '../formato'
 import { Dialogo } from './Dialogo'
-import { BotoesDeLogin, DialogoNome, IconeLogin, NoNavegador } from './Entrar'
+import { BotoesDeLogin, IconeLogin, NoNavegador } from './Entrar'
 
 interface Props {
   conta: ContaNaTela & { nome: string }
   aoFalhar: (erro: string) => void
 }
 
-/** Nome e formas de entrar da conta aberta. */
-export function MinhaConta({ conta, aoFalhar }: Props) {
-  const [aberto, setAberto] = useState<'nome' | 'apagar' | null>(null)
-  const fechar = () => setAberto(null)
-
+/** O que o servidor guarda da pessoa e quem vê. */
+export function SeusDados() {
   return (
-    <>
-      <h2>Conta</h2>
-      <dl className="sobre">
-        <dt>Nome</dt>
-        <dd>
-          {conta.nome}{' '}
-          <button type="button" className="mais" onClick={() => setAberto('nome')}>
-            Mudar nome
-          </button>
-        </dd>
-      </dl>
-      <h3 className="subtitulo">Formas de entrar</h3>
-      <FormasDeEntrar conta={conta} aoFalhar={aoFalhar} />
-      <h3 className="subtitulo">Seus dados</h3>
-      <p className="nota">
-        O servidor do Kymera guarda seu perfil (nome, foto, descrição e arte), suas formas de entrar, sua lista de amigos,
-        se você está online, o jogo aberto e, se você ligar a opção, a música do Spotify. Só amigos que você aceitou veem sua descrição, sua situação, o jogo e a música, e ninguém
-        vê suas formas de entrar.
-      </p>
-      <div className="botoes">
-        <button type="button" className="secundario" onClick={() => setAberto('apagar')}>
-          Apagar minha conta
-        </button>
-      </div>
-
-      {aberto === 'nome' && <DialogoNome atual={conta.nome} aoFechar={fechar} />}
-      {aberto === 'apagar' && (
-        <Dialogo
-          titulo="Apagar minha conta?"
-          confirmar="Apagar e sair"
-          perigo
-          aoConfirmar={() => window.kymera.apagarDadosDeAmigos()}
-          aoFechar={fechar}
-        >
-          <p>
-            Seu perfil, suas formas de entrar, seus amigos, pedidos e código são apagados do servidor, e você sai
-            da conta. Não dá para desfazer. Os jogos e as horas deste computador continuam aqui.
-          </p>
-        </Dialogo>
-      )}
-    </>
+    <p className="nota">
+      O servidor do Kymera guarda seu perfil (nome, foto, descrição e arte), suas formas de entrar, sua lista de amigos,
+      se você está online, o jogo aberto e, se você ligar a opção, a música do Spotify. Só amigos que você aceitou veem sua
+      descrição, sua situação, o jogo e a música, e ninguém vê suas formas de entrar.
+    </p>
   )
 }
 

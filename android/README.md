@@ -6,7 +6,7 @@ As telas são em React e reaproveitam componentes e regras de [`app/`](../app/RE
 
 ## Ajustes para os Galaxy
 
-- **Tela AMOLED:** fundo preto puro, que apaga os pontos da tela. Dá para desligar em Configurações.
+- **Tela AMOLED:** fundo preto puro, que apaga os pontos da tela. Dá para desligar em Configurações, em "Aparência".
 - **Uma mão:** título grande no alto e navegação embaixo, como na One UI.
 - **Fold, tablets, DeX e celular deitado:** a navegação vai para o lado, e a lista usa mais colunas. Abrir ou fechar o aparelho não reinicia o aplicativo.
 - **Tela de fora do Flip:** as telas cabem em 480 px de altura ou menos.

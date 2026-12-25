@@ -221,7 +221,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
             nome={conta.nome}
             retro={retro}
             colecao={colecao}
-            abrirConfiguracoes={abrirConfiguracoes}
+            abrirConfiguracoes={() => abrirConfiguracoes()}
             abrirConquistas={() => irPara('conquistas')}
             abrirSaves={abrirSaves}
           />
@@ -278,8 +278,10 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
         </main>
       )}
       {aberto?.tipo === 'configuracoes' && (
-        <main>
+        <main key={`configuracoes ${aberto.categoria}`}>
           <Configuracoes
+            categoria={aberto.categoria}
+            abrirCategoria={abrirConfiguracoes}
             motor={motor}
             conta={{ ...conta, nome: conta.nome }}
             atualizacao={atualizacao}
