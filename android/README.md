@@ -27,6 +27,10 @@ O login volta por `br.com.ornsoft.kymera:/entrar`, porque o Android congela o ap
 
 As abas são as do computador, com o visual de `src/jogo.css`. A aba Mods só mostra os da Oficina da Steam, porque no celular não há a pasta do jogo. O alerta de preço aparece no Início.
 
+## RetroAchievements
+
+Fica em Conquistas, no Perfil, com o mesmo código do computador. A chave e as conquistas ficam só no celular, no banco `retro-<conta>` do aplicativo. O celular não reconhece o emulador aberto, então só mostra o que o site já registrou.
+
 ## Conversas
 
 As mensagens chegam na hora com o aplicativo aberto. Em segundo plano, ele se desliga do canal de avisos para poupar bateria, e busca o que chegou quando a pessoa volta.

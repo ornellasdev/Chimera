@@ -21,8 +21,8 @@ import {
   ACOES_DA_ADMINISTRACAO,
   ACOES_DAS_PARTIDAS,
   ACOES_DA_PAGINA,
+  ACOES_DO_RETRO,
   ACOES_DOS_ANEXOS,
-  ACOES_DOS_DOWNLOADS,
   ACOES_DOS_MODS,
   ACOES_DOS_SAVES,
   ACOES_DOS_SERVIDORES,
@@ -62,8 +62,7 @@ import { Biblioteca } from './biblioteca'
 import { Colecao } from './colecao'
 import { limparAmbiente, montarComando, sugerirNome, type Comando } from './comando'
 import { Conta, type Cofre } from './conta'
-import { Downloads } from './downloads/downloads'
-import { MotorRemoto } from './downloads/motor-remoto'
+import { lerEmuladorAberto } from './emulador-aberto'
 import { comRom, descreverEmulador, procurarEmuladores } from './emuladores'
 import { descobrirSistema, ehDeWindows, montarComandoLinux, prefixoDoJogo, procurarFerramentas } from './linux'
 import { enderecoDoIcone, LojaSteam } from './loja-steam'
@@ -71,6 +70,8 @@ import { lerJogosDasLojas, type JogoEpic, type JogoLoja } from './lojas'
 import { Mods } from './mods/mods'
 import { Pagina } from './pagina'
 import { Catalogo, type JogoInstalado } from './saves/lugares'
+import { enderecoDaImagem, Retro, type ResumoDaPartida } from './retro'
+import { guardarRetroEm } from './retro-guardado'
 import { Saves } from './saves/saves'
 import { Partidas } from './partidas'
 import { Progresso, type JogoContado } from './progresso'
@@ -98,6 +99,7 @@ import lugaresDosSaves from '../../dados/lugares-dos-saves.json?asset'
 
 const INTERVALO_CONTAGEM_MS = 60_000
 const INTERVALO_STEAM_MS = 20_000
+const INTERVALO_EMULADOR_MS = 20_000
 /** Tempo sem mexer no computador até aparecer como ausente. */
 const AUSENTE_SEGUNDOS = 10 * 60
 /** O máximo que o Kymera espera pelo servidor ao fechar. */
@@ -149,7 +151,7 @@ function abrirJogoAdicionado({ executavel, emulador, nucleo }: Jogo, mangohud: s
   )
 }
 
-/** O que vem de um torrent ou de um arquivo compactado perde a permissão de ser executado. */
+/** O que vem de um arquivo compactado pode perder a permissão de ser executado. */
 function permitirExecutar(executavel: string): void {
   if (process.platform !== 'linux' || ehDeWindows(executavel)) return
   try {
@@ -216,7 +218,7 @@ export function registrarJogos(): Jogos {
       servidores.ligar(conta.conectada)
       partidas.ligar(conta.conectada)
       void saves.usarConta().then(comecarSaves)
-      abrirDownloads()
+      abrirRetro()
       avisar()
       // A coleção só aparece com a conta aberta.
       enviar(CANAIS.colecaoMudou, verColecao())
@@ -227,7 +229,8 @@ export function registrarJogos(): Jogos {
     const id = sessoes.atual ?? (abertoNaSteam && PREFIXO_STEAM + abertoNaSteam)
     // O jogo oculto da biblioteca também não aparece para os amigos.
     const jogo = listar().find((j) => j.id === id)
-    return jogo ? { nome: jogo.nome, appId: jogo.origem === 'steam' ? abertoNaSteam : null } : null
+    if (jogo) return { nome: jogo.nome, appId: jogo.origem === 'steam' ? abertoNaSteam : null }
+    return retro.jogoAberto ? { nome: retro.jogoAberto, appId: null } : null
   }
 
   const amigos = new Amigos({
@@ -353,6 +356,43 @@ export function registrarJogos(): Jogos {
     raridades: (appId) => lojaSteam.raridades(appId),
     aoMudar: () => enviar(CANAIS.colecaoMudou, verColecao())
   })
+
+  /** Sem guardar o aviso, o Electron pode descartá-lo antes do clique. */
+  let avisoDoRetro: Notification | null = null
+  /** Um aviso só, no fim: durante o jogo, o emulador já mostra cada conquista. */
+  const contarPartida = ({ quantas, jogo }: ResumoDaPartida) => {
+    if (janelaPrincipal()?.isFocused() || !Notification.isSupported()) return
+    avisoDoRetro?.close()
+    avisoDoRetro = new Notification({
+      title: quantas === 1 ? 'Você fez 1 conquista' : `Você fez ${quantas} conquistas`,
+      body: jogo ?? 'RetroAchievements'
+    })
+    avisoDoRetro.on('click', mostrarKymera)
+    avisoDoRetro.show()
+  }
+  const retro: Retro = new Retro({
+    versao: app.getVersion(),
+    buscar: (url, opcoes) => net.fetch(url, opcoes),
+    abrir: (endereco) => shell.openExternal(endereco),
+    imagem: (caminho) => `${PROTOCOLO_CAPA}://retro${caminho}`,
+    endereco: process.env.KYMERA_RETRO || undefined,
+    aoMudar: (estado) => {
+      enviar(CANAIS.retroMudou, estado)
+      // Os jogos de emulador da biblioteca mostram estas conquistas.
+      avisar()
+      enviar(CANAIS.colecaoMudou, verColecao())
+      amigos.jogoMudou()
+    },
+    aoTerminarPartida: contarPartida
+  })
+  const abrirRetro = () => {
+    // Sem servidor, o Kymera funciona sem conta.
+    const ninguem = SERVIDOR !== '' && !conta.conectada
+    void retro.usar(
+      ninguem ? null : (conta.id ?? 'sem-conta'),
+      ninguem ? null : guardarRetroEm(arquivo('retro', conta.id), cofre)
+    )
+  }
 
   /** Jogos deste computador, com as pastas em que os saves podem estar. */
   const instaladosAqui = (): JogoInstalado[] => {
@@ -511,7 +551,10 @@ export function registrarJogos(): Jogos {
       }))
     ),
     // Sem ninguém na conta, nada de quem saiu aparece.
-    ...(SERVIDOR && !conta.conectada ? [] : progresso.colecao())
+    ...(SERVIDOR && !conta.conectada ? [] : progresso.colecao()),
+    ...(SERVIDOR && !conta.conectada ? [] : biblioteca.listar())
+      .filter((j) => j.tipo === 'emulador')
+      .flatMap((j) => retro.feitas(j.id, j.nome))
   ]
 
   let carregamento: Carregamento | null = null
@@ -564,14 +607,14 @@ export function registrarJogos(): Jogos {
     const jogos: Omit<JogoNaTela, 'favorito'>[] = [
       ...biblioteca.listar()
         .map(({ executavel: _, emulador: _e, nucleo: _n, tipo, ...jogo }) => ({
-        ...jogo,
-        origem: tipo ?? ('manual' as const),
-        rodando: sessoes.rodando(jogo.id),
-        instalado: true,
-        capa: null,
-        arte: null,
-        conquistas: null
-      }))
+          ...jogo,
+          origem: tipo ?? ('manual' as const),
+          rodando: sessoes.rodando(jogo.id),
+          instalado: true,
+          capa: null,
+          arte: null,
+          conquistas: tipo === 'emulador' ? retro.contagem(jogo.nome) : null
+        }))
         .map((jogo) => (temProgresso(jogo.origem) ? comProgresso(jogo) : jogo)),
       ...jogosSteam()
         .filter((j) => !ocultos.includes(j.appId))
@@ -769,18 +812,16 @@ export function registrarJogos(): Jogos {
   }
   const comNome = (caminho: string | null, nomear: (caminho: string) => string): ExecutavelEscolhido | null =>
     caminho ? { caminho, nomeSugerido: nomear(caminho) } : null
-  const procurarNaPasta = async (caminho: string): Promise<PastaDeJogo> => {
-    const achado = await procurarProgramas(caminho, process.platform)
-    for (const { caminho: programa } of achado.achados) escolhidos.add(programa)
-    return achado
-  }
 
   ipcMain.handle(CANAIS.escolherExecutavel, async () =>
     comNome(await escolherArquivo('Escolher o arquivo do jogo', FILTROS), (c) => sugerirNome(c, process.platform))
   )
   ipcMain.handle(CANAIS.escolherPastaDoJogo, async (): Promise<PastaDeJogo | null> => {
     const pasta = await escolher('Escolher a pasta do jogo', 'openDirectory')
-    return pasta ? procurarNaPasta(pasta) : null
+    if (!pasta) return null
+    const achado = await procurarProgramas(pasta, process.platform)
+    for (const { caminho } of achado.achados) escolhidos.add(caminho)
+    return achado
   })
   ipcMain.handle(CANAIS.escolherRom, async () =>
     comNome(await escolherArquivo('Escolher a ROM'), (c) => parse(c).name.replace(/_+/g, ' ').trim())
@@ -820,37 +861,6 @@ export function registrarJogos(): Jogos {
     const adicionado = eAvisar(biblioteca.adicionar(nome, executavel, como))
     if (adicionado.ok && como?.tipo !== 'emulador') permitirExecutar(executavel)
     return adicionado
-  })
-
-  const downloads = new Downloads({
-    copias: join(app.getPath('userData'), 'torrents'),
-    pastaPadrao: app.getPath('downloads'),
-    criarMotor: (aoAvisar) => new MotorRemoto(aoAvisar),
-    escolherTorrent: () => escolher('Abrir um torrent', 'openFile', [{ name: 'Torrents', extensions: ['torrent'] }]),
-    escolherPasta: () => escolher('Escolher onde salvar', 'openDirectory'),
-    mostrarNaPasta: (caminho) => shell.showItemInFolder(caminho),
-    jogarNoLixo: (caminho) => shell.trashItem(caminho),
-    procurarJogo: procurarNaPasta,
-    aoMudar: (lista) => enviar(CANAIS.downloadsMudaram, lista),
-    aoTerminar: (nome) => {
-      if (janelaPrincipal()?.isFocused() || !Notification.isSupported()) return
-      avisoDoDownload = new Notification({ title: 'Download concluído', body: nome })
-      avisoDoDownload.on('click', () => {
-        const janela = janelaPrincipal()
-        if (janela?.isMinimized()) janela.restore()
-        janela?.focus()
-      })
-      avisoDoDownload.show()
-    }
-  })
-  let avisoDoDownload: Notification | null = null
-  /** Depois de sair da conta, os downloads param, porque ninguém mais os vê na tela. */
-  const abrirDownloads = () =>
-    void downloads.usar(SERVIDOR && !conta.conectada ? null : arquivo('downloads', conta.id))
-  ipcMain.handle(CANAIS.downloads, (_, pedida: unknown, ...dados: unknown[]) => {
-    const acao = ACOES_DOS_DOWNLOADS.find((a) => a === pedida)
-    if (!acao) throw new Error('Ação desconhecida.')
-    return (downloads[acao] as (...dados: unknown[]) => unknown).apply(downloads, dados)
   })
 
   ipcMain.handle(CANAIS.renomearJogo, (_, id: unknown, nome: unknown) =>
@@ -913,6 +923,7 @@ export function registrarJogos(): Jogos {
     void conta.buscarProvedores()
     amigos.voltou()
     void saves.atualizarSeVelha()
+    void retro.atualizarSeVelho()
     if (biblioteca.lojas.ativa) void atualizarLojas().then((mudou) => mudou && avisar())
     if (!biblioteca.steam.ativa) return
     const antes = JSON.stringify(instalados)
@@ -924,6 +935,8 @@ export function registrarJogos(): Jogos {
   let icones: { appId: string; enderecos: (string | null)[] } = { appId: '', enderecos: [] }
   ipcMain.handle(CANAIS.verConquistas, async (_, id: unknown): Promise<ResultadoConquistas> => {
     if (jogosContados().some((j) => j.id === id)) return { ok: true, conquistas: progresso.conquistas(String(id)) }
+    const deEmulador = biblioteca.buscar(String(id))
+    if (deEmulador?.tipo === 'emulador') return retro.verPeloNome(deEmulador.nome)
     const jogo = buscarSteam(String(id))
     if (!jogo) return { ok: false, erro: 'Esse jogo não está mais na biblioteca.' }
     const [resultado, raridades] = await Promise.all([
@@ -1065,6 +1078,11 @@ export function registrarJogos(): Jogos {
     if (!acao) throw new Error('Ação desconhecida.')
     return (voz[acao] as (...dados: unknown[]) => unknown).apply(voz, dados)
   })
+  ipcMain.handle(CANAIS.retro, (_, pedida: unknown, ...dados: unknown[]) => {
+    const acao = ACOES_DO_RETRO.find((a) => a === pedida)
+    if (!acao) throw new Error('Ação desconhecida.')
+    return (retro[acao] as (...dados: unknown[]) => unknown).apply(retro, dados)
+  })
   ipcMain.handle(CANAIS.saves, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DOS_SAVES.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
@@ -1075,6 +1093,7 @@ export function registrarJogos(): Jogos {
     const apagado = await amigos.apagar()
     if (apagado.ok) {
       await saves.desligar()
+      await retro.desligar()
       sair()
     }
     return apagado
@@ -1082,7 +1101,7 @@ export function registrarJogos(): Jogos {
 
   ipcMain.handle(CANAIS.verColecao, verColecao)
   ipcMain.handle(CANAIS.verCarregamento, () => carregamento)
-  void carregada.then(abrirDownloads)
+  void carregada.then(abrirRetro)
   void carregada
     .then(() => conta.atualizar())
     .then(atualizarConquistas)
@@ -1133,6 +1152,10 @@ export function registrarJogos(): Jogos {
       const appId = pathname.slice(1)
       return (jogosDePartidas.has(appId) && (await buscarNaLoja(appId, hostname === 'arte-de-partida'))) || ausente
     }
+    if (hostname === 'retro') {
+      const imagem = retro.ligada ? enderecoDaImagem(pathname) : null
+      return imagem ? net.fetch(imagem).catch(() => ausente) : ausente
+    }
     if (hostname === 'conquista') {
       const [appId = '', posicao] = pathname.slice(1).split('/')
       const icone = appId === icones.appId ? icones.enderecos[Number(posicao)] : null
@@ -1165,6 +1188,10 @@ export function registrarJogos(): Jogos {
   }
   void verSteam()
   setInterval(() => void verSteam(), INTERVALO_STEAM_MS)
+  // Sem o RetroAchievements ligado, os programas abertos não são olhados.
+  setInterval(() => {
+    if (retro.ligada) void lerEmuladorAberto().then((emulador) => retro.mudarEmulador(emulador))
+  }, INTERVALO_EMULADOR_MS)
 
   return {
     algumAberto: () => sessoes.algumaAberta,

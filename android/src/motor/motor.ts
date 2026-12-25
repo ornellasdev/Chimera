@@ -23,6 +23,7 @@ import {
   type MensagemNova,
   type NovidadesNaTela,
   type Resultado,
+  type RetroNaTela,
   type SavesNaTela,
   type ServidorNaTela,
   type ResultadoConquistas,
@@ -38,6 +39,7 @@ import { Conversas } from '@app/main/conversas'
 import { enderecoDoIcone, LojaSteam } from '@app/main/loja-steam'
 import { Partidas } from '@app/main/partidas'
 import { Pagina } from '@app/main/pagina'
+import { Retro, type DadosDoRetro } from '@app/main/retro'
 import { Servidores } from '@app/main/servidores'
 import { Voz } from '@app/main/voz'
 import type { Celular, JogoAbertoNoCelular, JogoDaPlayStore } from './celular'
@@ -113,6 +115,8 @@ export type ApiDoCelular = Pick<
   | 'pegarPartida'
   | 'aoReceberPartida'
   | 'pagina'
+  | 'retro'
+  | 'aoMudarRetro'
   | 'aoMudarServidores'
   | 'pegarConvite'
   | 'aoReceberConvite'
@@ -269,6 +273,7 @@ export class Motor implements ApiDoCelular {
   readonly administracao: Administracao
   readonly partidas: Partidas
   readonly pagina: Pagina
+  readonly retro: Retro
   readonly saves: Saves
   readonly voz: Voz
   /** Durante uma chamada, os avisos continuam chegando em segundo plano. */
@@ -316,6 +321,8 @@ export class Motor implements ApiDoCelular {
   readonly aoMudarVoz = this.vozMudou.ouvir
   readonly aoAvisarVoz = this.vozAvisou.ouvir
   private readonly savesMudaram = new Avisos<SavesNaTela>()
+  private readonly retroMudou = new Avisos<RetroNaTela>()
+  readonly aoMudarRetro = this.retroMudou.ouvir
   readonly aoMudarSaves = this.savesMudaram.ouvir
   readonly aoMudarServidores = this.servidoresMudaram.ouvir
   private readonly partidasMudaram = new Avisos<PartidaNaTela[]>()
@@ -422,6 +429,12 @@ export class Motor implements ApiDoCelular {
       },
       // As páginas da Steam abrem no aplicativo dela, se a pessoa o tiver.
       abrir: (endereco) => opcoes.celular.abrirFora({ endereco })
+    })
+    this.retro = new Retro({
+      versao: opcoes.versao,
+      buscar: (url, o) => opcoes.buscar(url, o),
+      abrir: (endereco) => opcoes.celular.abrirFora({ endereco }),
+      aoMudar: (retro) => this.retroMudou.enviar(retro)
     })
     this.saves = new Saves({
       guarda: opcoes.guarda,
@@ -536,6 +549,7 @@ export class Motor implements ApiDoCelular {
     const resultado = await this.pedirPelaPessoa('DELETE', '')
     if (!resultado.ok) return resultado
     await this.saves.desligar()
+    await this.retro.desligar()
     await this.sair()
     return resultado
   }
@@ -670,6 +684,7 @@ export class Motor implements ApiDoCelular {
     if (!this.sessao) return this.buscarProvedores()
     this.ligarAvisosNaHora(this.visivel())
     if (this.amigosMudaram.alguemOuve) void this.atualizarAmigos()
+    void this.retro.atualizarSeVelho()
     if (Date.now() - this.atualizadoEm > VALIDADE_MS) await this.atualizar()
     else await this.completar()
   }
@@ -1187,6 +1202,7 @@ export class Motor implements ApiDoCelular {
     this.imagens = imagens ?? {}
     this.favoritos = await this.lerFavoritos(dados?.perfil.id)
     this.saves.usarConta(dados?.perfil.id ?? null)
+    this.usarRetro(dados?.perfil.id ?? null)
   }
 
   /** Os favoritos só existem neste celular, então cada conta acha os seus ao entrar de novo. */
@@ -1194,6 +1210,22 @@ export class Motor implements ApiDoCelular {
     const { guarda } = this.opcoes
     const daConta = await guarda.ler<string[]>(chaveDosFavoritos(conta))
     return daConta ?? (await guarda.ler<string[]>('favoritos')) ?? []
+  }
+
+  /** O aplicativo não entra em backups, e os dados dele só ele lê. Por isso a chave fica junto. */
+  private usarRetro(conta: string | null): void {
+    const { guarda } = this.opcoes
+    const chave = `retro-${conta}`
+    void this.retro.usar(
+      conta,
+      conta === null
+        ? null
+        : {
+            ler: () => guarda.ler<DadosDoRetro>(chave),
+            gravar: (dados) => guarda.gravar(chave, dados),
+            apagar: () => guarda.apagar(chave)
+          }
+    )
   }
 
   private receberConta(dados: DadosDaConta): void {
@@ -1206,6 +1238,7 @@ export class Motor implements ApiDoCelular {
     this.atualizadoEm = Date.now()
     this.salvar('conta', dados)
     this.saves.usarConta(dados.perfil.id ?? null)
+    this.usarRetro(dados.perfil.id ?? null)
     this.partidas.jogosMudaram()
     this.avisarTudo()
   }
@@ -1224,6 +1257,7 @@ export class Motor implements ApiDoCelular {
     this.amigosFalharam = false
     this.atualizadoEm = 0
     this.saves.usarConta(null)
+    this.usarRetro(null)
     await Promise.all(
       ['conta', 'colecao', 'imagens', ...(semDono ? ['favoritos'] : [])].map((chave) => this.opcoes.guarda.apagar(chave))
     )
