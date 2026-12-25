@@ -1,7 +1,6 @@
 import { ChevronLeft, ChevronRight, CirclePlay, ImageOff } from 'lucide-react'
 import { useState } from 'react'
 import type { PaginaNaTela, TrailerNaTela } from '../../../../compartilhado/api'
-import { contar } from '../../formato'
 import { Vazio } from '../Vazio'
 import { Janela } from './Janela'
 
@@ -23,11 +22,8 @@ export function VerTrailer({ trailer, aoFechar }: { trailer: TrailerNaTela; aoFe
 export function Midia({ pagina: { nome, trailers, capturas } }: { pagina: PaginaNaTela }) {
   const [trailer, setTrailer] = useState<TrailerNaTela | null>(null)
   const [aberta, setAberta] = useState<number | null>(null)
-  const [comAdultas, setComAdultas] = useState(false)
-  const adultas = capturas.filter((c) => c.adulta).length
-  const visiveis = comAdultas ? capturas : capturas.filter((c) => !c.adulta)
-  const captura = aberta === null ? undefined : visiveis[aberta]
-  const andar = (passo: number) => setAberta((a) => a === null ? a : (a + passo + visiveis.length) % visiveis.length)
+  const captura = aberta === null ? undefined : capturas[aberta]
+  const andar = (passo: number) => setAberta((a) => a === null ? a : (a + passo + capturas.length) % capturas.length)
 
   if (trailers.length === 0 && capturas.length === 0) {
     return <Vazio icone={ImageOff} titulo="Sem imagens" texto="A loja da Steam não tem imagens nem vídeos deste jogo." />
@@ -56,34 +52,24 @@ export function Midia({ pagina: { nome, trailers, capturas } }: { pagina: Pagina
       {capturas.length > 0 && (
         <section className="secao larga">
           <h2>Capturas de tela</h2>
-          {visiveis.length > 0 && (
-            <ul className="grade-de-midia">
-              {visiveis.map((c, i) => (
-                <li key={c.inteira}>
-                  <button type="button" aria-label={`Ampliar a captura ${i + 1}`} onClick={() => setAberta(i)}>
-                    <span className="quadro-de-midia">
-                      <img src={c.miniatura} alt="" loading="lazy" />
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {adultas > 0 && !comAdultas && (
-            <div className="nota">
-              <p>A Steam marcou {contar(adultas, 'captura', 'capturas')} como conteúdo para maiores de 18 anos.</p>
-              <button type="button" className="secundario mostrar" onClick={() => setComAdultas(true)}>
-                Tenho 18 anos ou mais, mostrar
-              </button>
-            </div>
-          )}
+          <ul className="grade-de-midia">
+            {capturas.map((c, i) => (
+              <li key={c.inteira}>
+                <button type="button" aria-label={`Ampliar a captura ${i + 1}`} onClick={() => setAberta(i)}>
+                  <span className="quadro-de-midia">
+                    <img src={c.miniatura} alt="" loading="lazy" />
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
       <p className="nota">Imagens e vídeos da loja da Steam.</p>
       {trailer && <VerTrailer trailer={trailer} aoFechar={() => setTrailer(null)} />}
       {captura && (
         <Janela
-          titulo={`${nome} · ${aberta! + 1} de ${visiveis.length}`}
+          titulo={`${nome} · ${aberta! + 1} de ${capturas.length}`}
           aoFechar={() => setAberta(null)}
           aoTeclar={(tecla) => {
             if (tecla === 'ArrowLeft') andar(-1)
@@ -91,7 +77,7 @@ export function Midia({ pagina: { nome, trailers, capturas } }: { pagina: Pagina
           }}
         >
           <img key={captura.inteira} src={captura.inteira} alt={`Captura de tela de ${nome}`} />
-          {visiveis.length > 1 && (
+          {capturas.length > 1 && (
             <div className="passar">
               <button type="button" className="icone" aria-label="Captura anterior" onClick={() => andar(-1)}>
                 <ChevronLeft aria-hidden size={26} />

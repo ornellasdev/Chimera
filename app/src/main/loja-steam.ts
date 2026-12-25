@@ -90,11 +90,11 @@ function lerPagina(item: any, generos: Map<number, string>): PaginaNaTela | null
   const nome = texto(item?.name)
   if (item?.success !== 1 || !nome) return null
   const { capa, arte, sobre } = lerItem(item)
-  const captura = (adulta: boolean) => (c: any) => {
+  const captura = (c: any) => {
     const arquivo = texto(c?.filename)
     if (!arquivo) return []
     const inteira = IMAGENS + arquivo
-    return [{ ordem: Number(c.ordinal) || 0, miniatura: inteira.replace(/\.jpg/, '.600x338.jpg'), inteira, adulta }]
+    return [{ ordem: Number(c.ordinal) || 0, miniatura: inteira.replace(/\.jpg/, '.600x338.jpg'), inteira }]
   }
   const resumo = item.reviews?.summary_filtered
   const comum = item.best_purchase_option?.packageid
@@ -112,10 +112,9 @@ function lerPagina(item: any, generos: Map<number, string>): PaginaNaTela | null
     gratis: item.is_free === true,
     edicoes: edicoes.map(lerEdicao).filter((e) => e !== null),
     notaDaSteam: resumo?.review_count > 0 ? { total: resumo.review_count, positivas: resumo.percent_positive } : null,
-    capturas: [
-      ...lista(item.screenshots?.all_ages_screenshots).flatMap(captura(false)),
-      ...lista(item.screenshots?.mature_content_screenshots).flatMap(captura(true))
-    ]
+    // As que a Steam marca para adultos ficam de fora: perguntar a idade não basta para mostrá-las.
+    capturas: lista(item.screenshots?.all_ages_screenshots)
+      .flatMap(captura)
       .sort((a, b) => a.ordem - b.ordem)
       .map(({ ordem: _, ...c }) => c),
     trailers: [...lista(item.trailers?.highlights), ...lista(item.trailers?.other_trailers)].flatMap((t) => {
