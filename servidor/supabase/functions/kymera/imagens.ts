@@ -25,6 +25,8 @@ export interface Deposito {
   /** Um endereço para cada nome, que abre a imagem por alguns dias sem nenhuma senha. */
   assinar(nomes: string[], validade: number): Promise<Map<string, string>>
   apagar(nomes: string[]): Promise<void>
+  /** Falso se o arquivo de origem não existir mais. */
+  copiar(de: string, para: string): Promise<boolean>
 }
 
 export function criarDeposito({ endereco, segredo }: { endereco: string; segredo: string }, buscar: typeof fetch = fetch): Deposito {
@@ -55,6 +57,22 @@ export function criarDeposito({ endereco, segredo }: { endereco: string; segredo
     },
     async apagar(nomes) {
       await pedir('DELETE', BALDE, JSON.stringify({ prefixes: nomes }), json)
+    },
+    async copiar(de, para) {
+      const corpo = JSON.stringify({ bucketId: BALDE, sourceKey: de, destinationKey: para })
+      const resposta = await buscar(`${endereco}/storage/v1/object/copy`, {
+        method: 'POST',
+        headers: { ...json, apikey: segredo, 'x-upsert': 'true' },
+        body: corpo,
+        signal: AbortSignal.timeout(ESPERA_MS)
+      })
+      if (resposta.ok) return true
+      const texto = await resposta.text()
+      // Outra denúncia já tinha copiado.
+      if (resposta.status === 409 || /"409"|duplicate/i.test(texto)) return true
+      // O Storage responde 400 para um arquivo que não existe e diz o motivo no corpo.
+      if (resposta.status === 404 || /"404"|not_found/i.test(texto)) return false
+      throw new Error(`Storage, copiar: resposta ${resposta.status} ${texto.slice(0, 300)}`)
     }
   }
 }
@@ -126,6 +144,10 @@ export function lerGif(valor: any): Gif | null {
 }
 
 const PREVIA = '-previa'
+/** Onde ficam as cópias das imagens denunciadas. */
+const copia = (id: string) => `denuncias/${id}`
+/** Só a administração recebe estes endereços, para ver na hora. */
+const VALIDADE_DA_COPIA_S = 60 * 60
 const nomes = ({ id, tem_previa }: { id: string; tem_previa: boolean }) => (tem_previa ? [id, id + PREVIA] : [id])
 
 export type Album = ReturnType<typeof criarAlbum>
@@ -139,7 +161,7 @@ export function criarAlbum(banco: Banco, deposito: Deposito | null) {
       // Um servidor apagado pode levar muitas imagens. O que sobrar sai na próxima vez.
       for (let i = 0; i < 10; i++) {
         const velhos: { id: string; tem_previa: boolean }[] = (await banco('arquivos_para_apagar', {})) ?? []
-        if (velhos.length === 0) return
+        if (velhos.length === 0) break
         await deposito.apagar(velhos.flatMap(nomes))
         await banco('arquivos_apagados', { p_ids: velhos.map((v) => v.id) })
       }
@@ -147,6 +169,28 @@ export function criarAlbum(banco: Banco, deposito: Deposito | null) {
       // Continuam na lista para a próxima vez.
       console.error('Apagar imagens:', erro)
     }
+    try {
+      const copias: string[] = (await banco('copias_para_apagar', {})) ?? []
+      if (copias.length === 0) return
+      await deposito.apagar(copias.map(copia))
+      await banco('copias_foram_apagadas', { p_imagens: copias })
+    } catch (erro) {
+      console.error('Apagar cópias:', erro)
+    }
+  }
+
+  /** Copia as imagens denunciadas, antes que quem enviou as apague. As que já não existem ficam sem cópia. */
+  const copiar = async (ids: string[]): Promise<void> => {
+    if (!deposito || ids.length === 0) return
+    const feitas = await Promise.all(ids.map((id) => deposito.copiar(id, copia(id))))
+    await banco('imagens_copiadas', { p_imagens: ids.filter((_, i) => feitas[i]) })
+  }
+
+  /** O endereço de cada cópia, por uma hora. */
+  const assinarCopias = async (ids: string[]): Promise<Map<string, string>> => {
+    if (!deposito || ids.length === 0) return new Map()
+    const links = await deposito.assinar(ids.map(copia), VALIDADE_DA_COPIA_S)
+    return new Map(ids.flatMap((id) => (links.has(copia(id)) ? [[id, links.get(copia(id))!] as const] : [])))
   }
 
   /** Assina o que falta. Se o depósito não responder, a mensagem aparece sem a imagem. */
@@ -216,5 +260,5 @@ export function criarAlbum(banco: Banco, deposito: Deposito | null) {
     return c.json({ id })
   })
 
-  return { rotas: app, faxina, completar, disponivel: deposito !== null }
+  return { rotas: app, faxina, completar, copiar, assinarCopias, disponivel: deposito !== null }
 }

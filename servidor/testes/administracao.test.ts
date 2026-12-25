@@ -86,6 +86,9 @@ describe('administração', () => {
       ['PUT', `/admin/servidores/${servidor}/selo`, { nome: CARA.nome, oficial: true }],
       ['PUT', `/admin/servidores/${servidor}/dono`, { pessoa: caio.id }],
       ['DELETE', `/admin/servidores/${servidor}/membros/${caio.id}`],
+      ['GET', '/admin/denuncias'],
+      ['GET', `/admin/denuncias/${servidor}`],
+      ['PUT', `/admin/denuncias/${servidor}/decisao`, { decisao: 'remover', explicacao: 'x' }],
       ['DELETE', `/admin/servidores/${servidor}`]
     ] as const
     // Uma rota nova precisa entrar nesta lista.
@@ -145,7 +148,7 @@ describe('administração', () => {
     const { total, pessoas } = (await ana.eu('GET', '/admin/pessoas')).corpo
     assert.equal(total, 3)
     assert.deepEqual(Object.keys(pessoas[0]).sort(), [
-      'administra', 'assinatura', 'avatar', 'codigo', 'criadaEm', 'id', 'logins', 'nome', 'seloPausado', 'suspensa', 'verificacao'
+      'administra', 'assinatura', 'avatar', 'codigo', 'criadaEm', 'id', 'logins', 'nome', 'seloPausado', 'suspensa', 'suspensaAte', 'verificacao'
     ])
     assert.deepEqual(pessoas[0].logins, ['steam'])
 

@@ -19,6 +19,7 @@ import {
 import {
   ACOES_DA_VOZ,
   ACOES_DA_ADMINISTRACAO,
+  ACOES_DA_PROTECAO,
   ACOES_DAS_PARTIDAS,
   ACOES_DA_PAGINA,
   ACOES_DO_RETRO,
@@ -52,6 +53,7 @@ import { partidasNoTexto } from '../compartilhado/partida'
 import { contagem, temProgresso } from '../compartilhado/progresso'
 import { procurarProgramas } from './achados'
 import { Administracao } from './administracao'
+import { Protecao } from './protecao'
 import { Amigos, capaDoAmigo, type JogoAberto } from './amigos'
 import { arquivoDaConta } from './arquivo-da-conta'
 import { Anexos } from './anexos'
@@ -348,6 +350,16 @@ export function registrarJogos(): Jogos {
   const administracao = new Administracao({
     pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
     foto
+  })
+
+  const protecao = new Protecao({
+    pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
+    foto,
+    aoMudarBloqueios: () => {
+      amigos.buscarDeNovo()
+      void conversas.buscar()
+      servidores.conectou()
+    }
   })
 
   const colecao = new Colecao({
@@ -1061,6 +1073,11 @@ export function registrarJogos(): Jogos {
     const acao = ACOES_DA_ADMINISTRACAO.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
     return (administracao[acao] as (...dados: unknown[]) => unknown).apply(administracao, dados)
+  })
+  ipcMain.handle(CANAIS.protecao, (_, pedida: unknown, ...dados: unknown[]) => {
+    const acao = ACOES_DA_PROTECAO.find((a) => a === pedida)
+    if (!acao) throw new Error('Ação desconhecida.')
+    return (protecao[acao] as (...dados: unknown[]) => unknown).apply(protecao, dados)
   })
   ipcMain.handle(CANAIS.partidas, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DAS_PARTIDAS.find((a) => a === pedida)

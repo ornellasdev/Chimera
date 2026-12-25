@@ -1,4 +1,4 @@
-import { Crown, ImagePlus, LoaderCircle, Pin, PinOff, Plus, SendHorizontal, Smile, SmilePlus, Trash2 } from 'lucide-react'
+import { Crown, Flag, ImagePlus, LoaderCircle, Pin, PinOff, Plus, SendHorizontal, Smile, SmilePlus, Trash2 } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useRef, useState, type ClipboardEvent, type DragEvent, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { IMAGENS_POR_MENSAGEM } from '../../../compartilhado/anexos'
 import { LETRAS_POR_MENSAGEM, type GifNaTela, type MensagemNaTela, type Papel, type Resultado, type SituacaoNaTela } from '../../../compartilhado/api'
@@ -18,6 +18,7 @@ import {
 } from '../mensagens'
 import { useAnexos } from '../useAnexos'
 import { usePessoa } from '../useConta'
+import { useProtecao } from '../useProtecao'
 import { AnexosDaMensagem, ImagensEscolhidas } from './Anexos'
 import { CartaoDoConvite } from './Convites'
 import { PartidaDoLink } from './Partidas'
@@ -68,6 +69,9 @@ interface Props {
 /** Mensagens e o campo de escrever. Quem usa troca a `key` ao trocar de lugar. */
 export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
   const eu = usePessoa()
+  const protecao = useProtecao()
+  /** Mensagens de pessoas bloqueadas que a pessoa quis ver mesmo assim. */
+  const [reveladas, setReveladas] = useState<ReadonlySet<number>>(new Set())
   const [historico, setHistorico] = useState<Historico | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [pendentes, setPendentes] = useState<Pendente[]>([])
@@ -295,6 +299,26 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
             const { novoDia, novoBloco } = separar(mensagens[i - 1], m)
             const autor = m.minha ? { ...eu, ...m.autor } : (m.autor ?? lugar.outro)
             const { estado, papel } = quem?.(autor.id) ?? {}
+            if (m.bloqueada && !reveladas.has(m.id)) {
+              return (
+                <Fragment key={m.id}>
+                  {novoDia && (
+                    <li className="dia">
+                      <span>{formatarDia(m.em)}</span>
+                    </li>
+                  )}
+                  <li data-mensagem={m.id} className="mensagem escondida">
+                    <time dateTime={m.em}>{formatarHora(m.em)}</time>
+                    <p>
+                      Mensagem de uma pessoa bloqueada.{' '}
+                      <button type="button" onClick={() => setReveladas((r) => new Set(r).add(m.id))}>
+                        Mostrar
+                      </button>
+                    </p>
+                  </li>
+                </Fragment>
+              )
+            }
             return (
               <Fragment key={m.id}>
                 {novoDia && (
@@ -372,6 +396,17 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
                         onClick={() => void fazer(lugar.fixar!(m.id, !m.fixada))}
                       >
                         {m.fixada ? <PinOff aria-hidden size={18} /> : <Pin aria-hidden size={18} />}
+                      </button>
+                    )}
+                    {protecao && !m.minha && (
+                      <button
+                        type="button"
+                        className="icone"
+                        aria-label="Denunciar mensagem"
+                        title="Denunciar"
+                        onClick={() => protecao.denunciar({ tipo: lugar.tipo, id: String(m.id), pessoa: autor })}
+                      >
+                        <Flag aria-hidden size={18} />
                       </button>
                     )}
                     {(m.minha || lugar.apagaTodas) && (

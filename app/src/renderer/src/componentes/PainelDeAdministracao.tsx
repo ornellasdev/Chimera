@@ -1,8 +1,10 @@
-import { Ellipsis, Search, Server, Users } from 'lucide-react'
+import { Ellipsis, Flag, Search, Server, Users } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   PLANOS,
   VERIFICACOES,
+  LETRAS_NA_DENUNCIA,
+  type DenunciaAdministrada,
   type MembroAdministrado,
   type PessoaAdministrada,
   type Plano,
@@ -13,8 +15,9 @@ import {
 } from '../../../compartilhado/api'
 import { separarCodigo } from '../../../compartilhado/convite'
 import { contar, NOMES_DOS_LOGINS } from '../formato'
+import { LinhaDaDenuncia } from './DenunciasDaAdministracao'
 import { Dialogo } from './Dialogo'
-import { Foto } from './ListaAmigos'
+import { Foto, Novas } from './ListaAmigos'
 import { Menu } from './Menu'
 import { descreverAssinatura, NOMES_DOS_PLANOS } from './Plano'
 import { SimboloDoServidor } from './Servidores'
@@ -34,16 +37,19 @@ const PRAZOS: [number, string][] = [
 const acoes = () => window.kymera.administracao
 const dia = (iso: string) => new Date(iso).toLocaleDateString('pt-BR')
 
-type Aba = 'pessoas' | 'servidores'
+type Aba = 'pessoas' | 'servidores' | 'denuncias'
+const NOMES_DAS_ABAS: Record<Aba, string> = { pessoas: 'Pessoas', servidores: 'Servidores', denuncias: 'Denúncias' }
 type Lista =
   | { aba: 'pessoas'; total: number; itens: PessoaAdministrada[] }
   | { aba: 'servidores'; total: number; itens: ServidorAdministrado[] }
+  | { aba: 'denuncias'; total: number; itens: DenunciaAdministrada[] }
 
-/** Contas, assinaturas e servidores de toda a plataforma. Quem confere a permissão é o servidor. */
+/** Contas, assinaturas, servidores e denúncias de toda a plataforma. Quem confere a permissão é o servidor. */
 export function PainelDeAdministracao() {
   const [aba, setAba] = useState<Aba>('pessoas')
   const [busca, setBusca] = useState('')
   const [comSelo, setComSelo] = useState(false)
+  const [decididas, setDecididas] = useState(false)
   const [resumo, setResumo] = useState<ResumoDaPlataforma | null>(null)
   const [lista, setLista] = useState<Lista | null>(null)
   const [erro, setErro] = useState<string | null>(null)
@@ -57,6 +63,10 @@ export function PainelDeAdministracao() {
         const r = await acoes().pessoas(busca, comSelo)
         return r.ok ? { aba, total: r.total, itens: r.pessoas } : r.erro
       }
+      if (aba === 'denuncias') {
+        const r = await acoes().denuncias(decididas)
+        return r.ok ? { aba, total: r.total, itens: r.denuncias } : r.erro
+      }
       const r = await acoes().servidores(busca, comSelo)
       return r.ok ? { aba, total: r.total, itens: r.servidores } : r.erro
     }
@@ -65,7 +75,7 @@ export function PainelDeAdministracao() {
     if (novo.ok) setResumo(novo)
     if (typeof achado !== 'string') setLista(achado)
     setErro(typeof achado === 'string' ? achado : null)
-  }, [aba, busca, comSelo])
+  }, [aba, busca, comSelo, decididas])
   useEffect(() => {
     const espera = setTimeout(() => void buscar(), busca ? PAUSA_MS : 0)
     return () => {
@@ -104,22 +114,37 @@ export function PainelDeAdministracao() {
           <Server aria-hidden size={18} />
           Servidores
         </label>
+        <label>
+          <input type="radio" name="administrar" checked={aba === 'denuncias'} onChange={() => trocarDeAba('denuncias')} />
+          <Flag aria-hidden size={18} />
+          Denúncias
+          {(resumo?.denuncias ?? 0) > 0 && <Novas quantas={resumo!.denuncias} />}
+        </label>
       </fieldset>
-      <label className="procurar">
-        <Search aria-hidden size={18} />
-        <input
-          type="search"
-          value={busca}
-          maxLength={40}
-          aria-label={aba === 'pessoas' ? 'Procurar pessoa' : 'Procurar servidor'}
-          placeholder={aba === 'pessoas' ? 'Nome ou código de amigo' : 'Nome do servidor ou do dono'}
-          onChange={(e) => setBusca(e.target.value)}
-        />
-      </label>
-      <label className="so-com-selo">
-        <input type="checkbox" checked={comSelo} onChange={(e) => setComSelo(e.target.checked)} />
-        Só com selo de verificação
-      </label>
+      {aba === 'denuncias' ? (
+        <label className="so-com-selo">
+          <input type="checkbox" checked={decididas} onChange={(e) => setDecididas(e.target.checked)} />
+          Já decididas
+        </label>
+      ) : (
+        <>
+          <label className="procurar">
+            <Search aria-hidden size={18} />
+            <input
+              type="search"
+              value={busca}
+              maxLength={40}
+              aria-label={aba === 'pessoas' ? 'Procurar pessoa' : 'Procurar servidor'}
+              placeholder={aba === 'pessoas' ? 'Nome ou código de amigo' : 'Nome do servidor ou do dono'}
+              onChange={(e) => setBusca(e.target.value)}
+            />
+          </label>
+          <label className="so-com-selo">
+            <input type="checkbox" checked={comSelo} onChange={(e) => setComSelo(e.target.checked)} />
+            Só com selo de verificação
+          </label>
+        </>
+      )}
       {erro && (
         <p className="erro" role="alert">
           {erro}
@@ -128,15 +153,18 @@ export function PainelDeAdministracao() {
       {!mostrada && !erro && <p role="status">Buscando…</p>}
       {mostrada && (
         <div className="lista-amigos pessoas">
-          <ul aria-label={aba === 'pessoas' ? 'Pessoas' : 'Servidores'}>
+          <ul aria-label={NOMES_DAS_ABAS[aba]}>
             {mostrada.aba === 'pessoas'
               ? mostrada.itens.map((p) => <LinhaDaPessoa key={p.id} pessoa={p} aoMudar={buscar} />)
-              : mostrada.itens.map((s) => <LinhaDoServidor key={s.id} servidor={s} aoMudar={buscar} />)}
+              : mostrada.aba === 'denuncias'
+                ? mostrada.itens.map((d) => <LinhaDaDenuncia key={d.id} denuncia={d} aoMudar={buscar} />)
+                : mostrada.itens.map((s) => <LinhaDoServidor key={s.id} servidor={s} aoMudar={buscar} />)}
           </ul>
-          {mostrada.total === 0 && <p className="nota">Nada encontrado.</p>}
+          {mostrada.total === 0 && <p className="nota">{aba === 'denuncias' && !decididas ? 'Nenhuma denúncia para analisar.' : 'Nada encontrado.'}</p>}
           {mostrada.total > mostrada.itens.length && (
             <p className="nota">
-              Mostrando {mostrada.itens.length} de {mostrada.total.toLocaleString('pt-BR')}. Procure pelo nome para achar o resto.
+              Mostrando {mostrada.itens.length} de {mostrada.total.toLocaleString('pt-BR')}.{' '}
+              {aba === 'denuncias' ? 'As outras aparecem conforme você decide.' : 'Procure pelo nome para achar o resto.'}
             </p>
           )}
         </div>
@@ -167,7 +195,8 @@ const eBuscar = async (pedido: Promise<Resultado>, aoMudar: () => Promise<void>)
 
 function LinhaDaPessoa({ pessoa, aoMudar }: { pessoa: PessoaAdministrada } & Mudar) {
   const [aberto, setAberto] = useState<'assinatura' | 'selo' | 'suspender' | 'apagar' | null>(null)
-  const { id, nome, administra, suspensa, assinatura, seloPausado } = pessoa
+  const { id, nome, administra, suspensa, suspensaAte, assinatura, seloPausado } = pessoa
+  const [motivo, setMotivo] = useState('')
   const fechar = () => setAberto(null)
   return (
     <li>
@@ -179,7 +208,7 @@ function LinhaDaPessoa({ pessoa, aoMudar }: { pessoa: PessoaAdministrada } & Mud
         <p>
           {administra
             ? 'Administração'
-            : [suspensa && 'Suspensa', assinatura ? descreverAssinatura(assinatura) : 'Gratuito'].filter(Boolean).join(' · ')}
+            : [suspensa && (suspensaAte ? `Suspensa até ${dia(suspensaAte)}` : 'Suspensa'), assinatura ? descreverAssinatura(assinatura) : 'Gratuito'].filter(Boolean).join(' · ')}
         </p>
         <p>
           {separarCodigo(pessoa.codigo)} · {pessoa.logins.map((l) => NOMES_DOS_LOGINS[l] ?? l).join(', ')} · Desde {dia(pessoa.criadaEm)}
@@ -213,7 +242,7 @@ function LinhaDaPessoa({ pessoa, aoMudar }: { pessoa: PessoaAdministrada } & Mud
           titulo={suspensa ? `Reativar ${nome}?` : `Suspender ${nome}?`}
           confirmar={suspensa ? 'Reativar' : 'Suspender'}
           perigo={!suspensa}
-          aoConfirmar={() => eBuscar(acoes().suspender(id, !suspensa), aoMudar)}
+          aoConfirmar={() => eBuscar(acoes().suspender(id, !suspensa, suspensa ? undefined : motivo.trim()), aoMudar)}
           aoFechar={fechar}
         >
           <p>
@@ -221,6 +250,13 @@ function LinhaDaPessoa({ pessoa, aoMudar }: { pessoa: PessoaAdministrada } & Mud
               ? 'A pessoa volta a entrar, com tudo o que tinha antes.'
               : 'A pessoa sai do Kymera na hora e não entra mais com esta conta. Nada é apagado, e você pode reativar quando quiser.'}
           </p>
+          {!suspensa && (
+            <label className="campo">
+              Motivo
+              <textarea rows={2} required maxLength={LETRAS_NA_DENUNCIA} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+              <small>A pessoa lê este texto ao tentar entrar.</small>
+            </label>
+          )}
         </Dialogo>
       )}
       {aberto === 'apagar' && (

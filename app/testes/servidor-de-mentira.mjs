@@ -4,6 +4,7 @@ import { criarAdministracao } from './administracao-de-mentira.mjs'
 import { buscarNoKlipy, criarAnexos } from './anexos-de-mentira.mjs'
 import { criarPartidas } from './partidas-de-mentira.mjs'
 import { criarPaginas, responderDaLoja } from './paginas-de-mentira.mjs'
+import { criarProtecao } from './protecao-de-mentira.mjs'
 import { criarServidores, reagir } from './servidores-de-mentira.mjs'
 
 const STEAM_ID = '76561197972611406'
@@ -83,7 +84,8 @@ export async function criarServidor() {
   ]
   let lida = 1
   const anexos = criarAnexos()
-  const servidores = criarServidores('ana', anexos)
+  const protecao = criarProtecao()
+  const servidores = criarServidores('ana', anexos, protecao.bloqueou)
   const receber = (minha, texto) => mensagens.push({ id: mensagens.at(-1).id + 1, minha, texto, em: new Date().toISOString() })
   const partidas = criarPartidas('ana', async (texto, { canal, convidados }) => {
     if (convidados.includes('bia')) receber(true, texto)
@@ -209,9 +211,11 @@ export async function criarServidor() {
     if (daPagina) return json(daPagina)
     const daAdministracao = administracao(
       pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), url.searchParams.get('busca'), corpo && JSON.parse(corpo),
-      url.searchParams.has('selo')
+      url.searchParams.has('selo'), url.searchParams.has('decididas')
     )
     if (daAdministracao) return json(daAdministracao)
+    const daProtecao = protecao(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo))
+    if (daProtecao) return json(daProtecao)
     const dasPartidas = await partidas(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo))
     if (dasPartidas) return json(dasPartidas, dasPartidas.erro ? 404 : 200)
     const dosServidores = await servidores(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo), url.searchParams.get('texto'))
@@ -259,6 +263,7 @@ export async function criarServidor() {
     presencas,
     edicoes,
     anexos,
+    denuncias: protecao.recebidas,
     ligarVoz: servidores.ligarVoz,
     partilha: partidas.partilha,
     /** A Bia manda uma mensagem. */

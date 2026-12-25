@@ -25,6 +25,10 @@ export interface Conta {
   administra: boolean
   /** A administração suspendeu a conta, que não entra mais. */
   suspensa: boolean
+  /** Quando a suspensão acaba, ou `null` se não tiver prazo. */
+  suspensaAte: string | null
+  /** O motivo que a administração escreveu, ou `null` nas suspensões antigas. */
+  suspensaPor: string | null
   /** Plano que vale agora. Sem `ate`, ele não vence. */
   assinatura: { plano: 'lite' | 'plus' | 'pro'; ate: string | null } | null
   /** O selo que vale agora. Só a administração dá. */
@@ -35,7 +39,13 @@ export interface Conta {
 
 export type Variaveis = { conta: () => Promise<Conta>; steamId: () => Promise<string | null> }
 
-export const SUSPENSA = 'Esta conta foi suspensa pela administração do Kymera.'
+const CONTATO = 'kymera@ornsoft.com.br'
+
+/** O que a pessoa lê ao tentar entrar em uma conta suspensa. */
+export const avisoDeSuspensao = ({ suspensaAte, suspensaPor }: Pick<Conta, 'suspensaAte' | 'suspensaPor'>): string => {
+  const ate = suspensaAte && ` até ${new Date(suspensaAte).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })}`
+  return `Esta conta foi suspensa${ate ?? ''} pela administração do Kymera.${suspensaPor ? ` Motivo: ${suspensaPor}` : ''} Para contestar, escreva para ${CONTATO}.`
+}
 
 const VALIDADE_CODIGO = 5 * 60
 const VALIDADE_SESSAO = 90 * 24 * 60 * 60
@@ -207,7 +217,7 @@ export class Contas {
     const app = new Hono<{ Variables: Variaveis }>()
 
     app.get('/perfil', async (c) => {
-      const { id, steamId, logins, nomeEscolhido, fotoEscolhida, descricao, fundo, administra, assinatura, verificacao: selo, ...guardado } = await c.get('conta')()
+      const { id, steamId, logins, nomeEscolhido, fotoEscolhida, descricao, fundo, administra, assinatura, verificacao: selo, suspensa: _, suspensaAte: _ate, suspensaPor: _por, ...guardado } = await c.get('conta')()
       let { nome, avatar } = guardado
       if (steamId) {
         // Com a Steam fora do ar, vale o que o banco guardou.

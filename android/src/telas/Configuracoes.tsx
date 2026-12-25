@@ -6,6 +6,7 @@ import { Aparelhos } from '@app/renderer/src/componentes/Aparelhos'
 import { FormasDeEntrar } from '@app/renderer/src/componentes/MinhaConta'
 import { Dialogo } from '@app/renderer/src/componentes/Dialogo'
 import { SOBRE_O_ALPHA } from '@app/renderer/src/componentes/Alpha'
+import { AjustesDeProtecao } from '@app/renderer/src/componentes/Protecao'
 import { AjustarSons } from '@app/renderer/src/componentes/Sons'
 import { SITUACAO } from '@app/renderer/src/telas/Configuracoes'
 import { EXPLICACAO_DO_IP, useIpOculto } from '@app/renderer/src/voz/ip'
@@ -56,7 +57,7 @@ export function Configuracoes(props: Props) {
         <div className="opcao">
           <span>
             <strong>Administração</strong>
-            <small>Contas, assinaturas e servidores do Kymera.</small>
+            <small>Contas, assinaturas, servidores e denúncias do Kymera.</small>
           </span>
           <button type="button" className="secundario" aria-label="Abrir a administração" onClick={abrirAdministracao}>
             Abrir
@@ -94,6 +95,10 @@ export function Configuracoes(props: Props) {
       <section className="opcao grupo" aria-label="Sons da chamada">
         <h2>Sons da chamada</h2>
         <AjustarSons />
+      </section>
+      <section className="opcao grupo" aria-label="Bloqueios e denúncias">
+        <h2>Bloqueios e denúncias</h2>
+        <AjustesDeProtecao />
       </section>
       <div className="opcao">
         <span>

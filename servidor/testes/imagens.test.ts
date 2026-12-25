@@ -47,6 +47,11 @@ const deposito: Deposito = {
   async apagar(nomes) {
     if (fora) throw new Error('fora do ar')
     for (const nome of nomes) guardados.delete(nome)
+  },
+  async copiar(de, para) {
+    if (!guardados.has(de)) return false
+    guardados.set(para, guardados.get(de)!)
+    return true
   }
 }
 const configuracao = {
@@ -328,6 +333,12 @@ describe('Supabase Storage', () => {
     assert.deepEqual([...links], [['a', 'https://p.supabase.co/storage/v1/object/sign/imagens/a?token=t']])
     assert.deepEqual(pedidos.map((p) => `${p.init.method} ${p.url.split('/object')[1]}`), ['POST /imagens/a', 'POST /sign/imagens', 'DELETE /imagens'])
     assert.equal((pedidos[0]!.init.headers as any).apikey, 's')
+    assert.equal(await deposito.copiar('a', 'denuncias/a'), true)
+    assert.deepEqual(JSON.parse(pedidos[3]!.init.body as string), { bucketId: 'imagens', sourceKey: 'a', destinationKey: 'denuncias/a' })
+    const semArquivo = (async () => Response.json({ statusCode: '404', error: 'not_found' }, { status: 400 })) as typeof fetch
+    assert.equal(await criarDeposito({ endereco: 'https://p.supabase.co', segredo: 's' }, semArquivo).copiar('a', 'b'), false)
+    const fora = (async () => new Response('', { status: 500 })) as typeof fetch
+    await assert.rejects(criarDeposito({ endereco: 'https://p.supabase.co', segredo: 's' }, fora).copiar('a', 'b'))
     assert.equal((pedidos[0]!.init.headers as any)['Content-Type'], 'image/webp')
     assert.deepEqual(JSON.parse(pedidos[1]!.init.body as string), { expiresIn: 60, paths: ['a', 'b'] })
     assert.deepEqual(JSON.parse(pedidos[2]!.init.body as string), { prefixes: ['a', 'a-previa'] })

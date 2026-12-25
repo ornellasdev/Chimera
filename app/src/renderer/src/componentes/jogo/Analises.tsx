@@ -1,4 +1,4 @@
-import { Pencil, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react'
+import { Flag, Pencil, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import {
   LETRAS_NA_ANALISE,
@@ -10,6 +10,7 @@ import {
 } from '../../../../compartilhado/api'
 import { contar, formatarTempo } from '../../formato'
 import { useConta } from '../../useConta'
+import { useProtecao } from '../../useProtecao'
 import { useGuardado } from '../../useGuardado'
 import { Avatar } from '../Avatar'
 import { Dialogo } from '../Dialogo'
@@ -46,6 +47,9 @@ export const porcento = ({ total, recomendam }: Pick<AnalisesNaTela, 'total' | '
 
 export function Analises({ pagina: { appId, nome, notaDaSteam }, jogo, aoFalhar }: Props) {
   const administra = useConta()?.administra === true
+  const protecao = useProtecao()
+  /** As análises de quem a pessoa bloqueia saem da lista. */
+  const quantasBloqueadas = protecao?.bloqueadas.length
   /** Nula até a pessoa escolher. Sem ninguém no Kymera, começa pelas da Steam. */
   const [escolhida, setEscolhida] = useState<Fonte | null>(null)
   const [filtro, setFiltro] = useState<FiltroDasAnalises>({ ordem: 'uteis', recomenda: null })
@@ -76,7 +80,7 @@ export function Analises({ pagina: { appId, nome, notaDaSteam }, jogo, aoFalhar 
     return () => {
       atual = false
     }
-  }, [appId, filtro, vez])
+  }, [appId, filtro, vez, quantasBloqueadas])
 
   useEffect(() => {
     if (fonte !== 'steam') return
@@ -138,6 +142,11 @@ export function Analises({ pagina: { appId, nome, notaDaSteam }, jogo, aoFalhar 
       ocultarSpoiler={mostrarSpoilers === null && !a.minha}
       aoVotar={() => void votar(a)}
       aoEditar={() => setDialogo('escrever')}
+      aoDenunciar={
+        protecao && fonte === 'kymera' && !a.minha && a.autor
+          ? () => protecao.denunciar({ tipo: 'analise', id: a.id, pessoa: a.autor! })
+          : undefined
+      }
       aoApagar={a.minha || (administra && fonte === 'kymera') ? () => setDialogo({ apagar: a }) : undefined}
     />
   )
@@ -272,10 +281,11 @@ interface PropsDaAnalise {
   ocultarSpoiler: boolean
   aoVotar: () => void
   aoEditar: () => void
+  aoDenunciar?: () => void
   aoApagar?: () => void
 }
 
-function Analise({ analise, daSteam, ocultarSpoiler, aoVotar, aoEditar, aoApagar }: PropsDaAnalise) {
+function Analise({ analise, daSteam, ocultarSpoiler, aoVotar, aoEditar, aoDenunciar, aoApagar }: PropsDaAnalise) {
   const { autor, minha, recomenda, texto, spoiler, segundos, em, uteis, util } = analise
   const [revelada, setRevelada] = useState(false)
   const nome = daSteam ? 'Jogador da Steam' : (autor?.nome ?? 'Conta apagada')
@@ -321,6 +331,11 @@ function Analise({ analise, daSteam, ocultarSpoiler, aoVotar, aoEditar, aoApagar
         {minha && (
           <button type="button" className="icone" aria-label="Editar sua análise" title="Editar" onClick={aoEditar}>
             <Pencil aria-hidden size={16} />
+          </button>
+        )}
+        {aoDenunciar && (
+          <button type="button" className="icone" aria-label={`Denunciar a análise de ${nome}`} title="Denunciar" onClick={aoDenunciar}>
+            <Flag aria-hidden size={16} />
           </button>
         )}
         {aoApagar && (

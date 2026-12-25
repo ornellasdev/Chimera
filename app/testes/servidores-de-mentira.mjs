@@ -14,7 +14,7 @@ export function reagir(mensagem, { emoji, por }) {
 }
 
 /** Imita os servidores com canais. A Ana é dona do que cria e membro da Taverna, que entra por convite. */
-export function criarServidores(ana, anexos) {
+export function criarServidores(ana, anexos, bloqueou = () => false) {
   /** O aparelho do Caio. Sem ele, as chamadas ficam desligadas. */
   let estudio = null
   let avisar
@@ -147,7 +147,7 @@ export function criarServidores(ana, anexos) {
         servidor.canais.push({ ...novoCanal(corpo.nome), tipo: corpo.tipo })
         return { id: servidor.canais.at(-1).id }
       }
-      if (parte === 'membros' && metodo === 'GET') return { membros: servidor.membros.map((m) => ({ ...m, ...AGORA[m.id] })) }
+      if (parte === 'membros' && metodo === 'GET') return { membros: servidor.membros.map((m) => ({ ...m, ...AGORA[m.id], ...(bloqueou(m.id) && { bloqueada: true }) })) }
       if (parte === 'membros') {
         servidor.membros = servidor.membros
           .filter((m) => metodo !== 'DELETE' || m.id !== item)
@@ -166,7 +166,9 @@ export function criarServidores(ana, anexos) {
     else if (mudanca === 'fixada') daLista.fixada = corpo.fixada
     else if (mudanca === 'reacao') reagir(daLista, corpo)
     else if (parte === 'mensagens') {
-      if (metodo === 'GET') return { mensagens: canal.mensagens }
+      if (metodo === 'GET') {
+        return { mensagens: canal.mensagens.map((m) => (bloqueou(m.autor.id) ? { ...m, bloqueada: true } : m)) }
+      }
       if (metodo === 'DELETE') canal.mensagens = canal.mensagens.filter((m) => m.id !== Number(item))
       else {
         canal.mensagens.push({ ...mensagem(eu, corpo.texto), ...anexos?.ler(corpo) })

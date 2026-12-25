@@ -1,6 +1,9 @@
 import type {
   ApiDaAdministracao,
+  DenunciaAdministrada,
+  DenunciaInteira,
   MembroAdministrado,
+  NovaDecisao,
   PessoaAdministrada,
   Plano,
   ResultadoCom,
@@ -47,8 +50,8 @@ export class Administracao implements ApiDaAdministracao {
     return semDados(await this.opcoes.pedir('PUT', `/admin/pessoas/${parte(pessoa)}/selo`, { nome, verificacao }))
   }
 
-  async suspender(pessoa: string, suspensa: boolean) {
-    return semDados(await this.opcoes.pedir('PUT', `/admin/pessoas/${parte(pessoa)}/suspensao`, { suspensa }))
+  async suspender(pessoa: string, suspensa: boolean, motivo = '') {
+    return semDados(await this.opcoes.pedir('PUT', `/admin/pessoas/${parte(pessoa)}/suspensao`, { suspensa, ...(motivo && { motivo }) }))
   }
 
   async apagarPessoa(pessoa: string) {
@@ -79,6 +82,31 @@ export class Administracao implements ApiDaAdministracao {
 
   async apagarServidor(servidor: string) {
     return semDados(await this.opcoes.pedir('DELETE', `/admin/servidores/${parte(servidor)}`))
+  }
+
+  async denuncias(decididas: boolean) {
+    const resposta = await this.opcoes.pedir<{ total: number; denuncias: DenunciaAdministrada[] }>('GET', `/admin/denuncias${decididas ? '?decididas=1' : ''}`)
+    if (!resposta.ok) return resposta
+    const { total, denuncias } = resposta.dados
+    return { ok: true as const, total, denuncias: denuncias.map((d) => this.comRostos(d)) }
+  }
+
+  async denuncia(id: string) {
+    const resposta = await this.opcoes.pedir<{ denuncia: DenunciaInteira }>('GET', `/admin/denuncias/${parte(id)}`)
+    if (!resposta.ok) return resposta
+    const { foto, ...denuncia } = resposta.dados.denuncia
+    return { ok: true as const, denuncia: { ...this.comRostos(denuncia), foto: foto && `data:image/jpeg;base64,${foto}` } }
+  }
+
+  async decidir(id: string, decisao: NovaDecisao) {
+    return semDados(await this.opcoes.pedir('PUT', `/admin/denuncias/${parte(id)}/decisao`, decisao))
+  }
+
+  private comRostos<D extends Pick<DenunciaAdministrada, 'de' | 'acusada'>>(denuncia: D): D {
+    const { foto } = this.opcoes
+    if (!foto) return denuncia
+    const rosto = <P extends { id: string; avatar: string | null }>(p: P | null) => p && { ...p, avatar: p.avatar && foto(p.id, p.avatar) }
+    return { ...denuncia, de: rosto(denuncia.de), acusada: rosto(denuncia.acusada) }
   }
 
   private comFotos<C extends string, P extends { id: string; avatar: string | null }, T extends Record<C, P[]>>(

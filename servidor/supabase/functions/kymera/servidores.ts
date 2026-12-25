@@ -81,8 +81,14 @@ export function rotasDeServidores({ banco, segredo, campainha, voz, album }: {
     const eu = (await c.get('conta')()).id
     // Todo aplicativo aberto passa por aqui, então ninguém fica preso em uma sala.
     await voz.faxina()
-    const [lista, chamadas] = await Promise.all([listar(eu), banco('chamadas_de_amigos', { p_eu: eu })])
-    return c.json({ eu, voz: voz.disponivel, chamadas, servidores: lista.map(({ giro, ...s }) => ({ ...s, avisos: canal(s.id, giro) })) })
+    const [lista, chamadas, bloqueios] = await Promise.all([
+      listar(eu),
+      banco('chamadas_de_amigos', { p_eu: eu }),
+      banco('listar_bloqueios', { p_eu: eu })
+    ])
+    // Com os ids, o aplicativo não conta como nova uma mensagem de quem a pessoa bloqueou.
+    const bloqueadas = bloqueios.map((b: { id: string }) => b.id)
+    return c.json({ eu, voz: voz.disponivel, chamadas, bloqueadas, servidores: lista.map(({ giro, ...s }) => ({ ...s, avisos: canal(s.id, giro) })) })
   })
 
   app.post('/servidores', async (c) => {

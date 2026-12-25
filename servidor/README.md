@@ -70,7 +70,7 @@ As sessões das versões até a 0.15.0 só dizem o SteamID. Elas continuam valen
 
 ## Administração
 
-Uma conta só administra a plataforma. Ela tem o maior plano, sem prazo, e as rotas de `/eu/admin`: dar, trocar e tirar assinaturas e selos de verificação, suspender, reativar e apagar contas, e, em qualquer servidor, trocar o dono, remover pessoas e apagar. O papel é lido no banco a cada pedido, e um teste confere que todas essas rotas recusam as outras contas. Nenhuma delas mostra mensagens, e-mails, SteamID ou quem está online.
+Uma conta só administra a plataforma. Ela tem o maior plano, sem prazo, e as rotas de `/eu/admin`: dar, trocar e tirar assinaturas e selos de verificação, suspender, reativar e apagar contas, e, em qualquer servidor, trocar o dono, remover pessoas e apagar. O papel é lido no banco a cada pedido, e um teste confere que todas essas rotas recusam as outras contas. Nenhuma delas mostra e-mails, SteamID ou quem está online, e as mensagens só aparecem quando alguém as denuncia, uma a uma.
 
 Nenhuma rota nem função do banco dá esse papel. Quem tem acesso ao projeto do Supabase o dá pelo editor de SQL, com o número da conta:
 
@@ -80,8 +80,22 @@ update public.pessoas set administra = true where id = '…';
 
 - **Assinaturas:** uma linha em `assinaturas` por pessoa, com `lite`, `plus` ou `pro`. Vencida, ela deixa de valer sozinha. `/eu/perfil` diz o plano. Ainda não há cobrança, e nenhum recurso depende dele.
 - **Selos:** `criador`, `personalidade` e `staff` nas contas, e `oficial` nos servidores. Todos veem o selo ao lado do nome. Ele confirma um nome: `pessoas.nome_verificado` e `servidores.oficial_como` guardam qual, e com outro nome o selo não sai do banco. Volta com o nome de antes, ou quando a administração confirma o novo. Se o nome mudar enquanto ela decide, a resposta é 409.
-- **Suspensão:** a pessoa recebe 401 em tudo o que usa a conta e não cria outra sessão. Nada é apagado. Juntar a conta suspensa a outra suspende a outra também.
+- **Suspensão:** com um prazo em dias, que acaba sozinho, ou até a administração reativar. A pessoa recebe 401 em tudo o que usa a conta, com o motivo, o prazo e o e-mail para contestar, e não cria outra sessão. Nada é apagado. Juntar a conta suspensa a outra suspende a outra também.
 - **Apagar:** é o mesmo que a própria pessoa faria, e não impede uma conta nova. A conta que administra não pode ser apagada nem suspensa.
+
+## Denúncias
+
+Dá para denunciar uma mensagem de conversa ou de canal, uma análise, um perfil e um servidor, com `POST /eu/denuncias`. Só entra o que a pessoa vê e não é dela, até 20 por dia. **Nenhuma denúncia remove, suspende ou bane sozinha, não importa quantas sejam:** quem decide é uma pessoa, no painel.
+
+- **O que a administração vê:** uma cópia só do que foi denunciado, quem publicou, quem denunciou e o motivo. Nada do resto da conversa. As imagens são copiadas no Storage para `denuncias/`, e os endereços delas valem por uma hora.
+- **Decisões:** `manter`, `remover` (só o que foi denunciado: a mensagem, a análise, a foto e a descrição do perfil, ou o servidor), `suspender`, de 1 a 365 dias, e `banir`, sem prazo. Todas pedem um motivo escrito. Banir por um crime exige o laudo da investigação, sempre no caso dos motivos `menor`, `intima` e `crime`. Até ele sair, dá para suspender e depois trocar pelo banimento.
+- **O que as pessoas veem:** `GET /eu/denuncias` mostra a decisão e o motivo a quem denunciou e a quem teve o conteúdo removido, que nunca fica sabendo quem denunciou. Se nada foi feito, o autor não é avisado.
+- **Contestação:** uma por decisão, de quem denunciou se o conteúdo foi mantido, ou do autor se foi removido. Ela volta à fila. O que já foi removido não volta sozinho.
+- **Prazo:** a cópia sai 180 dias depois da decisão. As do motivo `menor` não saem sozinhas. Apagar uma conta não apaga as denúncias: só tira o vínculo com ela.
+
+## Bloqueios
+
+`PUT /eu/bloqueios/:id` desfaz a amizade e o pedido, encerra a ligação entre os dois, esconde a conversa e tira cada um das partidas do outro. A outra pessoa não é avisada, e o código de amigo de quem a bloqueou passa a não existir para ela. Nos servidores em comum, as mensagens dela chegam marcadas com `bloqueada`, para o aplicativo as esconder, e não contam como novas. Nenhum dos dois vê se o outro está online. O bloqueio não impede os dois de estarem na mesma sala de voz de um servidor.
 
 ## Saves
 

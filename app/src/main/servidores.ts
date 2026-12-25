@@ -65,6 +65,8 @@ const semDados = (resposta: Resposta<unknown>): Resultado => (resposta.ok ? { ok
 export class Servidores implements ApiDosServidores {
   private lista: Servidor[] = []
   private eu = ''
+  /** Quem a pessoa bloqueou, para as mensagens delas não contarem. */
+  private bloqueadas = new Set<string>()
   /** Quantas vezes algo além das mensagens mudou. */
   private mudancas = 0
   private ligado = false
@@ -129,7 +131,7 @@ export class Servidores implements ApiDosServidores {
     if (tipo === 'mensagem' && typeof id === 'number') {
       if (id <= (this.ultimas.get(canal) ?? 0)) return
       this.ultimas.set(canal, id)
-      if (de !== this.eu) this.contar(canal, (novas) => Math.min(novas + 1, NOVAS_MAXIMO))
+      if (de !== this.eu && !this.bloqueadas.has(String(de))) this.contar(canal, (novas) => Math.min(novas + 1, NOVAS_MAXIMO))
       return this.opcoes.aoMudarCanal(canal)
     }
     if (tipo === 'lida' && typeof ate === 'number') {
@@ -355,13 +357,15 @@ export class Servidores implements ApiDosServidores {
     do {
       this.buscarDeNovo = false
       const { vez } = this
-      const resposta = await this.opcoes.pedir<VozNoServidor & { servidores: Servidor[] }>('GET', '/servidores')
+      const resposta = await this.opcoes.pedir<VozNoServidor & { servidores: Servidor[]; bloqueadas?: string[] }>('GET', '/servidores')
       if (vez !== this.vez) {
         // Quem saiu e entrou de novo precisa da própria lista.
         this.buscarDeNovo = this.ligado
       } else if (resposta.ok) {
         this.eu = resposta.dados.eu
         this.lista = resposta.dados.servidores
+        // Falta nos servidores mais antigos.
+        this.bloqueadas = new Set(resposta.dados.bloqueadas)
         for (const { canais } of this.lista) for (const { id, ultima } of canais) this.ultimas.set(id, ultima)
         this.opcoes.voz?.receber(resposta.dados)
         this.publicar()

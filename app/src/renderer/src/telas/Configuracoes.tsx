@@ -4,6 +4,7 @@ import type { AtualizacaoNaTela, ContaNaTela, InfoApp, JogoNaTela } from '../../
 import { SOBRE_O_ALPHA } from '../componentes/Alpha'
 import { Aparelhos } from '../componentes/Aparelhos'
 import { MinhaConta } from '../componentes/MinhaConta'
+import { AjustesDeProtecao } from '../componentes/Protecao'
 import { AjustarSons } from '../componentes/Sons'
 import { EXPLICACAO_DO_IP, useIpOculto } from '../voz/ip'
 import { AjustesDoOverlay } from './AjustesDoOverlay'
@@ -110,6 +111,8 @@ function Geral(props: Props) {
       {conta && conta.nome !== null && <MinhaConta conta={{ ...conta, nome: conta.nome }} aoFalhar={aoFalhar} />}
       {conta && conta.nome !== null && (
         <>
+          <h2>Bloqueios e denúncias</h2>
+          <AjustesDeProtecao />
           <h2>Microfone, som e câmera</h2>
           <Aparelhos />
           <h2>Sons da chamada</h2>

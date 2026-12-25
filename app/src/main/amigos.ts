@@ -133,6 +133,11 @@ export class Amigos {
     if (Date.now() - this.ultimoAviso >= INTERVALO_EM_USO_MS) void this.avisar()
   }
 
+  /** Busca a lista agora, depois de algo que a muda por fora. */
+  buscarDeNovo(): void {
+    void this.avisar()
+  }
+
   /** Avisa na hora se o jogo aberto for outro. */
   jogoMudou(): void {
     if (this.ligado && JSON.stringify(this.opcoes.jogoAberto()) !== this.ultimoJogo) void this.avisar()
