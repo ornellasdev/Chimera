@@ -126,6 +126,12 @@ export class Catalogo {
     return dados ? chaveDoJogo({ id: chave, origem: loja, nome: numero ?? chave, pasta: null, prefixo: null }, dados) : chave
   }
 
+  /** O jogo adicionado à mão que a Steam abriu com este número. */
+  aMaoPelaSteam(appId: string, jogos: JogoInstalado[]): JogoInstalado | null {
+    const chave = this.chaveAtual(`steam:${appId}`)
+    return jogos.find((j) => j.origem === 'manual' && chaveDoJogo(j, this.buscar(j)) === chave) ?? null
+  }
+
   private ler(): Map<string, DadosDoJogo> {
     const indice = new Map<string, DadosDoJogo>()
     const repetidos = new Set<string>()

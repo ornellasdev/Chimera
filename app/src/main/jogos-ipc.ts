@@ -89,6 +89,7 @@ import { Janelas } from './overlay/janelas'
 import { MangoHud } from './overlay/mangohud'
 import { Overlay } from './overlay/overlay'
 import { JanelasDeFora } from './overlay/processo'
+import { acompanharAbertos, PorFora } from './por-fora'
 import { Sessoes } from './sessoes'
 import {
   encontrarSteam,
@@ -447,10 +448,11 @@ export function registrarJogos(): Jogos {
     ]
   }
 
+  const catalogo = new Catalogo(lugaresDosSaves)
   const saves = new Saves({
     arquivo: () => (conta.id ? arquivo('saves', conta.id) : null),
     cofre,
-    catalogo: new Catalogo(lugaresDosSaves),
+    catalogo,
     sistema: {
       plataforma: process.platform,
       casa: homedir(),
@@ -972,6 +974,10 @@ export function registrarJogos(): Jogos {
     return eAvisar(biblioteca.favoritar(String(id), favorito === true))
   })
 
+  /** O arquivo do jogo pode só abrir outro programa. A pasta de um emulador vale para todos os jogos dele. */
+  const continuarNoWindows = ({ tipo, executavel }: Jogo, desde: number) =>
+    tipo === 'emulador' || process.platform !== 'win32' ? undefined : () => continuaNaPasta(dirname(executavel), desde)
+
   atender(CANAIS.abrirJogo, (_, pedido: unknown): Resultado | Promise<Resultado> => {
     const id = String(pedido)
     const steam = buscarSteam(id)
@@ -985,10 +991,7 @@ export function registrarJogos(): Jogos {
     return sessoes.abrir(
       id,
       () => abrirJogoAdicionado(jogo, overlay.contaFps(id) ? prepararMangohud() : null),
-      // A pasta de um emulador vale para todos os jogos dele.
-      jogo.tipo === 'emulador' || process.platform !== 'win32'
-        ? undefined
-        : () => continuaNaPasta(dirname(jogo.executavel), desde)
+      continuarNoWindows(jogo, desde)
     )
   })
 
@@ -1296,17 +1299,50 @@ export function registrarJogos(): Jogos {
   }, INTERVALO_CONTAGEM_MS)
   app.on('before-quit', () => sessoes.contarTodas())
 
+  /** Jogo adicionado à mão que está sendo contado porque a Steam o abriu. */
+  let contadoPelaSteam: string | null = null
+  const contarPelaSteam = (appId: string) => {
+    const jogo = catalogo.aMaoPelaSteam(appId, instaladosAqui())
+    if (!jogo || sessoes.rodando(jogo.id)) return
+    contadoPelaSteam = jogo.id
+    sessoes.comecar(jogo.id)
+  }
   const verSteam = async () => {
     // Um jogo adicionado à mão também pode ser aberto pela Steam, e o save dele precisa ser guardado.
     const olhar = biblioteca.steam.ativa || biblioteca.listar().some((j) => j.tipo !== 'emulador')
     const appId = olhar ? await lerJogoAbertoNaSteam() : null
     if (appId === abertoNaSteam) return
-    if (abertoNaSteam) void saves.jogoFechou(PREFIXO_STEAM + abertoNaSteam)
+    if (contadoPelaSteam && sessoes.rodando(contadoPelaSteam)) {
+      // Ao terminar, a sessão também guarda o save.
+      sessoes.terminar(contadoPelaSteam)
+    } else if (abertoNaSteam) void saves.jogoFechou(PREFIXO_STEAM + abertoNaSteam)
+    contadoPelaSteam = null
     abertoNaSteam = appId
+    if (appId) contarPelaSteam(appId)
     void lerSaves()
     avisar()
     amigos.algoMudou()
   }
+  /** Hora em que cada jogo aberto por fora apareceu. */
+  const vistos = new Map<string, number>()
+  const adicionados = () =>
+    SERVIDOR && !conta.conectada ? [] : biblioteca.listar().filter((j) => j.tipo !== 'emulador')
+  const porFora = new PorFora({
+    jogos: adicionados,
+    rodando: (id) => sessoes.rodando(id),
+    comecar: (id) => {
+      vistos.set(id, Date.now())
+      sessoes.comecar(id)
+    },
+    terminar: (id) => {
+      const jogo = biblioteca.buscar(id)
+      sessoes.fechou(id, jogo && continuarNoWindows(jogo, vistos.get(id) ?? Date.now()))
+    }
+  })
+  acompanharAbertos(
+    (abertos) => porFora.receber(abertos),
+    () => adicionados().length > 0
+  )
   void verSteam()
   setInterval(() => void verSteam(), INTERVALO_STEAM_MS)
   // Sem o RetroAchievements ligado, os programas abertos não são olhados.

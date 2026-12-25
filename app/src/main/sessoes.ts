@@ -92,11 +92,14 @@ export class Sessoes {
         this.comecar(id)
         responder({ ok: true })
       })
-      processo.once('exit', () => {
-        if (continuar) void this.esperarOutro(id, continuar)
-        else this.terminar(id)
-      })
+      processo.once('exit', () => this.fechou(id, continuar))
     })
+  }
+
+  /** O programa fechou. Com `continuar`, a sessão só termina quando não houver outro no lugar dele. */
+  fechou(id: string, continuar?: () => Promise<boolean>): void {
+    if (continuar) void this.esperarOutro(id, continuar)
+    else this.terminar(id)
   }
 
   private async esperarOutro(id: string, continuar: () => Promise<boolean>): Promise<void> {

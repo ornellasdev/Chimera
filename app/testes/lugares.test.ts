@@ -71,6 +71,19 @@ describe('Catalogo', () => {
   })
 })
 
+describe('aMaoPelaSteam', () => {
+  const daMao = jogo({ id: 'a', nome: 'Stardew Valley' })
+
+  it('acha o jogo adicionado à mão pelo número da Steam', () => {
+    expect(catalogo.aMaoPelaSteam('413150', [jogo({ id: 'b', nome: 'Terraria' }), daMao])).toBe(daMao)
+  })
+
+  it('não confunde com outro jogo, com um de emulador ou com o da própria Steam', () => {
+    expect(catalogo.aMaoPelaSteam('570', [daMao])).toBeNull()
+    expect(catalogo.aMaoPelaSteam('413150', [{ ...daMao, origem: 'emulador' }, stardew])).toBeNull()
+  })
+})
+
 describe('lugaresDoJogo', () => {
   it('usa as pastas do Windows, inclusive as que a pessoa mudou de lugar', () => {
     expect(caminhos(stardew, sistema('win32', { APPDATA: join(casa, 'Roaming') }))).toEqual([
