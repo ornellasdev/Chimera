@@ -1,7 +1,5 @@
-# 0.40.1
+# 0.41.0
 
-- Saves from games you added by hand go to Google Drive again when the game closes. On Linux, Kymera mistook many of them for another game and looked for the save in the wrong place.
-- A game you added by hand also gets its save backed up when you open it from Steam, even if you haven't imported your Steam library.
-- Kymera also finds the save of other editions of a game, such as a "Deluxe Edition".
-- If it can't find the save or the upload fails, you get a notice and can choose the folder in the Saves tab.
-- On Windows, when the game's file only opens another program and closes, Kymera now waits for the real game to close before backing up the save and counting your hours.
+- In Stardew Valley, Kymera now unlocks the Steam achievements on its own, even if the game doesn't come from Steam. It reads your save while the game is open, tells you a few seconds after the game saves, and adds the XP. Other games will follow.
+- The Achievements tab of non-Steam games also shows the list of achievements the game has on Steam, with icon, description and rarity. New ones show up on their own, and secret ones stay secret.
+- With Google Drive connected in the Saves tab, these achievements also show up on your phone.

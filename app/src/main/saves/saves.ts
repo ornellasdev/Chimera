@@ -316,6 +316,15 @@ export class Saves implements ApiDosSaves {
     return this.tarefa(null, null, (perfil) => fazer(this.exigirDrive(perfil)))
   }
 
+  /** Onde os saves dos jogos escolhidos podem estar neste computador. Não precisa do Drive. */
+  onde(escolher: (id: string, chave: string) => boolean): { id: string; chave: string; lugares: Lugar[] }[] {
+    const { perfil } = this
+    if (!perfil) return []
+    return [...this.chaves()]
+      .filter(([id, chave]) => escolher(id, chave))
+      .map(([id, chave]) => ({ id, chave, lugares: this.lugaresDe(perfil, chave)?.lugares ?? [] }))
+  }
+
   /** O jogo fechou: guarda o save, se ele mudou. */
   async jogoFechou(id: string): Promise<void> {
     const { perfil } = this
@@ -542,15 +551,12 @@ export class Saves implements ApiDosSaves {
     return new Map(jogos().map((j) => [j.id, chaveDoJogo(j, catalogo.buscar(j))]))
   }
 
-  /** Lê de novo o save de um jogo deste computador. Dois jogos iguais, de lojas diferentes, dividem o save. */
-  private async lerLocal(perfil: Perfil, chave: string): Promise<Local> {
-    const { catalogo, sistema, jogos, raizDaSteam, steamId } = this.opcoes
+  /** Onde procurar o save, ou `null` sem o jogo aqui. Dois jogos iguais, de lojas diferentes, dividem o save. */
+  private lugaresDe(perfil: Perfil, chave: string): Pick<Local, 'jogo' | 'lugares' | 'noRegistro'> | null {
+    const { catalogo, sistema, jogos, raizDaSteam } = this.opcoes
     const iguais = jogos().filter((j) => chaveDoJogo(j, catalogo.buscar(j)) === chave)
     const [jogo] = iguais
-    if (!jogo) {
-      this.locais.delete(chave)
-      throw new ErroDeSave('Este jogo não está neste computador. Instale e abra uma vez para restaurar o save.')
-    }
+    if (!jogo) return null
     const { pasta } = perfil.dados.jogos[chave] ?? {}
     const dados = catalogo.buscar(jogo) ?? catalogo.buscarParecido(jogo)
     const lugares: Lugar[] = []
@@ -565,16 +571,19 @@ export class Saves implements ApiDosSaves {
         }
       }
     }
-    const local: Local = {
-      jogo,
-      nome: jogo.nome,
-      lugares,
-      save: null,
-      noRegistro: dados?.registro === true && !pasta,
-      erro: null
+    return { jogo, lugares, noRegistro: dados?.registro === true && !pasta }
+  }
+
+  /** Lê de novo o save de um jogo deste computador. */
+  private async lerLocal(perfil: Perfil, chave: string): Promise<Local> {
+    const achado = this.lugaresDe(perfil, chave)
+    if (!achado) {
+      this.locais.delete(chave)
+      throw new ErroDeSave('Este jogo não está neste computador. Instale e abra uma vez para restaurar o save.')
     }
+    const local: Local = { ...achado, nome: achado.jogo.nome, save: null, erro: null }
     try {
-      local.save = await this.leitor.ler(lugares, steamId())
+      local.save = await this.leitor.ler(local.lugares, this.opcoes.steamId())
     } catch (erro) {
       const { erro: texto } = this.explicar(erro)
       local.erro = texto

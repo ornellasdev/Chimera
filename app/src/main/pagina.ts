@@ -5,6 +5,7 @@ import type {
   AnalisesNaTela,
   ApiDaPagina,
   FiltroDasAnalises,
+  ListaDaSteam,
   LugarFora,
   ModNaTela,
   OfertaNaTela,
@@ -13,7 +14,8 @@ import type {
   ResultadoCom
 } from '../compartilhado/api'
 import type { Resposta } from './conta'
-import type { LojaSteam } from './loja-steam'
+import type { ConquistaNaLoja, LojaSteam } from './loja-steam'
+import type { DoSave } from '../compartilhado/progresso'
 import { t } from '../compartilhado/idioma'
 
 interface Opcoes {
@@ -26,6 +28,8 @@ interface Opcoes {
   noProgramaDaSteam?(): boolean
   /** Troca o endereço de uma imagem ou de um vídeo por um que a interface consiga abrir. */
   midia?(endereco: string): string
+  /** O que o save deste jogo já provou, ou `null` se o Kymera não souber lê-lo. */
+  doSave?(jogo: string, buscar: (appId: string) => Promise<ConquistaNaLoja[]>): Promise<DoSave | null>
   /** Troca o endereço da foto de quem escreveu. */
   foto?(pessoa: string, avatar: string): string
 }
@@ -145,6 +149,42 @@ export class Pagina implements ApiDaPagina {
     if (!resposta.ok) return resposta
     const { total, mods } = resposta.dados
     return { ok: true, total, mods: mods.map((m) => ({ ...m, imagem: this.midia(m.imagem) })) }
+  }
+
+  async conquistas(jogo: string): Promise<ResultadoCom<{ lista: ListaDaSteam | null }>> {
+    const achado = this.opcoes.achar(jogo)
+    if (!achado) return { ok: false, erro: 'Esse jogo não está mais na biblioteca.' }
+    const pedidas = new Map<string, Promise<ConquistaNaLoja[]>>()
+    const buscar = (appId: string) => {
+      const pedida = pedidas.get(appId) ?? this.opcoes.loja.conquistas(appId)
+      pedidas.set(appId, pedida)
+      return pedida
+    }
+    try {
+      const doSave = (await this.opcoes.doSave?.(jogo, buscar)) ?? null
+      const appId = doSave?.appId ?? achado.appId ?? (await this.acharPeloNome(achado.nome))
+      if (!appId) return { ok: true, lista: null }
+      const todas = (await buscar(appId)).map((c) => ({ ...c, feita: c.id in (doSave?.feitas ?? {}) }))
+      const visiveis = todas.filter((c) => c.feita || !c.secreta)
+      return {
+        ok: true,
+        lista: {
+          automatica: doSave !== null,
+          secretas: todas.length - visiveis.length,
+          conquistas: visiveis.map(({ id, nome, descricao, icone, raridade, feita }) => ({
+            nome,
+            descricao,
+            icone: this.midia(icone),
+            raridade,
+            feita,
+            feitaEm: doSave?.feitas[id]?.feitaEm ?? null
+          }))
+        }
+      }
+    } catch (erro) {
+      console.error('Conquistas da Steam:', erro)
+      return SEM_STEAM
+    }
   }
 
   async verAlertas(): Promise<ResultadoCom<{ alertas: AlertaNaTela[] }>> {

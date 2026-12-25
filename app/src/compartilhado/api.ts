@@ -56,6 +56,23 @@ export interface ConquistaNaTela {
   falta?: string
 }
 
+/** Uma conquista como a Steam a publica. */
+export interface ConquistaPublicada {
+  nome: string
+  descricao: string | null
+  icone: string | null
+  raridade: number | null
+}
+
+/** As conquistas que um jogo de fora da Steam tem nela. */
+export interface ListaDaSteam {
+  /** O Kymera sabe ler no save deste jogo o que a pessoa já fez. */
+  automatica: boolean
+  conquistas: (ConquistaPublicada & { feita: boolean; feitaEm: string | null })[]
+  /** Quantas a Steam esconde até a pessoa fazer. Os nomes delas estragariam a surpresa. */
+  secretas: number
+}
+
 /** Conquista que a pessoa já fez, de qualquer jogo. */
 export interface ConquistaFeita {
   /** Id do jogo na biblioteca ou, com `deFora`, `PREFIXO_RETRO` e o número dele no site. */
@@ -1199,6 +1216,8 @@ export interface ApiDaPagina {
   votar(id: string, util: boolean): Promise<Resultado>
   /** Mods da Oficina da Steam, 24 por página. */
   mods(appId: string, busca: string, pagina: number): Promise<ResultadoCom<{ total: number; mods: ModNaTela[] }>>
+  /** Recebe o id da biblioteca. A lista é a de agora na Steam, ou `null` se ela não tiver o jogo. */
+  conquistas(jogo: string): Promise<ResultadoCom<{ lista: ListaDaSteam | null }>>
   verAlertas(): Promise<ResultadoCom<{ alertas: AlertaNaTela[] }>>
   criarAlerta(appId: string, centavos: number): Promise<Resultado>
   apagarAlerta(appId: string): Promise<Resultado>
@@ -1216,6 +1235,7 @@ export const ACOES_DA_PAGINA = [
   'apagarAnalise',
   'votar',
   'mods',
+  'conquistas',
   'verAlertas',
   'criarAlerta',
   'apagarAlerta',

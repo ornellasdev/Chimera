@@ -61,6 +61,11 @@ jobs:
         env:
           KYMERA_SEM_SANDBOX: 1
         run: xvfb-run -a node testes/abrir-em-ingles.mjs ${{ matrix.executavel }}
+      - name: Liberar conquistas pelo save (Linux)
+        if: matrix.nome == 'linux'
+        env:
+          KYMERA_SEM_SANDBOX: 1
+        run: xvfb-run -a node testes/abrir-save.mjs ${{ matrix.executavel }}
       - name: Fazer uma chamada (Linux)
         if: matrix.nome == 'linux'
         env:

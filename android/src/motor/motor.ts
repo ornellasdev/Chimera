@@ -455,6 +455,8 @@ export class Motor implements ApiDoCelular {
         const jogo = this.jogosNaTela().find((j) => j.id === id)
         return jogo ? { nome: jogo.nome, appId: jogo.origem === 'steam' ? this.appId(id) : null } : null
       },
+      // Quem lê o save é o computador. Aqui chega o que ele guardou no Drive.
+      doSave: async (id) => this.saves.progresso.find((p) => p.chave === id)?.doSave ?? null,
       // As páginas da Steam abrem no aplicativo dela, se a pessoa o tiver.
       abrir: (endereco) => opcoes.celular.abrirFora({ endereco })
     })

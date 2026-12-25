@@ -77,7 +77,10 @@ import { enderecoDaImagem, Retro, type ResumoDaPartida } from './retro'
 import { guardarRetroEm } from './retro-guardado'
 import { Saves } from './saves/saves'
 import { Partidas } from './partidas'
+import { jogoComLeitor, lerConquistasDoSave } from './conquistas-do-save'
 import { Progresso, type JogoContado } from './progresso'
+import { procurar, type ArquivoDeSave } from './saves/arquivos'
+import { VigiaDoSave } from './vigia-do-save'
 import { Servidores } from './servidores'
 import { Voz } from './voz'
 import { enviarAPrincipal as enviar, janelaPrincipal, mostrarKymera } from './janela-principal'
@@ -459,7 +462,7 @@ export function registrarJogos(): Jogos {
     reservas: join(app.getPath('userData'), 'saves-anteriores'),
     jogos: instaladosAqui,
     raizDaSteam: () => raizSteam,
-    steamId: () => conta.steamId ?? (raizSteam && ultimaConta(raizSteam)) ?? null,
+    steamId: () => steamIdDosSaves(),
     rodando: (id) => rodandoAgora(id),
     conta,
     enderecoDoDrive: process.env.KYMERA_DRIVE || undefined,
@@ -527,13 +530,59 @@ export function registrarJogos(): Jogos {
     },
     aoDesbloquear: (conquista, jogo) => avisarConquista(conquista, jogo, overlay)
   })
+  /** O endereço que a interface consegue abrir. */
+  const midia = (endereco: string) =>
+    endereco.startsWith(VIDEOS_STEAM)
+      ? `${PROTOCOLO_CAPA}://video/${endereco.slice(VIDEOS_STEAM.length)}`
+      : `${PROTOCOLO_CAPA}://loja/${encodeURIComponent(endereco)}`
+
+  const steamIdDosSaves = () => conta.steamId ?? (raizSteam && ultimaConta(raizSteam)) ?? null
+  /** Confere no save o que a pessoa já fez em um jogo de fora da Steam. */
+  const conferirSave = async (
+    id: string,
+    appId: string,
+    arquivos: ArquivoDeSave[],
+    buscar = (qual: string) => lojaSteam.conquistas(qual),
+    sempre = false
+  ) => {
+    const de = dono
+    const provadas = await lerConquistasDoSave(appId, arquivos)
+    const antes = progresso.total(id)?.doSave
+    // A lista da Steam só é pedida se houver algo novo, ou se alguém for vê-la.
+    if (!provadas || (!sempre && antes && [...provadas].every((c) => c in antes.feitas))) return
+    const publicadas = await buscar(appId)
+    // A pessoa pode ter trocado de conta durante a consulta.
+    if (de === dono) progresso.receberDoSave(id, appId, publicadas, provadas, new Date())
+  }
+  const vigiaDoSave = new VigiaDoSave({
+    steamId: steamIdDosSaves,
+    aoMudar: async ({ id, chave }, arquivos) => {
+      const appId = jogoComLeitor(chave)
+      if (appId && conta.conectada) await conferirSave(id, appId, arquivos)
+    }
+  })
+  /** Lê os saves que mudaram e, com um jogo aberto, continua de olho neles. */
+  const lerSaves = () => {
+    const contados = new Set(conta.conectada ? jogosContados().map((j) => j.id) : [])
+    return vigiaDoSave.vigiar(
+      contados.size > 0 ? saves.onde((id, chave) => contados.has(id) && jogoComLeitor(chave) !== null) : [],
+      Boolean(sessoes.atual || abertoNaSteam)
+    )
+  }
+
   /** Só depois de a biblioteca da conta estar aberta, para os jogos dela já estarem na lista. */
   let savesDe: string | null = null
   const comecarSaves = () => {
     if (conta.id === savesDe) return
     savesDe = conta.id
+    vigiaDoSave.esquecer()
     // O Kymera acabou de abrir, e as listas das lojas ainda estão chegando.
-    if (conta.id) setTimeout(() => void saves.comecar(), ESPERA_DOS_SAVES_MS)
+    if (conta.id) {
+      setTimeout(() => {
+        void saves.comecar()
+        void lerSaves()
+      }, ESPERA_DOS_SAVES_MS)
+    }
   }
 
   const rodandoAgora = async (id: string) =>
@@ -548,10 +597,14 @@ export function registrarJogos(): Jogos {
     },
     abrir: (endereco) => shell.openExternal(endereco),
     noProgramaDaSteam: () => raizSteam !== null,
-    midia: (endereco) =>
-      endereco.startsWith(VIDEOS_STEAM)
-        ? `${PROTOCOLO_CAPA}://video/${endereco.slice(VIDEOS_STEAM.length)}`
-        : `${PROTOCOLO_CAPA}://loja/${encodeURIComponent(endereco)}`,
+    midia,
+    doSave: async (id, buscar) => {
+      const [save] = saves.onde((qual, chave) => qual === id && jogoComLeitor(chave) !== null)
+      const appId = save && jogoComLeitor(save.chave)
+      if (!appId) return null
+      await conferirSave(id, appId, await procurar(save.lugares, steamIdDosSaves()), buscar, true)
+      return progresso.total(id)?.doSave ?? { appId, total: 0, feitas: {} }
+    },
     foto
   })
 
@@ -588,7 +641,7 @@ export function registrarJogos(): Jogos {
       }))
     ),
     // Sem ninguém na conta, nada de quem saiu aparece.
-    ...(SERVIDOR && !conta.conectada ? [] : progresso.colecao()),
+    ...(SERVIDOR && !conta.conectada ? [] : progresso.colecao().map((c) => ({ ...c, icone: c.icone && midia(c.icone) }))),
     ...retro.colecao(
       SERVIDOR && !conta.conectada ? [] : biblioteca.listar().filter((j) => j.tipo === 'emulador')
     )
@@ -814,10 +867,11 @@ export function registrarJogos(): Jogos {
     aoMudar: () => {
       avisar()
       amigos.algoMudou()
+      void lerSaves()
     },
     aoTerminar: (id) => {
       void saves.jogoFechou(id)
-      void progresso.sincronizar()
+      void lerSaves().then(() => progresso.sincronizar())
     }
   })
   if (biblioteca.lojas.ativa) void atualizarLojas().then((mudou) => mudou && avisar())
@@ -1236,7 +1290,10 @@ export function registrarJogos(): Jogos {
   }
   protocol.handle(PROTOCOLO_CAPA, (pedido) => responderCapa(pedido.url, pedido.headers.get('range')))
 
-  setInterval(() => sessoes.contarTodas(), INTERVALO_CONTAGEM_MS)
+  setInterval(() => {
+    sessoes.contarTodas()
+    void lerSaves()
+  }, INTERVALO_CONTAGEM_MS)
   app.on('before-quit', () => sessoes.contarTodas())
 
   const verSteam = async () => {
@@ -1246,6 +1303,7 @@ export function registrarJogos(): Jogos {
     if (appId === abertoNaSteam) return
     if (abertoNaSteam) void saves.jogoFechou(PREFIXO_STEAM + abertoNaSteam)
     abertoNaSteam = appId
+    void lerSaves()
     avisar()
     amigos.algoMudou()
   }
