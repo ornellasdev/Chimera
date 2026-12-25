@@ -58,14 +58,6 @@ dialog:has(.formas, .do-dialogo) {
   --cor: 96 165 250;
 }
 
-.forma.emulador {
-  --cor: 192 132 252;
-}
-
-.forma.recomp {
-  --cor: 250 204 21;
-}
-
 .forma > span:first-child {
   display: grid;
   flex: none;

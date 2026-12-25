@@ -115,6 +115,11 @@ describe('conquistas do Kymera', () => {
     expect(lerProgresso({ computador: 'x', jogos: [{ jogo: 'a' }] })).toEqual({ computador: 'x', jogos: [] })
     expect(lerProgresso('nada')).toBeNull()
   })
+
+  it('não perde o progresso guardado até a 0.33.0 com um tipo que deixou de existir', () => {
+    const antigo = { jogo: 'a', chave: 'nome:mare', nome: 'Maré', origem: 'recomp', segundos: HORA, ultimaVez: null, dias: [], feitas: {} }
+    expect(lerProgresso({ computador: 'x', jogos: [antigo] })?.jogos).toEqual([{ ...antigo, origem: 'manual' }])
+  })
 })
 
 describe('Google Drive', () => {

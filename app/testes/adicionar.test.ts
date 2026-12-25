@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
@@ -70,11 +70,15 @@ it.skipIf(process.platform === 'win32')('acha os emuladores instalados no Linux'
   expect(nomes.filter((n) => n === 'Dolphin')).toHaveLength(1)
 })
 
-it('guarda o emulador e a recompilação, e não mistura os saves com os do jogo de PC', () => {
+it('guarda o programa que abre o jogo, aceita bibliotecas antigas e não mistura os saves com os do jogo de PC', () => {
   const arquivo = join(pasta, 'biblioteca.json')
   const b = new Biblioteca(arquivo)
   b.adicionar('Farol', '/roms/farol.sfc', { tipo: 'emulador', emulador: '/usr/bin/retroarch', nucleo: '/n/snes.so' })
-  b.adicionar('Maré', '/jogos/mare', { tipo: 'recomp' })
+  b.adicionar('Maré', '/jogos/mare')
+  // Até a 0.33.0, alguns jogos do PC tinham este tipo.
+  const salvo = JSON.parse(readFileSync(arquivo, 'utf8'))
+  salvo.jogos[1].tipo = 'recomp'
+  writeFileSync(arquivo, JSON.stringify(salvo))
   expect(new Biblioteca(arquivo).listar()).toMatchObject([
     { nome: 'Farol', tipo: 'emulador', emulador: '/usr/bin/retroarch', nucleo: '/n/snes.so' },
     { nome: 'Maré', tipo: 'recomp' }
