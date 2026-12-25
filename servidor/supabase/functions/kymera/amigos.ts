@@ -8,6 +8,7 @@ const ESTADOS = ['online', 'ausente', 'invisivel']
 const RECUSAS: Record<string, string> = {
   desconhecido: 'Ninguém tem esse código. Confira com a pessoa.',
   proprio: 'Esse código é o seu.',
+  bloqueada: 'Você bloqueou essa pessoa. Para pedir amizade, desbloqueie nas configurações.',
   amigos: 'Vocês já são amigos.',
   limite: 'Você chegou ao limite de 500 amigos e pedidos.'
 }

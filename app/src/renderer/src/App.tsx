@@ -29,6 +29,7 @@ import { Saves } from './telas/Saves'
 import { Servidor } from './telas/Servidor'
 import { Social, type LugarNoSocial } from './telas/Social'
 import { ProvedorDePartidas } from './componentes/Partidas'
+import { ProvedorDeProtecao } from './componentes/Protecao'
 import { TransmitirTela } from './componentes/TransmitirTela'
 import { ContarAoOverlay } from './overlay/ContarAoOverlay'
 import { ProvedorDaVoz } from './voz/contexto'
@@ -259,6 +260,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
     <ContextoDosServidores value={{ servidores, abrirServidor }}>
     <ContextoDaPessoa value={pessoaDaConta(conta)}>
     <ContextoDosAlertas value={alertas}>
+    <ProvedorDeProtecao entrou={conta.nome != null} aoFalhar={setErro}>
     <ProvedorDaVoz aoFalhar={setErro} Transmitir={TransmitirTela}>
     <ProvedorDePartidas jogos={jogos ?? NENHUM_JOGO} amigos={amigos?.amigos ?? []} aoFalhar={setErro}>
     <div className={amigosFechados ? 'app sem-amigos' : 'app'}>
@@ -541,6 +543,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
     </div>
     </ProvedorDePartidas>
     </ProvedorDaVoz>
+    </ProvedorDeProtecao>
     </ContextoDosAlertas>
     </ContextoDaPessoa>
     </ContextoDosServidores>

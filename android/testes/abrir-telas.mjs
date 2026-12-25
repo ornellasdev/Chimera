@@ -11,6 +11,7 @@ import { criarEstudio } from '../../app/testes/estudio-de-mentira.mjs'
 import { criarPartidas } from '../../app/testes/partidas-de-mentira.mjs'
 import { criarPaginas, desenharImagem, responderDaLoja } from '../../app/testes/paginas-de-mentira.mjs'
 import { CHAVE, criarRetro } from '../../app/testes/retro-de-mentira.mjs'
+import { criarProtecao } from '../../app/testes/protecao-de-mentira.mjs'
 import { criarServidores, reagir } from '../../app/testes/servidores-de-mentira.mjs'
 import { mostrarVerificacao, PAGINA_HUMANA } from '../../app/testes/verificacao-de-mentira.mjs'
 
@@ -52,6 +53,7 @@ let perfil = {}
 
 let servidores
 let administracao
+let protecao
 let partidas
 let paginas
 let anexos
@@ -62,8 +64,10 @@ async function responder(url, metodo, corpo) {
   const { pathname, searchParams } = url
   const daPagina = paginas(metodo, pathname.split('/eu')[1] ?? '', searchParams, corpo)
   if (daPagina) return daPagina
-  const daAdministracao = administracao(metodo, pathname.split('/eu')[1] ?? '', searchParams.get('busca'), corpo, searchParams.has('selo'))
+  const daAdministracao = administracao(metodo, pathname.split('/eu')[1] ?? '', searchParams.get('busca'), corpo, searchParams.has('selo'), searchParams.has('decididas'))
   if (daAdministracao) return daAdministracao
+  const daProtecao = protecao(metodo, pathname.split('/eu')[1] ?? '', corpo)
+  if (daProtecao) return daProtecao
   const dasPartidas = await partidas(metodo, pathname.split('/eu')[1] ?? '', corpo)
   if (dasPartidas) return dasPartidas
   const dosServidores = await servidores(metodo, pathname.split('/eu')[1] ?? '', corpo, searchParams.get('texto'))
@@ -227,7 +231,8 @@ try {
     }
 
     anexos = criarAnexos()
-    servidores = criarServidores('ana', anexos)
+    protecao = criarProtecao()
+    servidores = criarServidores('ana', anexos, protecao.bloqueou)
     administracao = criarAdministracao()
     // Aqui o número da Bia é zero, e o convite vai pela conversa dela.
     partidas = criarPartidas('ana', async (texto) => {
@@ -397,6 +402,16 @@ try {
     await pagina.getByRole('button', { name: 'Membros' }).click()
     await pagina.getByRole('button', { name: 'Opções de Caio' }).click()
     await conferir('membros')
+    await pagina.getByRole('button', { name: 'Denunciar', exact: true }).click()
+    await pagina.getByLabel('Assédio, ameaça ou perseguição').check()
+    await pagina.getByLabel('Bloquear também Caio').check()
+    await conferir('denunciar')
+    await pagina.getByRole('button', { name: 'Enviar denúncia' }).click()
+    await pagina.getByText('Você também bloqueou Caio.').waitFor()
+    await conferir('denuncia-enviada')
+    await pagina.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click()
+    await pagina.getByText('Bloqueado por você').waitFor()
+    await pagina.getByRole('button', { name: 'Opções de Caio' }).click()
     await pagina.getByRole('button', { name: 'Tornar moderador' }).click()
     await pagina.getByRole('region', { name: 'Moderação' }).getByText('Caio').waitFor()
     // Voltar passa pelos canais antes da lista de servidores.
@@ -410,6 +425,8 @@ try {
     await conferir('entrar-em-servidor')
     await pagina.getByRole('button', { name: 'Entrar', exact: true }).click()
     await pagina.getByRole('button', { name: /geral.*3 mensagens novas/ }).click()
+    // O Caio foi bloqueado antes, e a mensagem dele só aparece com um toque.
+    await pagina.getByRole('button', { name: 'Mostrar', exact: true }).click()
     await pagina.getByText('Vou levar a lanterna.').waitFor()
     await pagina.getByRole('textbox', { name: 'Mensagem em geral' }).fill('Cheguei!')
     await pagina.getByRole('button', { name: 'Enviar' }).click()
@@ -510,6 +527,7 @@ try {
     await conferir('multiview')
     // O chat abre por cima, e o gesto de voltar o fecha.
     await pagina.getByRole('button', { name: 'Abrir o chat' }).click()
+    await pagina.getByRole('button', { name: 'Mostrar', exact: true }).click()
     await pagina.getByText('Abri a transmissão!').waitFor()
     await conferir('chat-da-sala')
     await pagina.keyboard.press('Escape')
@@ -669,6 +687,13 @@ try {
     await pagina.getByRole('button', { name: 'Ligar Google' }).waitFor()
     await pagina.getByText('Ligado, mesmo com o Kymera fechado.').waitFor()
     await conferir('configuracoes')
+    await pagina.getByRole('list', { name: 'Pessoas bloqueadas' }).getByText('Caio').scrollIntoViewIfNeeded()
+    await conferir('bloqueados')
+    await pagina.getByRole('button', { name: 'Desbloquear Caio' }).click()
+    await pagina.getByText('Você não bloqueou ninguém.').waitFor()
+    await pagina.getByRole('button', { name: /^Denúncias e decisões/ }).click()
+    await conferir('denuncias')
+    await pagina.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click()
     await pagina.getByRole('button', { name: 'Abrir a administração' }).click()
     await pagina.getByRole('button', { name: 'Opções de Bia' }).click()
     await conferir('administracao')
@@ -684,6 +709,13 @@ try {
     await pagina.getByText('Servidores', { exact: true }).first().click()
     await pagina.getByText('Dono: Bia').waitFor()
     await conferir('administracao-servidores')
+    await pagina.locator('.partes').getByText('Denúncias').click()
+    await pagina.getByRole('button', { name: 'Analisar a denúncia sobre Caio' }).first().waitFor()
+    await conferir('administracao-denuncias')
+    await pagina.getByRole('button', { name: 'Analisar a denúncia sobre Caio' }).first().click()
+    await pagina.getByRole('button', { name: 'Mostrar 1 imagem' }).waitFor()
+    await conferir('analisar-denuncia')
+    await pagina.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click()
     await pagina.getByRole('button', { name: 'Voltar' }).click()
     await pagina.getByRole('button', { name: 'Ver a câmera' }).click()
     await pagina.waitForFunction(() => document.querySelector('.teste video')?.videoWidth > 2)

@@ -7,6 +7,7 @@ import { DialogoConvidarAmigo } from './Convites'
 import { Dialogo } from './Dialogo'
 import { Menu } from './Menu'
 import { PerfilDoAmigo } from './PerfilDoAmigo'
+import { OpcoesDeProtecao } from './Protecao'
 
 interface Props {
   amigo: AmigoNaTela
@@ -43,6 +44,7 @@ export function MenuDoAmigo({ amigo, aoConversar, naLinha, semBotao }: Props) {
         <button type="button" onClick={() => setAberto('desfazer')}>
           Desfazer amizade
         </button>
+        <OpcoesDeProtecao pessoa={amigo} />
       </Menu>
       {aberto === 'perfil' && <PerfilDoAmigo amigo={amigo} aoFechar={fechar} />}
       {aberto === 'convidar' && (
@@ -58,7 +60,7 @@ export function MenuDoAmigo({ amigo, aoConversar, naLinha, semBotao }: Props) {
         >
           <p>
             Vocês deixam de ver a situação um do outro e as mensagens, sem nenhum aviso. Para não receber outro pedido dessa
-            pessoa, troque também o seu código em Adicionar amigo.
+            pessoa, use Bloquear.
           </p>
         </Dialogo>
       )}

@@ -223,6 +223,8 @@ export interface MensagemNaTela {
   reacoes?: ReacaoNaTela[]
   /** Só nos canais dos servidores. */
   fixada?: boolean
+  /** De alguém que a pessoa bloqueou. A tela só mostra se ela pedir. */
+  bloqueada?: boolean
   imagens?: ImagemNaTela[]
   gif?: GifNaTela
 }
@@ -360,7 +362,86 @@ export interface MembroNaTela extends PessoaNaTela, Partial<SituacaoNaTela> {
   papel: Papel
   /** Verdadeiro na linha da própria pessoa. */
   eu: boolean
+  /** A pessoa a bloqueou. */
+  bloqueada?: boolean
 }
+
+/** Por que alguém denuncia. */
+export const MOTIVOS_DA_DENUNCIA = [
+  'assedio',
+  'odio',
+  'menor',
+  'intima',
+  'crime',
+  'sexual',
+  'autoral',
+  'golpe',
+  'falsa',
+  'idade',
+  'outro'
+] as const
+export type MotivoDaDenuncia = (typeof MOTIVOS_DA_DENUNCIA)[number]
+/** `conversa` e `canal` são mensagens. */
+export type TipoDaDenuncia = 'conversa' | 'canal' | 'analise' | 'pessoa' | 'servidor'
+/** `suspender` tem prazo, e `banir` não. */
+export type DecisaoDaDenuncia = 'manter' | 'remover' | 'suspender' | 'banir'
+export const LETRAS_NA_DENUNCIA = 1000
+
+export interface DenunciaNova {
+  tipo: TipoDaDenuncia
+  /** O número da mensagem ou da análise, ou o id da pessoa ou do servidor. */
+  alvo: string
+  motivo: MotivoDaDenuncia
+  /** Vazio quando a pessoa não quis contar mais. */
+  texto: string
+}
+
+/** Uma denúncia que a pessoa fez, ou a decisão sobre algo que ela publicou. */
+export interface DenunciaNaTela {
+  id: string
+  papel: 'denunciante' | 'autor'
+  tipo: TipoDaDenuncia
+  motivo: MotivoDaDenuncia
+  /** Quando foi feita ou decidida, em ISO 8601. */
+  quando: string
+  emAnalise: boolean
+  decisao: DecisaoDaDenuncia | null
+  /** Por quantos dias a conta ficou suspensa. */
+  dias: number | null
+  /** O motivo que a administração escreveu. */
+  explicacao: string | null
+  /** A pessoa ainda não viu esta decisão. */
+  nova: boolean
+  podeContestar: boolean
+  contestada: boolean
+  /** O começo do texto denunciado. */
+  trecho: string
+  /** De quem é o conteúdo. Nulo para o próprio autor. */
+  nome: string | null
+}
+
+/** Bloquear pessoas e denunciar conteúdo. O computador e o celular usam a mesma implementação. */
+export interface ApiDaProtecao {
+  bloqueadas(): Promise<ResultadoCom<{ pessoas: PessoaNaTela[] }>>
+  /** Também desfaz a amizade. A outra pessoa não é avisada. */
+  bloquear(pessoa: string): Promise<Resultado>
+  desbloquear(pessoa: string): Promise<Resultado>
+  denunciar(denuncia: DenunciaNova): Promise<Resultado>
+  denuncias(): Promise<ResultadoCom<{ denuncias: DenunciaNaTela[] }>>
+  marcarVistas(): Promise<Resultado>
+  /** Pede outra análise, uma vez por decisão. */
+  contestar(denuncia: string, texto: string): Promise<Resultado>
+}
+
+export const ACOES_DA_PROTECAO = [
+  'bloqueadas',
+  'bloquear',
+  'desbloquear',
+  'denunciar',
+  'denuncias',
+  'marcarVistas',
+  'contestar'
+] as const satisfies (keyof ApiDaProtecao)[]
 
 export const LETRAS_POR_NOME = 40
 export const LETRAS_POR_MENSAGEM = 2000
@@ -623,6 +704,69 @@ export interface ResumoDaPlataforma {
   suspensas: number
   /** Contas e servidores com selo, mesmo parado. */
   verificadas: number
+  /** À espera de uma decisão. */
+  denuncias: number
+}
+
+/** O que foi denunciado e nada além disso. */
+export interface CopiaDenunciada {
+  /** O nome de quem publicou, naquele dia. */
+  nome: string
+  texto?: string
+  gif?: GifNaTela | null
+  /** Quantas imagens a mensagem levava. */
+  imagens?: number
+  em?: string
+  canal?: string
+  servidor?: string
+  simbolo?: string
+  cor?: string
+  /** O número do jogo na Steam. */
+  jogo?: string
+  recomenda?: boolean
+}
+
+export interface DenunciaAdministrada {
+  id: string
+  tipo: TipoDaDenuncia
+  motivo: MotivoDaDenuncia
+  /** O que quem denunciou escreveu. */
+  texto: string
+  criadaEm: string
+  aberta: boolean
+  copia: CopiaDenunciada
+  /** Nulos quando a conta foi apagada. */
+  de: PessoaNaTela | null
+  acusada: (PessoaNaTela & { suspensa: boolean; suspensaAte: string | null }) | null
+  decisao: DecisaoDaDenuncia | null
+  dias: number | null
+  explicacao: string | null
+  laudo: string | null
+  decididaEm: string | null
+  contestacao: string | null
+  contestadaPor: 'denunciante' | 'autor' | null
+  /** Outras denúncias da mesma coisa. */
+  mesmoAlvo: number
+  /** Outras vezes em que algo desta pessoa foi removido. */
+  jaPunida: number
+}
+
+export interface DenunciaInteira extends DenunciaAdministrada {
+  /** A foto enviada, como `data:`, quando a denúncia é de um perfil. */
+  foto: string | null
+  /** O endereço abre por uma hora, e é nulo se a imagem não existe mais. */
+  imagens: { id: string; largura: number; altura: number; endereco: string | null }[]
+}
+
+export interface NovaDecisao {
+  decisao: DecisaoDaDenuncia
+  /** Quem denunciou e quem publicou leem este texto. */
+  explicacao: string
+  /** Só em uma suspensão. */
+  dias?: number
+  /** Banir por um crime exige o laudo da investigação. */
+  crime?: boolean
+  laudo?: string
 }
 
 export interface PessoaAdministrada extends PessoaNaTela {
@@ -632,6 +776,8 @@ export interface PessoaAdministrada extends PessoaNaTela {
   criadaEm: string
   administra: boolean
   suspensa: boolean
+  /** Nulo em uma suspensão sem prazo. */
+  suspensaAte?: string | null
   assinatura: AssinaturaNaTela | null
   /** O selo que parou de aparecer porque a conta mudou de nome, e o nome confirmado antes. */
   seloPausado: { verificacao: Verificacao; nome: string } | null
@@ -659,7 +805,8 @@ export interface ApiDaAdministracao {
   assinar(pessoa: string, plano: Plano | null, dias: number | null): Promise<Resultado>
   /** Sem verificação, tira o selo. O nome é o que está na tela: se mudou, o servidor recusa. */
   verificar(pessoa: string, nome: string, verificacao: Verificacao | null): Promise<Resultado>
-  suspender(pessoa: string, suspensa: boolean): Promise<Resultado>
+  /** Sem prazo, até reativar. A pessoa lê o motivo ao tentar entrar. */
+  suspender(pessoa: string, suspensa: boolean, motivo?: string): Promise<Resultado>
   apagarPessoa(pessoa: string): Promise<Resultado>
   servidores(busca: string, comSelo: boolean): Promise<ResultadoCom<{ total: number; servidores: ServidorAdministrado[] }>>
   membros(servidor: string): Promise<ResultadoCom<{ membros: MembroAdministrado[] }>>
@@ -668,6 +815,9 @@ export interface ApiDaAdministracao {
   trocarDono(servidor: string, pessoa: string): Promise<Resultado>
   removerMembro(servidor: string, pessoa: string): Promise<Resultado>
   apagarServidor(servidor: string): Promise<Resultado>
+  denuncias(decididas: boolean): Promise<ResultadoCom<{ total: number; denuncias: DenunciaAdministrada[] }>>
+  denuncia(id: string): Promise<ResultadoCom<{ denuncia: DenunciaInteira }>>
+  decidir(id: string, decisao: NovaDecisao): Promise<Resultado>
 }
 
 export const ACOES_DA_ADMINISTRACAO = [
@@ -682,7 +832,10 @@ export const ACOES_DA_ADMINISTRACAO = [
   'oficializar',
   'trocarDono',
   'removerMembro',
-  'apagarServidor'
+  'apagarServidor',
+  'denuncias',
+  'denuncia',
+  'decidir'
 ] as const satisfies (keyof ApiDaAdministracao)[]
 
 /** Um jogo com as imagens da loja, quando ele tem um número na Steam. */
@@ -1253,6 +1406,7 @@ export interface ApiKymera {
   aoSinalizarOverlay(avisar: (dados: { janela: JanelaDoOverlay; sinal: SinalDoVideo }) => void): () => void
   copiarTexto(texto: string): Promise<void>
   administracao: ApiDaAdministracao
+  protecao: ApiDaProtecao
   pagina: ApiDaPagina
   /** Falta no celular. */
   mods?: ApiDosMods
@@ -1348,6 +1502,7 @@ export const CANAIS = {
   overlaySinalizou: 'overlay:sinalizou',
   copiarTexto: 'app:copiar',
   administracao: 'administracao:pedir',
+  protecao: 'protecao:pedir',
   retro: 'retro:pedir',
   retroMudou: 'retro:mudou',
   saves: 'saves:pedir',

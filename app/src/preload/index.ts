@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
   ACOES_DA_ADMINISTRACAO,
+  ACOES_DA_PROTECAO,
   ACOES_DAS_PARTIDAS,
   ACOES_DA_PAGINA,
   ACOES_DA_TELA,
@@ -12,6 +13,7 @@ import {
   ACOES_DOS_SERVIDORES,
   CANAIS,
   type ApiDaAdministracao,
+  type ApiDaProtecao,
   type ApiDasPartidas,
   type ApiDaPagina,
   type ApiDaTela,
@@ -77,6 +79,10 @@ const administracao = Object.fromEntries(
     (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.administracao, acao, ...dados)
   ])
 ) as unknown as ApiDaAdministracao
+
+const protecao = Object.fromEntries(
+  ACOES_DA_PROTECAO.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.protecao, acao, ...dados)])
+) as unknown as ApiDaProtecao
 
 const partidas = Object.fromEntries(
   ACOES_DAS_PARTIDAS.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.partidas, acao, ...dados)])
@@ -154,6 +160,7 @@ const api: ApiKymera = {
   aoSinalizarOverlay: (avisar) => ouvir(CANAIS.overlaySinalizou, avisar),
   copiarTexto: (texto) => ipcRenderer.invoke(CANAIS.copiarTexto, texto),
   administracao,
+  protecao,
   pagina,
   mods,
   retro,

@@ -5,7 +5,7 @@ import { secureHeaders } from 'hono/secure-headers'
 import { rotasDeAdministracao } from './administracao.ts'
 import { rotasDeAmigos } from './amigos.ts'
 import type { Banco } from './banco.ts'
-import { Contas, SUSPENSA, type NomeDoProvedor, type Variaveis } from './contas.ts'
+import { avisoDeSuspensao, Contas, type NomeDoProvedor, type Variaveis } from './contas.ts'
 import { rotasDeConversas, type Campainha } from './conversas.ts'
 import type { Despertador } from './despertador.ts'
 import { criarDrive, type GoogleDrive } from './drive.ts'
@@ -18,6 +18,7 @@ import type { Precos } from './precos.ts'
 import type { Provedor } from './provedores.ts'
 import type { Rele } from './rele.ts'
 import { Selo } from './selo.ts'
+import { rotasDeProtecao } from './protecao.ts'
 import { rotasDePartidas } from './partidas.ts'
 import { rotasDeServidores } from './servidores.ts'
 import { criarVoz } from './voz.ts'
@@ -268,7 +269,8 @@ export function criarServidor({
     const login = contas.lerCodigo(await c.req.json().catch(() => null))
     if (!login) throw falha(400, 'O login venceu. Tente de novo.')
     const pessoa = await contas.entrar(login.provedor, login.identidade)
-    if ((await contas.abrir({ pessoa }))?.suspensa) throw falha(403, SUSPENSA)
+    const conta = await contas.abrir({ pessoa })
+    if (conta?.suspensa) throw falha(403, avisoDeSuspensao(conta))
     return c.json({ token: contas.criarSessao(pessoa) })
   })
 
@@ -280,7 +282,7 @@ export function criarServidor({
       const aberta = await contas.abrir(sessao)
       if (!aberta) throw falha(401, 'Entre de novo na sua conta.')
       // Com 401, o aplicativo sai da conta.
-      if (aberta.suspensa) throw falha(401, SUSPENSA)
+      if (aberta.suspensa) throw falha(401, avisoDeSuspensao(aberta))
       return aberta
     }
     c.set('conta', conta)
@@ -314,7 +316,8 @@ export function criarServidor({
   app.route('/eu', rotasDeServidores({ banco, segredo, campainha, voz, album }))
   app.route('/eu', voz.rotas)
   app.route('/eu', rotasDePartidas(banco, segredo, campainha, despertador))
-  app.route('/eu', rotasDeAdministracao(banco, segredo, campainha, voz.faxina))
+  app.route('/eu', rotasDeAdministracao(banco, segredo, campainha, voz.faxina, album))
+  app.route('/eu', rotasDeProtecao(banco, segredo, campainha, voz.faxina, album))
   app.route('/eu', rotasDeJogos(banco, steam, precos))
   if (drive) app.route('/eu', criarDrive({ google: drive, selo, segredo, volta: volta.href }))
 

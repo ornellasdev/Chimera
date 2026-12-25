@@ -241,7 +241,8 @@ export class Conversas {
     this.espera = setTimeout(() => void this.conectar(), espera)
   }
 
-  private async buscar(): Promise<void> {
+  /** Pega a lista de novo. O servidor também avisa pelo canal, quando ele está aberto. */
+  async buscar(): Promise<void> {
     if (!this.ligado) return
     if (this.buscando) {
       this.buscarDeNovo = true
