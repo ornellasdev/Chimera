@@ -5,13 +5,14 @@ import { descreverAmigo, Foto } from './ListaAmigos'
 import { MusicaDoSpotify } from './MusicaDoSpotify'
 import { OpcoesDeProtecao } from './Protecao'
 import { SeloExplicado } from './Verificado'
+import { t } from '../../../compartilhado/idioma'
 
 /** O que um amigo deixa ver: foto, nome, situação, música e descrição. */
 export function PerfilDoAmigo({ amigo, aoFechar }: { amigo: AmigoNaTela; aoFechar: () => void }) {
   return (
     <Dialogo
       titulo={amigo.nome}
-      confirmar="Fechar"
+      confirmar={t('Fechar')}
       cancelar={null}
       aoConfirmar={async () => ({ ok: true })}
       aoFechar={aoFechar}
@@ -25,7 +26,7 @@ export function PerfilDoAmigo({ amigo, aoFechar }: { amigo: AmigoNaTela; aoFecha
       </div>
       <SeloExplicado selo={amigo.verificacao} />
       {amigo.musica && <MusicaDoSpotify musica={amigo.musica} inteira />}
-      <p className={amigo.descricao ? 'descricao' : 'dica'}>{amigo.descricao || 'Ainda sem descrição.'}</p>
+      <p className={amigo.descricao ? 'descricao' : 'dica'}>{amigo.descricao || t('Ainda sem descrição.')}</p>
       <div className="proteger">
         <OpcoesDeProtecao pessoa={amigo} aoEscolher={aoFechar} />
       </div>

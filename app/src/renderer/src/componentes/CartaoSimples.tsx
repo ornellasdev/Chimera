@@ -2,6 +2,7 @@ import { Clock, Trophy } from 'lucide-react'
 import type { JogoNaTela } from '../../../compartilhado/api'
 import { formatarResumo } from '../formato'
 import { Moldura } from './CartaoJogo'
+import { localidade, t } from '../../../compartilhado/idioma'
 
 interface Props {
   jogo: JogoNaTela
@@ -20,7 +21,7 @@ export function CartaoSimples({ jogo, legenda, aoAbrir, aoFalhar }: Props) {
         {legenda === 'conquistas' && conquistas ? (
           <>
             <Trophy aria-hidden size={17} />
-            {conquistas.feitas.toLocaleString('pt-BR')} de {conquistas.total.toLocaleString('pt-BR')}
+            {t('{feitas} de {total}', { feitas: conquistas.feitas.toLocaleString(localidade()), total: conquistas.total.toLocaleString(localidade()) })}
           </>
         ) : (
           <>

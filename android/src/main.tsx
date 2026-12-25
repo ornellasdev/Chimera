@@ -1,3 +1,4 @@
+import { mudarIdioma } from './idioma'
 import '@fontsource-variable/figtree'
 import '@app/renderer/src/conversas.css'
 import '@app/renderer/src/sala.css'
@@ -21,17 +22,22 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import type { ApiKymera } from '@app/compartilhado/api'
 import { version } from '../../app/package.json'
+import historicoEmIngles from '../../app/build/historico.en.md?raw'
 import historico from '../../app/build/historico.md?raw'
+import notasEmIngles from '../../app/build/novidades.en.md?raw'
 import notas from '../../app/build/novidades.md?raw'
+import { idioma } from '@app/compartilhado/idioma'
 import { convitesNoTexto } from '@app/compartilhado/convite'
 import { partidasNoTexto } from '@app/compartilhado/partida'
 import { lerItens, lerVersoes } from '@app/compartilhado/novidades'
+import { traduzirMensagem } from '@app/compartilhado/mensagens'
 import { App } from './App'
 import { criarMotorDeAtualizacao } from './motor/atualizacao'
 import { celular } from './motor/celular'
 import { criarGuarda } from './motor/guarda'
 import { Motor } from './motor/motor'
 import { buscar } from './motor/rede'
+import { traduzirRespostas } from './motor/respostas'
 import { aplicarFundo } from './fundo'
 
 aplicarFundo()
@@ -39,20 +45,21 @@ aplicarFundo()
 let falhar: (erro: string) => void = () => {}
 let pedirParaJuntar: () => void = () => {}
 let abrirConversa: (amigo: string, atender: boolean) => void = () => {}
-const motor = new Motor({
+const motor = traduzirRespostas(new Motor({
   servidor: 'https://kymera.ornsoft.com.br/api',
   guarda: criarGuarda(),
   celular,
   buscar,
   abrirPagina: (url) => Browser.open({ url, toolbarColor: '#0c0e13' }),
-  aoFalhar: (erro) => falhar(erro),
+  mudarIdioma,
+  aoFalhar: (erro) => falhar(traduzirMensagem(erro)),
   aoPrecisarJuntar: () => pedirParaJuntar(),
   versao: version,
-  novidades: lerItens(notas),
-  anteriores: lerVersoes(historico),
+  novidades: lerItens(idioma() === 'en' ? notasEmIngles : notas),
+  anteriores: lerVersoes(idioma() === 'en' ? historicoEmIngles : historico),
   atualizador: criarMotorDeAtualizacao({ versao: version, celular, buscar }),
   visivel: () => document.visibilityState === 'visible'
-})
+}))
 
 // As telas e os componentes que vêm de `app/` usam só a parte da API que o celular tem.
 window.kymera = motor as unknown as ApiKymera

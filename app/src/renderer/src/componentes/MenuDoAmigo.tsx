@@ -8,6 +8,7 @@ import { Dialogo } from './Dialogo'
 import { Menu } from './Menu'
 import { PerfilDoAmigo } from './PerfilDoAmigo'
 import { OpcoesDeProtecao } from './Protecao'
+import { t } from '../../../compartilhado/idioma'
 
 interface Props {
   amigo: AmigoNaTela
@@ -29,20 +30,20 @@ export function MenuDoAmigo({ amigo, aoConversar, naLinha, semBotao }: Props) {
   const fechar = () => setAberto(null)
   return (
     <>
-      <Menu nome={`Opções de ${amigo.nome}`} icone={<Ellipsis aria-hidden size={20} />} naLinha={naLinha} semBotao={semBotao}>
+      <Menu nome={t('Opções de {nome}', { nome: amigo.nome })} icone={<Ellipsis aria-hidden size={20} />} naLinha={naLinha} semBotao={semBotao}>
         <button type="button" onClick={() => setAberto('perfil')}>
-          Ver perfil
+          {t('Ver perfil')}
         </button>
         <button type="button" onClick={() => criar({ amigos: [amigo.id], jogo })}>
-          Convidar para jogar
+          {t('Convidar para jogar')}
         </button>
         {meus.length > 0 && (
           <button type="button" onClick={() => setAberto('convidar')}>
-            Convidar para servidor
+            {t('Convidar para servidor')}
           </button>
         )}
         <button type="button" onClick={() => setAberto('desfazer')}>
-          Desfazer amizade
+          {t('Desfazer amizade')}
         </button>
         <OpcoesDeProtecao pessoa={amigo} />
       </Menu>
@@ -52,15 +53,14 @@ export function MenuDoAmigo({ amigo, aoConversar, naLinha, semBotao }: Props) {
       )}
       {aberto === 'desfazer' && (
         <Dialogo
-          titulo={`Desfazer amizade com ${amigo.nome}?`}
-          confirmar="Desfazer"
+          titulo={t('Desfazer amizade com {nome}?', { nome: amigo.nome })}
+          confirmar={t('Desfazer')}
           perigo
           aoConfirmar={() => window.kymera.desfazerAmigo(amigo.id)}
           aoFechar={fechar}
         >
           <p>
-            Vocês deixam de ver a situação um do outro e as mensagens, sem nenhum aviso. Para não receber outro pedido dessa
-            pessoa, use Bloquear.
+            {t('Vocês deixam de ver a situação um do outro e as mensagens, sem nenhum aviso. Para não receber outro pedido dessa pessoa, use Bloquear.')}
           </p>
         </Dialogo>
       )}

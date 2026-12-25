@@ -6,6 +6,7 @@ import { BotaoFavorito } from './BotaoFavorito'
 import { BotaoJogar } from './BotaoJogar'
 import { Capa } from './Imagens'
 import { Progresso } from './Progresso'
+import { localidade, t } from '../../../compartilhado/idioma'
 
 interface Props {
   jogo: JogoNaTela
@@ -26,10 +27,10 @@ export function CartaoJogo({ jogo, aoAbrir, aoFalhar }: Props) {
           {formatarResumo(jogo)}
         </span>
         {conquistas && (
-          <span className={estaCompleto(jogo) ? 'trofeus completo' : 'trofeus'} title="Conquistas">
+          <span className={estaCompleto(jogo) ? 'trofeus completo' : 'trofeus'} title={t('Conquistas')}>
             <Trophy aria-hidden size={13} />
-            <span className="so-leitor">Conquistas: </span>
-            {conquistas.feitas.toLocaleString('pt-BR')}/{conquistas.total.toLocaleString('pt-BR')}
+            <span className="so-leitor">{t('Conquistas:')} </span>
+            {conquistas.feitas.toLocaleString(localidade())}/{conquistas.total.toLocaleString(localidade())}
           </span>
         )}
       </p>
@@ -45,7 +46,7 @@ export function Moldura({ jogo, aoAbrir, aoFalhar }: Props) {
       <button
         type="button"
         className="abrir"
-        aria-label={`Ver ${jogo.nome}`}
+        aria-label={t('Ver {nome}', { nome: jogo.nome })}
         title={jogo.nome}
         onClick={() => aoAbrir(jogo.id)}
       >

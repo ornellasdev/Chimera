@@ -13,6 +13,7 @@ import { conversaCom } from '@app/renderer/src/mensagens'
 import { useAmigos } from '@app/renderer/src/useAmigos'
 import { useVoz } from '@app/renderer/src/voz/contexto'
 import type { Motor } from '../motor/motor'
+import { t } from '@app/compartilhado/idioma'
 
 interface Props {
   motor: Motor
@@ -45,7 +46,7 @@ export function Conversa({ motor, id, conversas, aoVoltar, aoFalhar }: Props) {
     />
   )
   const botaoVoltar = (
-    <button type="button" className="icone voltar" aria-label="Voltar" onClick={aoVoltar}>
+    <button type="button" className="icone voltar" aria-label={t('Voltar')} onClick={aoVoltar}>
       <ArrowLeft aria-hidden size={24} />
     </button>
   )
@@ -67,7 +68,7 @@ export function Conversa({ motor, id, conversas, aoVoltar, aoFalhar }: Props) {
     <>
       <header>
         {botaoVoltar}
-        <button type="button" className="abrir-perfil" title="Ver perfil" onClick={() => setVendo(true)}>
+        <button type="button" className="abrir-perfil" title={t('Ver perfil')} onClick={() => setVendo(true)}>
           <Foto key={amigo.avatar} pessoa={amigo} estado={amigo.estado} />
           <div>
             <h1>

@@ -2,6 +2,7 @@ import { MessageSquareMore, Plus, Settings } from 'lucide-react'
 import type { ServidorNaTela } from '../../../compartilhado/api'
 import { Novas } from './ListaAmigos'
 import { novasDoServidor, SimboloDoServidor } from './Servidores'
+import { t } from '../../../compartilhado/idioma'
 
 interface Props {
   tela: string
@@ -19,16 +20,16 @@ interface Props {
 export function BarraLateral(props: Props) {
   const { tela, novas, abrirSocial, servidores, servidor, abrirServidor, abrirConfiguracoes } = props
   return (
-    <aside className="lateral" aria-label="Servidores">
+    <aside className="lateral" aria-label={t('Servidores')}>
       <button
         type="button"
         className="icone"
-        title="Conversas"
+        title={t('Conversas')}
         aria-current={tela === 'social' ? 'page' : undefined}
         onClick={abrirSocial}
       >
         <MessageSquareMore aria-hidden size={26} />
-        <span className="so-leitor">Conversas</span>
+        <span className="so-leitor">{t('Conversas')}</span>
         <Novas quantas={novas} />
       </button>
       <hr />
@@ -50,8 +51,8 @@ export function BarraLateral(props: Props) {
       <button
         type="button"
         className="redondo"
-        aria-label="Adicionar servidor"
-        title="Adicionar servidor: criar ou entrar com convite"
+        aria-label={t('Adicionar servidor')}
+        title={t('Adicionar servidor: criar ou entrar com convite')}
         onClick={props.adicionarServidor}
       >
         <Plus aria-hidden size={22} />
@@ -59,8 +60,8 @@ export function BarraLateral(props: Props) {
       <button
         type="button"
         className="icone"
-        aria-label="Configurações"
-        title="Configurações"
+        aria-label={t('Configurações')}
+        title={t('Configurações')}
         aria-current={tela === 'configuracoes' ? 'page' : undefined}
         onClick={abrirConfiguracoes}
       >

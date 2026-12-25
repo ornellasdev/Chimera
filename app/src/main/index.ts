@@ -1,11 +1,13 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, ipcMain, Menu, protocol, screen, session, type MediaAccessPermissionRequest } from 'electron'
+import { app, BrowserWindow, Menu, protocol, screen, session, type MediaAccessPermissionRequest } from 'electron'
 import { ACOES_DA_TELA, CANAIS, PROTOCOLO_CAPA, type InfoApp } from '../compartilhado/api'
 import { convitesNoTexto } from '../compartilhado/convite'
 import { partidasNoTexto } from '../compartilhado/partida'
 import { registrarAtualizacao } from './atualizacao-ipc'
+import { atender } from './canais'
 import { limparAmbiente } from './comando'
 import { apagarListaDeTorrents, NOMES_ANTIGOS, trazerDadosAntigos } from './dados-antigos'
+import { carregarIdioma, comIdioma, mudarIdioma } from './idioma'
 import { guardarPrincipal } from './janela-principal'
 import { registrarJogos } from './jogos-ipc'
 import { gravarJanela, lerJanela, TAMANHO_MINIMO } from './janela-salva'
@@ -71,9 +73,14 @@ function criarJanela(aoFecharJanela: () => void): void {
   janela.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   janela.webContents.on('will-navigate', (evento) => evento.preventDefault())
 
+  abrirInterface(janela)
+}
+
+/** Também recarrega a que está aberta, quando o idioma muda. */
+function abrirInterface(janela: BrowserWindow): void {
   const enderecoDev = process.env.ELECTRON_RENDERER_URL
-  if (!app.isPackaged && enderecoDev) void janela.loadURL(enderecoDev)
-  else void janela.loadFile(join(__dirname, '../renderer/index.html'))
+  if (!app.isPackaged && enderecoDev) void janela.loadURL(`${enderecoDev}?${comIdioma()}`)
+  else void janela.loadFile(join(__dirname, '../renderer/index.html'), { search: comIdioma() })
 }
 
 function infoApp(): InfoApp {
@@ -115,7 +122,7 @@ if (ehProcessoDoOverlay()) {
   void app.whenReady().then(() => {
     if (app.isPackaged) Menu.setApplicationMenu(null)
     const tela = new Tela(() => janela)
-    ipcMain.handle(CANAIS.tela, (_, pedida: unknown, ...dados: unknown[]) => {
+    atender(CANAIS.tela, (_, pedida: unknown, ...dados: unknown[]) => {
       const acao = ACOES_DA_TELA.find((a) => a === pedida)
       if (!acao) throw new Error('Ação desconhecida.')
       return (tela[acao] as (...dados: unknown[]) => unknown).apply(tela, dados)
@@ -133,17 +140,26 @@ if (ehProcessoDoOverlay()) {
       trazerDadosAntigos(antigas, app.getPath('userData'))
     }
     apagarListaDeTorrents(app.getPath('userData'))
-    ipcMain.handle(CANAIS.infoApp, infoApp)
-    ipcMain.handle(CANAIS.pegarConvite, () => {
+    carregarIdioma(
+      app.getPath('userData'),
+      app.commandLine.getSwitchValue('lang') || (app.getPreferredSystemLanguages()[0] ?? app.getLocale())
+    )
+    atender(CANAIS.infoApp, infoApp)
+    atender(CANAIS.pegarConvite, () => {
       const chegou = convite
       convite = null
       return chegou
     })
-    ipcMain.handle(CANAIS.telaCheia, () => janela?.setFullScreen(!janela.isFullScreen()))
+    atender(CANAIS.telaCheia, () => janela?.setFullScreen(!janela.isFullScreen()))
     const jogos = registrarJogos()
     abrirPartida = jogos.abrirPartida
     const partida = lerArgumentos(process.argv, partidasNoTexto)
     if (partida) abrirPartida(partida)
+    atender(CANAIS.mudarIdioma, (_, novo: unknown) => {
+      if (!mudarIdioma(app.getPath('userData'), novo)) return
+      jogos.idiomaMudou()
+      if (janela) abrirInterface(janela)
+    })
     alternarOverlay = () => jogos.overlay.alternar()
     registrarAtualizacao(jogos.algumAberto)
     app.on('window-all-closed', () => void jogos.despedir().finally(() => app.quit()))

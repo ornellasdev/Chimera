@@ -989,7 +989,7 @@ input::placeholder {
 
 .numeros {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, auto);
   gap: 10px;
 }
 

@@ -11,6 +11,7 @@ import { DadosDoJogo } from '@app/renderer/src/telas/Inicio'
 import { usePagina } from '@app/renderer/src/usePagina'
 import { usePartidas } from '@app/renderer/src/usePartidas'
 import { Cabecalho } from '../Cabecalho'
+import { t } from '@app/compartilhado/idioma'
 
 type Props = {
   aoVoltar: () => void
@@ -42,14 +43,14 @@ export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
       <Arte jogo={jogo ?? { id: `steam:${appId}`, nome, capa: pagina?.capa ?? null, arte: pagina?.arte ?? null }} />
       <Cabecalho titulo={nome} aoVoltar={aoVoltar} />
       <div>
-        {jogo ? <DadosDoJogo jogo={jogo} /> : <p className="nota">Fora da sua biblioteca</p>}
+        {jogo ? <DadosDoJogo jogo={jogo} /> : <p className="nota">{t('Fora da sua biblioteca')}</p>}
         <div className="acoes">
           {noComputador ? (
-            <p className="nota">Este jogo fica no seu computador.</p>
+            <p className="nota">{t('Este jogo fica no seu computador.')}</p>
           ) : (
             <button type="button" className="principal" onClick={abrir}>
               <ExternalLink aria-hidden size={18} />
-              Abrir na Steam
+              {t('Abrir na Steam')}
             </button>
           )}
           {trailer && (
@@ -60,14 +61,14 @@ export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
           )}
           <button type="button" className="secundario" onClick={() => criar({ jogo: nome })}>
             <CalendarPlus aria-hidden size={18} />
-            Criar partida
+            {t('Criar partida')}
           </button>
           {jogo && <BotaoFavorito jogo={jogo} aoFalhar={aoFalhar} />}
         </div>
         {/* A visão geral e a comparação já mostram os preços. */}
         {naSteam && aba !== 'geral' && aba !== 'comprar' && (
           <button type="button" className="a-partir-de" onClick={() => setAba('comprar')}>
-            <Tag aria-hidden size={18} />Na Steam: {formatarPreco(naSteam.centavos)}
+            <Tag aria-hidden size={18} />{t('Na Steam: {preco}', { preco: formatarPreco(naSteam.centavos) })}
           </button>
         )}
       </div>

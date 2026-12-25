@@ -1,6 +1,7 @@
 import { createContext, useContext, type MouseEvent, type PointerEvent } from 'react'
 import type { AmigosNaTela, ContaNaTela, JogoNaTela, MembroNaTela, PessoaNaTela, SituacaoNaTela } from '../../compartilhado/api'
 import type { Musica } from '../../compartilhado/musica'
+import { t } from '../../compartilhado/idioma'
 
 /** O que o mini perfil mostra de alguém. */
 export interface ResumoDaPessoa {
@@ -40,9 +41,9 @@ export function resumirPessoa(pessoa: PessoaNaTela, membro: MembroNaTela | undef
       descricao: conta.descricao,
       aviso:
         modo === 'invisivel'
-          ? 'Você está invisível. Só você vê o jogo e a música.'
+          ? t('Você está invisível. Só você vê o jogo e a música.')
           : modo === 'sem-jogo' && jogo
-            ? 'O jogo está escondido. Só você o vê aqui.'
+            ? t('O jogo está escondido. Só você o vê aqui.')
             : null
     }
   }
@@ -52,8 +53,8 @@ export function resumirPessoa(pessoa: PessoaNaTela, membro: MembroNaTela | undef
     return { pessoa: amigo, estado, jogo, musica, descricao, aviso: null }
   }
   const nada = { pessoa, jogo: null, musica: null, descricao: '' }
-  if (membro?.bloqueada) return { ...nada, aviso: 'Bloqueado por você.' }
-  return { ...nada, estado: membro?.estado, jogo: membro?.jogo ?? null, aviso: 'A música e a descrição só aparecem para amigos.' }
+  if (membro?.bloqueada) return { ...nada, aviso: t('Bloqueado por você.') }
+  return { ...nada, estado: membro?.estado, jogo: membro?.jogo ?? null, aviso: t('A música e a descrição só aparecem para amigos.') }
 }
 
 interface Controle {

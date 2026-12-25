@@ -1,5 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { desenhar, LADO_DA_FOTO, ladoDoRecorte, limitar, ZOOM_MAXIMO, type Recorte } from '../foto'
+import { t } from '../../../compartilhado/idioma'
 
 /** Quanto cada seta do teclado move, em partes do recorte. */
 const PASSO = 0.05
@@ -49,7 +50,7 @@ export function RecortarFoto({ imagem, recorte, aoMudar }: Props) {
       height={LADO_DA_FOTO}
       tabIndex={0}
       role="img"
-      aria-label="Foto nova. Use as setas para mover."
+      aria-label={t('Foto nova. Use as setas para mover.')}
       onPointerDown={(e) => {
         ponto.current = { x: e.clientX, y: e.clientY }
         e.currentTarget.setPointerCapture(e.pointerId)

@@ -1,3 +1,4 @@
+import './idioma'
 import '@fontsource-variable/figtree'
 import './conversas.css'
 import './sala.css'

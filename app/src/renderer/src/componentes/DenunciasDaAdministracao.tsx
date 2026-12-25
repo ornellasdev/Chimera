@@ -13,35 +13,36 @@ import { Dialogo } from './Dialogo'
 import { Foto } from './ListaAmigos'
 import { NOMES_DOS_MOTIVOS, NOMES_DOS_TIPOS } from './Protecao'
 import { NomeDaPessoa } from './Verificado'
+import { localidade, t } from '../../../compartilhado/idioma'
 
 const PRAZOS = [1, 3, 7, 15, 30, 90]
 /** Nestes, a denúncia já é de um crime. O servidor confere de novo. */
 const SEMPRE_CRIME: DenunciaAdministrada['motivo'][] = ['menor', 'intima', 'crime']
-const quando = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+const quando = (iso: string) => new Date(iso).toLocaleString(localidade(), { dateStyle: 'short', timeStyle: 'short' })
 
 const ACOES: Record<DecisaoDaDenuncia, (d: DenunciaAdministrada) => [nome: string, explicacao: string]> = {
-  manter: () => ['Manter', 'Nada muda. Quem publicou não fica sabendo da denúncia.'],
+  manter: () => [t('Manter'), t('Nada muda. Quem publicou não fica sabendo da denúncia.')],
   remover: ({ tipo }) =>
     tipo === 'pessoa'
-      ? ['Limpar o perfil', 'Apaga a foto enviada e a descrição.']
+      ? [t('Limpar o perfil'), t('Apaga a foto enviada e a descrição.')]
       : tipo === 'servidor'
-        ? ['Apagar o servidor', 'Apaga os canais e todas as mensagens, para todos, sem volta.']
-        : ['Remover o conteúdo', 'Apaga só o que foi denunciado, para todos.'],
+        ? [t('Apagar o servidor'), t('Apaga os canais e todas as mensagens, para todos, sem volta.')]
+        : [t('Remover o conteúdo'), t('Apaga só o que foi denunciado, para todos.')],
   suspender: ({ tipo }) => [
-    tipo === 'servidor' ? 'Suspender o dono' : 'Remover e suspender a conta',
-    'A pessoa fica fora por um tempo e volta sozinha no fim do prazo.'
+    tipo === 'servidor' ? t('Suspender o dono') : t('Remover e suspender a conta'),
+    t('A pessoa fica fora por um tempo e volta sozinha no fim do prazo.')
   ],
   banir: ({ tipo }) => [
-    tipo === 'servidor' ? 'Banir o dono' : 'Remover e banir a conta',
-    'A pessoa não entra mais com esta conta, sem prazo.'
+    tipo === 'servidor' ? t('Banir o dono') : t('Remover e banir a conta'),
+    t('A pessoa não entra mais com esta conta, sem prazo.')
   ]
 }
 const DECISOES = Object.keys(ACOES) as DecisaoDaDenuncia[]
-const FEITAS: Record<DecisaoDaDenuncia, string> = { manter: 'Mantido', remover: 'Removido', suspender: 'Suspensão', banir: 'Banimento' }
+const FEITAS: Record<DecisaoDaDenuncia, string> = { manter: t('Mantido'), remover: t('Removido'), suspender: t('Suspensão'), banir: t('Banimento') }
 
 function descreverSituacao({ aberta, contestacao, decisao, dias }: DenunciaAdministrada): string | null {
-  if (aberta) return contestacao ? 'Contestada' : null
-  return decisao === 'suspender' ? `Suspensão de ${contar(dias ?? 0, 'dia', 'dias')}` : decisao && FEITAS[decisao]
+  if (aberta) return contestacao ? t('Contestada') : null
+  return decisao === 'suspender' ? t('Suspensão de {quantos}', { quantos: contar(dias ?? 0, t('dia'), t('dias')) }) : decisao && FEITAS[decisao]
 }
 
 export function LinhaDaDenuncia({ denuncia, aoMudar }: { denuncia: DenunciaAdministrada; aoMudar: () => Promise<void> }) {
@@ -58,11 +59,11 @@ export function LinhaDaDenuncia({ denuncia, aoMudar }: { denuncia: DenunciaAdmin
           {NOMES_DOS_TIPOS[tipo]} · {pessoa.nome}
         </p>
         <p>
-          {[quando(criadaEm), mesmoAlvo > 0 && `${contar(mesmoAlvo + 1, 'denúncia', 'denúncias')} da mesma coisa`, situacao].filter(Boolean).join(' · ')}
+          {[quando(criadaEm), mesmoAlvo > 0 && t('{quantos} da mesma coisa', { quantos: contar(mesmoAlvo + 1, t('denúncia'), t('denúncias')) }), situacao].filter(Boolean).join(' · ')}
         </p>
       </div>
-      <button type="button" className="secundario" aria-label={`Analisar a denúncia sobre ${pessoa.nome}`} onClick={() => setAberto(true)}>
-        {denuncia.aberta ? 'Analisar' : 'Ver'}
+      <button type="button" className="secundario" aria-label={t('Analisar a denúncia sobre {nome}', { nome: pessoa.nome })} onClick={() => setAberto(true)}>
+        {denuncia.aberta ? t('Analisar') : t('Ver')}
       </button>
       {aberto && <DialogoAnalisar denuncia={denuncia} aoMudar={aoMudar} aoFechar={() => setAberto(false)} />}
     </li>
@@ -101,9 +102,9 @@ function DialogoAnalisar({ denuncia: d, aoMudar, aoFechar }: PropsDeAnalisar) {
   // Depois da investigação, a suspensão pode virar banimento.
   const opcoes = d.aberta ? DECISOES.filter((o) => d.acusada || (o !== 'suspender' && o !== 'banir')) : d.decisao === 'suspender' && d.acusada ? (['banir'] as const) : []
   const decidir = async (): Promise<Resultado> => {
-    if (!decisao) return { ok: false, erro: 'Escolha o que fazer.' }
-    if (decisao === 'banir' && crime && !laudo.trim()) return { ok: false, erro: 'Diga qual é o laudo da investigação. Até ele sair, dá para suspender a conta.' }
-    if (!explicacao.trim()) return { ok: false, erro: 'Escreva o motivo da decisão.' }
+    if (!decisao) return { ok: false, erro: t('Escolha o que fazer.') }
+    if (decisao === 'banir' && crime && !laudo.trim()) return { ok: false, erro: t('Diga qual é o laudo da investigação. Até ele sair, dá para suspender a conta.') }
+    if (!explicacao.trim()) return { ok: false, erro: t('Escreva o motivo da decisão.') }
     const nova: NovaDecisao = {
       decisao,
       explicacao: explicacao.trim(),
@@ -119,30 +120,30 @@ function DialogoAnalisar({ denuncia: d, aoMudar, aoFechar }: PropsDeAnalisar) {
       titulo={NOMES_DOS_MOTIVOS[d.motivo]}
       subtitulo={`${NOMES_DOS_TIPOS[d.tipo]} · ${quando(d.criadaEm)}`}
       comX
-      confirmar={opcoes.length > 0 ? 'Decidir' : null}
+      confirmar={opcoes.length > 0 ? t('Decidir') : null}
       perigo={decisao !== null && decisao !== 'manter'}
       aoConfirmar={decidir}
       aoFechar={aoFechar}
     >
       <div className="denuncia">
-        <section aria-label="O que foi denunciado">
+        <section aria-label={t('O que foi denunciado')}>
           <p className="autor-denunciado">
             <Foto key={d.acusada?.avatar} pessoa={d.acusada ?? { id: '', nome: copia.nome, avatar: null }} />
             <span>
-              <strong>{d.acusada ? <NomeDaPessoa pessoa={d.acusada} /> : `${copia.nome} (conta apagada)`}</strong>
+              <strong>{d.acusada ? <NomeDaPessoa pessoa={d.acusada} /> : t('{nome} (conta apagada)', { nome: copia.nome })}</strong>
               <small>
                 {[
-                  copia.servidor && (d.tipo === 'servidor' ? `Dono de ${copia.servidor}` : `Em ${copia.servidor}, #${copia.canal}`),
-                  copia.jogo && `Jogo ${copia.jogo} da Steam, ${copia.recomenda ? 'recomenda' : 'não recomenda'}`,
+                  copia.servidor && (d.tipo === 'servidor' ? t('Dono de {servidor}', { servidor: copia.servidor }) : t('Em {servidor}, #{canal}', { servidor: copia.servidor, canal: copia.canal })),
+                  copia.jogo && t('Jogo {jogo} da Steam, {valor}', { jogo: copia.jogo, valor: copia.recomenda ? t('recomenda') : t('não recomenda') }),
                   copia.em && quando(copia.em),
-                  d.acusada?.suspensa && 'Conta suspensa agora'
+                  d.acusada?.suspensa && t('Conta suspensa agora')
                 ]
                   .filter(Boolean)
                   .join(' · ')}
               </small>
             </span>
           </p>
-          {copia.nome !== d.acusada?.nome && d.acusada && <p>No dia da denúncia, o nome era {copia.nome}.</p>}
+          {copia.nome !== d.acusada?.nome && d.acusada && <p>{t('No dia da denúncia, o nome era {nome}.', { nome: copia.nome })}</p>}
           {copia.texto && <blockquote>{copia.texto}</blockquote>}
           <Imagens denuncia={d} inteira={inteira} />
           {erro && (
@@ -151,35 +152,35 @@ function DialogoAnalisar({ denuncia: d, aoMudar, aoFechar }: PropsDeAnalisar) {
             </p>
           )}
         </section>
-        <section aria-label="Quem denunciou">
+        <section aria-label={t('Quem denunciou')}>
           <p>
-            <strong>Denunciado por {d.de?.nome ?? 'uma conta apagada'}</strong>
+            <strong>{t('Denunciado por')} {d.de?.nome ?? t('uma conta apagada')}</strong>
           </p>
           {d.texto && <blockquote>{d.texto}</blockquote>}
           <p className="dica">
             {[
-              d.mesmoAlvo > 0 && `Há mais ${contar(d.mesmoAlvo, 'denúncia', 'denúncias')} da mesma coisa.`,
-              d.jaPunida > 0 && `Esta conta já teve algo removido ${contar(d.jaPunida, 'vez', 'vezes')}.`
+              d.mesmoAlvo > 0 && t('Há mais {quantos} da mesma coisa.', { quantos: contar(d.mesmoAlvo, t('denúncia'), t('denúncias')) }),
+              d.jaPunida > 0 && t('Esta conta já teve algo removido {quantos}.', { quantos: contar(d.jaPunida, t('vez'), t('vezes')) })
             ]
               .filter(Boolean)
               .join(' ')}
           </p>
         </section>
         {d.decisao && (
-          <section aria-label="Decisão anterior">
+          <section aria-label={t('Decisão anterior')}>
             <p>
               <strong>
-                {d.decisao === 'suspender' ? `Suspensão de ${contar(d.dias ?? 0, 'dia', 'dias')}` : FEITAS[d.decisao]} em {quando(d.decididaEm!)}
+                {d.decisao === 'suspender' ? t('Suspensão de {quantos}', { quantos: contar(d.dias ?? 0, t('dia'), t('dias')) }) : FEITAS[d.decisao]}{t(' em {quando}', { quando: quando(d.decididaEm!) })}
               </strong>
             </p>
             <blockquote>{d.explicacao}</blockquote>
-            {d.laudo && <p>Laudo: {d.laudo}</p>}
+            {d.laudo && <p>{t('Laudo: {laudo}', { laudo: d.laudo })}</p>}
           </section>
         )}
         {d.contestacao && (
-          <section aria-label="Contestação">
+          <section aria-label={t('Contestação')}>
             <p>
-              <strong>Contestação de quem {d.contestadaPor === 'autor' ? 'publicou' : 'denunciou'}</strong>
+              <strong>{t('Contestação de quem')} {d.contestadaPor === 'autor' ? 'publicou' : 'denunciou'}</strong>
             </p>
             <blockquote>{d.contestacao}</blockquote>
           </section>
@@ -188,7 +189,7 @@ function DialogoAnalisar({ denuncia: d, aoMudar, aoFechar }: PropsDeAnalisar) {
       {opcoes.length > 0 && (
         <>
           <fieldset className="motivos decisoes">
-            <legend>O que fazer?</legend>
+            <legend>{t('O que fazer?')}</legend>
             {opcoes.map((o) => {
               const [nome, detalhe] = ACOES[o](d)
               return (
@@ -204,11 +205,11 @@ function DialogoAnalisar({ denuncia: d, aoMudar, aoFechar }: PropsDeAnalisar) {
           </fieldset>
           {decisao === 'suspender' && (
             <label className="campo">
-              Por quanto tempo
+              {t('Por quanto tempo')}
               <select value={dias} onChange={(e) => setDias(Number(e.target.value))}>
                 {PRAZOS.map((p) => (
                   <option key={p} value={p}>
-                    {contar(p, 'dia', 'dias')}
+                    {contar(p, t('dia'), t('dias'))}
                   </option>
                 ))}
               </select>
@@ -218,27 +219,27 @@ function DialogoAnalisar({ denuncia: d, aoMudar, aoFechar }: PropsDeAnalisar) {
             <>
               <label className="marcar">
                 <input type="checkbox" checked={crime} disabled={obrigatorio} onChange={(e) => setMarcouCrime(e.target.checked)} />
-                Este caso envolve um crime
+                {t('Este caso envolve um crime')}
               </label>
               {crime && (
                 <label className="campo">
-                  Laudo da investigação
-                  <input value={laudo} maxLength={LETRAS_NA_DENUNCIA} placeholder="Número, órgão e data" onChange={(e) => setLaudo(e.target.value)} />
+                  {t('Laudo da investigação')}
+                  <input value={laudo} maxLength={LETRAS_NA_DENUNCIA} placeholder={t('Número, órgão e data')} onChange={(e) => setLaudo(e.target.value)} />
                 </label>
               )}
               <p className="dica">
                 {crime
-                  ? 'Só dá para banir por um crime depois do laudo. Até ele sair, suspenda a conta e volte aqui em “Já decididas”.'
-                  : 'Sem crime, o mais seguro é suspender por 15 dias, para a pessoa poder contestar, e só depois banir em “Já decididas”.'}
+                  ? t('Só dá para banir por um crime depois do laudo. Até ele sair, suspenda a conta e volte aqui em “Já decididas”.')
+                  : t('Sem crime, o mais seguro é suspender por 15 dias, para a pessoa poder contestar, e só depois banir em “Já decididas”.')}
               </p>
             </>
           )}
           {decisao && (
             <label className="campo">
-              Motivo da decisão
+              {t('Motivo da decisão')}
               <textarea rows={3} maxLength={LETRAS_NA_DENUNCIA} value={explicacao} onChange={(e) => setExplicacao(e.target.value)} />
               <small>
-                {decisao === 'manter' ? 'Quem denunciou lê este texto.' : 'Quem denunciou e quem publicou leem este texto. Não diga quem denunciou.'}
+                {decisao === 'manter' ? t('Quem denunciou lê este texto.') : t('Quem denunciou e quem publicou leem este texto. Não diga quem denunciou.')}
               </small>
             </label>
           )}
@@ -262,17 +263,17 @@ function Imagens({ denuncia: { copia }, inteira }: { denuncia: DenunciaAdministr
       {imagens.length > 0 && !mostrando && (
         <button type="button" className="secundario" onClick={() => setMostrando(true)}>
           <EyeOff aria-hidden size={18} />
-          Mostrar {contar(imagens.length, 'imagem', 'imagens')}
+          {t('Mostrar {quantos}', { quantos: contar(imagens.length, t('imagem'), t('imagens')) })}
         </button>
       )}
       {mostrando && (
         <div className="imagens-denunciadas">
           {imagens.map((i) => (
-            <img key={i.id} src={i.endereco!} alt="Imagem denunciada" />
+            <img key={i.id} src={i.endereco!} alt={t('Imagem denunciada')} />
           ))}
         </div>
       )}
-      {perdidas > 0 && <p className="dica">{perdidas === 1 ? '1 imagem não pôde ser copiada.' : `${perdidas} imagens não puderam ser copiadas.`}</p>}
+      {perdidas > 0 && <p className="dica">{perdidas === 1 ? t('1 imagem não pôde ser copiada.') : t('{perdidas} imagens não puderam ser copiadas.', { perdidas })}</p>}
     </>
   )
 }

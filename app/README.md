@@ -46,6 +46,17 @@ A página tem as abas Visão geral, Análises, Onde comprar, Conquistas, Mídia 
 - **Alertas de preço:** ficam na conta. O preço da Steam é conferido ao abrir o Kymera e a cada 6 horas com ele aberto, e o aviso aparece no sino do computador e no início do celular.
 - **Mods** (`src/main/mods`): a pessoa escolhe um .zip ou uma pasta, confere o que vai mudar e confirma. Os arquivos trocados ficam guardados em `mods`, na pasta de dados, e voltam quando o mod é desligado ou removido. Um arquivo que a loja atualizou depois fica como está. Nada é gravado fora da pasta do jogo, e dois mods ligados não podem trocar o mesmo arquivo. No celular, a aba só mostra os mods da Oficina da Steam.
 
+## Idiomas
+
+O Kymera fala português e inglês. O texto em português é a chave: `t('Olá, {nome}', { nome })` mostra a frase como está em português e procura a tradução em `src/compartilhado/ingles.ts` quando o idioma é inglês. Uma frase sem tradução não passa em `npm run tipos`, e `testes/textos.test.ts` acha o texto de tela que ficou fora do `t()`.
+
+- Quando a mesma palavra pede duas traduções, o que vem depois de `|` diz qual é e não aparece na tela: `t('Sair|servidor')`.
+- Os erros do processo principal, do servidor e do Android são escritos em português e traduzidos ao chegar na tela, por `src/compartilhado/mensagens-em-ingles.ts`.
+- A escolha fica em `idioma.json`, e a janela abre de novo para trocar. Sem escolha, quem já usava o Kymera continua em português, e uma instalação nova segue o sistema.
+- As novidades de cada versão são escritas duas vezes: `build/novidades.md` e `build/novidades.en.md`. O histórico em inglês começa na 0.40.0.
+
+`testes/abrir-em-ingles.mjs` passa pelas telas em inglês e falha se achar um texto em português.
+
 ## Atualizações
 
 O Kymera procura uma versão nova 5 segundos depois de abrir e a cada 6 horas, na página de [versões do GitHub](https://github.com/ornellasdev/KymeraLauncher/releases). Ele mostra as novidades, baixa quando a pessoa aceita e confere o arquivo antes de instalar:

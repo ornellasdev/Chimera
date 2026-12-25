@@ -45,13 +45,14 @@ import { Saves } from './telas/Saves'
 import { Janelinha, janelinhaDoAndroid } from './Janelinha'
 import { TransmitirTela } from './TransmitirTela'
 import { Servidor, Servidores } from './telas/Servidores'
+import { t } from '@app/compartilhado/idioma'
 
 const ABAS: { id: Tela; nome: string; icone: LucideIcon }[] = [
-  { id: 'inicio', nome: 'Início', icone: House },
-  { id: 'biblioteca', nome: 'Biblioteca', icone: LibraryBig },
-  { id: 'servidores', nome: 'Servidores', icone: Server },
-  { id: 'amigos', nome: 'Amigos', icone: Users },
-  { id: 'perfil', nome: 'Perfil', icone: UserRound }
+  { id: 'inicio', nome: t('Início'), icone: House },
+  { id: 'biblioteca', nome: t('Biblioteca'), icone: LibraryBig },
+  { id: 'servidores', nome: t('Servidores'), icone: Server },
+  { id: 'amigos', nome: t('Amigos'), icone: Users },
+  { id: 'perfil', nome: t('Perfil'), icone: UserRound }
 ]
 
 const AVISO_MS = 6000
@@ -148,7 +149,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
   const aviso = erro && (
     <div className="aviso" role="alert">
       <p>{erro}</p>
-      <button type="button" className="icone" aria-label="Fechar aviso" onClick={() => setErro(null)}>
+      <button type="button" className="icone" aria-label={t('Fechar aviso')} onClick={() => setErro(null)}>
         <X aria-hidden size={20} />
       </button>
     </div>
@@ -256,13 +257,13 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
       )}
       {aberto?.tipo === 'partidas' && (
         <main>
-          <Cabecalho titulo="Partidas" aoVoltar={voltar} />
+          <Cabecalho titulo={t('Partidas')} aoVoltar={voltar} />
           <ListaDePartidas semTitulo aoFalhar={setErro} />
         </main>
       )}
       {aberto?.tipo === 'comuns' && (
         <main>
-          <Cabecalho titulo="Jogos em comum" aoVoltar={voltar} />
+          <Cabecalho titulo={t('Jogos em comum')} aoVoltar={voltar} />
           <JogosEmComum semTitulo pessoas={amigos?.amigos ?? null} amigos={amigos?.amigos.map((a) => a.id) ?? []} />
         </main>
       )}
@@ -273,7 +274,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
       )}
       {aberto?.tipo === 'administracao' && conta.administra && (
         <main>
-          <Cabecalho titulo="Administração" aoVoltar={voltar} />
+          <Cabecalho titulo={t('Administração')} aoVoltar={voltar} />
           <PainelDeAdministracao />
         </main>
       )}
@@ -298,7 +299,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
       <ChamadaRecebida aoAtender={abrirConversa} />
       {/* Nas conversas, o aviso cobriria o campo de escrever. */}
       {!lendo && <Carregando />}
-      <nav className="abas-do-app" aria-label="Principal" hidden={lendo}>
+      <nav className="abas-do-app" aria-label={t('Principal')} hidden={lendo}>
         {ABAS.map(({ id, nome, icone: Icone }) => (
           <button
             key={id}
@@ -362,7 +363,7 @@ function VozNoCelular({ atendendo, aoTerminar, aoAbrir, aoFalhar }: PropsVoz) {
     }
     const prazo = setTimeout(() => {
       aoTerminar()
-      aoFalhar('A chamada já terminou.')
+      aoFalhar(t('A chamada já terminou.'))
     }, ATENDER_MS)
     return () => clearTimeout(prazo)
     // O resto muda a cada desenho da tela, e recomeçaria o prazo.

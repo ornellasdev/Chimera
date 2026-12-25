@@ -1,5 +1,6 @@
 import { ErroAtualizacao, type Motor as MotorDeAtualizacao } from '@app/main/atualizacao'
 import type { Celular } from './celular'
+import { t } from '@app/compartilhado/idioma'
 
 /** A mesma página de versões que o Kymera do computador consulta. */
 const ULTIMA = 'https://api.github.com/repos/ornellasdev/KymeraLauncher/releases/latest'
@@ -52,7 +53,7 @@ export function criarMotorDeAtualizacao({ versao, celular, buscar }: Opcoes): Mo
     async instalar() {
       if (!(await celular.podeInstalar()).pode) {
         await celular.pedirParaInstalar()
-        throw new ErroAtualizacao('Permita que o Kymera instale aplicativos, volte aqui e toque em Instalar.')
+        throw new ErroAtualizacao(t('Permita que o Kymera instale aplicativos, volte aqui e toque em Instalar.'))
       }
       try {
         await celular.instalarVersao()

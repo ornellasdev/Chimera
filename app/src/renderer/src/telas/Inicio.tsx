@@ -6,6 +6,7 @@ import { Arte } from '../componentes/Imagens'
 import { IconeLoja } from '../componentes/Loja'
 import { NOMES_DAS_LOJAS, formatarUso } from '../formato'
 import { jogadosRecentemente, pertoDeCompletar, type Filtro } from '../jogos'
+import { localidade, t } from '../../../compartilhado/idioma'
 
 interface Props {
   jogos: JogoNaTela[]
@@ -20,12 +21,12 @@ export function Inicio({ jogos, abrirBiblioteca, aoAbrir, aoFalhar }: Props) {
   if (!ultimo) {
     return (
       <section className="destaque vazia">
-        <h1>Seus jogos, em um só lugar.</h1>
-        <p>O último jogo que você abrir aparece aqui, pronto para continuar.</p>
+        <h1>{t('Seus jogos, em um só lugar.')}</h1>
+        <p>{t('O último jogo que você abrir aparece aqui, pronto para continuar.')}</p>
         <div className="acoes">
           <button type="button" className="principal" onClick={() => abrirBiblioteca()}>
             <Library aria-hidden size={18} />
-            Abrir biblioteca
+            {t('Abrir biblioteca')}
           </button>
         </div>
       </section>
@@ -35,30 +36,30 @@ export function Inicio({ jogos, abrirBiblioteca, aoAbrir, aoFalhar }: Props) {
     <>
       <section className="destaque">
         <Arte key={ultimo.id} jogo={ultimo} />
-        <p className="chamada">Continue jogando</p>
+        <p className="chamada">{t('Continue jogando')}</p>
         <h1>{ultimo.nome}</h1>
         <DadosDoJogo jogo={ultimo} />
         <div className="acoes">
           <BotaoJogar jogo={ultimo} aoFalhar={aoFalhar} />
           <button type="button" className="secundario" onClick={() => aoAbrir(ultimo.id)}>
-            Ver detalhes
+            {t('Ver detalhes')}
           </button>
         </div>
       </section>
       <Fileira
-        titulo="Jogados recentemente"
+        titulo={t('Jogados recentemente')}
         jogos={recentes}
-        mais={{ nome: 'Ver biblioteca', abrir: () => abrirBiblioteca() }}
+        mais={{ nome: t('Ver biblioteca'), abrir: () => abrirBiblioteca() }}
         {...comum}
       />
       <Fileira
-        titulo="Favoritos"
+        titulo={t('Favoritos')}
         jogos={jogos.filter((j) => j.favorito)}
-        mais={{ nome: 'Ver favoritos', abrir: () => abrirBiblioteca('favoritos') }}
+        mais={{ nome: t('Ver favoritos'), abrir: () => abrirBiblioteca('favoritos') }}
         {...comum}
       />
       <Fileira
-        titulo="Perto dos 100%"
+        titulo={t('Perto dos 100%')}
         jogos={pertoDeCompletar(jogos)}
         legenda="conquistas"
         {...comum}
@@ -84,8 +85,8 @@ export function DadosDoJogo({ jogo }: { jogo: JogoNaTela }) {
       {jogo.conquistas && (
         <li>
           <Trophy aria-hidden size={16} />
-          {jogo.conquistas.feitas.toLocaleString('pt-BR')} de{' '}
-          {jogo.conquistas.total.toLocaleString('pt-BR')} conquistas
+          {t('{feitas} de', { feitas: jogo.conquistas.feitas.toLocaleString(localidade()) })}{' '}
+          {t('{total} conquistas', { total: jogo.conquistas.total.toLocaleString(localidade()) })}
         </li>
       )}
     </ul>

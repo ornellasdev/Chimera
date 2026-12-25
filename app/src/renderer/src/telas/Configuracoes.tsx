@@ -1,4 +1,4 @@
-import { Activity, Info, Layers, Mic, Monitor, Search, ShieldCheck, UserRound, UserRoundX } from 'lucide-react'
+import { Activity, Info, Languages, Layers, Mic, Monitor, Search, ShieldCheck, UserRound, UserRoundX } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import type { AtualizacaoNaTela, ContaNaTela, InfoApp, JogoNaTela } from '../../../compartilhado/api'
 import { procurarCategorias, type Categoria, type GrupoDeCategorias } from '../categorias'
@@ -7,39 +7,43 @@ import { Aparelhos } from '../componentes/Aparelhos'
 import { Avatar } from '../componentes/Avatar'
 import { Dialogo } from '../componentes/Dialogo'
 import { DialogoNome } from '../componentes/Entrar'
+import { EscolherIdioma } from '../componentes/EscolherIdioma'
 import { FormasDeEntrar, SeusDados } from '../componentes/MinhaConta'
 import { AjustesDeProtecao } from '../componentes/Protecao'
 import { AjustarSons } from '../componentes/Sons'
 import { useAmigos } from '../useAmigos'
 import { EXPLICACAO_DO_IP, useIpOculto } from '../voz/ip'
 import { AjustesDoOverlay } from './AjustesDoOverlay'
+import { t } from '../../../compartilhado/idioma'
 
-const NOMES = { windows: 'Windows', linux: 'Linux', outro: 'Outro' } as const
+const NOMES = { windows: 'Windows', linux: 'Linux', outro: t('Outro') } as const
 
 export const SITUACAO: Record<AtualizacaoNaTela['estado'], string> = {
-  indisponivel: 'Esta cópia não se atualiza sozinha.',
-  parada: 'Ainda não verificado.',
-  procurando: 'Procurando…',
-  'em-dia': 'Você tem a versão mais recente.',
-  disponivel: 'Há uma versão nova.',
-  baixando: 'Baixando a versão nova…',
-  pronta: 'A versão nova está pronta para instalar.',
-  instalando: 'Instalando…'
+  indisponivel: t('Esta cópia não se atualiza sozinha.'),
+  parada: t('Ainda não verificado.'),
+  procurando: t('Procurando…'),
+  'em-dia': t('Você tem a versão mais recente.'),
+  disponivel: t('Há uma versão nova.'),
+  baixando: t('Baixando a versão nova…'),
+  pronta: t('A versão nova está pronta para instalar.'),
+  instalando: t('Instalando…')
 }
 
-type Id = 'conta' | 'privacidade' | 'bloqueios' | 'atividade' | 'voz' | 'overlay' | 'linux' | 'sobre'
+type Id = 'conta' | 'privacidade' | 'bloqueios' | 'atividade' | 'voz' | 'overlay' | 'idioma' | 'linux' | 'sobre'
 type ContaAberta = ContaNaTela & { nome: string }
 
 const DA_CONTA: Categoria<Id>[] = [
-  { id: 'conta', nome: 'Conta', icone: UserRound, partes: ['Informações da conta', 'Formas de entrar', 'Apagar a conta'], palavras: 'nome login e-mail steam google epic' },
-  { id: 'privacidade', nome: 'Dados e privacidade', icone: ShieldCheck, partes: ['Privacidade nas chamadas', 'Seus dados'], palavras: 'ocultar ip' },
-  { id: 'bloqueios', nome: 'Bloqueios e denúncias', icone: UserRoundX, partes: [], palavras: 'pessoas bloqueadas desbloquear denunciar' },
-  { id: 'atividade', nome: 'Atividade', icone: Activity, partes: ['Spotify'], palavras: 'música amigos' }
+  { id: 'conta', nome: t('Conta'), icone: UserRound, partes: [t('Informações da conta'), t('Formas de entrar'), t('Apagar a conta')], palavras: t('nome login e-mail steam google epic') },
+  { id: 'privacidade', nome: t('Dados e privacidade'), icone: ShieldCheck, partes: [t('Privacidade nas chamadas'), t('Seus dados')], palavras: t('ocultar ip') },
+  { id: 'bloqueios', nome: t('Bloqueios e denúncias'), icone: UserRoundX, partes: [], palavras: t('pessoas bloqueadas desbloquear denunciar') },
+  { id: 'atividade', nome: t('Atividade'), icone: Activity, partes: ['Spotify'], palavras: t('música amigos') }
 ]
-const VOZ: Categoria<Id> = { id: 'voz', nome: 'Voz e vídeo', icone: Mic, partes: ['Microfone, som e câmera', 'Sons da chamada'], palavras: 'volume efeitos avisos' }
-const OVERLAY: Categoria<Id> = { id: 'overlay', nome: 'Overlay', icone: Layers, partes: [], palavras: 'fps mangohud atalho opacidade jogo' }
-const LINUX: Categoria<Id> = { id: 'linux', nome: 'Jogos no Linux', icone: Monitor, partes: [], palavras: 'wine umu proton desempenho gamemode' }
-const SOBRE: Categoria<Id> = { id: 'sobre', nome: 'Sobre e atualizações', icone: Info, partes: [], palavras: 'versão novidades histórico alpha sistema' }
+const VOZ: Categoria<Id> = { id: 'voz', nome: t('Voz e vídeo'), icone: Mic, partes: [t('Microfone, som e câmera'), t('Sons da chamada')], palavras: t('volume efeitos avisos') }
+const OVERLAY: Categoria<Id> = { id: 'overlay', nome: 'Overlay', icone: Layers, partes: [], palavras: t('fps mangohud atalho opacidade jogo') }
+/** Quem não entende o idioma em uso procura pelo nome do seu. */
+const IDIOMA: Categoria<Id> = { id: 'idioma', nome: t('Idioma'), icone: Languages, partes: [], palavras: 'idioma língua português inglês language english portuguese' }
+const LINUX: Categoria<Id> = { id: 'linux', nome: t('Jogos no Linux'), icone: Monitor, partes: [], palavras: t('wine umu proton desempenho gamemode') }
+const SOBRE: Categoria<Id> = { id: 'sobre', nome: t('Sobre e atualizações'), icone: Info, partes: [], palavras: t('versão novidades histórico alpha sistema') }
 
 interface Props {
   atualizacao: AtualizacaoNaTela
@@ -72,9 +76,9 @@ export function Configuracoes(props: Props) {
   }, [aberta, parte])
 
   const grupos: GrupoDeCategorias<Id>[] = [
-    { nome: 'Sua conta', categorias: conta ? DA_CONTA : [] },
-    { nome: 'Aplicativo', categorias: [...(conta ? [VOZ] : []), OVERLAY, ...(info?.linux ? [LINUX] : [])] },
-    { nome: 'Kymera', categorias: [{ ...SOBRE, aviso: temVersaoNova(atualizacao) ? 'Nova' : undefined }] }
+    { nome: t('Sua conta'), categorias: conta ? DA_CONTA : [] },
+    { nome: t('Aplicativo'), categorias: [...(conta ? [VOZ] : []), OVERLAY, IDIOMA, ...(info?.linux ? [LINUX] : [])] },
+    { nome: 'Kymera', categorias: [{ ...SOBRE, aviso: temVersaoNova(atualizacao) ? t('Nova') : undefined }] }
   ]
   const achados = procurarCategorias(grupos, busca)
   const abrir = (id: Id, titulo?: string) => {
@@ -84,19 +88,19 @@ export function Configuracoes(props: Props) {
 
   return (
     <div className="configuracoes">
-      <nav aria-label="Categorias das configurações">
+      <nav aria-label={t('Categorias das configurações')}>
         {conta && (
           <button type="button" className="quem" onClick={abrirPerfil}>
             <Avatar conta={conta} />
             <span>
               <strong>{conta.nome}</strong>
-              <small>Ver perfil</small>
+              <small>{t('Ver perfil')}</small>
             </span>
           </button>
         )}
         <label className="busca">
           <Search aria-hidden size={18} />
-          <input type="search" aria-label="Procurar nas configurações" placeholder="Procurar" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          <input type="search" aria-label={t('Procurar nas configurações')} placeholder={t('Procurar|busca')} value={busca} onChange={(e) => setBusca(e.target.value)} />
         </label>
         {achados.map(({ nome: grupo, categorias }) => (
           <section key={grupo} aria-label={grupo}>
@@ -123,7 +127,7 @@ export function Configuracoes(props: Props) {
             ))}
           </section>
         ))}
-        {achados.length === 0 && <p role="status">Nada encontrado.</p>}
+        {achados.length === 0 && <p role="status">{t('Nada encontrado.')}</p>}
       </nav>
       <div ref={conteudo}>
         {aberta === 'overlay' ? (
@@ -137,21 +141,22 @@ export function Configuracoes(props: Props) {
             {conta && aberta === 'atividade' && <Atividade aoFalhar={aoFalhar} />}
             {conta && aberta === 'voz' && (
               <>
-                <Parte titulo="Microfone, som e câmera">
+                <Parte titulo={t('Microfone, som e câmera')}>
                   <Aparelhos />
                 </Parte>
-                <Parte titulo="Sons da chamada">
+                <Parte titulo={t('Sons da chamada')}>
                   <AjustarSons />
                 </Parte>
               </>
             )}
+            {aberta === 'idioma' && <EscolherIdioma />}
             {info?.linux && aberta === 'linux' && (
               <>
-                <Linha titulo="Jogos de Windows">
-                  <span>{info.linux.jogosDeWindows ?? 'Instale o umu-launcher ou o Wine'}</span>
+                <Linha titulo={t('Jogos de Windows')}>
+                  <span>{info.linux.jogosDeWindows ?? t('Instale o umu-launcher ou o Wine')}</span>
                 </Linha>
-                <Linha titulo="Modo de desempenho">
-                  <span>{info.linux.modoDesempenho ? 'Ligado durante o jogo' : 'Não disponível'}</span>
+                <Linha titulo={t('Modo de desempenho')}>
+                  <span>{info.linux.modoDesempenho ? t('Ligado durante o jogo') : t('Não disponível')}</span>
                 </Linha>
               </>
             )}
@@ -213,36 +218,35 @@ function Conta({ conta, aoFalhar }: { conta: ContaAberta; aoFalhar: (erro: strin
   const fechar = () => setDialogo(null)
   return (
     <>
-      <Parte titulo="Informações da conta">
-        <Linha titulo="Nome">
+      <Parte titulo={t('Informações da conta')}>
+        <Linha titulo={t('Nome')}>
           <span>{conta.nome}</span>
           <button type="button" className="secundario" onClick={() => setDialogo('nome')}>
-            Mudar nome
+            {t('Mudar nome')}
           </button>
         </Linha>
       </Parte>
-      <Parte titulo="Formas de entrar">
+      <Parte titulo={t('Formas de entrar')}>
         <FormasDeEntrar conta={conta} aoFalhar={aoFalhar} />
       </Parte>
-      <Parte titulo="Apagar a conta">
-        <Linha titulo="Apagar minha conta" detalhe="Remove seus dados do servidor do Kymera. Não dá para desfazer.">
-          <button type="button" className="secundario" aria-label="Apagar minha conta" onClick={() => setDialogo('apagar')}>
-            Apagar
+      <Parte titulo={t('Apagar a conta')}>
+        <Linha titulo={t('Apagar minha conta')} detalhe={t('Remove seus dados do servidor do Kymera. Não dá para desfazer.')}>
+          <button type="button" className="secundario" aria-label={t('Apagar minha conta')} onClick={() => setDialogo('apagar')}>
+            {t('Apagar')}
           </button>
         </Linha>
       </Parte>
       {dialogo === 'nome' && <DialogoNome atual={conta.nome} aoFechar={fechar} />}
       {dialogo === 'apagar' && (
         <Dialogo
-          titulo="Apagar minha conta?"
-          confirmar="Apagar e sair"
+          titulo={t('Apagar minha conta?')}
+          confirmar={t('Apagar e sair')}
           perigo
           aoConfirmar={() => window.kymera.apagarDadosDeAmigos()}
           aoFechar={fechar}
         >
           <p>
-            Seu perfil, suas formas de entrar, seus amigos, pedidos e código são apagados do servidor, e você sai
-            da conta. Não dá para desfazer. Os jogos e as horas deste computador continuam aqui.
+            {t('Seu perfil, suas formas de entrar, seus amigos, pedidos e código são apagados do servidor, e você sai da conta. Não dá para desfazer. Os jogos e as horas deste computador continuam aqui.')}
           </p>
         </Dialogo>
       )}
@@ -254,10 +258,10 @@ function Privacidade() {
   const [ocultar, setOcultar] = useIpOculto()
   return (
     <>
-      <Parte titulo="Privacidade nas chamadas">
-        <LinhaComChave titulo="Ocultar meu IP" detalhe={EXPLICACAO_DO_IP} ligada={ocultar} aoMudar={setOcultar} />
+      <Parte titulo={t('Privacidade nas chamadas')}>
+        <LinhaComChave titulo={t('Ocultar meu IP')} detalhe={EXPLICACAO_DO_IP} ligada={ocultar} aoMudar={setOcultar} />
       </Parte>
-      <Parte titulo="Seus dados">
+      <Parte titulo={t('Seus dados')}>
         <SeusDados />
       </Parte>
     </>
@@ -273,11 +277,11 @@ function Atividade({ aoFalhar }: { aoFalhar: (erro: string) => void }) {
   return (
     <Parte titulo="Spotify">
       <LinhaComChave
-        titulo="Mostrar a música que estou ouvindo"
+        titulo={t('Mostrar a música que estou ouvindo')}
         detalhe={
           musica?.mostrar && musica.escondida
-            ? 'Você está invisível, então seus amigos não veem a música.'
-            : 'Seus amigos veem o nome da música e o artista enquanto ela toca no aplicativo do Spotify deste computador. Não precisa entrar na sua conta do Spotify.'
+            ? t('Você está invisível, então seus amigos não veem a música.')
+            : t('Seus amigos veem o nome da música e o artista enquanto ela toca no aplicativo do Spotify deste computador. Não precisa entrar na sua conta do Spotify.')
         }
         ligada={musica?.mostrar ?? false}
         desligada={!musica}
@@ -295,15 +299,15 @@ function Sobre({ atualizacao, abrirAtualizacao, abrirNovidades, aoFalhar, info }
   }
   return (
     <>
-      <Linha titulo="Versão" detalhe={SOBRE_O_ALPHA}>
+      <Linha titulo={t('Versão')} detalhe={SOBRE_O_ALPHA}>
         <span>
           <span data-testid="versao">{info?.versao ?? '…'}</span> Alpha
         </span>
       </Linha>
-      <Linha titulo="Atualizações" detalhe={SITUACAO[estado]}>
+      <Linha titulo={t('Atualizações')} detalhe={SITUACAO[estado]}>
         {temVersaoNova(atualizacao) ? (
           <button type="button" className="principal" onClick={abrirAtualizacao}>
-            Ver atualização
+            {t('Ver atualização')}
           </button>
         ) : (
           estado !== 'indisponivel' && (
@@ -313,17 +317,17 @@ function Sobre({ atualizacao, abrirAtualizacao, abrirNovidades, aoFalhar, info }
               disabled={estado === 'procurando' || estado === 'instalando'}
               onClick={procurar}
             >
-              Procurar atualizações
+              {t('Procurar atualizações')}
             </button>
           )
         )}
       </Linha>
-      <Linha titulo="O que mudou" detalhe="As novidades desta versão e das anteriores.">
+      <Linha titulo={t('O que mudou')} detalhe={t('As novidades desta versão e das anteriores.')}>
         <button type="button" className="secundario" onClick={abrirNovidades}>
-          Novidades e histórico
+          {t('Novidades e histórico')}
         </button>
       </Linha>
-      <Linha titulo="Sistema">
+      <Linha titulo={t('Sistema')}>
         <span>{info ? NOMES[info.sistema] : '…'}</span>
       </Linha>
     </>

@@ -1,5 +1,6 @@
 import type { Conquistas, JogoDoRetro, JogoNaTela } from '../../compartilhado/api'
 import { normalizar } from './formato'
+import { localidade } from '../../compartilhado/idioma'
 
 export type Filtro =
   | 'todos'
@@ -51,7 +52,7 @@ export const passaNoFiltro = (jogo: JogoNaTela, filtro: Filtro) =>
 
 const COMPARAR: Record<Ordem, (a: JogoNaTela, b: JogoNaTela) => number> = {
   recentes: (a, b) => (b.ultimaVez ?? b.adicionadoEm).localeCompare(a.ultimaVez ?? a.adicionadoEm),
-  nome: (a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }),
+  nome: (a, b) => a.nome.localeCompare(b.nome, localidade(), { numeric: true }),
   tempo: (a, b) => b.segundosJogados - a.segundosJogados
 }
 

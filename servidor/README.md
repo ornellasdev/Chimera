@@ -218,6 +218,10 @@ O nome do jogo, sem acentos nem sinais, liga o mesmo jogo em lojas diferentes. O
 
 `:jogo` é o número do jogo na loja da Steam.
 
+## Idiomas
+
+O aplicativo em inglês envia `Kymera-Idioma: en`, e a página de entrada recebe `?idioma=en`. Sem isso, tudo continua em português, como nas versões antigas. O servidor usa o idioma no e-mail do código, na página de verificação e nos textos que pede à Steam. Os erros saem sempre em português, e o aplicativo os traduz.
+
 ## Banco
 
 As tabelas e funções ficam em `supabase/migrations`. A sessão do Kymera não é do Supabase Auth, então os papéis públicos do banco (`anon` e `authenticated`) não têm acesso a nada, e um teste confere isso. Só a função `kymera` chega ao banco, com a chave secreta. Toda função nova em `public` precisa do mesmo `revoke`.

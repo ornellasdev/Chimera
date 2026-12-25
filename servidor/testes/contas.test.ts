@@ -283,13 +283,15 @@ describe('código por e-mail', () => {
       return Response.json({}, { status: pedidos.length === 1 ? 200 : 403 })
     }) as typeof fetch
     const carteiro = criarCarteiro('chave', 'Kymera <entrar@k.e>', falso)
-    await carteiro('gil@exemplo.com', '123456')
+    await carteiro('gil@exemplo.com', '123456', 'pt')
     const [url, { headers, body }] = pedidos[0]!
     assert.equal(url, 'https://api.resend.com/emails')
     assert.equal(new Headers(headers).get('Authorization'), 'Bearer chave')
     assert.deepEqual(JSON.parse(String(body)).to, ['gil@exemplo.com'])
     assert.equal(String(body).includes('chave'), false)
-    await assert.rejects(carteiro('gil@exemplo.com', '123456'), /resposta 403/)
+    assert.match(JSON.parse(String(body)).subject, /é o seu código/)
+    await assert.rejects(carteiro('gil@exemplo.com', '123456', 'en'), /resposta 403/)
+    assert.equal(JSON.parse(String(pedidos[1]![1].body)).subject, '123456 is your Kymera code')
   })
 })
 

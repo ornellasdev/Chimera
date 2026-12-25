@@ -3,6 +3,7 @@ import { usarSaida } from './aparelhos'
 import { DA_CAMERA, lerQualidade, limitesDoEnvio, medir, SEM_LIMITE, type Leitura, type Medida, type Qualidade } from './qualidade'
 import { ajustarOpus, ocultarIp, OPUS_DA_VOZ, OPUS_DO_SOM, TAXAS } from './sdp'
 import type { Volumes } from './volumes'
+import { t } from '../../../compartilhado/idioma'
 
 const STUN = { urls: 'stun:stun.cloudflare.com:3478' }
 /** Até aqui se espera pelos caminhos de rede. O servidor no meio pode estar longe. */
@@ -265,7 +266,7 @@ export class Ligacao {
   private abrir(vez: string): Conexao {
     this.soltar()
     const { rele, oculto } = this.opcoes
-    if (oculto && !rele) throw new Error('Falta o servidor que oculta o IP.')
+    if (oculto && !rele) throw new Error(t('Falta o servidor que oculta o IP.'))
     const pc = new RTCPeerConnection({
       iceServers: [...(oculto ? [] : [STUN]), ...(rele ? [rele] : [])],
       iceTransportPolicy: oculto ? 'relay' : 'all',
@@ -314,7 +315,7 @@ export class Ligacao {
     await pc.setRemoteDescription({ type: 'offer', sdp })
     const faixas = pc.getTransceivers()
     if (faixas.length < FAIXAS_SEM_CAMERA || faixas.length > FAIXAS.length || faixas.some((f, i) => f.receiver.track.kind !== FAIXAS[i])) {
-      throw new Error('A oferta não é do Kymera.')
+      throw new Error(t('A oferta não é do Kymera.'))
     }
     conexao.faixas = faixas
     for (const faixa of faixas) faixa.direction = 'sendrecv'

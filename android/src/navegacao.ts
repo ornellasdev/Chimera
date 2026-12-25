@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 
 export type Tela = 'inicio' | 'biblioteca' | 'conquistas' | 'servidores' | 'amigos' | 'perfil'
 
-export type CategoriaDoCelular = 'conta' | 'privacidade' | 'bloqueios' | 'atividade' | 'notificacoes' | 'aparencia' | 'voz' | 'sobre'
+export type CategoriaDoCelular = 'conta' | 'privacidade' | 'bloqueios' | 'atividade' | 'notificacoes' | 'aparencia' | 'voz' | 'idioma' | 'sobre'
 
 export interface Lugar {
   tela: Tela

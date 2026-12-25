@@ -1,4 +1,5 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import type { Idioma } from '@app/compartilhado/idioma'
 import type { Musica } from '@app/compartilhado/musica'
 import type { Firebase } from '@app/main/conversas'
 
@@ -41,6 +42,8 @@ export interface QualidadeDaCaptura {
 
 /** O que só o Android faz. A parte nativa está em `nativo/`, em `CelularPlugin.java`. */
 export interface Celular {
+  /** O idioma das notificações. */
+  mudarIdioma(dados: { idioma: Idioma }): Promise<void>
   /** A sessão fica cifrada com uma chave do Android Keystore. */
   lerSessao(): Promise<{ sessao: string | null }>
   gravarSessao(dados: { sessao: string }): Promise<void>
@@ -98,6 +101,7 @@ const CHAVE_DE_TESTE = 'sessao-de-teste'
 export const celular = registerPlugin<Celular>('Celular', {
   // Só nos testes de tela, com uma sessão de mentira.
   web: () => ({
+    mudarIdioma: async () => {},
     lerSessao: async () => ({ sessao: localStorage.getItem(CHAVE_DE_TESTE) }),
     gravarSessao: async ({ sessao }: { sessao: string }) => localStorage.setItem(CHAVE_DE_TESTE, sessao),
     apagarSessao: async () => localStorage.removeItem(CHAVE_DE_TESTE),

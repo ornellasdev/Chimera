@@ -6,6 +6,7 @@ import { usePartidas } from '../usePartidas'
 import { Dialogo } from './Dialogo'
 import { acharJogo, ArteDoJogo, EscolherPessoas } from './Partidas'
 import { Vazio } from './Vazio'
+import { t } from '../../../compartilhado/idioma'
 
 const PESSOAS_MAXIMO = 15
 const JOGOS_POR_VEZ = 24
@@ -13,9 +14,9 @@ const JOGOS_POR_VEZ = 24
 const acoes = () => window.kymera.partidas
 
 const OPCOES: { com: QuemVeOsJogos | null; nome: string; texto: string }[] = [
-  { com: null, nome: 'Ninguém', texto: 'A sua lista não sai deste aparelho.' },
-  { com: 'amigos', nome: 'Meus amigos', texto: 'Só quem você aceitou como amigo.' },
-  { com: 'servidores', nome: 'Amigos e pessoas dos meus servidores', texto: 'Também quem está em um servidor com você.' }
+  { com: null, nome: t('Ninguém'), texto: t('A sua lista não sai deste aparelho.') },
+  { com: 'amigos', nome: t('Meus amigos'), texto: t('Só quem você aceitou como amigo.') },
+  { com: 'servidores', nome: t('Amigos e pessoas dos meus servidores'), texto: t('Também quem está em um servidor com você.') }
 ]
 
 /** Quem vê os jogos em comum com a pessoa, e quais ficam de fora. */
@@ -32,8 +33,8 @@ export function DialogoPartilha({ partilha, aoSalvar, aoFechar }: { partilha: Pa
   }
   return (
     <Dialogo
-      titulo="Compartilhar os meus jogos"
-      confirmar="Salvar"
+      titulo={t('Compartilhar os meus jogos')}
+      confirmar={t('Salvar')}
       aoConfirmar={async () => {
         const resultado = await acoes().compartilhar(com, [...ocultos])
         if (resultado.ok) aoSalvar()
@@ -41,9 +42,9 @@ export function DialogoPartilha({ partilha, aoSalvar, aoFechar }: { partilha: Pa
       }}
       aoFechar={aoFechar}
     >
-      <p>Cada pessoa vê só os jogos que vocês dois têm e escolheram compartilhar. Os que só você tem, ninguém vê.</p>
+      <p>{t('Cada pessoa vê só os jogos que vocês dois têm e escolheram compartilhar. Os que só você tem, ninguém vê.')}</p>
       <fieldset className="lista-de-escolha partilha">
-        <legend>Quem pode ver</legend>
+        <legend>{t('Quem pode ver')}</legend>
         {OPCOES.map((o) => (
           <label key={o.nome}>
             <input type="radio" name="com" checked={com === o.com} onChange={() => setCom(o.com)} />
@@ -57,11 +58,11 @@ export function DialogoPartilha({ partilha, aoSalvar, aoFechar }: { partilha: Pa
       {com !== null && partilha.jogos.length > 0 && (
         <fieldset className="jogos-da-partilha">
           <legend>
-            Jogos <small>{contar(partilha.jogos.length - ocultos.size, 'compartilhado', 'compartilhados')}</small>
+            {t('Jogos')} <small>{contar(partilha.jogos.length - ocultos.size, t('compartilhado'), t('compartilhados'))}</small>
           </legend>
           <label className="busca">
             <Search aria-hidden size={16} />
-            <input type="search" placeholder="Buscar" aria-label="Buscar nos jogos compartilhados" value={busca} onChange={(e) => setBusca(e.target.value)} />
+            <input type="search" placeholder={t('Buscar')} aria-label={t('Buscar nos jogos compartilhados')} value={busca} onChange={(e) => setBusca(e.target.value)} />
           </label>
           <ul>
             {partilha.jogos
@@ -77,7 +78,7 @@ export function DialogoPartilha({ partilha, aoSalvar, aoFechar }: { partilha: Pa
           </ul>
         </fieldset>
       )}
-      {com === null && partilha.com !== null && <p>A lista que está no servidor do Kymera é apagada agora.</p>}
+      {com === null && partilha.com !== null && <p>{t('A lista que está no servidor do Kymera é apagada agora.')}</p>}
     </Dialogo>
   )
 }
@@ -135,7 +136,7 @@ export function JogosEmComum({ pessoas, iniciais, amigos, canal, semTitulo }: Pr
 
   const resultado = achados?.para === para ? achados.resultado : null
   const faltam = resultado?.ok ? resultado.faltam : []
-  const nome = (id: string) => pessoas?.find((p) => p.id === id)?.nome ?? 'Alguém'
+  const nome = (id: string) => pessoas?.find((p) => p.id === id)?.nome ?? t('Alguém')
   /** Primeiro os que a própria pessoa mais jogou. */
   const jogos = useMemo(() => {
     if (!resultado?.ok) return []
@@ -152,52 +153,53 @@ export function JogosEmComum({ pessoas, iniciais, amigos, canal, semTitulo }: Pr
     <div className="jogos-em-comum">
       <header>
         <div>
-          {!semTitulo && <h1>Jogos em comum</h1>}
-          <p>Só aparecem jogos que todos escolheram compartilhar.</p>
+          {!semTitulo && <h1>{t('Jogos em comum')}</h1>}
+          <p>{t('Só aparecem jogos que todos escolheram compartilhar.')}</p>
         </div>
         {partilha?.ok && com && (
           <button type="button" className="secundario" onClick={() => setMudando(true)}>
             <SlidersHorizontal aria-hidden size={18} />
-            O que compartilho
+            {t('O que compartilho')}
           </button>
         )}
       </header>
-      {!partilha && <p role="status">Abrindo…</p>}
+      {!partilha && <p role="status">{t('Abrindo…')}</p>}
       {partilha && !partilha.ok && <p role="alert">{partilha.erro}</p>}
       {partilha?.ok && !com && (
         <Vazio
           icone={LockKeyhole}
-          titulo="Você ainda não compartilha os seus jogos"
-          texto="Para comparar, cada um escolhe compartilhar. Você decide com quem, tira os jogos que quiser e pode parar a qualquer momento."
+          titulo={t('Você ainda não compartilha os seus jogos')}
+          texto={t('Para comparar, cada um escolhe compartilhar. Você decide com quem, tira os jogos que quiser e pode parar a qualquer momento.')}
         >
           <div className="acoes">
             <button type="button" className="principal" onClick={() => setMudando(true)}>
-              Escolher o que compartilhar
+              {t('Escolher o que compartilhar')}
             </button>
           </div>
         </Vazio>
       )}
-      {com && !pessoas && <p role="status">Buscando as pessoas…</p>}
-      {com && pessoas?.length === 0 && <Vazio icone={Users} titulo="Ninguém para comparar ainda" texto="Quando houver mais gente aqui, dá para ver os jogos que vocês têm em comum." />}
+      {com && !pessoas && <p role="status">{t('Buscando as pessoas…')}</p>}
+      {com && pessoas?.length === 0 && <Vazio icone={Users} titulo={t('Ninguém para comparar ainda')} texto={t('Quando houver mais gente aqui, dá para ver os jogos que vocês têm em comum.')} />}
       {com && pessoas && pessoas.length > 0 && (
         <>
           <EscolherPessoas
-            nome="Comparar com mais alguém"
+            nome={t('Comparar com mais alguém')}
             opcoes={pessoas}
             escolhidas={quem}
             aoMudar={(ids) => setEscolhidas(ids.slice(0, PESSOAS_MAXIMO))}
           />
-          {quem.length === 0 && <Vazio icone={Users} titulo="Com quem você quer jogar?" texto="Escolha uma pessoa ou mais no botão acima." />}
-          {quem.length > 0 && !resultado && <p role="status">Comparando…</p>}
+          {quem.length === 0 && <Vazio icone={Users} titulo={t('Com quem você quer jogar?')} texto={t('Escolha uma pessoa ou mais no botão acima.')} />}
+          {quem.length > 0 && !resultado && <p role="status">{t('Comparando…')}</p>}
           {resultado && !resultado.ok && <p role="alert">{resultado.erro}</p>}
           {faltam.length > 0 && (
             <p className="dica">
-              {faltam.map(nome).join(', ')} {faltam.length === 1 ? 'ainda não compartilha' : 'ainda não compartilham'} os jogos com você e{' '}
-              {faltam.length === 1 ? 'ficou' : 'ficaram'} de fora.
+              {faltam.length === 1
+                ? t('{nomes} ainda não compartilha os jogos com você e ficou de fora.', { nomes: nome(faltam[0]!) })
+                : t('{nomes} ainda não compartilham os jogos com você e ficaram de fora.', { nomes: faltam.map(nome).join(', ') })}
             </p>
           )}
           {resultado?.ok && todos > 1 && jogos.length === 0 && (
-            <Vazio icone={Gamepad2} titulo="Nenhum jogo em comum" texto="Tente com menos pessoas." />
+            <Vazio icone={Gamepad2} titulo={t('Nenhum jogo em comum')} texto={t('Tente com menos pessoas.')} />
           )}
           {primeiro && (
             <section className="principal-em-comum" aria-label={primeiro.nome}>
@@ -206,11 +208,11 @@ export function JogosEmComum({ pessoas, iniciais, amigos, canal, semTitulo }: Pr
                   <h2>{primeiro.nome}</h2>
                   <p>
                     <Users aria-hidden size={18} />
-                    {todos} de {todos} possuem
+                    {t('{todos} de {todos} possuem', { todos })}
                   </p>
                   <button type="button" className="principal" onClick={() => criarCom(primeiro)}>
                     <Plus aria-hidden size={18} />
-                    Criar partida
+                    {t('Criar partida')}
                   </button>
                 </div>
               </ArteDoJogo>
@@ -218,11 +220,11 @@ export function JogosEmComum({ pessoas, iniciais, amigos, canal, semTitulo }: Pr
           )}
           {outros.length > 0 && (
             <>
-              <h2>Outros jogos em comum</h2>
+              <h2>{t('Outros jogos em comum')}</h2>
               <ul className="capas-em-comum">
                 {outros.slice(0, limite).map((j) => (
                   <li key={j.nome}>
-                    <button type="button" aria-label={`Criar partida de ${j.nome}`} title={j.nome} onClick={() => criarCom(j)}>
+                    <button type="button" aria-label={t('Criar partida de {nome}', { nome: j.nome })} title={j.nome} onClick={() => criarCom(j)}>
                       <CapaDoJogo jogo={j} />
                     </button>
                   </li>
@@ -230,7 +232,7 @@ export function JogosEmComum({ pessoas, iniciais, amigos, canal, semTitulo }: Pr
               </ul>
               {outros.length > limite && (
                 <button type="button" className="secundario" onClick={() => setLimite(limite + JOGOS_POR_VEZ)}>
-                  Mostrar mais {Math.min(JOGOS_POR_VEZ, outros.length - limite)}
+                  {t('Mostrar mais {quantos}', { quantos: Math.min(JOGOS_POR_VEZ, outros.length - limite) })}
                 </button>
               )}
             </>

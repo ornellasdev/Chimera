@@ -64,5 +64,5 @@ appx:
   publisherDisplayName: Kymera
   displayName: Kymera Launcher
   backgroundColor: '#14171d'
-  languages: [pt-BR]
+  languages: [pt-BR, en-US]
   artifactName: Kymera-Launcher-Loja-${version}.${ext}

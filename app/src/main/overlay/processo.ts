@@ -2,10 +2,12 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { join } from 'node:path'
 import { app, protocol } from 'electron'
 import { PROTOCOLO_CAPA } from '../../compartilhado/api'
+import { definirIdioma, ehIdioma, idioma } from '../../compartilhado/idioma'
 import type { EstadoDoOverlay, JanelaDoOverlay, PedidoDoOverlay, SinalDoVideo } from '../../compartilhado/overlay'
 import { Janelas, type Anfitriao, type AvisosDasJanelas } from './janelas'
 
 const VARIAVEL = 'KYMERA_PROCESSO_DO_OVERLAY'
+const VARIAVEL_DO_IDIOMA = 'KYMERA_IDIOMA'
 
 type ParaOProcesso =
   | { tipo: 'mostrar'; estado: EstadoDoOverlay }
@@ -41,7 +43,7 @@ export class JanelasDeFora implements Anfitriao {
       ...(app.commandLine.hasSwitch('no-sandbox') ? ['--no-sandbox'] : [])
     ]
     this.processo = spawn(process.execPath, argumentos, {
-      env: { ...process.env, [VARIAVEL]: '1' },
+      env: { ...process.env, [VARIAVEL]: '1', [VARIAVEL_DO_IDIOMA]: idioma() },
       stdio: ['ignore', 'inherit', 'inherit', 'ipc']
     })
     this.processo.on('message', (mensagem: DoProcesso) => {
@@ -98,6 +100,8 @@ export class JanelasDeFora implements Anfitriao {
 /** O outro lado: as janelas de verdade, comandadas pelo Kymera. Fecha junto com ele. */
 export async function rodarProcessoDoOverlay(): Promise<void> {
   const enviar = (mensagem: DoProcesso) => void process.send?.(mensagem)
+  const escolhido = process.env[VARIAVEL_DO_IDIOMA]
+  if (ehIdioma(escolhido)) definirIdioma(escolhido)
   const esperando = new Map<number, (resposta: Response) => void>()
   let numero = 0
   process.once('disconnect', () => app.exit())

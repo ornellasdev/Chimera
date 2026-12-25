@@ -13,6 +13,7 @@ import { usePagina } from '../usePagina'
 import { usePartidas } from '../usePartidas'
 import { useSaves } from '../useSaves'
 import { DadosDoJogo } from './Inicio'
+import { t } from '../../../compartilhado/idioma'
 
 type Props = {
   aoVoltar: () => void
@@ -60,19 +61,19 @@ export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
         <Arte jogo={jogo ?? { id: `steam:${appId}`, nome, capa: pagina?.capa ?? null, arte: pagina?.arte ?? null }} />
         <button type="button" className="voltar" onClick={aoVoltar}>
           <ArrowLeft aria-hidden size={18} />
-          Voltar
+          {t('Voltar')}
         </button>
         <h1 ref={titulo} tabIndex={-1}>
           {nome}
         </h1>
-        {jogo ? <DadosDoJogo jogo={jogo} /> : <p>Fora da sua biblioteca</p>}
+        {jogo ? <DadosDoJogo jogo={jogo} /> : <p>{t('Fora da sua biblioteca')}</p>}
         <div className="acoes">
           {jogo ? (
             <BotaoJogar jogo={jogo} aoFalhar={aoFalhar} />
           ) : (
             <button type="button" className="principal" onClick={() => void verNaSteam()}>
               <ExternalLink aria-hidden size={18} />
-              Ver na Steam
+              {t('Ver na Steam')}
             </button>
           )}
           {trailer && (
@@ -83,7 +84,7 @@ export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
           )}
           <button type="button" className="secundario" onClick={() => criar({ jogo: nome })}>
             <CalendarPlus aria-hidden size={18} />
-            Criar partida
+            {t('Criar partida')}
           </button>
           {jogo && <BotoesDaBiblioteca jogo={jogo} aoFalhar={aoFalhar} />}
         </div>
@@ -91,13 +92,13 @@ export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
           ? save && (
               <p className="selo-do-jogo">
                 <CloudCheck aria-hidden size={18} />
-                Save guardado
+                {t('Save guardado')}
               </p>
             )
           : naSteam &&
             aba !== 'comprar' && (
               <button type="button" className="selo-do-jogo" onClick={() => setAba('comprar')}>
-                <Tag aria-hidden size={18} />Na Steam: {formatarPreco(naSteam.centavos)}
+                <Tag aria-hidden size={18} />{t('Na Steam: {preco}', { preco: formatarPreco(naSteam.centavos) })}
               </button>
             )}
       </section>
@@ -110,7 +111,7 @@ export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
 function BotoesDaBiblioteca({ jogo, aoFalhar }: { jogo: JogoNaTela; aoFalhar: (erro: string) => void }) {
   const [dialogo, setDialogo] = useState<'renomear' | 'remover' | null>(null)
   const loja = NOMES_DAS_LOJAS[jogo.origem]
-  const remover = loja ? 'Ocultar' : 'Remover'
+  const remover = loja ? t('Ocultar') : t('Remover')
   return (
     <>
       <BotaoFavorito jogo={jogo} aoFalhar={aoFalhar} />
@@ -118,8 +119,8 @@ function BotoesDaBiblioteca({ jogo, aoFalhar }: { jogo: JogoNaTela; aoFalhar: (e
         <button
           type="button"
           className="icone"
-          aria-label={`Renomear ${jogo.nome}`}
-          title="Renomear"
+          aria-label={t('Renomear {nome}', { nome: jogo.nome })}
+          title={t('Renomear')}
           onClick={() => setDialogo('renomear')}
         >
           <Pencil aria-hidden size={18} />
@@ -129,7 +130,7 @@ function BotoesDaBiblioteca({ jogo, aoFalhar }: { jogo: JogoNaTela; aoFalhar: (e
         type="button"
         className="icone"
         aria-label={`${remover} ${jogo.nome}`}
-        title={jogo.rodando ? 'Feche o jogo antes de remover' : remover}
+        title={jogo.rodando ? t('Feche o jogo antes de remover') : remover}
         disabled={jogo.rodando}
         onClick={() => setDialogo('remover')}
       >

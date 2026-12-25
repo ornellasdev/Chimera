@@ -5,6 +5,7 @@ import { useVoz } from '../voz/contexto'
 import { pedidoDeCaptura, type Qualidade } from '../voz/qualidade'
 import { Dialogo } from './Dialogo'
 import { EscolherQualidade } from './EscolherQualidade'
+import { t } from '../../../compartilhado/idioma'
 
 const SEM_AJUSTES = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 }
 
@@ -75,30 +76,30 @@ export function TransmitirTela({ aoFechar, aoFalhar }: { aoFechar: () => void; a
       const captura = await capturar(fonte, som, qualidade)
       if (captura) {
         void chamada.transmitir(captura.tela, { aoParar: () => void window.kymera.tela.desligarSom() })
-        if (captura.faltouSom) aoFalhar('A tela está sendo transmitida, mas sem o som do computador.')
+        if (captura.faltouSom) aoFalhar(t('A tela está sendo transmitida, mas sem o som do computador.'))
       }
       return { ok: true }
     } catch (erro) {
       console.error('Transmitir:', erro)
       void window.kymera.tela.desligarSom()
-      return { ok: false, erro: 'Não foi possível capturar a tela. Tente de novo.' }
+      return { ok: false, erro: t('Não foi possível capturar a tela. Tente de novo.') }
     }
   }
 
   return (
     <Dialogo
-      titulo="Transmitir a tela"
-      confirmar={fontes === null ? 'Escolher a tela' : 'Transmitir'}
+      titulo={t('Transmitir a tela')}
+      confirmar={fontes === null ? t('Escolher a tela') : t('Transmitir')}
       ocupado={fontes === undefined || fontes?.length === 0}
       aoConfirmar={transmitir}
       aoFechar={aoFechar}
     >
-      {fontes === undefined && <p role="status">Procurando as telas…</p>}
-      {fontes === null && <p>O seu sistema vai perguntar qual tela ou janela transmitir.</p>}
-      {fontes?.length === 0 && <p>Nenhuma tela foi encontrada.</p>}
+      {fontes === undefined && <p role="status">{t('Procurando as telas…')}</p>}
+      {fontes === null && <p>{t('O seu sistema vai perguntar qual tela ou janela transmitir.')}</p>}
+      {fontes?.length === 0 && <p>{t('Nenhuma tela foi encontrada.')}</p>}
       {fontes && fontes.length > 0 && (
         <fieldset className="fontes">
-          <legend className="so-leitor">O que transmitir</legend>
+          <legend className="so-leitor">{t('O que transmitir')}</legend>
           {fontes.map((f) => (
             <label key={f.id}>
               <input type="radio" name="fonte" checked={f.id === fonte} onChange={() => setFonte(f.id)} />
@@ -112,18 +113,18 @@ export function TransmitirTela({ aoFechar, aoFalhar }: { aoFechar: () => void; a
         </fieldset>
       )}
       <EscolherQualidade
-        de="da sua tela"
+        de={t('da sua tela')}
         valor={qualidade}
         alturas={escolhas.alturas}
         semLimite={escolhas.semLimite}
         aoMudar={(q) => void chamada.mudarQualidade(q)}
       />
-      <p className="dica">Mais qualidade gasta mais internet. Dá para mudar durante a transmissão.</p>
+      <p className="dica">{t('Mais qualidade gasta mais internet. Dá para mudar durante a transmissão.')}</p>
       <label className="com-som">
         <input type="checkbox" checked={som} onChange={(e) => setSom(e.target.checked)} />
         <span>
-          Com o som do computador
-          <small>As vozes da chamada ficam de fora.</small>
+          {t('Com o som do computador')}
+          <small>{t('As vozes da chamada ficam de fora.')}</small>
         </span>
       </label>
     </Dialogo>

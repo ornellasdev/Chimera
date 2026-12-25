@@ -1,19 +1,20 @@
 import { porNome, tocar, volumesDosSons } from './sons'
+import { t } from '../../../compartilhado/idioma'
 
 /** Os efeitos que dá para tocar na sala. O id viaja para os outros aparelhos, então não pode mudar. */
 export const EFEITOS = [
-  { id: 'palmas', nome: 'Palmas', emoji: '👏' },
-  { id: 'piada', nome: 'Piada', emoji: '🥁' },
-  { id: 'que-pena', nome: 'Que pena', emoji: '😢' },
-  { id: 'buzina', nome: 'Buzina', emoji: '📣' },
-  { id: 'grilos', nome: 'Grilos', emoji: '🦗' },
+  { id: 'palmas', nome: t('Palmas'), emoji: '👏' },
+  { id: 'piada', nome: t('Piada'), emoji: '🥁' },
+  { id: 'que-pena', nome: t('Que pena'), emoji: '😢' },
+  { id: 'buzina', nome: t('Buzina'), emoji: '📣' },
+  { id: 'grilos', nome: t('Grilos'), emoji: '🦗' },
   { id: 'suspense', nome: 'Suspense', emoji: '😱' },
-  { id: 'vitoria', nome: 'Vitória', emoji: '🏆' },
-  { id: 'fim-de-jogo', nome: 'Fim de jogo', emoji: '👾' },
-  { id: 'moeda', nome: 'Moeda', emoji: '🪙' },
-  { id: 'explosao', nome: 'Explosão', emoji: '💥' },
+  { id: 'vitoria', nome: t('Vitória'), emoji: '🏆' },
+  { id: 'fim-de-jogo', nome: t('Fim de jogo'), emoji: '👾' },
+  { id: 'moeda', nome: t('Moeda'), emoji: '🪙' },
+  { id: 'explosao', nome: t('Explosão'), emoji: '💥' },
   { id: 'laser', nome: 'Laser', emoji: '🔫' },
-  { id: 'alarme', nome: 'Alarme', emoji: '🚨' }
+  { id: 'alarme', nome: t('Alarme'), emoji: '🚨' }
 ] as const
 
 export type Efeito = (typeof EFEITOS)[number]

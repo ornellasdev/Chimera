@@ -1,4 +1,5 @@
 import type { ConquistaFeita, ConquistaNaTela, Conquistas, JogoNaTela } from './api'
+import { t } from './idioma'
 
 /** Origens com as conquistas do Kymera. As da Steam e dos emuladores têm as próprias. */
 export const ORIGENS_DO_PROGRESSO = ['manual', 'epic', 'gog'] as const
@@ -45,17 +46,18 @@ interface Conquista {
 }
 
 const VOLTA = 'volta'
-const CONQUISTAS: Conquista[] = [
-  { id: 'horas-1', nome: 'Primeiros passos', descricao: 'Jogue por 1 hora.', meta: { de: 'horas', valor: 1 } },
-  { id: 'horas-5', nome: 'Pegando o jeito', descricao: 'Jogue por 5 horas.', meta: { de: 'horas', valor: 5 } },
-  { id: 'horas-10', nome: 'Já é de casa', descricao: 'Jogue por 10 horas.', meta: { de: 'horas', valor: 10 } },
-  { id: 'horas-25', nome: 'Dedicação', descricao: 'Jogue por 25 horas.', meta: { de: 'horas', valor: 25 } },
-  { id: 'horas-50', nome: 'Veterano', descricao: 'Jogue por 50 horas.', meta: { de: 'horas', valor: 50 } },
-  { id: 'horas-100', nome: 'Lenda', descricao: 'Jogue por 100 horas.', meta: { de: 'horas', valor: 100 } },
-  { id: 'dias-3', nome: 'Só mais uma', descricao: 'Jogue em 3 dias diferentes.', meta: { de: 'dias', valor: 3 } },
-  { id: 'dias-7', nome: 'Hábito', descricao: 'Jogue em 7 dias diferentes.', meta: { de: 'dias', valor: 7 } },
-  { id: 'dias-30', nome: 'Companheiro de jornada', descricao: 'Jogue em 30 dias diferentes.', meta: { de: 'dias', valor: 30 } },
-  { id: VOLTA, nome: 'Quanto tempo!', descricao: `Volte ao jogo depois de ${DIAS_DE_VOLTA} dias longe dele.` }
+/** Uma função, porque o idioma só é conhecido depois de o aplicativo começar. */
+const conquistasDoKymera = (): Conquista[] => [
+  { id: 'horas-1', nome: t('Primeiros passos'), descricao: t('Jogue por 1 hora.'), meta: { de: 'horas', valor: 1 } },
+  { id: 'horas-5', nome: t('Pegando o jeito'), descricao: t('Jogue por 5 horas.'), meta: { de: 'horas', valor: 5 } },
+  { id: 'horas-10', nome: t('Já é de casa'), descricao: t('Jogue por 10 horas.'), meta: { de: 'horas', valor: 10 } },
+  { id: 'horas-25', nome: t('Dedicação'), descricao: t('Jogue por 25 horas.'), meta: { de: 'horas', valor: 25 } },
+  { id: 'horas-50', nome: t('Veterano'), descricao: t('Jogue por 50 horas.'), meta: { de: 'horas', valor: 50 } },
+  { id: 'horas-100', nome: t('Lenda'), descricao: t('Jogue por 100 horas.'), meta: { de: 'horas', valor: 100 } },
+  { id: 'dias-3', nome: t('Só mais uma'), descricao: t('Jogue em 3 dias diferentes.'), meta: { de: 'dias', valor: 3 } },
+  { id: 'dias-7', nome: t('Hábito'), descricao: t('Jogue em 7 dias diferentes.'), meta: { de: 'dias', valor: 7 } },
+  { id: 'dias-30', nome: t('Companheiro de jornada'), descricao: t('Jogue em 30 dias diferentes.'), meta: { de: 'dias', valor: 30 } },
+  { id: VOLTA, nome: t('Quanto tempo!'), descricao: t('Volte ao jogo depois de {dias} dias longe dele.', { dias: DIAS_DE_VOLTA }) }
 ]
 
 type Medidas = Pick<Total, 'segundos' | 'dias' | 'feitas'>
@@ -66,7 +68,7 @@ const falta = ({ segundos, dias }: Medidas, { de, valor }: NonNullable<Conquista
 
 /** Conquistas que a pessoa já merece e que ainda não foram anotadas. */
 export const porAnotar = (total: Medidas, voltou = false): Conquista[] =>
-  CONQUISTAS.filter((c) => !(c.id in total.feitas) && (c.meta ? falta(total, c.meta) <= 0 : voltou))
+  conquistasDoKymera().filter((c) => !(c.id in total.feitas) && (c.meta ? falta(total, c.meta) <= 0 : voltou))
 
 export const ficouLonge = (antes: string | null, agora: Date): boolean =>
   antes !== null && agora.getTime() - Date.parse(antes) >= DIAS_DE_VOLTA * 86_400_000
@@ -158,21 +160,21 @@ function ehRegistro(v: unknown): v is Registro {
 const SEM_NADA: Medidas = { segundos: 0, dias: [], feitas: {} }
 
 export const contagem = (total: Medidas | null): Conquistas => ({
-  feitas: CONQUISTAS.filter((c) => c.id in (total ?? SEM_NADA).feitas).length,
-  total: CONQUISTAS.length
+  feitas: conquistasDoKymera().filter((c) => c.id in (total ?? SEM_NADA).feitas).length,
+  total: conquistasDoKymera().length
 })
 
 function descreverFalta(total: Medidas, meta: NonNullable<Conquista['meta']>): string {
   const quanto = falta(total, meta)
-  if (meta.de === 'dias') return quanto === 1 ? 'Falta 1 dia' : `Faltam ${quanto} dias`
+  if (meta.de === 'dias') return quanto === 1 ? t('Falta 1 dia') : t('Faltam {quanto} dias', { quanto })
   const minutos = Math.ceil(quanto / 60)
   const [n, unidade] = minutos < 60 ? [minutos, 'min'] : [Math.ceil(minutos / 60), 'h']
-  return `${n === 1 ? 'Falta' : 'Faltam'} ${n} ${unidade}`
+  return n === 1 ? t('Falta 1 {unidade}', { unidade }) : t('Faltam {n} {unidade}', { n, unidade })
 }
 
 export const conquistasNaTela = (total: Medidas | null): ConquistaNaTela[] => {
   const medidas = total ?? SEM_NADA
-  return CONQUISTAS.map(({ id, nome, descricao, meta }) => {
+  return conquistasDoKymera().map(({ id, nome, descricao, meta }) => {
     const feita = id in medidas.feitas
     return {
       nome,

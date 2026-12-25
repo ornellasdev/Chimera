@@ -10,6 +10,7 @@ import { rotasDeConversas, type Campainha } from './conversas.ts'
 import type { Despertador } from './despertador.ts'
 import { criarDrive, type GoogleDrive } from './drive.ts'
 import type { Carteiro } from './email.ts'
+import { idiomaDe } from './idioma.ts'
 import type { Porteiro } from './humano.ts'
 import { criarAlbum, type Deposito } from './imagens.ts'
 import { rotasDeJogos } from './jogos.ts'
@@ -196,7 +197,11 @@ export function criarServidor({
     if (porteiro) {
       const humano = c.req.query('humano')
       // A página volta para cá com o mesmo pedido e o token.
-      if (!humano) return c.redirect(`${verificar.href}?${new URLSearchParams({ ...pedido, provedor: nome })}`)
+      if (!humano) {
+        const volta = new URLSearchParams({ ...pedido, provedor: nome })
+        if (c.req.query('idioma') === 'en') volta.set('idioma', 'en')
+        return c.redirect(`${verificar.href}?${volta}`)
+      }
       if (!(await porteiro(humano, 'entrar'))) {
         return c.text('Não deu para confirmar que você é uma pessoa. Volte ao Kymera e tente de novo.', 403)
       }
@@ -351,8 +356,9 @@ export function criarServidor({
     const id = await exigirSteam(c.get('steamId'))
     const appId = c.req.param('jogo')
     if (!/^\d{1,10}$/.test(appId)) throw falha(400, 'Jogo inválido.')
-    const lista = await detalhes.obter(`${id}:${appId}`, async () =>
-      steam.listarConquistas(id, appId, await icones.obter(appId, () => steam.icones(appId)))
+    const idioma = idiomaDe(c)
+    const lista = await detalhes.obter(`${id}:${appId}:${idioma}`, async () =>
+      steam.listarConquistas(id, appId, await icones.obter(appId, () => steam.icones(appId)), idioma)
     )
     return c.json({ conquistas: lista })
   })

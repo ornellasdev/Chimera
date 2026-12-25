@@ -2,7 +2,7 @@ name: Android
 
 on:
   pull_request:
-    paths: ['android/**', 'app/src/**', 'app/package.json', 'app/build/novidades.md', 'app/build/historico.md', '.github/workflows/android.yml']
+    paths: ['android/**', 'app/src/**', 'app/package.json', 'app/build/novidades*.md', 'app/build/historico*.md', '.github/workflows/android.yml']
   workflow_dispatch:
   # Ao publicar uma versão, o APK sai assinado.
   workflow_call:

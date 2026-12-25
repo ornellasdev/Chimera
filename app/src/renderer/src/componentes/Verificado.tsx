@@ -1,18 +1,19 @@
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import type { CaraDoServidor, PessoaNaTela, SeloDeServidor, Verificacao } from '../../../compartilhado/api'
 import { useGatilho } from '../miniPerfil'
+import { t } from '../../../compartilhado/idioma'
 
 /** O que o selo confirma: uma pessoa, uma empresa, a equipe ou um servidor. */
 export type Selo = Verificacao | SeloDeServidor
 
 export const NOMES_DOS_SELOS: Record<Selo, string> = {
-  criador: 'Criador de conteúdo verificado',
-  personalidade: 'Personalidade verificada',
-  parceiro: 'Empresa verificada',
+  criador: t('Criador de conteúdo verificado'),
+  personalidade: t('Personalidade verificada'),
+  parceiro: t('Empresa verificada'),
   staff: 'Kymera Staff',
-  identidade: 'Identidade verificada',
-  comunidade: 'Comunidade verificada',
-  oficial: 'Servidor oficial'
+  identidade: t('Identidade verificada'),
+  comunidade: t('Comunidade verificada'),
+  oficial: t('Servidor oficial')
 }
 
 const CORES: Record<Selo, 'azul' | 'dourado' | 'vermelho' | 'preto-e-branco'> = {

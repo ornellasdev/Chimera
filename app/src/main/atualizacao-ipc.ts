@@ -1,9 +1,13 @@
-import { app, ipcMain } from 'electron'
+import { app } from 'electron'
+import historicoEmIngles from '../../build/historico.en.md?raw'
 import historico from '../../build/historico.md?raw'
+import notasEmIngles from '../../build/novidades.en.md?raw'
 import notas from '../../build/novidades.md?raw'
 import { CANAIS, type NovidadesNaTela } from '../compartilhado/api'
+import { idioma } from '../compartilhado/idioma'
 import { lerItens, lerVersoes } from '../compartilhado/novidades'
 import { Atualizacao } from './atualizacao'
+import { atender } from './canais'
 import { enviarAPrincipal } from './janela-principal'
 import { criarMotor } from './motor-atualizacao'
 import { NovidadesVistas } from './novidades'
@@ -19,20 +23,20 @@ export function registrarAtualizacao(jogoAberto: () => boolean): void {
     aoMudar: () => enviarAPrincipal(CANAIS.atualizacaoMudou, atualizacao.naTela())
   })
 
-  ipcMain.handle(CANAIS.verAtualizacao, () => atualizacao.naTela())
-  ipcMain.handle(CANAIS.procurarAtualizacao, () => atualizacao.procurar())
-  ipcMain.handle(CANAIS.baixarAtualizacao, () => atualizacao.baixar())
-  ipcMain.handle(CANAIS.instalarAtualizacao, () => atualizacao.instalar())
-  ipcMain.handle(
+  atender(CANAIS.verAtualizacao, () => atualizacao.naTela())
+  atender(CANAIS.procurarAtualizacao, () => atualizacao.procurar())
+  atender(CANAIS.baixarAtualizacao, () => atualizacao.baixar())
+  atender(CANAIS.instalarAtualizacao, () => atualizacao.instalar())
+  atender(
     CANAIS.verNovidades,
     (): NovidadesNaTela => ({
       versao: app.getVersion(),
-      itens: lerItens(notas),
-      anteriores: lerVersoes(historico),
+      itens: lerItens(idioma() === 'en' ? notasEmIngles : notas),
+      anteriores: lerVersoes(idioma() === 'en' ? historicoEmIngles : historico),
       mostrar: vistas.faltaMostrar
     })
   )
-  ipcMain.handle(CANAIS.novidadesVistas, () => vistas.marcar())
+  atender(CANAIS.novidadesVistas, () => vistas.marcar())
 
   setTimeout(() => void atualizacao.procurar(), PRIMEIRA_PROCURA_MS)
   setInterval(() => void atualizacao.procurar(), INTERVALO_PROCURA_MS)

@@ -6,6 +6,7 @@ import { Capa } from '../componentes/Imagens'
 import { Vazio } from '../componentes/Vazio'
 import { contar, formatarMomento, formatarTamanho } from '../formato'
 import { copiasDeFora } from '../useSaves'
+import { t } from '../../../compartilhado/idioma'
 
 interface Props {
   saves: SavesNaTela | null
@@ -17,8 +18,8 @@ interface Props {
 
 const TIPOS: Record<CopiaNaTela['tipo'], string | null> = {
   automatica: null,
-  manual: 'Guardada por você',
-  antes: 'Feita antes de restaurar'
+  manual: t('Guardada por você'),
+  antes: t('Feita antes de restaurar')
 }
 
 type Falar = (pedido: Promise<Resultado>) => void
@@ -27,17 +28,17 @@ export function Saves({ saves, jogos, entrou, abrirPerfil, aoFalhar }: Props) {
   const falar: Falar = (pedido) => void pedido.then((r) => r.ok || aoFalhar(r.erro))
   if (!entrou) {
     return (
-      <Vazio icone={Save} titulo="Seus saves, em qualquer computador" texto="Entre na sua conta para guardar os saves.">
+      <Vazio icone={Save} titulo={t('Seus saves, em qualquer computador')} texto={t('Entre na sua conta para guardar os saves.')}>
         <div className="acoes">
           <button type="button" className="secundario" onClick={abrirPerfil}>
             <LogIn aria-hidden size={18} />
-            Ir para o perfil
+            {t('Ir para o perfil')}
           </button>
         </div>
       </Vazio>
     )
   }
-  if (!saves || saves.drive === 'carregando') return <p role="status">Falando com o servidor do Kymera…</p>
+  if (!saves || saves.drive === 'carregando') return <p role="status">{t('Falando com o servidor do Kymera…')}</p>
   if (saves.drive !== 'ligado') return <Ligar saves={saves} falar={falar} />
   return <Lista saves={saves} jogos={jogos} falar={falar} />
 }
@@ -47,8 +48,8 @@ function Ligar({ saves: { drive, erro }, falar }: { saves: SavesNaTela; falar: F
     return (
       <Vazio
         icone={Save}
-        titulo="O backup de saves está fora do ar"
-        texto="O servidor do Kymera não está falando com o Google Drive. Seus saves continuam no computador."
+        titulo={t('O backup de saves está fora do ar')}
+        texto={t('O servidor do Kymera não está falando com o Google Drive. Seus saves continuam no computador.')}
       />
     )
   }
@@ -56,11 +57,11 @@ function Ligar({ saves: { drive, erro }, falar }: { saves: SavesNaTela; falar: F
   return (
     <Vazio
       icone={CloudUpload}
-      titulo={ligando ? 'Continue no navegador' : 'Seus saves, em qualquer computador'}
+      titulo={ligando ? t('Continue no navegador') : t('Seus saves, em qualquer computador')}
       texto={
         ligando
-          ? 'Escolha a conta do Google e deixe o Kymera guardar arquivos no Drive.'
-          : 'O Kymera guarda uma cópia no seu Google Drive quando você fecha um jogo. Ele só enxerga os arquivos que ele mesmo criou.'
+          ? t('Escolha a conta do Google e deixe o Kymera guardar arquivos no Drive.')
+          : t('O Kymera guarda uma cópia no seu Google Drive quando você fecha um jogo. Ele só enxerga os arquivos que ele mesmo criou.')
       }
     >
       {erro && !ligando && (
@@ -71,11 +72,11 @@ function Ligar({ saves: { drive, erro }, falar }: { saves: SavesNaTela; falar: F
       <div className="acoes">
         {ligando ? (
           <button type="button" className="secundario" onClick={() => void window.kymera.saves.cancelar()}>
-            Cancelar
+            {t('Cancelar')}
           </button>
         ) : (
           <button type="button" className="principal" onClick={() => falar(window.kymera.saves.ligar())}>
-            Ligar o Google Drive
+            {t('Ligar o Google Drive')}
           </button>
         )}
       </div>
@@ -106,34 +107,34 @@ function Lista({ saves, jogos, falar }: { saves: SavesNaTela; jogos: JogoNaTela[
     <>
       <header className="cabecalho">
         <h1>Saves</h1>
-        <span role="status">{atualizando ? 'Olhando os saves…' : ''}</span>
+        <span role="status">{atualizando ? t('Olhando os saves…') : ''}</span>
         <div className="acoes">
           <button type="button" className="secundario" disabled={atualizando} onClick={() => falar(api.atualizar())}>
             <RefreshCw aria-hidden size={18} />
-            Atualizar
+            {t('Atualizar')}
           </button>
           {porGuardar.length > 0 && (
             <button type="button" className="principal" onClick={() => falar(api.guardarTudo())}>
               <CloudUpload aria-hidden size={18} />
-              {porGuardar.length === 1 ? 'Guardar 1 save' : `Guardar ${porGuardar.length} saves`}
+              {porGuardar.length === 1 ? t('Guardar 1 save') : t('Guardar {quantos} saves', { quantos: porGuardar.length })}
             </button>
           )}
         </div>
       </header>
       <div className="onde-guarda">
         <p>
-          <strong>Google Drive{email && ` de ${email}`}</strong>
+          <strong>Google Drive{email && t(' de {email}', { email })}</strong>
           <small>
-            Na pasta Saves do Kymera, com o seu progresso nos jogos de fora da Steam
-            {livre !== null && `. ${formatarTamanho(livre)} livres`}
+            {t('Na pasta Saves do Kymera, com o seu progresso nos jogos de fora da Steam')}
+            {livre !== null && t('. {tamanho} livres', { tamanho: formatarTamanho(livre) })}
           </small>
         </p>
         <label className="com-som">
           <input type="checkbox" checked={automatico} onChange={(e) => void api.mudarAutomatico(e.target.checked)} />
-          <span>Guardar quando um jogo fechar</span>
+          <span>{t('Guardar quando um jogo fechar')}</span>
         </label>
         <button type="button" className="secundario" onClick={() => setDesligando(true)}>
-          Desligar
+          {t('Desligar')}
         </button>
       </div>
       {erro && (
@@ -141,20 +142,20 @@ function Lista({ saves, jogos, falar }: { saves: SavesNaTela; jogos: JogoNaTela[
           {erro}
         </p>
       )}
-      {grupo('Escolha qual save usar', esperando)}
-      {grupo('Neste computador', daqui)}
-      {grupo('Só na nuvem', deFora)}
+      {grupo(t('Escolha qual save usar'), esperando)}
+      {grupo(t('Neste computador'), daqui)}
+      {grupo(t('Só na nuvem'), deFora)}
       {daqui.length + deFora.length + esperando.length === 0 && !atualizando && (
         <Vazio
           icone={Save}
-          titulo="Nenhum save por aqui"
-          texto="Eles aparecem depois que você joga. Se um jogo guarda o save em um lugar diferente, escolha a pasta dele abaixo."
+          titulo={t('Nenhum save por aqui')}
+          texto={t('Eles aparecem depois que você joga. Se um jogo guarda o save em um lugar diferente, escolha a pasta dele abaixo.')}
         />
       )}
       {sem.length > 0 && (
         <details className="sem-save">
           <summary>
-            {contar(sem.length, 'jogo sem save encontrado', 'jogos sem save encontrado')}
+            {contar(sem.length, t('jogo sem save encontrado'), t('jogos sem save encontrado'))}
             <ChevronDown aria-hidden size={18} />
           </summary>
           <ul className="saves">{linhas(sem)}</ul>
@@ -166,27 +167,27 @@ function Lista({ saves, jogos, falar }: { saves: SavesNaTela; jogos: JogoNaTela[
 }
 
 function descrever({ situacao, copias, local, fazendo, jogo }: SaveNaTela): string {
-  if (fazendo) return fazendo === 'guardando' ? 'Guardando na nuvem…' : 'Restaurando…'
+  if (fazendo) return fazendo === 'guardando' ? t('Guardando na nuvem…') : t('Restaurando…')
   const [ultima] = copias
-  const mudou = local ? `Mudou ${formatarMomento(local.mudouEm)}` : ''
+  const mudou = local ? t('Mudou {momento}', { momento: formatarMomento(local.mudouEm) }) : ''
   switch (situacao) {
     case 'sem-save':
-      return 'O Kymera não achou um save deste jogo.'
+      return t('O Kymera não achou um save deste jogo.')
     case 'sem-copia':
-      return `${mudou} · Ainda sem cópia na nuvem`
+      return t('{mudou} · Ainda sem cópia na nuvem', { mudou })
     case 'em-dia':
-      return `Guardado ${formatarMomento(ultima!.quando)}`
+      return t('Guardado {momento}', { momento: formatarMomento(ultima!.quando) })
     case 'mudou':
-      return `${mudou} · Última cópia ${formatarMomento(ultima!.quando)}`
+      return t('{mudou} · Última cópia {momento}', { mudou, momento: formatarMomento(ultima!.quando) })
     case 'na-nuvem':
-      return `Guardado ${formatarMomento(ultima!.quando)} em ${ultima!.computador}${jogo ? '' : ' · O jogo não está neste computador'}`
+      return t('Guardado {momento} em {computador}{valor}', { momento: formatarMomento(ultima!.quando), computador: ultima!.computador, valor: jogo ? '' : t(' · O jogo não está neste computador') })
     case 'nova':
     case 'escolher': {
       const deFora = copias.find((c) => c.atual && !c.esteComputador)
       if (!deFora) return mudou
       return deFora.serve
-        ? `Há um save de ${deFora.computador}, guardado ${formatarMomento(deFora.quando)}`
-        : `${mudou} · O save de ${deFora.computador} é da versão do jogo para outro sistema`
+        ? t('Há um save de {computador}, guardado {momento}', { computador: deFora.computador, momento: formatarMomento(deFora.quando) })
+        : t('{mudou} · O save de {computador} é da versão do jogo para outro sistema', { mudou, computador: deFora.computador })
     }
   }
 }
@@ -231,31 +232,31 @@ function Linha({ save, jogo, falar }: { save: SaveNaTela; jogo: JogoNaTela | und
             </p>
           )}
           {noRegistro && situacao !== 'sem-save' && (
-            <p>Parte do progresso deste jogo fica no registro do Windows, que o Kymera não copia.</p>
+            <p>{t('Parte do progresso deste jogo fica no registro do Windows, que o Kymera não copia.')}</p>
           )}
           {pasta && (
             <p className="caminho">
               {pasta}
               <button type="button" className="mais" onClick={() => falar(api.esquecerPasta(chave))}>
-                Voltar à pasta de sempre
+                {t('Voltar à pasta de sempre')}
               </button>
             </p>
           )}
         </div>
         <div className="acoes">
-          {podeEscolher && botao('Escolher save', `Escolher save de ${nome}`, <RotateCcw aria-hidden size={18} />, () => setDialogo({ tipo: 'escolher' }), true)}
+          {podeEscolher && botao(t('Escolher save'), t('Escolher save de {nome}', { nome }), <RotateCcw aria-hidden size={18} />, () => setDialogo({ tipo: 'escolher' }), true)}
           {!podeEscolher && save.local && situacao !== 'em-dia' &&
-            botao('Guardar', `Guardar ${nome}`, <CloudUpload aria-hidden size={18} />, () => falar(api.guardar(chave)))}
+            botao(t('Guardar'), t('Guardar {nome}', { nome }), <CloudUpload aria-hidden size={18} />, () => falar(api.guardar(chave)))}
           {situacao === 'na-nuvem' && ultima?.serve &&
-            botao('Restaurar', `Restaurar ${nome}`, <Undo2 aria-hidden size={18} />, () => setDialogo({ tipo: 'restaurar', copia: ultima }))}
+            botao(t('Restaurar'), t('Restaurar {nome}', { nome }), <Undo2 aria-hidden size={18} />, () => setDialogo({ tipo: 'restaurar', copia: ultima }))}
           {jogo && (situacao === 'sem-save' || erro || (situacao === 'na-nuvem' && !ultima?.serve)) &&
-            botao('Escolher pasta', `Escolher pasta de ${nome}`, <FolderOpen aria-hidden size={18} />, () => falar(api.escolherPasta(chave)))}
+            botao(t('Escolher pasta'), t('Escolher pasta de {nome}', { nome }), <FolderOpen aria-hidden size={18} />, () => falar(api.escolherPasta(chave)))}
           {copias.length > 0 && (
             <button
               type="button"
               className="icone"
-              aria-label={`Histórico de ${nome}`}
-              title="Histórico"
+              aria-label={t('Histórico de {nome}', { nome })}
+              title={t('Histórico')}
               aria-expanded={aberto}
               onClick={() => setAberto(!aberto)}
             >
@@ -265,14 +266,14 @@ function Linha({ save, jogo, falar }: { save: SaveNaTela; jogo: JogoNaTela | und
         </div>
       </div>
       {aberto && copias.length > 0 && (
-        <ul className="copias" aria-label={`Cópias de ${nome}`}>
+        <ul className="copias" aria-label={t('Cópias de {nome}', { nome })}>
           {copias.map((copia) => (
             <li key={copia.id}>
               <p>
                 <strong>{formatarMomento(copia.quando)}</strong>
                 <small>
                   {[
-                    copia.esteComputador ? 'Este computador' : copia.computador,
+                    copia.esteComputador ? t('Este computador') : copia.computador,
                     formatarTamanho(copia.tamanho),
                     TIPOS[copia.tipo]
                   ]
@@ -284,8 +285,8 @@ function Linha({ save, jogo, falar }: { save: SaveNaTela; jogo: JogoNaTela | und
                 <button
                   type="button"
                   className="icone"
-                  aria-label={`Restaurar a cópia de ${formatarMomento(copia.quando)}`}
-                  title="Restaurar"
+                  aria-label={t('Restaurar a cópia de {momento}', { momento: formatarMomento(copia.quando) })}
+                  title={t('Restaurar')}
                   disabled={fazendo !== null}
                   onClick={() => setDialogo({ tipo: 'restaurar', copia })}
                 >
@@ -295,8 +296,8 @@ function Linha({ save, jogo, falar }: { save: SaveNaTela; jogo: JogoNaTela | und
               <button
                 type="button"
                 className="icone"
-                aria-label={`Apagar a cópia de ${formatarMomento(copia.quando)}`}
-                title="Apagar"
+                aria-label={t('Apagar a cópia de {momento}', { momento: formatarMomento(copia.quando) })}
+                title={t('Apagar')}
                 disabled={fazendo !== null}
                 onClick={() => setDialogo({ tipo: 'apagar', copia })}
               >

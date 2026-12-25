@@ -6,6 +6,28 @@ const pedido = new URLSearchParams(location.search)
 const noAplicativo = pedido.get('em') === 'app'
 if (noAplicativo) document.body.classList.add('no-app')
 
+/** O aplicativo diz o idioma dele. Sem dizer, é português. */
+const emIngles = pedido.get('idioma') === 'en'
+const TEXTOS = emIngles
+  ? {
+      titulo: 'Confirm that you are human',
+      resumo: 'It is almost always automatic. After that, signing in continues on its own.',
+      falhou: 'The check did not load. Check your internet connection or turn off your ad blocker. ',
+      outraVez: 'Try again',
+      certo: 'All set. Continuing…'
+    }
+  : {
+      falhou: 'A verificação não carregou. Confira a internet ou desligue o bloqueador de anúncios. ',
+      outraVez: 'Tentar de novo',
+      certo: 'Tudo certo. Continuando…'
+    }
+if (emIngles) {
+  document.documentElement.lang = 'en'
+  document.title = `${TEXTOS.titulo} · Kymera Launcher`
+  document.querySelector('h1').textContent = TEXTOS.titulo
+  document.querySelector('.resumo').textContent = TEXTOS.resumo
+}
+
 const situacao = document.getElementById('situacao')
 
 /** O token só serve ao servidor do Kymera, e `_headers` diz quem pode mostrar esta página. */
@@ -15,17 +37,17 @@ const avisar = (token) => {
 
 function falhar() {
   avisar(null)
-  situacao.textContent = 'A verificação não carregou. Confira a internet ou desligue o bloqueador de anúncios. '
+  situacao.textContent = TEXTOS.falhou
   const outraVez = document.createElement('a')
   outraVez.href = location.href
-  outraVez.textContent = 'Tentar de novo'
+  outraVez.textContent = TEXTOS.outraVez
   situacao.append(outraVez)
 }
 
 function passar(token) {
   situacao.textContent = ''
   if (noAplicativo) return avisar(token)
-  situacao.textContent = 'Tudo certo. Continuando…'
+  situacao.textContent = TEXTOS.certo
   pedido.set('humano', token)
   // Sem deixar esta página no histórico, porque o token só vale uma vez.
   location.replace(`/api/entrar?${pedido}`)
@@ -40,7 +62,7 @@ if (!noAplicativo && !pedido.has('desafio')) {
   turnstile.render('#desafio', {
     sitekey: CHAVE,
     action: noAplicativo ? 'email' : 'entrar',
-    language: 'pt-br',
+    language: emIngles ? 'en' : 'pt-br',
     theme: 'dark',
     size: 'flexible',
     callback: passar,

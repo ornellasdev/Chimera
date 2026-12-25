@@ -2,11 +2,12 @@ import { useState } from 'react'
 import type { JogoNaTela } from '../../../compartilhado/api'
 import { NOMES_DAS_LOJAS } from '../formato'
 import { Dialogo } from './Dialogo'
+import { t } from '../../../compartilhado/idioma'
 
 export function CampoNome({ valor, aoMudar }: { valor: string; aoMudar: (nome: string) => void }) {
   return (
     <label className="campo">
-      Nome
+      {t('Nome')}
       <input
         value={valor}
         maxLength={120}
@@ -23,8 +24,8 @@ export function RenomearJogo({ jogo, aoFechar }: { jogo: JogoNaTela; aoFechar: (
   const [nome, setNome] = useState(jogo.nome)
   return (
     <Dialogo
-      titulo="Renomear jogo"
-      confirmar="Salvar"
+      titulo={t('Renomear jogo')}
+      confirmar={t('Salvar')}
       aoConfirmar={() => window.kymera.renomearJogo(jogo.id, nome)}
       aoFechar={aoFechar}
     >
@@ -35,7 +36,7 @@ export function RenomearJogo({ jogo, aoFechar }: { jogo: JogoNaTela; aoFechar: (
 
 export function RemoverJogo({ jogo, aoFechar }: { jogo: JogoNaTela; aoFechar: () => void }) {
   const loja = NOMES_DAS_LOJAS[jogo.origem]
-  const acao = loja ? 'Ocultar' : 'Remover'
+  const acao = loja ? t('Ocultar') : t('Remover')
   return (
     <Dialogo
       titulo={`${acao} ${jogo.nome}?`}
@@ -46,10 +47,10 @@ export function RemoverJogo({ jogo, aoFechar }: { jogo: JogoNaTela; aoFechar: ()
     >
       <p>
         {loja
-          ? `O jogo continua na ${loja}. Para mostrar os ocultos de novo, use "Adicionar jogo" e importe da loja outra vez.`
+          ? t('O jogo continua na {loja}. Para mostrar os ocultos de novo, use "Adicionar jogo" e importe da loja outra vez.', { loja })
           : jogo.origem === 'emulador'
-            ? 'As horas contadas pelo Kymera serão apagadas. O jogo continua instalado.'
-            : 'O jogo continua instalado. Se você o adicionar de novo com o mesmo nome, as horas e as conquistas voltam.'}
+            ? t('As horas contadas pelo Kymera serão apagadas. O jogo continua instalado.')
+            : t('O jogo continua instalado. Se você o adicionar de novo com o mesmo nome, as horas e as conquistas voltam.')}
       </p>
     </Dialogo>
   )

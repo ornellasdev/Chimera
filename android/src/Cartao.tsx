@@ -4,6 +4,7 @@ import type { JogoNaTela } from '@app/compartilhado/api'
 import { Capa } from '@app/renderer/src/componentes/Imagens'
 import { Progresso } from '@app/renderer/src/componentes/Progresso'
 import { formatarResumo } from '@app/renderer/src/formato'
+import { t } from '@app/compartilhado/idioma'
 
 interface Props {
   jogo: JogoNaTela
@@ -23,7 +24,7 @@ export const Cartao = memo(
           {legenda === 'conquistas' && conquistas ? (
             <span className="legenda">
               <Trophy aria-hidden size={14} />
-              {conquistas.feitas} de {conquistas.total}
+              {t('{feitas} de {total}', { feitas: conquistas.feitas, total: conquistas.total })}
             </span>
           ) : (
             <span className="legenda">
@@ -62,7 +63,7 @@ export function Fileira({ titulo, jogos, legenda, mais, aoAbrir }: PropsDaFileir
         <h2>{titulo}</h2>
         {mais && (
           <button type="button" className="mais" onClick={mais}>
-            Ver todos
+            {t('Ver todos')}
           </button>
         )}
       </header>

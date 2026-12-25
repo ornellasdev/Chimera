@@ -5,6 +5,7 @@ import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import type { ApiDosMods, ModEscolhido, ModIncluido, Resultado, ResultadoCom } from '../../compartilhado/api'
 import { ErroDeZip, extrair, listarZip } from './zip'
+import { t } from '../../compartilhado/idioma'
 
 const LIMITE_DE_ARQUIVOS = 20_000
 const LIMITE_DE_BYTES = 20 * 1024 ** 3
@@ -128,7 +129,7 @@ export class Mods implements ApiDosMods {
     return this.tentar(async () => {
       const pasta = await this.abrirJogo(jogo)
       const escolhido =
-        tipo === 'zip' ? await this.opcoes.escolherZip() : await this.opcoes.escolherPasta('Escolher a pasta do mod')
+        tipo === 'zip' ? await this.opcoes.escolherZip() : await this.opcoes.escolherPasta(t('Escolher a pasta do mod'))
       if (!escolhido) return { mod: null }
       const arquivos = tipo === 'zip' ? await lerDoZip(escolhido) : await lerDaPasta(escolhido, pasta)
       if (arquivos.length === 0) throw new ErroDeMod('Não há nenhum arquivo aí dentro.')
@@ -142,7 +143,7 @@ export class Mods implements ApiDosMods {
     return this.tentar(async () => {
       const { proposta } = this
       if (!proposta) throw new ErroDeMod('Escolha o mod de novo.')
-      const escolhida = await this.opcoes.escolherPasta('Escolher a pasta em que o mod entra', join(proposta.pasta, proposta.destino))
+      const escolhida = await this.opcoes.escolherPasta(t('Escolher a pasta em que o mod entra'), join(proposta.pasta, proposta.destino))
       if (!escolhida) return { mod: null }
       const destino = relative(await realpath(proposta.pasta), await realpath(escolhida))
       if (isAbsolute(destino) || destino.split(sep)[0] === '..') throw new ErroDeMod('Escolha uma pasta que esteja dentro da pasta do jogo.')

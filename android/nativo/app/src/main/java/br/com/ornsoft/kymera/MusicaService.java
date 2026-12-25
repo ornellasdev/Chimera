@@ -210,7 +210,7 @@ public class MusicaService extends Service {
     private Notification notificacao() {
         NotificationChannel canal = new NotificationChannel(
             CANAL,
-            getString(R.string.canal_da_musica),
+            Idioma.texto(this, R.string.canal_da_musica),
             NotificationManager.IMPORTANCE_MIN
         );
         getSystemService(NotificationManager.class).createNotificationChannel(canal);
@@ -222,7 +222,7 @@ public class MusicaService extends Service {
         );
         return new NotificationCompat.Builder(this, CANAL)
             .setSmallIcon(R.drawable.logo)
-            .setContentTitle(getString(R.string.aviso_da_musica))
+            .setContentTitle(Idioma.texto(this, R.string.aviso_da_musica))
             .setContentIntent(abrir)
             .setOngoing(true)
             .setSilent(true)

@@ -90,6 +90,7 @@ const partidas = Object.fromEntries(
 
 const api: ApiKymera = {
   infoApp: () => ipcRenderer.invoke(CANAIS.infoApp),
+  mudarIdioma: (idioma) => ipcRenderer.invoke(CANAIS.mudarIdioma, idioma),
   alternarTelaCheia: () => ipcRenderer.invoke(CANAIS.telaCheia),
   listarJogos: () => ipcRenderer.invoke(CANAIS.listarJogos),
   escolherExecutavel: () => ipcRenderer.invoke(CANAIS.escolherExecutavel),

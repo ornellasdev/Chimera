@@ -4,6 +4,7 @@ import type { AmigosNaTela, ConversaNaTela } from '../../../compartilhado/api'
 import { AdicionarAmigo } from './AdicionarAmigo'
 import { ListaAmigos } from './ListaAmigos'
 import { Vazio } from './Vazio'
+import { t } from '../../../compartilhado/idioma'
 
 interface Props {
   /** `null` para quem não entrou na conta. */
@@ -27,9 +28,9 @@ export function PainelAmigos(props: Props) {
     <button
       type="button"
       className="icone"
-      aria-label={fechado ? 'Mostrar amigos' : 'Esconder amigos'}
+      aria-label={fechado ? t('Mostrar amigos') : t('Esconder amigos')}
       aria-expanded={!fechado}
-      title={fechado ? 'Mostrar amigos' : 'Esconder amigos'}
+      title={fechado ? t('Mostrar amigos') : t('Esconder amigos')}
       onClick={aoAlternar}
     >
       <Seta aria-hidden size={20} />
@@ -39,13 +40,13 @@ export function PainelAmigos(props: Props) {
   return (
     <aside className="amigos" aria-labelledby="titulo-amigos">
       <header>
-        <h2 id="titulo-amigos">Amigos</h2>
+        <h2 id="titulo-amigos">{t('Amigos')}</h2>
         {amigos && (
           <button
             type="button"
             className="icone"
-            aria-label="Adicionar amigo"
-            title="Adicionar amigo"
+            aria-label={t('Adicionar amigo')}
+            title={t('Adicionar amigo')}
             onClick={() => setAdicionando(true)}
           >
             <UserPlus aria-hidden size={22} />
@@ -56,11 +57,11 @@ export function PainelAmigos(props: Props) {
       {amigos ? (
         <ListaAmigos amigos={amigos} conversas={conversas} aoConversar={aoConversar} aoFalhar={aoFalhar} />
       ) : (
-        <Vazio icone={Users} titulo="Seus amigos ficam aqui" texto="Entre na sua conta para adicionar alguém.">
+        <Vazio icone={Users} titulo={t('Seus amigos ficam aqui')} texto={t('Entre na sua conta para adicionar alguém.')}>
           <div className="acoes">
             <button type="button" className="secundario" onClick={abrirPerfil}>
               <LogIn aria-hidden size={18} />
-              Ir para o perfil
+              {t('Ir para o perfil')}
             </button>
           </div>
         </Vazio>
@@ -69,8 +70,8 @@ export function PainelAmigos(props: Props) {
         <AdicionarAmigo codigo={amigos.codigo} aoFechar={() => setAdicionando(false)} />
       )}
       <section>
-        <h2>Grupos</h2>
-        <p>Você ainda não está em nenhum grupo.</p>
+        <h2>{t('Grupos')}</h2>
+        <p>{t('Você ainda não está em nenhum grupo.')}</p>
       </section>
       {props.children}
     </aside>

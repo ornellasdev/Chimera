@@ -7,7 +7,7 @@ const ler = (arquivo) => readFileSync(new URL(`../publico/${arquivo}`, import.me
 
 /** Roda a página com um Turnstile de mentira, ou sem ele, e devolve o que ela fez. */
 function abrir(search, comTurnstile = true) {
-  const feito = { recados: [], destino: null, opcoes: null, classes: [], situacao: '' }
+  const feito = { recados: [], destino: null, opcoes: null, classes: [], situacao: '', textos: {} }
   const situacao = {
     set textContent(texto) {
       feito.situacao = texto
@@ -18,6 +18,8 @@ function abrir(search, comTurnstile = true) {
     URLSearchParams,
     location: { search, href: `https://kymera.ornsoft.com.br/verificar${search}`, replace: (d) => (feito.destino = d) },
     document: {
+      documentElement: {},
+      querySelector: (qual) => (feito.textos[qual] = {}),
       body: { classList: { add: (c) => feito.classes.push(c) } },
       getElementById: () => situacao,
       createElement: () => ({})
@@ -66,4 +68,13 @@ test('só esta página troca as regras de segurança do site', () => {
   assert.match(geral, /frame-ancestors 'none'/)
   assert.match(daPagina, /! Content-Security-Policy\n/)
   assert.match(daPagina, /frame-ancestors file: https:\/\/localhost\n/)
+})
+
+test('fala inglês quando o aplicativo está em inglês', () => {
+  const pagina = abrir('?porta=50000&desafio=abc&idioma=en')
+  assert.equal(pagina.opcoes.language, 'en')
+  assert.equal(pagina.textos.h1.textContent, 'Confirm that you are human')
+  pagina.opcoes['error-callback']()
+  assert.match(pagina.situacao, /did not load/)
+  assert.equal(abrir('?porta=50000&desafio=abc').opcoes.language, 'pt-br')
 })

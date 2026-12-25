@@ -1,12 +1,13 @@
 import { Crown } from 'lucide-react'
 import type { ContaNaTela, Plano } from '../../../compartilhado/api'
+import { localidade, t } from '../../../compartilhado/idioma'
 
 export const NOMES_DOS_PLANOS: Record<Plano, string> = { lite: 'Kymera+ Lite', plus: 'Kymera+', pro: 'Kymera Pro' }
 
-const dia = (iso: string) => new Date(iso).toLocaleDateString('pt-BR')
+const dia = (iso: string) => new Date(iso).toLocaleDateString(localidade())
 
 export const descreverAssinatura = ({ plano, ate }: NonNullable<ContaNaTela['assinatura']>) =>
-  `${NOMES_DOS_PLANOS[plano]}${ate ? ` até ${dia(ate)}` : ''}`
+  `${NOMES_DOS_PLANOS[plano]}${ate ? t(' até {dia}', { dia: dia(ate) }) : ''}`
 
 /** O plano, só no perfil da própria pessoa. */
 export function SeloDoPlano({ assinatura }: Pick<ContaNaTela, 'assinatura'>) {

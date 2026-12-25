@@ -19,6 +19,8 @@ import {
   type ResultadoLogin
 } from '../compartilhado/api'
 import { emParalelo, emPartes } from '../compartilhado/paralelo'
+import { idioma, localidade } from '../compartilhado/idioma'
+import { traduzirMensagem } from '../compartilhado/mensagens'
 
 const PRAZO_LOGIN_MS = 10 * 60_000
 const ESPERA_SERVIDOR_MS = 40_000
@@ -114,7 +116,7 @@ class ErroConta extends Error {
 }
 
 const PAGINA = (texto: string) =>
-  `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Kymera</title>` +
+  `<!doctype html><html lang="${localidade()}"><meta charset="utf-8"><title>Kymera</title>` +
   `<body style="background:#0c0e13;color:#f3f5f7;font:20px system-ui;display:grid;place-items:center;height:90vh">` +
   `<p>${texto}</p></body></html>`
 
@@ -238,7 +240,7 @@ export class Conta {
     const { verificador, desafio } = criarDesafio()
     try {
       // Sem resposta, a pessoa cancelou.
-      await this.esperarNavegador('/entrar', { provedor, desafio }, (codigo) => this.concluir({ codigo, verificador }))
+      await this.esperarNavegador('/entrar', { provedor, desafio, ...(idioma() === 'en' && { idioma: 'en' }) }, (codigo) => this.concluir({ codigo, verificador }))
       return { ok: true }
     } catch (erro) {
       return this.falhar(erro)
@@ -520,11 +522,14 @@ export class Conta {
     try {
       resposta = await fetch(this.opcoes.servidor + caminho, {
         ...opcoes,
+        headers: { ...opcoes.headers, ...(idioma() === 'en' && { 'Kymera-Idioma': 'en' }) },
         signal: AbortSignal.timeout(ESPERA_SERVIDOR_MS)
       })
       corpo = await resposta.json()
-    } catch {
-      throw new ErroConta('O servidor do Kymera não respondeu. Tente de novo em alguns minutos.')
+    } catch (erro) {
+      const semResposta = new ErroConta('O servidor do Kymera não respondeu. Tente de novo em alguns minutos.')
+      semResposta.cause = erro
+      throw semResposta
     }
     if (resposta.ok) return corpo as T
     const { erro, juntar } = (corpo ?? {}) as { erro?: unknown; juntar?: unknown }
@@ -565,7 +570,7 @@ export class Conta {
           const responder = (status: number, texto: string) =>
             resposta
               .writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', Connection: 'close' })
-              .end(PAGINA(texto))
+              .end(PAGINA(traduzirMensagem(texto)))
           if (pathname !== '/' || recebido) return responder(404, 'Nada por aqui.')
           if (searchParams.get('erro') === 'cancelado') {
             responder(200, 'Login cancelado. Você pode fechar esta página.')

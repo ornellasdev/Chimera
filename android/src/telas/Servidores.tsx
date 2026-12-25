@@ -26,6 +26,7 @@ import { NomeDoServidor } from '@app/renderer/src/componentes/Verificado'
 import { mensagensDoCanal } from '@app/renderer/src/mensagens'
 import { ContextoDosMembros } from '@app/renderer/src/miniPerfil'
 import { Cabecalho } from '../Cabecalho'
+import { t } from '@app/compartilhado/idioma'
 
 interface PropsLista {
   servidores: ServidorNaTela[]
@@ -36,17 +37,17 @@ interface PropsLista {
 export function Servidores({ servidores, aoAbrir, aoAdicionar }: PropsLista) {
   return (
     <>
-      <Cabecalho titulo="Servidores">
-        <button type="button" className="icone" aria-label="Adicionar servidor" onClick={aoAdicionar}>
+      <Cabecalho titulo={t('Servidores')}>
+        <button type="button" className="icone" aria-label={t('Adicionar servidor')} onClick={aoAdicionar}>
           <Plus aria-hidden size={26} />
         </button>
       </Cabecalho>
       {servidores.length === 0 ? (
-        <Vazio icone={Server} titulo="Reúna a galera" texto="Crie um servidor, ou entre em um com o código ou o link do convite.">
+        <Vazio icone={Server} titulo={t('Reúna a galera')} texto={t('Crie um servidor, ou entre em um com o código ou o link do convite.')}>
           <div className="acoes">
             <button type="button" className="principal" onClick={aoAdicionar}>
               <Plus aria-hidden size={20} />
-              Adicionar servidor
+              {t('Adicionar servidor')}
             </button>
           </div>
         </Vazio>
@@ -104,7 +105,7 @@ function PaginaDoServidor({ servidor, amigos, lugar, membros, aoAbrir, aoVoltar,
   if (lugar === 'eventos') {
     return (
       <>
-        <Cabecalho titulo="Eventos" detalhe={servidor.nome} aoVoltar={aoVoltar} />
+        <Cabecalho titulo={t('Eventos')} detalhe={servidor.nome} aoVoltar={aoVoltar} />
         <ListaDePartidas semTitulo servidor={servidor.id} rascunho={{ canal: primeiro }} aoFalhar={aoFalhar} />
       </>
     )
@@ -112,7 +113,7 @@ function PaginaDoServidor({ servidor, amigos, lugar, membros, aoAbrir, aoVoltar,
   if (lugar === 'jogos') {
     return (
       <>
-        <Cabecalho titulo="Jogos em comum" detalhe={servidor.nome} aoVoltar={aoVoltar} />
+        <Cabecalho titulo={t('Jogos em comum')} detalhe={servidor.nome} aoVoltar={aoVoltar} />
         <JogosEmComum semTitulo pessoas={membros.membros?.filter((m) => !m.eu) ?? null} amigos={amigos} canal={primeiro} />
       </>
     )
@@ -120,7 +121,7 @@ function PaginaDoServidor({ servidor, amigos, lugar, membros, aoAbrir, aoVoltar,
   if (lugar === 'membros') {
     return (
       <>
-        <Cabecalho titulo="Membros" detalhe={servidor.nome} aoVoltar={aoVoltar}>
+        <Cabecalho titulo={t('Membros')} detalhe={servidor.nome} aoVoltar={aoVoltar}>
           <BotaoConvidar servidor={servidor} />
         </Cabecalho>
         <MembrosDoServidor servidor={servidor} {...membros} aoFalhar={aoFalhar} />
@@ -139,7 +140,7 @@ function PaginaDoServidor({ servidor, amigos, lugar, membros, aoAbrir, aoVoltar,
 }
 
 const BotaoVoltar = ({ aoVoltar }: { aoVoltar: () => void }) => (
-  <button type="button" className="icone voltar" aria-label="Voltar" onClick={aoVoltar}>
+  <button type="button" className="icone voltar" aria-label={t('Voltar')} onClick={aoVoltar}>
     <ArrowLeft aria-hidden size={24} />
   </button>
 )
@@ -192,16 +193,16 @@ function Canal({ servidor, canal, membros, abrirMembros, aoVoltar, aoFalhar }: P
         </div>
         <OpcoesDoCanal servidor={servidor} canal={canal}>
           <button type="button" onClick={() => setLateral('busca')}>
-            Buscar mensagens
+            {t('Buscar mensagens')}
           </button>
           <button type="button" onClick={() => setLateral('fixadas')}>
-            Mensagens fixadas
+            {t('Mensagens fixadas')}
           </button>
           <button type="button" onClick={() => void silenciarCanal(canal, aoFalhar)}>
-            {canal.silenciado ? 'Voltar a avisar' : 'Silenciar canal'}
+            {canal.silenciado ? t('Voltar a avisar') : t('Silenciar canal')}
           </button>
           <button type="button" onClick={abrirMembros}>
-            Membros
+            {t('Membros')}
           </button>
         </OpcoesDoCanal>
       </header>

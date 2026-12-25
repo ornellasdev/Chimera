@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
+import { escutar } from './porta-livre.mjs'
 
 const LIMITE = 15 * 1024 ** 3
 
@@ -81,7 +82,7 @@ export async function criarDrive() {
     }
     resposta.end(arquivo.conteudo)
   })
-  await new Promise((pronto) => servidor.listen(0, '127.0.0.1', pronto))
+  await escutar(servidor)
   return Object.assign(drive, {
     endereco: `http://127.0.0.1:${servidor.address().port}`,
     /** Cópias que a pessoa vê, da mais antiga para a mais nova. */

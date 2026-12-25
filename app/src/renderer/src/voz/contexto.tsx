@@ -5,6 +5,7 @@ import { Chamada, type EstadoDaChamada, type SalaAberta } from './chamada'
 import { ipOculto } from './ip'
 import { DO_COMPUTADOR, type EscolhasDaTela } from './qualidade'
 import { tocarAviso } from './sons'
+import { t } from '../../../compartilhado/idioma'
 
 interface Voz extends EstadoDaVoz {
   chamada: Chamada
@@ -161,7 +162,7 @@ function useJanelinha({ telas }: EstadoDaChamada, aoFalhar: (erro: string) => vo
     alternarJanelinha: (pessoa: string) =>
       void alternar(pessoa).catch((erro) => {
         console.error('Janela por cima:', erro)
-        aoFalhar('Não foi possível abrir a janela por cima dos outros programas.')
+        aoFalhar(t('Não foi possível abrir a janela por cima dos outros programas.'))
       })
   }
 }

@@ -9,11 +9,12 @@ import { Cabecalho } from '../Cabecalho'
 import { Cartao } from '../Cartao'
 import { JogosDoCelular } from '../JogosDoCelular'
 import type { Motor } from '../motor/motor'
+import { t } from '@app/compartilhado/idioma'
 
 const FILTROS: { id: Filtro; nome: string }[] = [
-  { id: 'todos', nome: 'Todos' },
-  { id: 'favoritos', nome: 'Favoritos' },
-  { id: 'nunca-jogados', nome: 'Nunca jogados' },
+  { id: 'todos', nome: t('Todos') },
+  { id: 'favoritos', nome: t('Favoritos') },
+  { id: 'nunca-jogados', nome: t('Nunca jogados') },
   { id: 'completos', nome: '100%' }
 ]
 
@@ -35,7 +36,7 @@ export function Biblioteca({ motor, jogos, aoAbrir, aoAbrirDaLoja, aoFalhar, aoA
   const visiveis = useMemo(() => escolherJogos(jogos, termo, filtro, ordem), [jogos, termo, filtro, ordem])
   return (
     <>
-      <Cabecalho titulo="Biblioteca" detalhe={contar(jogos.length, 'jogo', 'jogos')} aoAtualizar={aoAtualizar} />
+      <Cabecalho titulo={t('Biblioteca')} detalhe={contar(jogos.length, t('jogo'), t('jogos'))} aoAtualizar={aoAtualizar} />
       <JogosDoCelular motor={motor} aoFalhar={aoFalhar} />
       <div className="ferramentas">
         <label className="busca">
@@ -43,20 +44,20 @@ export function Biblioteca({ motor, jogos, aoAbrir, aoAbrirDaLoja, aoFalhar, aoA
           <input
             type="search"
             enterKeyHint="search"
-            placeholder="Buscar jogos"
-            aria-label="Buscar jogos"
+            placeholder={t('Buscar jogos')}
+            aria-label={t('Buscar jogos')}
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           />
         </label>
-        <select aria-label="Ordenar por" value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)}>
-          <option value="recentes">Recentes</option>
-          <option value="nome">Nome</option>
-          <option value="tempo">Mais jogados</option>
+        <select aria-label={t('Ordenar por')} value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)}>
+          <option value="recentes">{t('Recentes')}</option>
+          <option value="nome">{t('Nome')}</option>
+          <option value="tempo">{t('Mais jogados')}</option>
         </select>
       </div>
-      <div className="filtros" role="group" aria-label="Filtros">
+      <div className="filtros" role="group" aria-label={t('Filtros')}>
         {FILTROS.map(({ id, nome }) => (
           <button key={id} type="button" aria-pressed={filtro === id} onClick={() => setFiltro(id)}>
             {nome} <span>{jogos.filter((j) => passaNoFiltro(j, id)).length}</span>
@@ -64,7 +65,7 @@ export function Biblioteca({ motor, jogos, aoAbrir, aoAbrirDaLoja, aoFalhar, aoA
         ))}
       </div>
       {visiveis.length === 0 ? (
-        <Vazio icone={SearchX} titulo="Nenhum jogo encontrado" texto="Tente outro nome ou filtro." />
+        <Vazio icone={SearchX} titulo={t('Nenhum jogo encontrado')} texto={t('Tente outro nome ou filtro.')} />
       ) : (
         <ul className="grade">
           {visiveis.map((jogo) => (

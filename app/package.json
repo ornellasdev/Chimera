@@ -1,7 +1,7 @@
 {
   "name": "kymera",
   "productName": "Kymera",
-  "version": "0.39.0",
+  "version": "0.40.0",
   "private": true,
   "desktopName": "kymera.desktop",
   "description": "Launcher social para PC",
@@ -20,6 +20,7 @@
     "pacote:windows": "electron-vite build && electron-builder --win --publish never"
   },
   "devDependencies": {
+    "@babel/parser": "^7.29.21",
     "@fontsource-variable/figtree": "^5.3.1",
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",

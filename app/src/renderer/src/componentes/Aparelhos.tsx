@@ -16,6 +16,7 @@ import {
   type TipoDeAparelho
 } from '../voz/aparelhos'
 import { useVoz } from '../voz/contexto'
+import { t } from '../../../compartilhado/idioma'
 
 const MEDIR_MS = 60
 
@@ -43,34 +44,34 @@ export function Aparelhos() {
       await som.play()
     } catch (falha) {
       console.error('Testar o som:', falha)
-      setErro('Não foi possível tocar por esse aparelho. Escolha outro.')
+      setErro(t('Não foi possível tocar por esse aparelho. Escolha outro.'))
     }
   }
   return (
     <div className="aparelhos">
       <Escolha
         tipo="audioinput"
-        rotulo={escolheSaida ? 'Microfone' : 'Microfone e som'}
+        rotulo={escolheSaida ? t('Microfone') : t('Microfone e som')}
         vez={vez}
         aoMudar={() => void chamada.trocarMicrofone()}
       >
         <button type="button" className="secundario" onClick={() => testar('microfone')}>
-          {testando === 'microfone' ? 'Parar o teste' : 'Testar microfone'}
+          {testando === 'microfone' ? t('Parar o teste') : t('Testar microfone')}
         </button>
       </Escolha>
       {testando === 'microfone' && <TesteDoMicrofone aoAbrir={abriu} aoFalhar={falhar} />}
       {escolheSaida ? (
-        <Escolha tipo="audiooutput" rotulo="Saída de som" vez={vez} aoMudar={() => chamada.trocarSaida()}>
+        <Escolha tipo="audiooutput" rotulo={t('Saída de som')} vez={vez} aoMudar={() => chamada.trocarSaida()}>
           <button type="button" className="secundario" onClick={() => void tocar()}>
-            Tocar um som
+            {t('Tocar um som')}
           </button>
         </Escolha>
       ) : (
-        <p className="nota">No Android, a chamada usa o mesmo aparelho para você falar e ouvir.</p>
+        <p className="nota">{t('No Android, a chamada usa o mesmo aparelho para você falar e ouvir.')}</p>
       )}
-      <Escolha tipo="videoinput" rotulo="Câmera" vez={vez} aoMudar={() => void chamada.trocarCamera()}>
+      <Escolha tipo="videoinput" rotulo={t('Câmera')} vez={vez} aoMudar={() => void chamada.trocarCamera()}>
         <button type="button" className="secundario" onClick={() => testar('camera')}>
-          {testando === 'camera' ? 'Fechar a câmera' : 'Ver a câmera'}
+          {testando === 'camera' ? t('Fechar a câmera') : t('Ver a câmera')}
         </button>
       </Escolha>
       {testando === 'camera' && <TesteDaCamera aoAbrir={abriu} aoFalhar={falhar} />}
@@ -122,10 +123,10 @@ export function Escolha({ tipo, rotulo, vez, aoMudar, children }: PropsDaEscolha
             aoMudar()
           }}
         >
-          <option value="">Padrão do sistema</option>
+          <option value="">{t('Padrão do sistema')}</option>
           {ausente && (
             <option value={salvo.id}>
-              {traduzirNome(salvo.nome)} (desligado)
+              {t('{nome} (desligado)', { nome: traduzirNome(salvo.nome) })}
             </option>
           )}
           {ligados?.map((a) => (
@@ -200,8 +201,8 @@ function TesteDoMicrofone(props: PropsDoTeste) {
   )
   return (
     <div className="teste">
-      <meter ref={barra} min={0} max={1} aria-label="Volume do microfone" />
-      <p className="nota">Fale alguma coisa. Se a barra se mexer, o microfone funciona.</p>
+      <meter ref={barra} min={0} max={1} aria-label={t('Volume do microfone')} />
+      <p className="nota">{t('Fale alguma coisa. Se a barra se mexer, o microfone funciona.')}</p>
     </div>
   )
 }
@@ -219,8 +220,8 @@ function TesteDaCamera(props: PropsDoTeste) {
   )
   return (
     <div className="teste">
-      <video ref={video} className="espelho" autoPlay playsInline muted aria-label="Sua câmera" />
-      <p className="nota">Só você está vendo. A câmera fecha quando você sai daqui.</p>
+      <video ref={video} className="espelho" autoPlay playsInline muted aria-label={t('Sua câmera')} />
+      <p className="nota">{t('Só você está vendo. A câmera fecha quando você sai daqui.')}</p>
     </div>
   )
 }

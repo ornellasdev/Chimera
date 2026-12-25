@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { t } from '../../../../compartilhado/idioma'
 
 interface Props {
   titulo: string
@@ -32,7 +33,7 @@ export function Janela({ titulo, aoFechar, aoTeclar, children }: Props) {
     >
       <header>
         <strong>{titulo}</strong>
-        <button type="button" className="icone" aria-label="Fechar" onClick={aoFechar}>
+        <button type="button" className="icone" aria-label={t('Fechar')} onClick={aoFechar}>
           <X aria-hidden size={22} />
         </button>
       </header>

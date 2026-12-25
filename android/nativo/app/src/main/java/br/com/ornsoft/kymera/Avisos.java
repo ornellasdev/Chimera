@@ -65,7 +65,7 @@ final class Avisos {
         novas.apply();
         NotificationChannel canal = new NotificationChannel(
             CANAL,
-            contexto.getString(R.string.canal_das_mensagens),
+            Idioma.texto(contexto, R.string.canal_das_mensagens),
             NotificationManager.IMPORTANCE_HIGH
         );
         contexto.getSystemService(NotificationManager.class).createNotificationChannel(canal);
@@ -178,7 +178,7 @@ final class Avisos {
     private android.app.Notification ligacao(String amigo, String nome) {
         NotificationChannel canal = new NotificationChannel(
             CANAL_DAS_LIGACOES,
-            contexto.getString(R.string.canal_das_ligacoes),
+            Idioma.texto(contexto, R.string.canal_das_ligacoes),
             NotificationManager.IMPORTANCE_HIGH
         );
         canal.enableVibration(true);
@@ -196,12 +196,12 @@ final class Avisos {
         return new NotificationCompat.Builder(contexto, CANAL_DAS_LIGACOES)
             .setSmallIcon(R.drawable.logo)
             .setContentTitle(nome)
-            .setContentText(contexto.getString(R.string.esta_ligando))
+            .setContentText(Idioma.texto(contexto, R.string.esta_ligando))
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setContentIntent(abrirConversa(amigo, false))
-            .addAction(0, contexto.getString(R.string.recusar), recusar)
-            .addAction(0, contexto.getString(R.string.atender), abrirConversa(amigo, true))
+            .addAction(0, Idioma.texto(contexto, R.string.recusar), recusar)
+            .addAction(0, Idioma.texto(contexto, R.string.atender), abrirConversa(amigo, true))
             .setTimeoutAfter(TOQUE_MS)
             .setAutoCancel(true)
             .build();
@@ -243,16 +243,16 @@ final class Avisos {
             long id = ultima.getLong("id");
             if (ultima.getBoolean("minha") || id <= preferencias.getLong(MOSTRADA + amigo, 0)) continue;
             mostradas.putLong(MOSTRADA + amigo, id);
-            notificacoes.notify(amigo, NOTIFICACAO, notificacao(conversa, amigo, resumir(ultima)));
+            notificacoes.notify(amigo, NOTIFICACAO, notificacao(conversa, amigo, resumir(contexto, ultima)));
         }
         mostradas.apply();
     }
 
     /** Uma mensagem pode ter só uma imagem ou um GIF. */
-    static String resumir(JSONObject mensagem) throws JSONException {
+    static String resumir(Context contexto, JSONObject mensagem) throws JSONException {
         String texto = mensagem.getString("texto");
         if (!texto.isEmpty()) return texto;
-        return mensagem.optString("anexo").equals("gif") ? "GIF" : "Imagem";
+        return mensagem.optString("anexo").equals("gif") ? "GIF" : Idioma.texto(contexto, R.string.imagem);
     }
 
     private android.app.Notification notificacao(JSONObject conversa, String amigo, String texto) throws JSONException {

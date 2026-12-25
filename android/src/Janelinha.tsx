@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useVoz, type JanelinhaDoSistema } from '@app/renderer/src/voz/contexto'
 import { celular } from './motor/celular'
+import { t } from '@app/compartilhado/idioma'
 
 /** No celular, é o Kymera inteiro que encolhe para uma janela pequena, por cima dos outros aplicativos. */
 export const janelinhaDoAndroid: JanelinhaDoSistema = {
@@ -22,7 +23,7 @@ export function Janelinha() {
   if (janelinha === null) return null
   return (
     <div className="janelinha">
-      {imagem ? <video ref={video} autoPlay playsInline muted aria-label="Transmissão" /> : <p role="status">A transmissão acabou.</p>}
+      {imagem ? <video ref={video} autoPlay playsInline muted aria-label={t('Transmissão')} /> : <p role="status">{t('A transmissão acabou.')}</p>}
     </div>
   )
 }

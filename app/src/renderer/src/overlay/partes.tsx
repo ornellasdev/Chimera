@@ -4,6 +4,7 @@ import { Foto } from '../componentes/ListaAmigos'
 import { NomeDaPessoa } from '../componentes/Verificado'
 import { formatarHora } from '../mensagens'
 import { caminhosProntos } from './espelho'
+import { t } from '../../../compartilhado/idioma'
 
 /** Encosta a peça na borda, sem ela passar do fim da tela. */
 export const posicao = ({ x, y }: Lugar) => ({
@@ -14,7 +15,7 @@ export const posicao = ({ x, y }: Lugar) => ({
 
 export function Ondas() {
   return (
-    <span className="ondas" role="img" aria-label="Falando">
+    <span className="ondas" role="img" aria-label={t('Falando')}>
       {[0, 1, 2, 3, 4].map((i) => (
         <i key={i} />
       ))}
@@ -50,8 +51,8 @@ export function VideoAoVivo({ pessoa, nome }: { pessoa: string; nome: string }) 
   }, [pessoa])
   return (
     <div className="video">
-      <video ref={video} autoPlay playsInline muted aria-label={`Vídeo de ${nome}`} onPlaying={() => setChegou(true)} />
-      {!chegou && <p role="status">Abrindo o vídeo…</p>}
+      <video ref={video} autoPlay playsInline muted aria-label={t('Vídeo de {nome}', { nome })} onPlaying={() => setChegou(true)} />
+      {!chegou && <p role="status">{t('Abrindo o vídeo…')}</p>}
     </div>
   )
 }
@@ -60,10 +61,10 @@ const MEDIDAS = [
   { nome: 'FPS', campo: 'fps', unidade: '' },
   { nome: 'GPU', campo: 'gpu', unidade: '%' },
   { nome: 'CPU', campo: 'cpu', unidade: '%' },
-  { nome: 'Placa de vídeo', campo: 'temperatura', unidade: ' °C' }
+  { nome: t('Placa de vídeo'), campo: 'temperatura', unidade: ' °C' }
 ] as const
 
-const TITULOS: Partial<Record<keyof Desempenho, string>> = { fps: 'Quadros por segundo', temperatura: 'Temperatura da placa de vídeo' }
+const TITULOS: Partial<Record<keyof Desempenho, string>> = { fps: t('Quadros por segundo'), temperatura: t('Temperatura da placa de vídeo') }
 
 /** Só o que o computador informa. */
 export function Medidas({ desempenho }: { desempenho: Desempenho }) {
@@ -72,7 +73,7 @@ export function Medidas({ desempenho }: { desempenho: Desempenho }) {
       {MEDIDAS.map(
         ({ nome, campo, unidade }) =>
           desempenho[campo] !== null && (
-            <li key={campo} title={TITULOS[campo] ?? `Uso de ${nome}`}>
+            <li key={campo} title={TITULOS[campo] ?? t('Uso de {nome}', { nome })}>
               {campo !== 'temperatura' && `${nome} `}
               <strong>
                 {desempenho[campo]}
@@ -94,7 +95,7 @@ export function Mensagem({ mensagem: { autor, texto, em }, oculta }: { mensagem:
           <NomeDaPessoa pessoa={autor} />
         </strong>{' '}
         <time dateTime={em}>{formatarHora(em)}</time>
-        <p className={oculta ? 'oculta' : undefined}>{oculta ? 'Mensagem oculta' : texto}</p>
+        <p className={oculta ? 'oculta' : undefined}>{oculta ? t('Mensagem oculta') : texto}</p>
       </div>
     </li>
   )
@@ -105,11 +106,11 @@ export function Progresso({ feitas, total }: { feitas: number; total: number }) 
     <>
       <p className="contagem">
         <span>
-          {feitas} de {total}
+          {t('{feitas} de {total}', { feitas, total })}
         </span>
         <span>{Math.floor((feitas / Math.max(total, 1)) * 100)}%</span>
       </p>
-      <progress value={feitas} max={Math.max(total, 1)} aria-label="Conquistas feitas" />
+      <progress value={feitas} max={Math.max(total, 1)} aria-label={t('Conquistas feitas')} />
     </>
   )
 }

@@ -7,6 +7,7 @@ import { useRetro } from '../useRetro'
 import { CapaPequena, ESTADOS, Foto } from './ListaAmigos'
 import { MusicaDoSpotify } from './MusicaDoSpotify'
 import { NomeDaPessoa } from './Verificado'
+import { t } from '../../../compartilhado/idioma'
 
 /** Passar o mouse sem parar não abre nada. */
 const ABRIR_MS = 350
@@ -145,7 +146,7 @@ function Quadro({ alvo, resumo, aoEntrar, aoSair, aoFechar }: PropsDoQuadro) {
         popover="manual"
         className="mini-perfil"
         role="group"
-        aria-label={`Mini perfil de ${pessoa.nome}`}
+        aria-label={t('Mini perfil de {nome}', { nome: pessoa.nome })}
         onPointerEnter={aoEntrar}
         onPointerLeave={(e) => e.pointerType !== 'touch' && aoSair()}
       >
@@ -159,7 +160,7 @@ function Quadro({ alvo, resumo, aoEntrar, aoSair, aoFechar }: PropsDoQuadro) {
           </div>
         </header>
         {jogo && (
-          <Parte titulo={jogo.noCelular ? 'Jogando agora no celular' : 'Jogando agora'}>
+          <Parte titulo={jogo.noCelular ? t('Jogando agora no celular') : t('Jogando agora')}>
             <p className="jogo-do-mini-perfil">
               {jogo.capa ? <CapaPequena key={jogo.capa} endereco={jogo.capa} /> : <Icone noCelular={jogo.noCelular} />}
               <strong>{jogo.nome}</strong>
@@ -167,7 +168,7 @@ function Quadro({ alvo, resumo, aoEntrar, aoSair, aoFechar }: PropsDoQuadro) {
           </Parte>
         )}
         {musica && (
-          <Parte titulo="Escutando no Spotify">
+          <Parte titulo={t('Escutando no Spotify')}>
             <MusicaDoSpotify musica={musica} inteira />
           </Parte>
         )}

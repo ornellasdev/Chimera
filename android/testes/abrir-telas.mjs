@@ -6,6 +6,7 @@ import { chromium } from 'playwright-core'
 import { preview } from 'vite'
 import { criarAdministracao } from '../../app/testes/administracao-de-mentira.mjs'
 import { buscarNoKlipy, criarAnexos, desenharGif, fazerPng, GIF_PEQUENO } from '../../app/testes/anexos-de-mentira.mjs'
+import { acharPortugues, lerTela } from '../../app/testes/em-portugues.mjs'
 import { criarDrive } from '../../app/testes/drive-de-mentira.mjs'
 import { criarEstudio } from '../../app/testes/estudio-de-mentira.mjs'
 import { criarPartidas } from '../../app/testes/partidas-de-mentira.mjs'
@@ -122,7 +123,8 @@ async function responder(url, metodo, corpo) {
       enviados: [pessoa('Fabi', 9)]
     }
   }
-  if (pathname.endsWith('/eu/drive')) return { acesso: 'acesso-certo', segundos: 3600, renovacao: 'x' }
+  // Renova quando o aplicativo abre de novo, como na troca de idioma.
+  if (/\/eu\/drive(\/renovar)?$/.test(pathname)) return { acesso: 'acesso-certo', segundos: 3600, renovacao: 'x' }
   if (pathname.endsWith('/eu/jogos')) return { jogos: JOGOS }
   if (pathname.endsWith('/eu/conquistas')) {
     await contagens
@@ -789,7 +791,35 @@ try {
     await conferir('atualizacao')
     await pagina.getByRole('button', { name: 'Depois' }).click()
     publicada = 'v0.0.1'
-    await trocarCategoria('Conta')
+
+    // O inglês passa pelas mesmas medidas, porque os textos têm outros tamanhos.
+    await trocarCategoria('Idioma')
+    await pagina.getByRole('radio', { name: 'English' }).click()
+    const aba = (rotulo) => pagina.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: new RegExp(`^${rotulo}`) })
+    await aba('Library').waitFor()
+    assert.equal(await pagina.locator('html').getAttribute('lang'), 'en-US')
+    const conferirIngles = async (tela) => {
+      await conferir(`en-${tela}`)
+      const textos = await lerTela(pagina)
+      if (process.env.KYMERA_VER_TEXTOS) console.log(`## ${tela}\n${textos.join('\n')}`)
+      assert.deepEqual(acharPortugues(textos), [], `${nome}: em português na tela "${tela}"`)
+    }
+    for (const rotulo of ['Home', 'Library', 'Servers', 'Friends', 'Profile']) {
+      await aba(rotulo).click()
+      await conferirIngles(rotulo.toLowerCase())
+    }
+    await pagina.getByRole('button', { name: 'Settings' }).click()
+    await conferirIngles('configuracoes')
+    for (const categoria of ['Account', 'Data and privacy', 'Activity', 'Notifications', 'Appearance', 'Voice and video', 'About and updates', 'Language']) {
+      await pagina.getByRole('button', { name: categoria }).first().click()
+      await conferirIngles(categoria.toLowerCase().replaceAll(' ', '-'))
+      if (categoria !== 'Language') await pagina.getByRole('button', { name: 'Back' }).click()
+    }
+    await pagina.getByRole('radio', { name: 'Português (Brasil)' }).click()
+    await pagina.getByRole('navigation', { name: 'Principal' }).waitFor()
+    await pagina.getByRole('button', { name: 'Perfil', exact: true }).click()
+    await pagina.getByRole('button', { name: 'Configurações' }).click()
+    await abrirCategoria('Conta')
     await pagina.getByRole('button', { name: 'Sair', exact: true }).click()
     await pagina.getByRole('dialog').getByRole('button', { name: 'Sair' }).click()
     await pagina.getByRole('button', { name: 'Entrar com a Steam' }).waitFor()

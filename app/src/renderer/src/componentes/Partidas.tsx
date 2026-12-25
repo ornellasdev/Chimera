@@ -19,6 +19,7 @@ import { Dialogo } from './Dialogo'
 import { Foto } from './ListaAmigos'
 import { ComMiniPerfil } from './MiniPerfil'
 import { Vazio } from './Vazio'
+import { localidade, t } from '../../../compartilhado/idioma'
 
 const HORA_MS = 60 * 60_000
 /** Depois disso, a partida sai das listas. */
@@ -68,7 +69,7 @@ export function CartaoDaPartida({ partida, aoFalhar }: { partida: PartidaNaTela;
   }
   const roda = enviando && <LoaderCircle aria-hidden size={18} className="roda" />
   return (
-    <article className="cartao-da-partida" aria-label={`Partida ${nome}`}>
+    <article className="cartao-da-partida" aria-label={t('Partida {nome}', { nome })}>
       <ArteDoJogo jogo={partida.jogo} />
       <div>
         <h3>{nome}</h3>
@@ -83,7 +84,7 @@ export function CartaoDaPartida({ partida, aoFalhar }: { partida: PartidaNaTela;
               {voz.nome}
             </span>
           )}
-          <span>{minha ? 'Criada por você' : `Criada por ${dono}`}</span>
+          <span>{minha ? t('Criada por você') : t('Criada por {dono}', { dono })}</span>
         </p>
         <div className="quem-vai">
           <p title={pessoas.map((p) => p.nome).join(', ')}>
@@ -92,29 +93,29 @@ export function CartaoDaPartida({ partida, aoFalhar }: { partida: PartidaNaTela;
                 <Foto key={`${p.id} ${p.avatar}`} pessoa={p} />
               ))}
             </span>
-            {pessoas.length}/{vagas} jogadores
+            {t('{quantos}/{vagas} jogadores', { quantos: pessoas.length, vagas })}
             <span className="so-leitor">: {pessoas.map((p) => p.nome).join(', ')}</span>
           </p>
           {acabou ? (
-            <span className="dica">Já aconteceu</span>
+            <span className="dica">{t('Já aconteceu')}</span>
           ) : (
             <div className="acoes">
               {!vai && (
                 <button type="button" className="principal" disabled={enviando || pessoas.length >= vagas} onClick={() => void responder(true)}>
                   {roda || <UserPlus aria-hidden size={18} />}
-                  {pessoas.length >= vagas ? 'Lotada' : 'Participar'}
+                  {pessoas.length >= vagas ? t('Lotada') : t('Participar')}
                 </button>
               )}
               {vai && !minha && (
                 <button type="button" className="secundario" disabled={enviando} onClick={() => void responder(false)}>
                   {roda || <UserCheck aria-hidden size={18} />}
-                  Desistir
+                  {t('Desistir')}
                 </button>
               )}
               {jogo?.instalado && <BotaoJogar jogo={jogo} aoFalhar={aoFalhar} />}
               {minha && passou < 0 && (
                 <button type="button" className="secundario" onClick={() => setCancelando(true)}>
-                  Cancelar partida
+                  {t('Cancelar partida')}
                 </button>
               )}
             </div>
@@ -125,14 +126,14 @@ export function CartaoDaPartida({ partida, aoFalhar }: { partida: PartidaNaTela;
         // O envio não pode chegar ao diálogo em que o cartão estiver.
         <div onSubmit={(e) => e.stopPropagation()}>
         <Dialogo
-          titulo={`Cancelar ${nome}?`}
-          confirmar="Cancelar partida"
-          cancelar="Voltar"
+          titulo={t('Cancelar {nome}?', { nome })}
+          confirmar={t('Cancelar partida')}
+          cancelar={t('Voltar')}
           perigo
           aoConfirmar={() => acoes().cancelar(codigo)}
           aoFechar={() => setCancelando(false)}
         >
-          <p>Ela some para todos. Os convites continuam nas conversas e avisam que a partida foi cancelada.</p>
+          <p>{t('Ela some para todos. Os convites continuam nas conversas e avisam que a partida foi cancelada.')}</p>
         </Dialogo>
         </div>
       )}
@@ -156,7 +157,7 @@ export function PartidaDoLink({ codigo, aoFalhar }: { codigo: string; aoFalhar: 
   if (!resultado) {
     return (
       <span className="cartao-da-partida esperando" role="status">
-        Abrindo a partida…
+        {t('Abrindo a partida…')}
       </span>
     )
   }
@@ -168,7 +169,7 @@ export function PartidaDoLink({ codigo, aoFalhar }: { codigo: string; aoFalhar: 
 export function BotaoCriarPartida({ rascunho }: { rascunho: Rascunho }) {
   const { criar } = usePartidas()
   return (
-    <button type="button" className="icone" aria-label="Criar partida" title="Criar partida" onClick={() => criar(rascunho)}>
+    <button type="button" className="icone" aria-label={t('Criar partida')} title={t('Criar partida')} onClick={() => criar(rascunho)}>
       <Gamepad2 aria-hidden size={24} />
     </button>
   )
@@ -193,17 +194,17 @@ export function ListaDePartidas({ servidor, rascunho, semTitulo, aoFalhar }: Pro
     <div className="lista-de-partidas">
       <header>
         <div>
-          {!semTitulo && <h1>{servidor ? 'Eventos' : 'Partidas'}</h1>}
-          <p>{servidor ? 'As partidas marcadas neste servidor.' : 'As suas, os convites que você recebeu e as dos seus servidores.'}</p>
+          {!semTitulo && <h1>{servidor ? t('Eventos') : t('Partidas')}</h1>}
+          <p>{servidor ? t('As partidas marcadas neste servidor.') : t('As suas, os convites que você recebeu e as dos seus servidores.')}</p>
         </div>
         <button type="button" className="principal" onClick={() => criar(rascunho)}>
           <CalendarPlus aria-hidden size={18} />
-          Criar partida
+          {t('Criar partida')}
         </button>
       </header>
-      {!partidas && <p role="status">Buscando as partidas…</p>}
+      {!partidas && <p role="status">{t('Buscando as partidas…')}</p>}
       {partidas?.length === 0 && (
-        <Vazio icone={CalendarDays} titulo="Nenhuma partida marcada" texto="Escolha um jogo e uma hora, e chame quem vai jogar com você." />
+        <Vazio icone={CalendarDays} titulo={t('Nenhuma partida marcada')} texto={t('Escolha um jogo e uma hora, e chame quem vai jogar com você.')} />
       )}
       {partidas && partidas.length > 0 && (
         <ul>
@@ -235,7 +236,7 @@ export function EscolherPessoas({ nome, opcoes, escolhidas, aoMudar }: {
           <span key={p.id} className="pessoa">
             <Foto key={p.avatar} pessoa={p} />
             <ComMiniPerfil pessoa={p}>{p.nome}</ComMiniPerfil>
-            <button type="button" className="icone" aria-label={`Tirar ${p.nome}`} onClick={() => aoMudar(escolhidas.filter((id) => id !== p.id))}>
+            <button type="button" className="icone" aria-label={t('Tirar {nome}', { nome: p.nome })} onClick={() => aoMudar(escolhidas.filter((id) => id !== p.id))}>
               <X aria-hidden size={16} />
             </button>
           </span>
@@ -290,18 +291,18 @@ function CriarPartida({ rascunho, amigos, aoCriar, aoFechar }: PropsCriar) {
   const [convidados, setConvidados] = useState(() => (rascunho.amigos ?? []).filter((id) => amigos.some((a) => a.id === id)))
   const [lembrar, setLembrar] = useState(true)
 
-  const nomes = useMemo(() => [...new Set(jogos.map((j) => j.nome))].sort((a, b) => a.localeCompare(b, 'pt-BR')), [jogos])
+  const nomes = useMemo(() => [...new Set(jogos.map((j) => j.nome))].sort((a, b) => a.localeCompare(b, localidade())), [jogos])
   const daBiblioteca = jogo.trim() ? acharJogo(jogos, { nome: jogo, appId: null }) : undefined
   const servidor = servidores.find((s) => s.canais.some((c) => c.id === canal))
   const salas = servidor?.canais.filter((c) => c.tipo === 'voz') ?? []
 
   const criar = async (): Promise<Resultado> => {
     if (canal === null && convidados.length === 0) {
-      return { ok: false, erro: 'Escolha onde publicar ou convide pelo menos um amigo.' }
+      return { ok: false, erro: t('Escolha onde publicar ou convide pelo menos um amigo.') }
     }
     const quando = new Date(`${data}T${hora}`)
     // Até um minuto antes ainda é “agora”.
-    if (!(quando.getTime() > Date.now() - 60_000)) return { ok: false, erro: 'Essa hora já passou.' }
+    if (!(quando.getTime() > Date.now() - 60_000)) return { ok: false, erro: t('Essa hora já passou.') }
     const resultado = await acoes().criar({
       nome,
       jogo: { nome: daBiblioteca?.nome ?? jogo, appId: daBiblioteca?.origem === 'steam' ? daBiblioteca.id.slice('steam:'.length) : null },
@@ -317,16 +318,16 @@ function CriarPartida({ rascunho, amigos, aoCriar, aoFechar }: PropsCriar) {
   }
   const mudarVagas = (n: number) => setVagas(Math.max(VAGAS.minimo, Math.min(VAGAS.maximo, n)))
   return (
-    <Dialogo titulo="Criar partida" confirmar={canal === null ? 'Enviar convite' : 'Publicar convite'} aoConfirmar={criar} aoFechar={aoFechar}>
+    <Dialogo titulo={t('Criar partida')} confirmar={canal === null ? t('Enviar convite') : t('Publicar convite')} aoConfirmar={criar} aoFechar={aoFechar}>
       <div className="criar-partida">
-        <ArteDoJogo jogo={{ nome: jogo.trim() || 'Escolha um jogo', capa: daBiblioteca?.capa ?? null, arte: daBiblioteca?.arte ?? null }} />
+        <ArteDoJogo jogo={{ nome: jogo.trim() || t('Escolha um jogo'), capa: daBiblioteca?.capa ?? null, arte: daBiblioteca?.arte ?? null }} />
         <label className="campo">
-          Jogo
+          {t('Jogo')}
           <input
             list="jogos-da-partida"
             value={jogo}
             onChange={(e) => setJogo(e.target.value)}
-            placeholder="Da sua biblioteca, ou outro"
+            placeholder={t('Da sua biblioteca, ou outro')}
             maxLength={120}
             autoComplete="off"
             required
@@ -339,26 +340,26 @@ function CriarPartida({ rascunho, amigos, aoCriar, aoFechar }: PropsCriar) {
           </datalist>
         </label>
         <label className="campo">
-          Nome da partida
+          {t('Nome da partida')}
           <input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={LETRAS_DA_PARTIDA} autoComplete="off" required autoFocus={Boolean(rascunho.jogo)} />
         </label>
         <div className="lado-a-lado">
           <label className="campo">
-            Data
+            {t('Data')}
             <input type="date" value={data} min={paraData(new Date())} onChange={(e) => setQuando({ data: e.target.value, hora })} required />
           </label>
           <label className="campo">
-            Horário
+            {t('Horário')}
             <input type="time" value={hora} onChange={(e) => setQuando({ data, hora: e.target.value })} required />
           </label>
-          <div className="campo" role="group" aria-label="Vagas">
-            Vagas
+          <div className="campo" role="group" aria-label={t('Vagas')}>
+            {t('Vagas')}
             <span className="vagas">
-              <button type="button" className="icone" aria-label="Menos uma vaga" disabled={vagas <= VAGAS.minimo} onClick={() => mudarVagas(vagas - 1)}>
+              <button type="button" className="icone" aria-label={t('Menos uma vaga')} disabled={vagas <= VAGAS.minimo} onClick={() => mudarVagas(vagas - 1)}>
                 <Minus aria-hidden size={18} />
               </button>
               <output>{vagas}</output>
-              <button type="button" className="icone" aria-label="Mais uma vaga" disabled={vagas >= VAGAS.maximo} onClick={() => mudarVagas(vagas + 1)}>
+              <button type="button" className="icone" aria-label={t('Mais uma vaga')} disabled={vagas >= VAGAS.maximo} onClick={() => mudarVagas(vagas + 1)}>
                 <Plus aria-hidden size={18} />
               </button>
             </span>
@@ -366,9 +367,9 @@ function CriarPartida({ rascunho, amigos, aoCriar, aoFechar }: PropsCriar) {
         </div>
         <div className="lado-a-lado">
           <label className="campo">
-            Publicar em
+            {t('Publicar em')}
             <select value={canal ?? ''} onChange={(e) => setCanal(Number(e.target.value) || null)}>
-              <option value="">Só para os convidados</option>
+              <option value="">{t('Só para os convidados')}</option>
               {servidores.map((s) => (
                 <optgroup key={s.id} label={s.nome}>
                   {s.canais
@@ -383,9 +384,9 @@ function CriarPartida({ rascunho, amigos, aoCriar, aoFechar }: PropsCriar) {
             </select>
           </label>
           <label className="campo">
-            Canal de voz
+            {t('Canal de voz')}
             <select value={salas.some((s) => s.id === voz) ? voz! : ''} disabled={salas.length === 0} onChange={(e) => setVoz(Number(e.target.value) || null)}>
-              <option value="">Nenhum</option>
+              <option value="">{t('Nenhum')}</option>
               {salas.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.nome}
@@ -394,17 +395,17 @@ function CriarPartida({ rascunho, amigos, aoCriar, aoFechar }: PropsCriar) {
             </select>
           </label>
         </div>
-        <div className="campo" role="group" aria-label="Convidar amigos">
-          Convidar amigos
+        <div className="campo" role="group" aria-label={t('Convidar amigos')}>
+          {t('Convidar amigos')}
           {amigos.length > 0 ? (
-            <EscolherPessoas nome="Convidar um amigo" opcoes={amigos} escolhidas={convidados} aoMudar={setConvidados} />
+            <EscolherPessoas nome={t('Convidar um amigo')} opcoes={amigos} escolhidas={convidados} aoMudar={setConvidados} />
           ) : (
-            <p className="dica">Seus amigos aparecem aqui.</p>
+            <p className="dica">{t('Seus amigos aparecem aqui.')}</p>
           )}
         </div>
         <label className="lembrar">
           <Bell aria-hidden size={18} />
-          Lembrar 10 minutos antes
+          {t('Lembrar 10 minutos antes')}
           <input type="checkbox" className="chave" checked={lembrar} onChange={(e) => setLembrar(e.target.checked)} />
         </label>
       </div>
@@ -435,8 +436,8 @@ export function ProvedorDePartidas({ jogos, amigos, aoFalhar, children }: PropsP
       {rascunho && <CriarPartida rascunho={rascunho} amigos={amigos} aoCriar={setAberta} aoFechar={() => setRascunho(null)} />}
       {aberta && !rascunho && (
         <Dialogo
-          titulo="Partida"
-          confirmar="Fechar"
+          titulo={t('Partida')}
+          confirmar={t('Fechar')}
           cancelar={null}
           aoConfirmar={async () => ({ ok: true })}
           aoFechar={() => setAberta(null)}

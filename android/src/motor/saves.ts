@@ -4,6 +4,7 @@ import type { AcessoAoDrive, Resposta } from '@app/main/conta'
 import { mostrarCopias, porJogo, type Copia } from '@app/main/saves/copias'
 import { Drive, ErroDoDrive } from '@app/main/saves/drive'
 import type { Guarda } from './guarda'
+import { localidade, t } from '@app/compartilhado/idioma'
 
 /** O celular só vê e apaga: o Android não deixa um aplicativo mexer nos arquivos dos jogos. */
 export type ApiDosSavesNoCelular = Pick<ApiDosSaves, 'ver' | 'ligar' | 'cancelar' | 'desligar' | 'atualizar' | 'apagar'>
@@ -26,7 +27,7 @@ interface Opcoes {
   aoMudarProgresso(): void
 }
 
-const SEM_CONTA = { ok: false, erro: 'Entre na sua conta primeiro.' } as const
+const SEM_CONTA = { ok: false, erro: t('Entre na sua conta primeiro.') } as const
 
 /** Backups que os computadores da pessoa guardaram no Google Drive. */
 export class Saves implements ApiDosSavesNoCelular {
@@ -161,14 +162,14 @@ export class Saves implements ApiDosSavesNoCelular {
 
   private async tentar(fazer: (drive: Drive, conta: string) => Promise<void>): Promise<Resultado> {
     const { drive, conta } = this
-    if (!drive || !conta) return { ok: false, erro: 'Ligue o Google Drive primeiro.' }
+    if (!drive || !conta) return { ok: false, erro: t('Ligue o Google Drive primeiro.') }
     try {
       await fazer(drive, conta)
       this.erro = null
       return { ok: true }
     } catch (erro) {
       if (!(erro instanceof ErroDoDrive)) console.error('Saves:', erro)
-      const texto = erro instanceof ErroDoDrive ? erro.message : 'Algo deu errado. Tente de novo.'
+      const texto = erro instanceof ErroDoDrive ? erro.message : t('Algo deu errado. Tente de novo.')
       if (drive === this.drive) {
         if (erro instanceof ErroDoDrive && erro.desligado) await this.desligar()
         this.erro = texto
@@ -228,7 +229,7 @@ export class Saves implements ApiDosSavesNoCelular {
           noRegistro: false,
           pasta: null
         }))
-        .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+        .sort((a, b) => a.nome.localeCompare(b.nome, localidade()))
     }
   }
 }

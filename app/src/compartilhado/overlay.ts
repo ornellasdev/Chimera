@@ -1,4 +1,5 @@
 import type { PessoaNaTela, Resultado } from './api'
+import { t } from './idioma'
 
 /** O que pode ficar por cima do jogo com o painel fechado. */
 export const PECAS = ['desempenho', 'voz', 'transmissao', 'chat', 'conquistas'] as const
@@ -32,9 +33,9 @@ export interface ConfigDoOverlay {
 
 /** Como instalar o MangoHud, com os jogos de 32 bits quando o sistema tem o pacote: https://github.com/flightlessmango/MangoHud#installation---pre-packaged-binaries */
 export const SISTEMAS_LINUX = {
-  arch: { nome: 'Arch, CachyOS, Manjaro e parecidos', comando: 'sudo pacman -S mangohud lib32-mangohud' },
-  debian: { nome: 'Ubuntu, Debian, Mint e parecidos', comando: 'sudo apt install mangohud' },
-  fedora: { nome: 'Fedora e parecidos', comando: 'sudo dnf install mangohud' },
+  arch: { nome: t('Arch, CachyOS, Manjaro e parecidos'), comando: 'sudo pacman -S mangohud lib32-mangohud' },
+  debian: { nome: t('Ubuntu, Debian, Mint e parecidos'), comando: 'sudo apt install mangohud' },
+  fedora: { nome: t('Fedora e parecidos'), comando: 'sudo dnf install mangohud' },
   suse: { nome: 'openSUSE', comando: 'sudo zypper in mangohud mangohud-32bit' },
   solus: { nome: 'Solus', comando: 'sudo eopkg it mangohud' }
 } as const

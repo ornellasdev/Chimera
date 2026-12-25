@@ -3,6 +3,7 @@ import type { Banco } from './banco.ts'
 import { limpar, sortearCodigo, type Variaveis } from './contas.ts'
 import { canalDaPessoa, NUMERO, UUID, type Aviso, type Campainha } from './conversas.ts'
 import { acordarPessoa, type Despertador } from './despertador.ts'
+import { idiomaDe } from './idioma.ts'
 import { canalDoServidor } from './servidores.ts'
 
 const CODIGO = /^[A-Z0-9]{8}$/
@@ -114,7 +115,7 @@ export function rotasDePartidas(banco: Banco, segredo: string, campainha: Campai
       p_lembrar: corpo.lembrar !== false,
       p_convidados: convidados,
       // A hora fica no cartão, porque o servidor não sabe o fuso de quem lê.
-      p_texto: `Bora jogar ${jogo}? ${nome}: ${LINK}${codigo}`
+      p_texto: `${idiomaDe(c) === 'en' ? 'Want to play' : 'Bora jogar'} ${jogo}? ${nome}: ${LINK}${codigo}`
     })
     if (recusa) return c.json({ erro: RECUSAS[recusa] }, 400)
     const quem = await ouvintes(codigo)

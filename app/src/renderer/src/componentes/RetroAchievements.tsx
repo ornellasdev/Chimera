@@ -7,6 +7,7 @@ import { IconeConquista } from './Conquistas'
 import { Dialogo } from './Dialogo'
 import { ListaDeConquistas } from './ListaConquistas'
 import { Progresso } from './Progresso'
+import { localidade, t } from '../../../compartilhado/idioma'
 
 const POR_VEZ = 8
 
@@ -28,7 +29,7 @@ export function DialogoDoJogo({ jogo, aoFalhar, aoFechar }: Props & { jogo: Jogo
       </div>
       <button type="button" className="secundario" onClick={() => void abrirNoSite(jogo.id, aoFalhar)}>
         <ExternalLink aria-hidden size={18} />
-        Ver no site
+        {t('Ver no site')}
       </button>
     </Dialogo>
   )
@@ -54,10 +55,10 @@ export function RetroAchievements({ aoFalhar }: Props) {
         <h2>RetroAchievements</h2>
         {conta && (
           <div className="acoes">
-            <button type="button" className="icone" aria-label="Atualizar o RetroAchievements" disabled={atualizando} onClick={atualizar}>
+            <button type="button" className="icone" aria-label={t('Atualizar o RetroAchievements')} disabled={atualizando} onClick={atualizar}>
               <RefreshCw aria-hidden size={20} className={atualizando ? 'roda' : undefined} />
             </button>
-            <button type="button" className="icone" aria-label="Desligar o RetroAchievements" onClick={() => setAberto('desligar')}>
+            <button type="button" className="icone" aria-label={t('Desligar o RetroAchievements')} onClick={() => setAberto('desligar')}>
               <Unplug aria-hidden size={20} />
             </button>
           </div>
@@ -67,12 +68,10 @@ export function RetroAchievements({ aoFalhar }: Props) {
         <div className="ligar-retro">
           <Gamepad2 aria-hidden size={32} strokeWidth={1.5} />
           <p>
-            Jogar os clássicos da sua coleção ajuda as próximas gerações a conhecer a história dos videogames. Ligue a sua
-            conta para acompanhar as suas conquistas neles. Quem as desbloqueia é o emulador, com a mesma conta ligada nele.
-            O Kymera não fornece emuladores nem jogos.
+            {t('Jogar os clássicos da sua coleção ajuda as próximas gerações a conhecer a história dos videogames. Ligue a sua conta para acompanhar as suas conquistas neles. Quem as desbloqueia é o emulador, com a mesma conta ligada nele. O Kymera não fornece emuladores nem jogos.')}
           </p>
           <button type="button" className="principal" onClick={() => setAberto('ligar')}>
-            Ligar conta
+            {t('Ligar conta')}
           </button>
         </div>
       ) : (
@@ -81,8 +80,8 @@ export function RetroAchievements({ aoFalhar }: Props) {
             {conta.foto && <img src={conta.foto} alt="" />}
             <strong>{conta.nome}</strong>
             <span>
-              {contar(conta.pontos, 'ponto', 'pontos')} no hardcore
-              {conta.pontosCasuais > 0 && ` · ${conta.pontosCasuais.toLocaleString('pt-BR')} no casual`}
+              {t('{quantos} no hardcore', { quantos: contar(conta.pontos, t('ponto'), t('pontos')) })}
+              {conta.pontosCasuais > 0 && t(' · {pontosCasuais} no casual', { pontosCasuais: conta.pontosCasuais.toLocaleString(localidade()) })}
             </span>
           </p>
           <Agora retro={retro} abrirFora={abrirFora} />
@@ -94,8 +93,8 @@ export function RetroAchievements({ aoFalhar }: Props) {
           {jogos.length === 0 && !retro.erro && (
             <p className="nota" role="status">
               {atualizando
-                ? 'Buscando os seus jogos…'
-                : 'Nenhuma conquista ainda. Entre com esta conta nas configurações do emulador e comece a jogar.'}
+                ? t('Buscando os seus jogos…')
+                : t('Nenhuma conquista ainda. Entre com esta conta nas configurações do emulador e comece a jogar.')}
             </p>
           )}
           <ul className="jogos-retro">
@@ -110,7 +109,7 @@ export function RetroAchievements({ aoFalhar }: Props) {
                   </span>
                   <span className="contagem">
                     {jogo.feitas}/{jogo.total}
-                    <span className="so-leitor"> conquistas</span>
+                    <span className="so-leitor"> {t('conquistas')}</span>
                   </span>
                 </button>
               </li>
@@ -118,7 +117,7 @@ export function RetroAchievements({ aoFalhar }: Props) {
           </ul>
           {jogos.length > quantos && (
             <button type="button" className="secundario mostrar" onClick={() => setQuantos(quantos + POR_VEZ * 3)}>
-              Mostrar mais jogos
+              {t('Mostrar mais jogos')}
             </button>
           )}
         </>
@@ -127,8 +126,8 @@ export function RetroAchievements({ aoFalhar }: Props) {
       {aberto === 'ligar' && <Ligar abrirFora={abrirFora} aoFechar={fechar} />}
       {aberto === 'desligar' && (
         <Dialogo
-          titulo="Desligar o RetroAchievements?"
-          confirmar="Desligar"
+          titulo={t('Desligar o RetroAchievements?')}
+          confirmar={t('Desligar|conta')}
           perigo
           aoConfirmar={async () => {
             await window.kymera.retro.desligar()
@@ -136,7 +135,7 @@ export function RetroAchievements({ aoFalhar }: Props) {
           }}
           aoFechar={fechar}
         >
-          <p>A chave sai deste aparelho, e as conquistas somem do Kymera. No site, tudo continua como está.</p>
+          <p>{t('A chave sai deste aparelho, e as conquistas somem do Kymera. No site, tudo continua como está.')}</p>
         </Dialogo>
       )}
       {aberto && typeof aberto === 'object' && (
@@ -154,17 +153,17 @@ function Agora({ retro: { emulador, jogando }, abrirFora }: { retro: RetroNaTela
       <Gamepad2 aria-hidden size={20} />
       {!emulador.temConquistas ? (
         <span>
-          {emulador.nome} está aberto, mas não funciona com o RetroAchievements.{' '}
+          {t('{nome} está aberto, mas não funciona com o RetroAchievements.', { nome: emulador.nome })}{' '}
           <button type="button" className="mais" onClick={() => abrirFora('emuladores')}>
-            Ver os que funcionam
+            {t('Ver os que funcionam')}
           </button>
         </span>
       ) : jogando ? (
         <span>
-          Jogando <strong>{jogando.nome}</strong> ({jogando.console}) no {emulador.nome}
+          {t('Jogando')} <strong>{jogando.nome}</strong> {t('({console}) no {nome}', { console: jogando.console, nome: emulador.nome })}
         </span>
       ) : (
-        <span>{emulador.nome} está aberto. O jogo aparece aqui em alguns minutos, se a sua conta estiver ligada nele.</span>
+        <span>{t('{nome} está aberto. O jogo aparece aqui em alguns minutos, se a sua conta estiver ligada nele.', { nome: emulador.nome })}</span>
       )}
     </p>
   )
@@ -175,13 +174,13 @@ function Ligar({ abrirFora, aoFechar }: { abrirFora: (lugar: LugarDoRetro) => vo
   const [chave, setChave] = useState('')
   return (
     <Dialogo
-      titulo="Ligar o RetroAchievements"
-      confirmar="Ligar"
+      titulo={t('Ligar o RetroAchievements')}
+      confirmar={t('Ligar')}
       aoConfirmar={() => window.kymera.retro.ligar(nome, chave)}
       aoFechar={aoFechar}
     >
       <label className="campo">
-        Seu nome no RetroAchievements
+        {t('Seu nome no RetroAchievements')}
         <input value={nome} required autoFocus autoComplete="off" onChange={(e) => setNome(e.target.value)} />
       </label>
       <label className="campo">
@@ -190,11 +189,10 @@ function Ligar({ abrirFora, aoFechar }: { abrirFora: (lugar: LugarDoRetro) => vo
       </label>
       <button type="button" className="secundario" onClick={() => abrirFora('chave')}>
         <ExternalLink aria-hidden size={18} />
-        Pegar a chave no site
+        {t('Pegar a chave no site')}
       </button>
       <p className="nota">
-        No site, entre na sua conta e copie a "Web API Key", na parte "Keys". O Kymera nunca pede a sua senha. A chave só
-        lê as suas conquistas e fica guardada só neste aparelho.
+        {t('No site, entre na sua conta e copie a "Web API Key", na parte "Keys". O Kymera nunca pede a sua senha. A chave só lê as suas conquistas e fica guardada só neste aparelho.')}
       </p>
     </Dialogo>
   )

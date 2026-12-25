@@ -6,6 +6,7 @@ import { lerEmail, type Carteiro } from './email.ts'
 import type { Porteiro } from './humano.ts'
 import type { Identidade } from './provedores.ts'
 import type { Selo } from './selo.ts'
+import { idiomaDe } from './idioma.ts'
 import type { PerfilSteam } from './steam.ts'
 
 export const PROVEDORES = ['steam', 'google', 'epic', 'email'] as const
@@ -192,7 +193,7 @@ export class Contas {
       const recusa = RECUSAS_EMAIL[situacao]
       if (recusa) return c.json({ erro: recusa }, 429)
       try {
-        await carteiro(email, numero)
+        await carteiro(email, numero, idiomaDe(c))
       } catch (erro) {
         console.error('E-mail:', erro)
         return c.json({ erro: 'Não foi possível enviar o e-mail. Tente de novo em um minuto.' }, 502)

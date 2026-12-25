@@ -1,3 +1,4 @@
+import type { Idioma } from './idioma'
 import type { Musica } from './musica'
 import type { ApiDoOverlay, JanelaDoOverlay, OverlayNaTela, PedidoAoKymera, SinalDoVideo, VezDoOverlay } from './overlay'
 
@@ -1327,6 +1328,8 @@ export const ACOES_DO_RETRO = [
 /** Tudo o que a interface pode pedir ao processo principal. */
 export interface ApiKymera {
   infoApp(): Promise<InfoApp>
+  /** Guarda o idioma e abre a interface de novo, já nele. */
+  mudarIdioma(idioma: Idioma): Promise<void>
   alternarTelaCheia(): Promise<void>
   listarJogos(): Promise<JogoNaTela[]>
   escolherExecutavel(): Promise<ExecutavelEscolhido | null>
@@ -1456,6 +1459,7 @@ export interface ApiKymera {
 
 export const CANAIS = {
   infoApp: 'app:info',
+  mudarIdioma: 'app:idioma',
   telaCheia: 'app:tela-cheia',
   listarJogos: 'jogos:listar',
   escolherExecutavel: 'jogos:escolher-executavel',

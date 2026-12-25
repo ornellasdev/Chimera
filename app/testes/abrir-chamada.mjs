@@ -14,6 +14,7 @@ const somDeVerdade = Boolean(process.env.KYMERA_SOM_DE_VERDADE)
 const servidor = await criarServidor()
 const args = [
   `--user-data-dir=${join(pasta, 'dados')}`,
+  '--lang=pt-BR',
   // Um microfone que apita. A permissão continua sendo pedida ao Kymera.
   ...(somDeVerdade ? [] : ['--use-fake-device-for-media-stream']),
   // Os dois lados estão neste computador, e a rede de teste não resolve nomes .local.

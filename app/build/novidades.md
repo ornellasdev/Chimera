@@ -1,5 +1,5 @@
-# 0.39.0
+# 0.40.0
 
-- As Configurações agora são separadas por categoria, no computador e no celular: conta, privacidade, bloqueios, atividade, voz e vídeo, e outras.
-- Procure uma opção pelo nome no campo de busca, no alto da lista.
-- Quando há uma versão nova do Kymera, a lista mostra um aviso em "Sobre e atualizações".
+- O Kymera agora também fala inglês, no computador e no celular. Para trocar, abra as Configurações e escolha "Idioma", ou use os botões da tela de entrada.
+- Quem instala o Kymera pela primeira vez já o vê no idioma do sistema. Para você, nada muda até trocar.
+- As mensagens, os nomes e as descrições das pessoas continuam como foram escritos.

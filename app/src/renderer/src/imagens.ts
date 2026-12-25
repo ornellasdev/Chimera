@@ -1,6 +1,7 @@
 import { BYTES_NA_IMAGEM, BYTES_NA_PREVIA } from '../../compartilhado/anexos'
 import type { ImagemNaTela, ImagemNova, ResultadoCom } from '../../compartilhado/api'
 import { formatarTamanho } from './formato'
+import { t } from '../../compartilhado/idioma'
 
 /** Em pixels no total, para uma captura comprida continuar legível. */
 const AREA_DA_IMAGEM = 2048 * 2048
@@ -72,13 +73,13 @@ export async function prepararImagem(arquivo: Blob): Promise<ResultadoCom<{ imag
   try {
     quadro = await createImageBitmap(arquivo)
   } catch {
-    return { ok: false, erro: 'O Kymera não conseguiu abrir esse arquivo. Use uma imagem JPEG, PNG, WebP ou GIF.' }
+    return { ok: false, erro: t('O Kymera não conseguiu abrir esse arquivo. Use uma imagem JPEG, PNG, WebP ou GIF.') }
   }
   try {
     const animado = await tipoAnimado(arquivo)
     if (animado) {
       if (arquivo.size > BYTES_NA_IMAGEM) {
-        return { ok: false, erro: `Uma imagem que se mexe pode ter até 3 MB, e essa tem ${formatarTamanho(arquivo.size)}.` }
+        return { ok: false, erro: t('Uma imagem que se mexe pode ter até 3 MB, e essa tem {tamanho}.', { tamanho: formatarTamanho(arquivo.size) }) }
       }
       return { ok: true, imagem: montar(animado, quadro.width, quadro.height, await emBase64(arquivo), null) }
     }

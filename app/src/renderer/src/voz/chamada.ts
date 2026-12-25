@@ -5,6 +5,7 @@ import { Ligacao } from './ligacao'
 import { guardarQualidade, pedidoDeCaptura, qualidadeEscolhida, type Medida, type Qualidade } from './qualidade'
 import { mudarVista, qualidadeDasCameras, qualidadeNaVista, SEM_VISTA, type Modo, type Vista } from './vistas'
 import { guardarVolumes, lerVolumes, VOLUME_CHEIO, type Volumes } from './volumes'
+import { t } from '../../../compartilhado/idioma'
 
 const SINAL_MS = 60_000
 const TOQUE_MS = 45_000
@@ -212,7 +213,7 @@ export class Chamada {
   }
 
   mudarMicrofone(mudo = !this.estado.mudo): void {
-    if (this.estado.semMicrofone) return this.opcoes.aoFalhar('O Kymera está sem microfone. Ligue um e escolha-o nas Configurações.')
+    if (this.estado.semMicrofone) return this.opcoes.aoFalhar(t('O Kymera está sem microfone. Ligue um e escolha-o nas Configurações.'))
     // Quem volta a falar também volta a ouvir.
     this.mudar({ mudo, surdo: this.estado.surdo && mudo })
     this.aplicarAparelhagem()
@@ -354,7 +355,7 @@ export class Chamada {
     })
     if ((await this.manter()) || this.estado.minhaTela !== tela) return
     this.soltarTela()
-    this.opcoes.aoFalhar('Não foi possível transmitir a tela. Confira a internet e tente de novo.')
+    this.opcoes.aoFalhar(t('Não foi possível transmitir a tela. Confira a internet e tente de novo.'))
   }
 
   async pararTela(): Promise<void> {
@@ -376,7 +377,7 @@ export class Chamada {
     const { situacao, minhaCamera, pessoas } = this.estado
     if (situacao !== 'conectada' || minhaCamera || this.abrindoCamera) return
     if (typeof pessoas.find((p) => p.eu)?.camera !== 'boolean') {
-      return this.opcoes.aoFalhar('O servidor do Kymera ainda está sendo atualizado. Tente ligar a câmera daqui a pouco.')
+      return this.opcoes.aoFalhar(t('O servidor do Kymera ainda está sendo atualizado. Tente ligar a câmera daqui a pouco.'))
     }
     const { vez } = this
     this.abrindoCamera = true
@@ -386,7 +387,7 @@ export class Chamada {
       this.usarCamera(camera)
       if ((await this.manter()) || this.estado.minhaCamera !== camera) return
       this.soltarCamera()
-      this.opcoes.aoFalhar('Não foi possível ligar a câmera. Confira a internet e tente de novo.')
+      this.opcoes.aoFalhar(t('Não foi possível ligar a câmera. Confira a internet e tente de novo.'))
     } catch (erro) {
       console.error('Câmera:', erro)
       if (vez === this.vez) this.opcoes.aoFalhar(explicarFalha(erro, 'a câmera'))
@@ -442,7 +443,7 @@ export class Chamada {
     else if (aviso.tipo === 'sala') {
       if (mesmaSala(aviso.sala, sala.onde)) this.receberPessoas(aviso)
     } else if (aviso.tipo === 'recusada' && 'amigo' in sala.onde && sala.onde.amigo === aviso.amigo && !this.teveGente) {
-      void this.terminar(`${sala.nome} não pode atender agora.`)
+      void this.terminar(t('{nome} não pode atender agora.', { nome: sala.nome }))
     }
   }
 
@@ -456,7 +457,7 @@ export class Chamada {
     const eu = pessoas.find((p) => p.eu)
     if (vez !== this.vez || !eu) {
       void this.opcoes.api.sair(bilhete)
-      throw new Error('A entrada na sala não valeu.')
+      throw new Error(t('A entrada na sala não valeu.'))
     }
     this.entrada = { bilhete, rele, oculto, entrou: eu.entrou, eu: eu.id }
     this.mudar({ situacao: 'conectada', desde: Date.now() })
@@ -535,11 +536,11 @@ export class Chamada {
   }
 
   private avisarFalha(pessoa: string, motivo: 'rele' | 'rede'): void {
-    const nome = this.estado.pessoas.find((p) => p.id === pessoa)?.nome ?? 'essa pessoa'
+    const nome = this.estado.pessoas.find((p) => p.id === pessoa)?.nome ?? t('essa pessoa')
     this.opcoes.aoFalhar(
       motivo === 'rele' || this.entrada?.oculto
-        ? `O servidor que oculta o seu IP não conectou você com ${nome}. O Kymera continua tentando. Se não adiantar, dá para desligar “Ocultar meu IP” nas Configurações.`
-        : `A internet de um dos lados não deixou você se conectar com ${nome}. O Kymera continua tentando.`
+        ? t('O servidor que oculta o seu IP não conectou você com {nome}. O Kymera continua tentando. Se não adiantar, dá para desligar “Ocultar meu IP” nas Configurações.', { nome })
+        : t('A internet de um dos lados não deixou você se conectar com {nome}. O Kymera continua tentando.', { nome })
     )
   }
 
@@ -602,7 +603,7 @@ export class Chamada {
       this.teveGente = true
       return
     }
-    const motivo = this.teveGente ? 'A chamada terminou.' : `${sala.nome} não atendeu.`
+    const motivo = this.teveGente ? t('A chamada terminou.') : t('{nome} não atendeu.', { nome: sala.nome })
     this.fim = setTimeout(() => void this.terminar(motivo), this.teveGente ? DESPEDIDA_MS : TOQUE_MS)
   }
 
@@ -677,7 +678,7 @@ export class Chamada {
       return await abrirMicrofone()
     } catch (erro) {
       console.error('Microfone:', erro)
-      this.opcoes.aoFalhar(`${explicarFalha(erro, 'o microfone')} Você ouve, mas ninguém ouve você.`)
+      this.opcoes.aoFalhar(t('{motivo} Você ouve, mas ninguém ouve você.', { motivo: explicarFalha(erro, 'o microfone') }))
       this.mudar({ semMicrofone: true, mudo: true })
       return criarSilencio()
     }
@@ -719,7 +720,7 @@ export class Chamada {
   private explicar(erro: unknown): string {
     if (erro instanceof Recusa) return erro.message
     console.error('Chamada:', erro)
-    return 'Não foi possível fazer a ligação. Confira a internet e tente de novo.'
+    return t('Não foi possível fazer a ligação. Confira a internet e tente de novo.')
   }
 
   private mudar(mudanca: Partial<EstadoDaChamada>): void {

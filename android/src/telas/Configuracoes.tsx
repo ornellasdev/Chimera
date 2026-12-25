@@ -1,8 +1,10 @@
-import { Activity, Bell, ChevronRight, Info, Mic, Palette, Search, ShieldCheck, UserRound, UserRoundX, Wrench } from 'lucide-react'
+import { Activity, Bell, ChevronRight, Info, Languages, Mic, Palette, Search, ShieldCheck, UserRound, UserRoundX, Wrench } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { version } from '../../../app/package.json'
 import type { AtualizacaoNaTela, ContaNaTela } from '@app/compartilhado/api'
+import { IDIOMAS, idioma, t } from '@app/compartilhado/idioma'
 import { procurarCategorias, type GrupoDeCategorias } from '@app/renderer/src/categorias'
+import { EscolherIdioma } from '@app/renderer/src/componentes/EscolherIdioma'
 import { DialogoNome } from '@app/renderer/src/componentes/Entrar'
 import { Aparelhos } from '@app/renderer/src/componentes/Aparelhos'
 import { FormasDeEntrar, SeusDados } from '@app/renderer/src/componentes/MinhaConta'
@@ -23,20 +25,21 @@ type ContaAberta = ContaNaTela & { nome: string }
 
 const GRUPOS: GrupoDeCategorias<CategoriaDoCelular>[] = [
   {
-    nome: 'Sua conta',
+    nome: t('Sua conta'),
     categorias: [
-      { id: 'conta', nome: 'Conta', icone: UserRound, partes: ['Nome', 'Formas de entrar', 'Sair'], palavras: 'apagar login e-mail steam google epic' },
-      { id: 'privacidade', nome: 'Dados e privacidade', icone: ShieldCheck, partes: ['IP nas chamadas', 'Seus dados'], palavras: 'ocultar' },
-      { id: 'bloqueios', nome: 'Bloqueios e denúncias', icone: UserRoundX, partes: ['Pessoas bloqueadas', 'Denúncias e decisões'], palavras: 'desbloquear denunciar' },
-      { id: 'atividade', nome: 'Atividade', icone: Activity, partes: ['Jogo aberto', 'Música do Spotify'], palavras: 'amigos' }
+      { id: 'conta', nome: t('Conta'), icone: UserRound, partes: [t('Nome'), t('Formas de entrar'), t('Sair')], palavras: t('apagar login e-mail steam google epic') },
+      { id: 'privacidade', nome: t('Dados e privacidade'), icone: ShieldCheck, partes: [t('IP nas chamadas'), t('Seus dados')], palavras: t('ocultar') },
+      { id: 'bloqueios', nome: t('Bloqueios e denúncias'), icone: UserRoundX, partes: [t('Pessoas bloqueadas'), t('Denúncias e decisões')], palavras: t('desbloquear denunciar') },
+      { id: 'atividade', nome: t('Atividade'), icone: Activity, partes: [t('Jogo aberto'), t('Música do Spotify')], palavras: t('amigos') }
     ]
   },
   {
-    nome: 'Aplicativo',
+    nome: t('Aplicativo'),
     categorias: [
-      { id: 'notificacoes', nome: 'Notificações', icone: Bell, partes: ['Mensagens novas'], palavras: 'avisos' },
-      { id: 'aparencia', nome: 'Aparência', icone: Palette, partes: ['Fundo preto puro'], palavras: 'tema amoled bateria' },
-      { id: 'voz', nome: 'Voz e vídeo', icone: Mic, partes: ['Microfone, som e câmera', 'Sons da chamada'], palavras: 'volume efeitos avisos' }
+      { id: 'notificacoes', nome: t('Notificações'), icone: Bell, partes: [t('Mensagens novas')], palavras: t('avisos') },
+      { id: 'aparencia', nome: t('Aparência'), icone: Palette, partes: [t('Fundo preto puro')], palavras: t('tema amoled bateria') },
+      { id: 'voz', nome: t('Voz e vídeo'), icone: Mic, partes: [t('Microfone, som e câmera'), t('Sons da chamada')], palavras: t('volume efeitos avisos') },
+      { id: 'idioma', nome: t('Idioma'), icone: Languages, partes: [IDIOMAS[idioma()]], palavras: 'idioma língua português inglês language english portuguese' }
     ]
   }
 ]
@@ -68,14 +71,14 @@ export function Configuracoes(props: Props) {
       categorias: [
         {
           id: 'sobre',
-          nome: 'Sobre e atualizações',
+          nome: t('Sobre e atualizações'),
           icone: Info,
-          partes: [`Versão ${version} Alpha`],
-          palavras: 'novidades histórico procurar',
-          aviso: temVersaoNova(atualizacao) ? 'Nova' : undefined
+          partes: [t('Versão {versao} Alpha', { versao: version })],
+          palavras: t('novidades histórico procurar'),
+          aviso: temVersaoNova(atualizacao) ? t('Nova') : undefined
         },
         ...(conta.administra
-          ? [{ id: 'administracao' as const, nome: 'Administração', icone: Wrench, partes: ['Contas, assinaturas, servidores e denúncias'] }]
+          ? [{ id: 'administracao' as const, nome: t('Administração'), icone: Wrench, partes: [t('Contas, assinaturas, servidores e denúncias')] }]
           : [])
       ]
     }
@@ -102,15 +105,20 @@ export function Configuracoes(props: Props) {
         {categoria === 'aparencia' && <FundoPreto />}
         {categoria === 'voz' && (
           <>
-            <section className="opcao grupo" aria-label="Microfone, som e câmera">
-              <h2>Microfone, som e câmera</h2>
+            <section className="opcao grupo" aria-label={t('Microfone, som e câmera')}>
+              <h2>{t('Microfone, som e câmera')}</h2>
               <Aparelhos />
             </section>
-            <section className="opcao grupo" aria-label="Sons da chamada">
-              <h2>Sons da chamada</h2>
+            <section className="opcao grupo" aria-label={t('Sons da chamada')}>
+              <h2>{t('Sons da chamada')}</h2>
               <AjustarSons />
             </section>
           </>
+        )}
+        {categoria === 'idioma' && (
+          <div className="opcao grupo">
+            <EscolherIdioma />
+          </div>
         )}
         {categoria === 'sobre' && <Sobre {...props} />}
       </div>
@@ -120,10 +128,10 @@ export function Configuracoes(props: Props) {
   const achados = procurarCategorias(grupos, busca)
   return (
     <div className="configuracoes">
-      <Cabecalho titulo="Configurações" aoVoltar={aoVoltar} />
+      <Cabecalho titulo={t('Configurações')} aoVoltar={aoVoltar} />
       <label className="busca">
         <Search aria-hidden size={20} />
-        <input type="search" aria-label="Procurar nas configurações" placeholder="Procurar" value={busca} onChange={(e) => setBusca(e.target.value)} />
+        <input type="search" aria-label={t('Procurar nas configurações')} placeholder={t('Procurar|busca')} value={busca} onChange={(e) => setBusca(e.target.value)} />
       </label>
       {achados.map(({ nome: grupo, categorias }) => (
         <section key={grupo} className="categorias" aria-label={grupo}>
@@ -141,7 +149,7 @@ export function Configuracoes(props: Props) {
           ))}
         </section>
       ))}
-      {achados.length === 0 && <p role="status">Nada encontrado.</p>}
+      {achados.length === 0 && <p role="status">{t('Nada encontrado.')}</p>}
     </div>
   )
 }
@@ -165,46 +173,45 @@ function Conta({ motor, conta, aoSair, aoFalhar }: Pick<Props, 'motor' | 'conta'
     <>
       <div className="opcao">
         <span>
-          <strong>Nome</strong>
+          <strong>{t('Nome')}</strong>
           <small>{conta.nome}</small>
         </span>
-        <button type="button" className="secundario" aria-label="Mudar nome" onClick={() => setDialogo('nome')}>
-          Mudar
+        <button type="button" className="secundario" aria-label={t('Mudar nome')} onClick={() => setDialogo('nome')}>
+          {t('Mudar')}
         </button>
       </div>
-      <section className="opcao grupo" aria-label="Formas de entrar">
-        <h2>Formas de entrar</h2>
+      <section className="opcao grupo" aria-label={t('Formas de entrar')}>
+        <h2>{t('Formas de entrar')}</h2>
         <FormasDeEntrar conta={conta} aoFalhar={aoFalhar} />
       </section>
       <div className="opcao">
         <span>
-          <strong>Sair da conta</strong>
-          <small>Seus favoritos ficam guardados neste celular.</small>
+          <strong>{t('Sair da conta')}</strong>
+          <small>{t('Seus favoritos ficam guardados neste celular.')}</small>
         </span>
         <button type="button" className="secundario" onClick={() => setDialogo('sair')}>
-          Sair
+          {t('Sair')}
         </button>
       </div>
       <div className="opcao">
         <span>
-          <strong>Apagar minha conta</strong>
-          <small>Remove seus dados do servidor do Kymera.</small>
+          <strong>{t('Apagar minha conta')}</strong>
+          <small>{t('Remove seus dados do servidor do Kymera.')}</small>
         </span>
         <button type="button" className="secundario" onClick={() => setDialogo('apagar')}>
-          Apagar
+          {t('Apagar')}
         </button>
       </div>
       {dialogo === 'nome' && <DialogoNome atual={conta.nome} aoFechar={fechar} />}
       {dialogo === 'sair' && (
-        <Dialogo titulo="Sair da conta?" confirmar="Sair" perigo aoConfirmar={sair} aoFechar={fechar}>
-          <p>Seus favoritos ficam guardados neste celular para quando você voltar.</p>
+        <Dialogo titulo={t('Sair da conta?')} confirmar={t('Sair')} perigo aoConfirmar={sair} aoFechar={fechar}>
+          <p>{t('Seus favoritos ficam guardados neste celular para quando você voltar.')}</p>
         </Dialogo>
       )}
       {dialogo === 'apagar' && (
-        <Dialogo titulo="Apagar minha conta?" confirmar="Apagar e sair" perigo aoConfirmar={apagar} aoFechar={fechar}>
+        <Dialogo titulo={t('Apagar minha conta?')} confirmar={t('Apagar e sair')} perigo aoConfirmar={apagar} aoFechar={fechar}>
           <p>
-            Seu nome, suas formas de entrar, seus amigos, pedidos e código são apagados do servidor, também
-            para o computador. Não dá para desfazer.
+            {t('Seu nome, suas formas de entrar, seus amigos, pedidos e código são apagados do servidor, também para o computador. Não dá para desfazer.')}
           </p>
         </Dialogo>
       )}
@@ -218,13 +225,13 @@ function Privacidade() {
     <>
       <label className="opcao">
         <span>
-          <strong>Ocultar meu IP nas chamadas</strong>
+          <strong>{t('Ocultar meu IP nas chamadas')}</strong>
           <small>{EXPLICACAO_DO_IP}</small>
         </span>
         <input type="checkbox" role="switch" checked={ocultar} onChange={(e) => setOcultar(e.target.checked)} />
       </label>
-      <section className="opcao grupo" aria-label="Seus dados">
-        <h2>Seus dados</h2>
+      <section className="opcao grupo" aria-label={t('Seus dados')}>
+        <h2>{t('Seus dados')}</h2>
         <SeusDados />
       </section>
     </>
@@ -236,8 +243,8 @@ function FundoPreto() {
   return (
     <label className="opcao">
       <span>
-        <strong>Fundo preto puro</strong>
-        <small>Gasta menos bateria nas telas AMOLED.</small>
+        <strong>{t('Fundo preto puro')}</strong>
+        <small>{t('Gasta menos bateria nas telas AMOLED.')}</small>
       </span>
       <input
         type="checkbox"
@@ -261,11 +268,11 @@ function Sobre({ motor, atualizacao, abrirAtualizacao, abrirNovidades, aoFalhar 
   return (
     <div className="opcao">
       <span>
-        <strong>Versão {version} Alpha</strong>
+        <strong>{t('Versão {versao} Alpha', { versao: version })}</strong>
         <small>{SOBRE_O_ALPHA}</small>
         <small>{atualizacao && SITUACAO[atualizacao.estado]}</small>
         <button type="button" className="mais" onClick={abrirNovidades}>
-          Novidades e histórico
+          {t('Novidades e histórico')}
         </button>
       </span>
       <button
@@ -274,7 +281,7 @@ function Sobre({ motor, atualizacao, abrirAtualizacao, abrirNovidades, aoFalhar 
         disabled={atualizacao?.estado === 'procurando' || atualizacao?.estado === 'instalando'}
         onClick={temNova ? abrirAtualizacao : () => void procurar()}
       >
-        {temNova ? 'Ver' : 'Procurar'}
+        {temNova ? t('Ver') : t('Procurar')}
       </button>
     </div>
   )
@@ -293,11 +300,11 @@ function AvisarMensagens({ motor }: { motor: Motor }) {
   return (
     <div className="opcao">
       <span>
-        <strong>Avisar de mensagens novas</strong>
-        <small>{avisos.permitidos ? 'Ligado, mesmo com o Kymera fechado.' : 'Desligado nas configurações do Android.'}</small>
+        <strong>{t('Avisar de mensagens novas')}</strong>
+        <small>{avisos.permitidos ? t('Ligado, mesmo com o Kymera fechado.') : t('Desligado nas configurações do Android.')}</small>
       </span>
-      <button type="button" className="secundario" aria-label="Mudar os avisos de mensagens" onClick={() => void motor.configurarAvisos()}>
-        Mudar
+      <button type="button" className="secundario" aria-label={t('Mudar os avisos de mensagens')} onClick={() => void motor.configurarAvisos()}>
+        {t('Mudar')}
       </button>
     </div>
   )
@@ -313,15 +320,15 @@ function MostrarMusica({ aoFalhar }: { aoFalhar: (erro: string) => void }) {
     if (!resultado.ok) aoFalhar(resultado.erro)
   }
   const explicacao = musica.semSinal
-    ? 'O Spotify ainda não avisou nada. Toque uma música e confira se a opção de avisar outros aplicativos está ligada nele.'
+    ? t('O Spotify ainda não avisou nada. Toque uma música e confira se a opção de avisar outros aplicativos está ligada nele.')
     : musica.mostrar && musica.escondida
-      ? 'Você está invisível no computador, então os amigos não veem.'
-      : 'Seus amigos veem o nome da música e o artista enquanto ela toca no Spotify.'
+      ? t('Você está invisível no computador, então os amigos não veem.')
+      : t('Seus amigos veem o nome da música e o artista enquanto ela toca no Spotify.')
   return (
     <>
       <label className="opcao">
         <span>
-          <strong>Mostrar a música do Spotify</strong>
+          <strong>{t('Mostrar a música do Spotify')}</strong>
           <small>{explicacao}</small>
         </span>
         <input
@@ -333,19 +340,16 @@ function MostrarMusica({ aoFalhar }: { aoFalhar: (erro: string) => void }) {
       </label>
       {explicando && (
         <Dialogo
-          titulo="Ligue também no Spotify"
-          confirmar="Mostrar a música"
+          titulo={t('Ligue também no Spotify')}
+          confirmar={t('Mostrar a música')}
           aoConfirmar={() => window.kymera.mostrarMusica(true)}
           aoFechar={() => setExplicando(false)}
         >
           <p>
-            O Spotify só conta a música a outros aplicativos se você deixar. Nas configurações dele, procure em
-            Reprodução a opção “Device Broadcast Status”, que pode aparecer traduzida, e ligue. A música
-            aparece a partir da próxima que tocar.
+            {t('O Spotify só conta a música a outros aplicativos se você deixar. Nas configurações dele, procure em Reprodução a opção “Device Broadcast Status”, que pode aparecer traduzida, e ligue. A música aparece a partir da próxima que tocar.')}
           </p>
           <p>
-            O Kymera não entra na sua conta do Spotify e não vê suas playlists nem o que você já ouviu. Um aviso discreto
-            fica nas notificações enquanto a opção está ligada.
+            {t('O Kymera não entra na sua conta do Spotify e não vê suas playlists nem o que você já ouviu. Um aviso discreto fica nas notificações enquanto a opção está ligada.')}
           </p>
         </Dialogo>
       )}
@@ -388,7 +392,7 @@ function MostrarJogo({ motor }: { motor: Motor }) {
       return { ok: true as const }
     } catch {
       esperandoAcesso.current = false
-      return { ok: false as const, erro: 'Não foi possível abrir as configurações do Android.' }
+      return { ok: false as const, erro: t('Não foi possível abrir as configurações do Android.') }
     }
   }
   if (!jogo) return null
@@ -397,11 +401,11 @@ function MostrarJogo({ motor }: { motor: Motor }) {
     <>
       <label className="opcao">
         <span>
-          <strong>Mostrar o jogo aberto no celular</strong>
+          <strong>{t('Mostrar o jogo aberto no celular')}</strong>
           <small>
             {ligado && jogo.invisivel
-              ? 'Você está invisível no computador, então os amigos não veem.'
-              : 'Seus amigos veem o nome do jogo da Play Store enquanto você joga.'}
+              ? t('Você está invisível no computador, então os amigos não veem.')
+              : t('Seus amigos veem o nome do jogo da Play Store enquanto você joga.')}
           </small>
         </span>
         <input
@@ -416,18 +420,16 @@ function MostrarJogo({ motor }: { motor: Motor }) {
       </label>
       {explicando && (
         <Dialogo
-          titulo="Permitir o acesso ao uso"
-          confirmar="Abrir configurações"
+          titulo={t('Permitir o acesso ao uso')}
+          confirmar={t('Abrir configurações')}
           aoConfirmar={pedirAcesso}
           aoFechar={() => setExplicando(false)}
         >
           <p>
-            O Android só diz qual jogo está aberto a quem tem o acesso ao uso. Na próxima tela, escolha o Kymera e
-            permita.
+            {t('O Android só diz qual jogo está aberto a quem tem o acesso ao uso. Na próxima tela, escolha o Kymera e permita.')}
           </p>
           <p>
-            O Kymera envia só o nome de jogos da Play Store, e nunca o de outros aplicativos. Um aviso discreto fica nas
-            notificações enquanto a opção está ligada.
+            {t('O Kymera envia só o nome de jogos da Play Store, e nunca o de outros aplicativos. Um aviso discreto fica nas notificações enquanto a opção está ligada.')}
           </p>
         </Dialogo>
       )}

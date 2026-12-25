@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { idioma, t } from '../../../compartilhado/idioma'
 
 /** Tempo para a página aparecer antes de oferecer outra tentativa. */
 const DEMORA_MS = 15_000
@@ -35,11 +36,11 @@ export function Humano({ pagina, aoMudar }: Props) {
 
   return (
     <div className="humano">
-      <p id="humano">Confirme que você é uma pessoa</p>
-      <iframe key={vez} ref={quadro} src={pagina} title="Verificação humana" aria-describedby="humano" />
+      <p id="humano">{t('Confirme que você é uma pessoa')}</p>
+      <iframe key={vez} ref={quadro} src={idioma() === 'en' ? `${pagina}&idioma=en` : pagina} title={t('Verificação humana')} aria-describedby="humano" />
       {situacao === 'demorou' && (
         <p role="alert">
-          A verificação não apareceu. Confira a internet.{' '}
+          {t('A verificação não apareceu. Confira a internet.')}{' '}
           <button
             type="button"
             className="mais"
@@ -48,7 +49,7 @@ export function Humano({ pagina, aoMudar }: Props) {
               setSituacao('abrindo')
             }}
           >
-            Tentar de novo
+            {t('Tentar de novo')}
           </button>
         </p>
       )}

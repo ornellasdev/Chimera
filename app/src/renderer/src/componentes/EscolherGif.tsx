@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { GifAchado, GifNaTela } from '../../../compartilhado/api'
+import { t } from '../../../compartilhado/idioma'
 
 /** Tempo parado antes de buscar o que foi escrito. */
 const PAUSA_MS = 400
@@ -51,7 +52,7 @@ export function EscolherGif({ aoEscolher }: { aoEscolher: (gif: GifNaTela) => vo
         type="search"
         // O KLIPY pede este texto, do jeito que está.
         placeholder="Search KLIPY"
-        aria-label="Buscar GIF"
+        aria-label={t('Buscar GIF')}
         maxLength={100}
         value={busca}
         onChange={(e) => setBusca(e.target.value)}
@@ -63,7 +64,7 @@ export function EscolherGif({ aoEscolher }: { aoEscolher: (gif: GifNaTela) => vo
           <button
             key={gif.id}
             type="button"
-            aria-label={gif.descricao || 'GIF sem descrição'}
+            aria-label={gif.descricao || t('GIF sem descrição')}
             title={gif.descricao}
             // Cada linha se ajusta à largura, na ordem em que os GIFs chegam.
             style={{ flex: `${previa.largura / previa.altura} 1 ${Math.round((110 * previa.largura) / previa.altura)}px` }}
@@ -72,8 +73,8 @@ export function EscolherGif({ aoEscolher }: { aoEscolher: (gif: GifNaTela) => vo
             <img src={previa.endereco} alt="" loading="lazy" draggable={false} />
           </button>
         ))}
-        {!achados && !erro && <p role="status">Buscando GIFs…</p>}
-        {achados?.length === 0 && <p role="status">Nenhum GIF com esse nome.</p>}
+        {!achados && !erro && <p role="status">{t('Buscando GIFs…')}</p>}
+        {achados?.length === 0 && <p role="status">{t('Nenhum GIF com esse nome.')}</p>}
         {erro && <p role="alert">{erro}</p>}
       </div>
     </div>
