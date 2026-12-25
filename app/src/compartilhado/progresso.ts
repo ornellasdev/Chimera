@@ -1,7 +1,7 @@
 import type { ConquistaFeita, ConquistaNaTela, Conquistas, JogoNaTela } from './api'
 
 /** Origens com as conquistas do Kymera. As da Steam e dos emuladores têm as próprias. */
-export const ORIGENS_DO_PROGRESSO = ['manual', 'recomp', 'epic', 'gog'] as const
+export const ORIGENS_DO_PROGRESSO = ['manual', 'epic', 'gog'] as const
 export type OrigemDoProgresso = (typeof ORIGENS_DO_PROGRESSO)[number]
 export const temProgresso = (origem: JogoNaTela['origem']): origem is OrigemDoProgresso =>
   ORIGENS_DO_PROGRESSO.some((o) => o === origem)
@@ -124,7 +124,13 @@ export function somarTudo(computadores: ProgressoDoComputador[]): Total[] {
 export function lerProgresso(dados: unknown): ProgressoDoComputador | null {
   const { computador, jogos } = Object(dados) as Partial<ProgressoDoComputador>
   if (typeof computador !== 'string' || !Array.isArray(jogos)) return null
-  return { computador, jogos: jogos.filter(ehRegistro) }
+  return { computador, jogos: jogos.map(comOrigemDeHoje).filter(ehRegistro) }
+}
+
+/** Até a 0.33.0, `recomp` separava alguns jogos do PC. */
+const comOrigemDeHoje = (v: unknown): unknown => {
+  const registro = Object(v) as { origem?: unknown }
+  return registro.origem === 'recomp' ? { ...registro, origem: 'manual' } : v
 }
 
 const ehData = (v: unknown) => v === null || (typeof v === 'string' && !Number.isNaN(Date.parse(v)))

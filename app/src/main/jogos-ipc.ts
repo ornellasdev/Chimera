@@ -476,10 +476,10 @@ export function registrarJogos(): Jogos {
   let driveDe: string | null = null
 
   const jogosContados = (): JogoContado[] => [
-    ...biblioteca.listar().flatMap(({ id, nome, tipo, segundosJogados, ultimaVez }): JogoContado[] => {
-      const origem = tipo ?? ('manual' as const)
-      return temProgresso(origem) ? [{ id, nome, origem, segundosJogados, ultimaVez }] : []
-    }),
+    ...biblioteca
+      .listar()
+      .filter((j) => j.tipo !== 'emulador')
+      .map(({ id, nome, segundosJogados, ultimaVez }) => ({ id, nome, origem: 'manual' as const, segundosJogados, ultimaVez })),
     ...jogosDasLojas
       .filter((j) => lojaNaBiblioteca(j.id))
       .map(({ id, nome, origem }) => ({
@@ -620,7 +620,7 @@ export function registrarJogos(): Jogos {
       ...biblioteca.listar()
         .map(({ executavel: _, emulador: _e, nucleo: _n, tipo, ...jogo }) => ({
           ...jogo,
-          origem: tipo ?? ('manual' as const),
+          origem: tipo === 'emulador' ? tipo : ('manual' as const),
           rodando: sessoes.rodando(jogo.id),
           instalado: true,
           capa: null,
@@ -836,7 +836,7 @@ export function registrarJogos(): Jogos {
     return achado
   })
   ipcMain.handle(CANAIS.escolherRom, async () =>
-    comNome(await escolherArquivo('Escolher a ROM'), (c) => parse(c).name.replace(/_+/g, ' ').trim())
+    comNome(await escolherArquivo('Escolher o arquivo do jogo'), (c) => parse(c).name.replace(/_+/g, ' ').trim())
   )
   const lembrarEmulador = (caminho: string): EmuladorNaTela => {
     escolhidos.add(caminho)
@@ -848,7 +848,7 @@ export function registrarJogos(): Jogos {
     return [...new Set([...usados.reverse(), ...instalados.map((e) => e.caminho)])].map(lembrarEmulador)
   })
   ipcMain.handle(CANAIS.escolherEmulador, async (): Promise<EmuladorNaTela | null> => {
-    const caminho = await escolherArquivo('Escolher o emulador', FILTROS)
+    const caminho = await escolherArquivo('Escolher o programa', FILTROS)
     return caminho ? lembrarEmulador(caminho) : null
   })
   ipcMain.handle(CANAIS.escolherNucleo, () =>
@@ -859,7 +859,6 @@ export function registrarJogos(): Jogos {
   const lerComoAbrir = (pedido: unknown): ComoAbrir | undefined | null => {
     if (pedido === undefined) return undefined
     const { tipo, emulador, nucleo } = Object(pedido) as Record<string, unknown>
-    if (tipo === 'recomp') return { tipo }
     if (tipo !== 'emulador' || typeof emulador !== 'string' || !escolhidos.has(emulador)) return null
     if (!descreverEmulador(emulador, process.platform).pedeNucleo) return { tipo, emulador }
     return typeof nucleo === 'string' && escolhidos.has(nucleo) ? { tipo, emulador, nucleo } : null
@@ -869,7 +868,7 @@ export function registrarJogos(): Jogos {
       return { ok: false, erro: 'Escolha o arquivo do jogo.' }
     }
     const como = lerComoAbrir(pedido)
-    if (como === null) return { ok: false, erro: 'Escolha o emulador que abre esse jogo.' }
+    if (como === null) return { ok: false, erro: 'Escolha o programa que abre esse jogo.' }
     const adicionado = eAvisar(biblioteca.adicionar(nome, executavel, como))
     if (adicionado.ok && como?.tipo !== 'emulador') permitirExecutar(executavel)
     return adicionado

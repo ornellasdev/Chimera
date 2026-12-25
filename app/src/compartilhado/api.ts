@@ -12,6 +12,7 @@ export interface InfoApp {
 }
 
 /** Jogos adicionados pela pessoa que não são programas comuns do PC. */
+/** `recomp` só existe em bibliotecas de antes da 0.33.1, e vale o mesmo que não ter tipo. */
 export type TipoDeJogo = 'emulador' | 'recomp'
 
 /** Jogo adicionado pelo arquivo que o abre. */
@@ -77,7 +78,7 @@ export interface SobreOJogo {
 
 export interface JogoNaTela {
   id: string
-  origem: 'manual' | TipoDeJogo | 'steam' | 'epic' | 'gog'
+  origem: 'manual' | 'emulador' | 'steam' | 'epic' | 'gog'
   nome: string
   segundosJogados: number
   ultimaVez: string | null
@@ -464,7 +465,7 @@ export interface EmuladorNaTela {
 }
 
 /** Como o arquivo escolhido é aberto. Sem isto, é um jogo comum do PC. */
-export type ComoAbrir = { tipo: 'recomp' } | { tipo: 'emulador'; emulador: string; nucleo?: string }
+export type ComoAbrir = { tipo: 'emulador'; emulador: string; nucleo?: string }
 
 export interface AtualizacaoNaTela {
   /** `indisponivel` quando esta cópia não se atualiza sozinha. */
