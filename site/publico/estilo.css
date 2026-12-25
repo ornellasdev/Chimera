@@ -109,12 +109,16 @@ footer {
   font-size: 1.25rem;
 }
 
-.texto p,
-.texto ul {
+.texto h3 {
+  margin-top: 24px;
+  font-size: 1.0625rem;
+}
+
+.texto :is(p, ul, ol) {
   margin-top: 12px;
 }
 
-.texto ul {
+.texto :is(ul, ol) {
   padding-left: 20px;
 }
 

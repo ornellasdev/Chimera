@@ -15,7 +15,7 @@ const HORAS_DOS_LINKS = [1, 24, 168]
 
 const RECUSAS: Record<string, string> = {
   convite: 'Esse convite não existe, venceu ou foi cancelado. Peça outro.',
-  lotado: 'Esse servidor já tem 100 pessoas, que é o limite.',
+  lotado: 'Esse servidor já tem 250 pessoas, que é o limite.',
   muitos_servidores: 'Você já está em 50 servidores, que é o limite.',
   muitos_canais: 'O servidor já tem 30 canais, que é o limite.',
   permissao: 'Você não tem permissão para fazer isso.',

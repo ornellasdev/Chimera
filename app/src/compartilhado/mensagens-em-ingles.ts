@@ -204,7 +204,7 @@ export const MENSAGENS = {
   '{nome}: o login não foi confirmado. Volte ao Kymera e tente de novo.': '{nome}: the sign-in was not confirmed. Go back to Kymera and try again.',
   'Ligue a Steam à sua conta para ver as conquistas.': 'Connect Steam to your account to see achievements.',
   'Esse convite não existe, venceu ou foi cancelado. Peça outro.': 'That invite doesn\'t exist, expired or was canceled. Ask for another.',
-  'Esse servidor já tem 100 pessoas, que é o limite.': 'That server already has 100 people, which is the limit.',
+  'Esse servidor já tem 250 pessoas, que é o limite.': 'That server already has 250 people, which is the limit.',
   'Você já está em 50 servidores, que é o limite.': 'You are already in 50 servers, which is the limit.',
   'O servidor já tem 30 canais, que é o limite.': 'The server already has 30 channels, which is the limit.',
   'Você não tem permissão para fazer isso.': 'You don\'t have permission to do that.',
