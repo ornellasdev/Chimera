@@ -10,6 +10,7 @@ import { criarDrive } from '../../app/testes/drive-de-mentira.mjs'
 import { criarEstudio } from '../../app/testes/estudio-de-mentira.mjs'
 import { criarPartidas } from '../../app/testes/partidas-de-mentira.mjs'
 import { criarPaginas, desenharImagem, responderDaLoja } from '../../app/testes/paginas-de-mentira.mjs'
+import { CHAVE, criarRetro } from '../../app/testes/retro-de-mentira.mjs'
 import { criarServidores, reagir } from '../../app/testes/servidores-de-mentira.mjs'
 
 /** Tamanhos em pixels de CSS. O último valor é a altura do furo da câmera. */
@@ -172,7 +173,7 @@ try {
     const erros = []
     pagina.on('pageerror', (e) => erros.push(String(e)))
     pagina.on('console', (m) => m.type() === 'error' && erros.push(m.text()))
-    await pagina.route(/steamstatic|steampowered|ornsoft|github|googleapis|klipy/, async (rota) => {
+    await pagina.route(/steamstatic|steampowered|ornsoft|github|googleapis|klipy|retroachievements/, async (rota) => {
       const url = new URL(rota.request().url())
       if (url.hostname.includes('googleapis')) {
         const pedido = rota.request()
@@ -187,6 +188,12 @@ try {
       const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*' }
       if (url.hostname === 'static.klipy.com') return rota.fulfill({ body: desenharGif(url.href), contentType: 'image/svg+xml' })
       if (url.hostname === 'api.klipy.com') return rota.fulfill({ json: buscarNoKlipy(url.href), headers })
+      if (url.hostname === 'media.retroachievements.org') return rota.fulfill({ body: desenharImagem(url.pathname), contentType: 'image/svg+xml' })
+      if (url.hostname === 'retroachievements.org') {
+        if (rota.request().method() === 'OPTIONS') return rota.fulfill({ headers })
+        const { status, corpo } = retro.responder(url.href)
+        return rota.fulfill({ status, json: corpo, headers })
+      }
       if (!url.hostname.includes('steamstatic')) {
         const pedido = rota.request()
         if (pedido.method() === 'OPTIONS') return rota.fulfill({ headers: { ...headers, 'Access-Control-Allow-Methods': '*' } })
@@ -225,6 +232,7 @@ try {
       mensagens.push({ id: mensagens.length + 1, minha: true, texto, em: new Date().toISOString() })
     }, '0')
     paginas = criarPaginas()
+    const retro = criarRetro()
     const outroLado = await contexto.newPage()
     const estudio = await criarEstudio((codigo) => outroLado.evaluate(codigo))
     servidores.ligarVoz(estudio, (aviso) => pagina.evaluate((a) => window.kymera.vozAvisou.enviar(a), aviso))
@@ -577,6 +585,18 @@ try {
     await pagina.getByRole('button', { name: 'Ver todas' }).click()
     await pagina.getByRole('heading', { name: 'Suas conquistas' }).waitFor()
     await conferir('conquistas')
+    await pagina.getByRole('button', { name: 'Ligar conta' }).click()
+    await dialogo.getByLabel('Seu nome no RetroAchievements').fill('ana')
+    await dialogo.getByLabel('Web API Key').fill(CHAVE)
+    await conferir('retro-ligar')
+    await dialogo.getByRole('button', { name: 'Ligar', exact: true }).click()
+    await pagina.getByText('1.245 pontos no hardcore').waitFor()
+    await pagina.getByRole('button', { name: /^Sonic the Hedgehog/ }).scrollIntoViewIfNeeded()
+    await conferir('retro')
+    await pagina.getByRole('button', { name: /^Sonic the Hedgehog/ }).click()
+    await dialogo.getByText('Isso foi fácil').waitFor()
+    await conferir('retro-jogo')
+    await dialogo.getByRole('button', { name: 'Fechar' }).click()
     await pagina.getByRole('button', { name: 'Voltar' }).click()
     await pagina.getByRole('button', { name: 'Editar perfil' }).click()
     await pagina.getByLabel('Arquivo da foto').setInputFiles('../app/build/icon.png')

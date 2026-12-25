@@ -10,7 +10,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
-import type { DownloadNaTela, JogoNaTela } from '../../../compartilhado/api'
+import type { JogoNaTela } from '../../../compartilhado/api'
 import { CartaoJogo } from '../componentes/CartaoJogo'
 import { AdicionarJogo } from '../componentes/AdicionarJogo'
 import { ForaDaBiblioteca, type JogoDeFora } from '../componentes/jogo/ForaDaBiblioteca'
@@ -43,8 +43,6 @@ export interface Vista {
 
 interface Props {
   jogos: JogoNaTela[]
-  downloads: DownloadNaTela[]
-  abrirDownloads: () => void
   vista: Vista
   aoMudarVista: (mudanca: Partial<Vista>) => void
   aoAbrir: (id: string) => void
@@ -54,8 +52,6 @@ interface Props {
 
 export function Biblioteca({
   jogos,
-  downloads,
-  abrirDownloads,
   vista,
   aoMudarVista,
   aoAbrir,
@@ -69,21 +65,8 @@ export function Biblioteca({
     [jogos, busca, filtro, ordem]
   )
 
-  const baixando = downloads.filter((d) => d.estado === 'baixando' || d.estado === 'conferindo').length
   const botoes = (
     <div className="acoes">
-      {downloads.length > 0 && (
-        <button type="button" className="secundario" onClick={abrirDownloads}>
-          <Download aria-hidden size={18} />
-          Downloads
-          {baixando > 0 && (
-            <span className="quantos">
-              {baixando}
-              <span className="so-leitor"> em andamento</span>
-            </span>
-          )}
-        </button>
-      )}
       <button type="button" className="principal" onClick={() => setAdicionando(true)}>
         <Plus aria-hidden size={18} />
         Adicionar jogo
@@ -166,9 +149,7 @@ export function Biblioteca({
         </div>
       )}
       <ForaDaBiblioteca busca={busca} jogos={jogos} aoAbrir={aoAbrirDaLoja} />
-      {adicionando && (
-        <AdicionarJogo jogos={jogos} aoBaixar={abrirDownloads} aoFechar={() => setAdicionando(false)} />
-      )}
+      {adicionando && <AdicionarJogo jogos={jogos} aoFechar={() => setAdicionando(false)} />}
     </>
   )
 }

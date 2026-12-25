@@ -54,16 +54,6 @@ export function formatarTamanho(bytes: number): string {
   return `${(bytes / 1024 ** i).toLocaleString('pt-BR', { maximumFractionDigits: i < 2 ? 0 : 1 })} ${unidades[i]}`
 }
 
-/** Quanto falta para um download terminar. */
-export function formatarFalta(segundos: number): string {
-  if (segundos < 60) return 'falta menos de 1 min'
-  const minutos = Math.round(segundos / 60)
-  if (minutos < 60) return `faltam ${minutos} min`
-  const horas = Math.floor(minutos / 60)
-  if (horas < 24) return `faltam ${horas} h ${minutos % 60} min`
-  return 'falta mais de um dia'
-}
-
 /** Tempo e última vez. A Steam pode demorar a gravar o tempo, então zero fica de fora. */
 export function formatarUso(jogo: Pick<JogoNaTela, 'origem' | 'segundosJogados' | 'ultimaVez'>) {
   const ultima = formatarUltimaVez(jogo.ultimaVez)

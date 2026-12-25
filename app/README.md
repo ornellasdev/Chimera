@@ -78,18 +78,8 @@ O botão "Adicionar jogo" reúne as formas de pôr um jogo na biblioteca:
 
 - **Jogo do PC e recompilação nativa:** a pessoa escolhe o arquivo ou uma pasta. `src/main/achados.ts` procura programas na pasta e deixa de lado instaladores e ferramentas que só acompanham o jogo. No Linux, um arquivo sem permissão de execução a recebe ao ser adicionado.
 - **Emulador:** a biblioteca guarda a ROM e o programa que a abre. `src/main/emuladores.ts` conhece os argumentos dos emuladores mais comuns; os outros recebem só o caminho da ROM. O RetroArch também pede o núcleo.
-- **Torrent:** veja abaixo.
 
 A interface só consegue adicionar arquivos que passaram por uma janela do sistema ou pela busca do Kymera.
-
-### Torrents
-
-A pessoa abre um arquivo .torrent ou cola um link magnet. O Kymera não tem busca, catálogo nem endereços de downloads. Os torrents usam o [WebTorrent](https://github.com/webtorrent/webtorrent) (MIT) em um processo separado (`src/main/downloads/`), que só fica aberto enquanto há algo para baixar, enviar ou procurar. O WebRTC, o uTP e a abertura de portas no roteador ficam de fora.
-
-- Um torrent não é baixado se já existir um arquivo ou uma pasta com o mesmo nome no lugar escolhido, para não trocar o que a pessoa tem.
-- Depois de terminar, os arquivos podem mudar com o uso do jogo. Compartilhar só envia as partes que continuam iguais e nunca baixa de novo.
-- A lista fica em `downloads-<id da conta>.json`, e as cópias dos arquivos .torrent, na pasta `torrents`. Ao sair da conta, tudo para.
-- O IP da pessoa aparece para os outros participantes, e o Kymera avisa antes. Para testes, `KYMERA_TORRENT_FECHADO=1` desliga a rede DHT.
 
 ## Importar jogos
 
@@ -113,6 +103,16 @@ Sem login, as horas são da última conta que entrou na Steam neste computador. 
 O perfil oferece as formas de entrar que o servidor tiver configurado: Steam, Google, Epic Games e um código por e-mail. Todas levam a uma conta do Kymera, e em Configurações dá para ligar várias à mesma conta. A Steam acrescenta os jogos da conta que não estão instalados. O login passa pelo [servidor do Kymera](../servidor/README.md), que fica em `SERVIDOR`, em `src/main/jogos-ipc.ts`. A variável `KYMERA_SERVIDOR` troca o endereço ou, vazia, esconde o login. A sessão fica em `conta.json`, cifrada com o cofre de senhas do sistema; se o sistema não tiver um, só as permissões do arquivo a protegem. O perfil mostra as conquistas da Steam dos jogos com horas. Elas chegam aos poucos, 20 jogos por pedido, e só são consultadas de novo quando o jogo ganha horas. A página de um jogo busca cada conquista dele, com nome, ícone e data. As conquistas feitas ficam em `conquistas.json`, com a raridade que a Steam publica, e são apagadas ao sair da conta. Com a conta ligada, o aplicativo também baixa da Steam o avatar, as capas e artes que faltam e, da loja, a descrição dos jogos.
 
 Se os detalhes de jogos da conta forem privados na Steam, só os jogos instalados aparecem.
+
+## RetroAchievements
+
+`src/main/retro.ts` serve ao computador e ao celular. Ele lê a [API pública do site](https://github.com/RetroAchievements/api-docs) com a "Web API Key" da própria pessoa. Essa API só lê: quem confere e desbloqueia as conquistas é o emulador, com a conta ligada nele. A API que desbloqueia é reservada aos emuladores e aos jogos aprovados pelo site.
+
+A chave e as conquistas ficam só no aparelho, em `retro-<conta>.json`, com a chave cifrada pelo cofre de senhas do sistema. Nada disso passa pelo servidor do Kymera.
+
+Com a conta ligada, `src/main/emulador-aberto.ts` procura a cada 20 segundos um emulador entre os programas abertos. Enquanto houver um, o Kymera pergunta ao site, no máximo uma vez por minuto, qual é o jogo. O nome dele aparece para os amigos, com as mesmas escolhas de privacidade dos outros jogos.
+
+Um jogo de emulador da biblioteca é ligado ao do site pelo nome, sem contar acentos, pontuação e maiúsculas. Se o site tiver o mesmo nome em dois consoles, o Kymera não escolhe nenhum. Para testes, `KYMERA_RETRO` troca o endereço do site.
 
 ## Amigos
 

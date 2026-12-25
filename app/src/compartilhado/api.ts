@@ -47,6 +47,8 @@ export interface ConquistaNaTela {
   feitaEm: string | null
   /** Porcentagem de jogadores que têm a conquista, ou `null` se a Steam não disser. */
   raridade: number | null
+  /** Falta nas da Steam. */
+  fonte?: 'retro'
 }
 
 /** Conquista que a pessoa já fez, de qualquer jogo. */
@@ -58,6 +60,8 @@ export interface ConquistaFeita {
   icone: string | null
   feitaEm: string | null
   raridade: number | null
+  /** Falta nas da Steam. */
+  fonte?: 'retro'
 }
 
 /** O que a loja da Steam conta sobre um jogo. */
@@ -84,7 +88,7 @@ export interface JogoNaTela {
   /** Endereço da arte larga, quando pode haver uma. */
   arte: string | null
   favorito: boolean
-  /** Só para jogos da conta da Steam que têm conquistas. */
+  /** Para os jogos da conta da Steam e os de emulador que estão na lista do RetroAchievements. */
   conquistas: Conquistas | null
 }
 
@@ -379,48 +383,6 @@ export interface EmuladorNaTela {
 /** Como o arquivo escolhido é aberto. Sem isto, é um jogo comum do PC. */
 export type ComoAbrir = { tipo: 'recomp' } | { tipo: 'emulador'; emulador: string; nucleo?: string }
 
-export interface ArquivoDoTorrent {
-  /** Com as pastas, a partir de onde é salvo. */
-  nome: string
-  tamanho: number
-}
-
-/** Torrent aberto, para a pessoa revisar antes de baixar. */
-export interface TorrentNaTela {
-  id: string
-  nome: string
-  tamanho: number
-  arquivos: ArquivoDoTorrent[]
-}
-
-export interface PastaDosDownloads {
-  pasta: string
-  /** Espaço livre em bytes, ou `null` se não der para saber. */
-  livre: number | null
-}
-
-export interface DownloadNaTela {
-  id: string
-  nome: string
-  /** `conferindo` enquanto o que já está no disco é comparado com o torrent. */
-  estado: 'conferindo' | 'baixando' | 'pausado' | 'erro' | 'concluido' | 'compartilhando'
-  erro: string | null
-  tamanho: number
-  baixado: number
-  /** Bytes por segundo. */
-  velocidade: number
-  envio: number
-  /** Bytes enviados desde que o Kymera abriu. */
-  enviado: number
-  /** Pessoas conectadas agora. */
-  pessoas: number
-  /** Segundos que faltam, ou `null` se não der para saber. */
-  restante: number | null
-  pasta: string
-  /** Continua enviando a outras pessoas depois de terminar. */
-  compartilhar: boolean
-}
-
 export interface AtualizacaoNaTela {
   /** `indisponivel` quando esta cópia não se atualiza sozinha. */
   estado:
@@ -465,45 +427,6 @@ export type ResultadoEnvio = { ok: true; id: number } | { ok: false; erro: strin
 export type ResultadoMensagens = { ok: true; mensagens: MensagemNaTela[] } | { ok: false; erro: string }
 
 export type ResultadoCom<T> = ({ ok: true } & T) | { ok: false; erro: string }
-
-/** Torrents da pessoa. Só existe no computador. */
-export interface ApiDosDownloads {
-  ver(): Promise<DownloadNaTela[]>
-  /** Escolhe um arquivo .torrent. O torrent é `null` se a pessoa desistir. */
-  abrirArquivo(): Promise<ResultadoCom<{ torrent: TorrentNaTela | null }>>
-  /** Pede a lista de arquivos a quem tem o torrent, o que já mostra o IP a essas pessoas. */
-  abrirMagnet(link: string): Promise<ResultadoCom<{ torrent: TorrentNaTela }>>
-  /** Esquece o torrent aberto e para de procurar o do link. */
-  desistir(): Promise<void>
-  verPasta(): Promise<PastaDosDownloads>
-  escolherPasta(): Promise<PastaDosDownloads | null>
-  /** Baixa o torrent aberto. */
-  comecar(id: string, compartilhar: boolean): Promise<Resultado>
-  pausar(id: string): Promise<Resultado>
-  continuar(id: string): Promise<Resultado>
-  compartilhar(id: string, sim: boolean): Promise<Resultado>
-  /** Tira da lista. Com `apagar`, os arquivos vão para a lixeira. */
-  remover(id: string, apagar: boolean): Promise<Resultado>
-  abrirPasta(id: string): Promise<Resultado>
-  /** Procura o jogo no que foi baixado. Nada é aberto. */
-  procurarJogo(id: string): Promise<ResultadoCom<{ achado: PastaDeJogo }>>
-}
-
-export const ACOES_DOS_DOWNLOADS = [
-  'ver',
-  'abrirArquivo',
-  'abrirMagnet',
-  'desistir',
-  'verPasta',
-  'escolherPasta',
-  'comecar',
-  'pausar',
-  'continuar',
-  'compartilhar',
-  'remover',
-  'abrirPasta',
-  'procurarJogo'
-] as const satisfies readonly (keyof ApiDosDownloads)[]
 
 /** Servidores com canais. O computador e o celular usam a mesma implementação. */
 export interface ApiDosServidores {
@@ -1166,6 +1089,62 @@ export const ACOES_DOS_MODS = [
   'remover'
 ] as const satisfies (keyof ApiDosMods)[]
 
+export interface JogoDoRetro {
+  /** Número do jogo no site. */
+  id: number
+  nome: string
+  console: string
+  icone: string | null
+  feitas: number
+  total: number
+  /** Data da última conquista, em ISO 8601. */
+  ultima: string | null
+}
+
+export interface EmuladorAberto {
+  nome: string
+  /** O emulador fala com o RetroAchievements. */
+  temConquistas: boolean
+}
+
+/** Conta do RetroAchievements e o que ela tem. */
+export interface RetroNaTela {
+  /** `null` para quem não a ligou. */
+  conta: { nome: string; foto: string | null; pontos: number; pontosCasuais: number } | null
+  atualizando: boolean
+  /** Por que a última atualização falhou. */
+  erro: string | null
+  /** Só no computador. */
+  emulador: EmuladorAberto | null
+  /** O jogo aberto no emulador, segundo o site. Só no computador. */
+  jogando: { nome: string; console: string } | null
+  /** Do jogo com a conquista mais nova ao mais antigo. */
+  jogos: JogoDoRetro[]
+}
+
+/** Página do site, ou o número de um jogo. */
+export type LugarDoRetro = 'inicio' | 'chave' | 'emuladores' | number
+
+/** O Kymera só lê: quem desbloqueia as conquistas é o emulador. */
+export interface ApiDoRetro {
+  ver(): Promise<RetroNaTela>
+  /** A chave é a "Web API Key" do site, e fica só neste aparelho. */
+  ligar(nome: string, chave: string): Promise<Resultado>
+  desligar(): Promise<void>
+  atualizar(): Promise<Resultado>
+  verJogo(id: number): Promise<ResultadoConquistas>
+  abrirFora(lugar: LugarDoRetro): Promise<Resultado>
+}
+
+export const ACOES_DO_RETRO = [
+  'ver',
+  'ligar',
+  'desligar',
+  'atualizar',
+  'verJogo',
+  'abrirFora'
+] as const satisfies (keyof ApiDoRetro)[]
+
 /** Tudo o que a interface pode pedir ao processo principal. */
 export interface ApiKymera {
   infoApp(): Promise<InfoApp>
@@ -1190,7 +1169,7 @@ export interface ApiKymera {
   importarJogos(): Promise<Resultado>
   /** Avisa quando a biblioteca muda. Devolve a função que cancela o aviso. */
   aoMudarJogos(avisar: (jogos: JogoNaTela[]) => void): () => void
-  /** Cada conquista de um jogo da conta da Steam. */
+  /** Cada conquista de um jogo que tem `conquistas`. */
   verConquistas(id: string): Promise<ResultadoConquistas>
   /** Todas as conquistas feitas. Elas chegam aos poucos depois do login. */
   verColecao(): Promise<ConquistaFeita[]>
@@ -1274,10 +1253,10 @@ export interface ApiKymera {
   pagina: ApiDaPagina
   /** Falta no celular. */
   mods?: ApiDosMods
+  retro: ApiDoRetro
+  aoMudarRetro(avisar: (retro: RetroNaTela) => void): () => void
   saves: ApiDosSaves
   aoMudarSaves(avisar: (saves: SavesNaTela) => void): () => void
-  downloads: ApiDosDownloads
-  aoMudarDownloads(avisar: (downloads: DownloadNaTela[]) => void): () => void
   /** Só no computador: a pessoa clicou no aviso de uma mensagem. */
   aoAbrirConversa(avisar: (amigo: string) => void): () => void
   verAtualizacao(): Promise<AtualizacaoNaTela>
@@ -1366,10 +1345,10 @@ export const CANAIS = {
   overlaySinalizou: 'overlay:sinalizou',
   copiarTexto: 'app:copiar',
   administracao: 'administracao:pedir',
+  retro: 'retro:pedir',
+  retroMudou: 'retro:mudou',
   saves: 'saves:pedir',
   savesMudaram: 'saves:mudaram',
-  downloads: 'downloads:pedir',
-  downloadsMudaram: 'downloads:mudaram',
   verAtualizacao: 'atualizacao:ver',
   procurarAtualizacao: 'atualizacao:procurar',
   baixarAtualizacao: 'atualizacao:baixar',

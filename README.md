@@ -44,11 +44,7 @@ A biblioteca deverá reunir jogos de outros launchers e títulos adicionados loc
 
 O jogador poderá adicionar um jogo instalado ou associar um executável externo. A ideia também contempla emuladores e recompilações que o próprio usuário configurar.
 
-<p align="center"><img src="conceitos/Chimera-Adicionar-Jogo.png" alt="Adicionar jogo à biblioteca" width="760"></p>
-
-O jogador também pode abrir o próprio arquivo .torrent ou link magnet. O Kymera não hospeda jogos, não fornece mirrors e não tem busca nem catálogo de downloads.
-
-<p align="center"><img src="conceitos/Chimera-Adicionar-Torrent.png" alt="Adicionar uma referência de torrent" width="760"></p>
+O Kymera não hospeda jogos e não fornece emuladores nem ROMs.
 
 ### Página do jogo, análises e preços
 

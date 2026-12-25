@@ -1,4 +1,4 @@
-# 0.31.0
+# 0.32.0
 
 - Chegou o selo de verificação, no computador e no celular. Ele aparece ao lado do nome de criadores de conteúdo, personalidades e da Staff da Kymera, nos amigos, nas conversas, nos servidores, nas chamadas e nas análises.
 - Os servidores oficiais dos jogos também têm um selo, que aparece no convite antes de você entrar.

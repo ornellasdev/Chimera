@@ -191,3 +191,36 @@ dialog.janela-de-midia {
     width: auto;
   }
 }
+
+/* RetroAchievements, na tela Conquistas */
+
+.retro > header {
+  gap: 0;
+}
+
+.retro > header > h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.retro > header > .acoes {
+  flex: none;
+  gap: 0;
+  width: auto;
+  margin-right: -12px;
+}
+
+.do-dialogo {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.do-dialogo > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.do-dialogo > .icone {
+  margin: -10px -12px 0 0;
+}

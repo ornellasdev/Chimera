@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { trazerDadosAntigos } from '../src/main/dados-antigos'
+import { apagarListaDeTorrents, trazerDadosAntigos } from '../src/main/dados-antigos'
 
 let pasta: string
 let antiga: string
@@ -51,4 +51,15 @@ it('não reclama quando não há nada para trazer', () => {
   const erro = vi.spyOn(console, 'error')
   trazerDadosAntigos([join(pasta, 'nada')], nova)
   expect(erro).not.toHaveBeenCalled()
+})
+
+it('apaga a lista de torrents das versões antigas, e nada além dela', () => {
+  mkdirSync(join(nova, 'torrents'), { recursive: true })
+  writeFileSync(join(nova, 'torrents', 'farol.torrent'), 'x')
+  for (const nome of ['downloads.json', 'downloads-ana_1.json', 'biblioteca-ana_1.json', 'meus-downloads.json']) {
+    writeFileSync(join(nova, nome), 'x')
+  }
+  apagarListaDeTorrents(nova)
+  expect(readdirSync(nova).sort()).toEqual(['biblioteca-ana_1.json', 'meus-downloads.json'])
+  apagarListaDeTorrents(join(pasta, 'nada'))
 })

@@ -21,7 +21,6 @@ import logo from './logo-pequena.svg'
 import { Biblioteca, type Vista } from './telas/Biblioteca'
 import { Configuracoes } from './telas/Configuracoes'
 import { Conquistas } from './telas/Conquistas'
-import { Downloads } from './telas/Downloads'
 import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
 import type { JogoDeFora } from './componentes/jogo/ForaDaBiblioteca'
@@ -40,7 +39,6 @@ import { useAmigos } from './useAmigos'
 import { useAtualizacao } from './useAtualizacao'
 import { ContextoDaPessoa, pessoaDaConta, useConta } from './useConta'
 import { useConversas } from './useConversas'
-import { useDownloads } from './useDownloads'
 import { useGuardado } from './useGuardado'
 import { useJogos } from './useJogos'
 import { ContextoDosServidores, useServidores } from './useServidores'
@@ -57,10 +55,10 @@ const ABAS = [
 /** Sempre a mesma lista, para nada ser refeito enquanto a biblioteca não chega. */
 const NENHUM_JOGO: JogoNaTela[] = []
 
-type Tela = (typeof ABAS)[number]['id'] | 'downloads' | 'servidores' | 'perfil' | 'configuracoes' | 'administracao'
+type Tela = (typeof ABAS)[number]['id'] | 'servidores' | 'perfil' | 'configuracoes' | 'administracao'
 
 /** A aba que fica marcada em uma tela que não tem a própria. */
-const ABA_DA_TELA: Partial<Record<Tela, Tela>> = { downloads: 'biblioteca', servidores: 'social' }
+const ABA_DA_TELA: Partial<Record<Tela, Tela>> = { servidores: 'social' }
 
 export function App() {
   const conta = useConta()
@@ -164,7 +162,6 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   const [noSocial, setNoSocial] = useState<LugarNoSocial | null>(null)
   const servidores = useServidores()
   const saves = useSavesDoComputador()
-  const downloads = useDownloads()
   const savesEsperando = saves?.jogos.filter((s) => copiasDeFora(s).length > 0).length ?? 0
   /** Id do servidor aberto. */
   const [servidor, setServidor] = useState<string | null>(null)
@@ -405,17 +402,12 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
         {tela === 'biblioteca' && jogos && (
           <Biblioteca
             jogos={jogos}
-            downloads={downloads}
-            abrirDownloads={() => irPara('downloads')}
             vista={vista}
             aoMudarVista={mudarVista}
             aoAbrir={abrirJogo}
             aoAbrirDaLoja={abrirDaLoja}
             aoFalhar={setErro}
           />
-        )}
-        {tela === 'downloads' && (
-          <Downloads downloads={downloads} aoVoltar={() => irPara('biblioteca')} aoFalhar={setErro} />
         )}
         {tela === 'perfil' && jogos && (
           <Perfil

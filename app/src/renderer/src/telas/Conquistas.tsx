@@ -2,6 +2,7 @@ import type { JogoNaTela } from '../../../compartilhado/api'
 import type { ConquistaComJogo } from '../colecao'
 import { TodasAsConquistas } from '../componentes/Conquistas'
 import { Fileira } from '../componentes/Fileira'
+import { RetroAchievements } from '../componentes/RetroAchievements'
 import { contar } from '../formato'
 import { pertoDeCompletar } from '../jogos'
 
@@ -27,6 +28,7 @@ export function Conquistas({ jogos, colecao, aoAbrir, aoFalhar }: Props) {
         aoAbrir={aoAbrir}
         aoFalhar={aoFalhar}
       />
+      <RetroAchievements aoFalhar={aoFalhar} />
       <TodasAsConquistas conquistas={colecao} aoAbrir={aoAbrir} />
     </>
   )

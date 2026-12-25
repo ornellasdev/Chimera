@@ -50,7 +50,7 @@ interface Perfil {
   /** Faltam nas contas salvas até a versão 0.23.0. */
   administra?: boolean
   assinatura?: AssinaturaNaTela | null
-  /** Falta nas contas salvas até a versão 0.30.0. */
+  /** Falta nas contas salvas até a versão 0.31.0. */
   verificacao?: Verificacao | null
 }
 
