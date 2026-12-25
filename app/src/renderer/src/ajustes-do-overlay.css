@@ -131,41 +131,6 @@
   cursor: default;
 }
 
-.chave {
-  flex: none;
-  width: 50px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  border-radius: 14px;
-  background: #4a505c;
-  appearance: none;
-  cursor: pointer;
-}
-
-.chave::before {
-  content: '';
-  display: block;
-  width: 22px;
-  height: 22px;
-  margin: 3px;
-  border-radius: 50%;
-  background: #fff;
-  transition: translate 0.15s;
-}
-
-.chave:checked {
-  background: var(--destaque);
-}
-
-.chave:checked::before {
-  translate: 22px;
-}
-
-.chave:focus-visible {
-  border-radius: 14px;
-}
-
 .atalho {
   display: flex;
   gap: 8px;

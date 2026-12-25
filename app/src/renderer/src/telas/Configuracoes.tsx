@@ -4,6 +4,7 @@ import type { AtualizacaoNaTela, ContaNaTela, InfoApp, JogoNaTela } from '../../
 import { SOBRE_O_ALPHA } from '../componentes/Alpha'
 import { Aparelhos } from '../componentes/Aparelhos'
 import { MinhaConta } from '../componentes/MinhaConta'
+import { AjustarSons } from '../componentes/Sons'
 import { EXPLICACAO_DO_IP, useIpOculto } from '../voz/ip'
 import { AjustesDoOverlay } from './AjustesDoOverlay'
 
@@ -111,7 +112,9 @@ function Geral(props: Props) {
         <>
           <h2>Microfone, som e câmera</h2>
           <Aparelhos />
-          <h2>Chamadas</h2>
+          <h2>Sons da chamada</h2>
+          <AjustarSons />
+          <h2>Privacidade nas chamadas</h2>
           <label className="com-som">
             <input type="checkbox" checked={ocultar} onChange={(e) => setOcultar(e.target.checked)} />
             <span>

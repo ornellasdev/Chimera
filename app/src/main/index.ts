@@ -123,6 +123,7 @@ if (ehProcessoDoOverlay()) {
     // Das permissões do navegador, a interface só usa o microfone, a câmera e a tela, nas chamadas.
     session.defaultSession.setPermissionRequestHandler((_, permissao, responder, pedido) =>
       responder(
+        permissao === 'fullscreen' ||
         (permissao === 'media' && ['audio', 'video'].includes((pedido as MediaAccessPermissionRequest).mediaTypes?.join() ?? '')) ||
           (permissao === 'display-capture' && tela.esperando())
       )

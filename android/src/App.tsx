@@ -6,7 +6,7 @@ import { ListaDePartidas, ProvedorDePartidas } from '@app/renderer/src/component
 import { useAmigos } from '@app/renderer/src/useAmigos'
 import { useColecao } from '@app/renderer/src/colecao'
 import { useAtualizacao } from '@app/renderer/src/useAtualizacao'
-import { useConta } from '@app/renderer/src/useConta'
+import { ContextoDaPessoa, pessoaDaConta, useConta } from '@app/renderer/src/useConta'
 import { useConversas } from '@app/renderer/src/useConversas'
 import type { JogoDeFora } from '@app/renderer/src/componentes/jogo/ForaDaBiblioteca'
 import { ContextoDosAlertas, useAlertasDaConta } from '@app/renderer/src/usePagina'
@@ -38,6 +38,7 @@ import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
 import { Perfil } from './telas/Perfil'
 import { Saves } from './telas/Saves'
+import { Janelinha, janelinhaDoAndroid } from './Janelinha'
 import { TransmitirTela } from './TransmitirTela'
 import { Servidor, Servidores } from './telas/Servidores'
 
@@ -184,8 +185,15 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
 
   return (
     <ContextoDosServidores value={{ servidores, abrirServidor }}>
+    <ContextoDaPessoa value={pessoaDaConta(conta)}>
     <ContextoDosAlertas value={alertas}>
-    <ProvedorDaVoz aoFalhar={setErro} aoMudarSala={(sala) => motor.mudarSala(sala?.nome ?? null)} Transmitir={TransmitirTela} escolhas={DO_CELULAR}>
+    <ProvedorDaVoz
+      aoFalhar={setErro}
+      aoMudarSala={(sala) => motor.mudarSala(sala?.nome ?? null)}
+      Transmitir={TransmitirTela}
+      escolhas={DO_CELULAR}
+      janelinhaDoSistema={janelinhaDoAndroid}
+    >
     <ProvedorDePartidas jogos={jogos} amigos={amigos?.amigos ?? []} aoFalhar={setErro}>
     <div className="app">
       {/* A tela continua montada embaixo do jogo aberto, para voltar ao mesmo ponto da lista. */}
@@ -226,6 +234,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
         <main key={`${aberto.id} ${aberto.canal}`} className={lendo ? 'com-conversa' : undefined}>
           <Servidor
             servidor={servidores.find((s) => s.id === aberto.id)}
+            amigos={amigos?.amigos.map((a) => a.id) ?? []}
             lugar={aberto.canal}
             aoAbrir={(canal) => abrirServidor(aberto.id, canal)}
             aoVoltar={voltar}
@@ -307,10 +316,12 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
         versoes
       )}
       {aviso}
+      <Janelinha />
     </div>
     </ProvedorDePartidas>
     </ProvedorDaVoz>
     </ContextoDosAlertas>
+    </ContextoDaPessoa>
     </ContextoDosServidores>
   )
 }

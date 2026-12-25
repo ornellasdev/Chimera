@@ -88,10 +88,10 @@ interface PropsDaEscolha {
   rotulo: string
   vez: number
   aoMudar: () => void
-  children: ReactNode
+  children?: ReactNode
 }
 
-function Escolha({ tipo, rotulo, vez, aoMudar, children }: PropsDaEscolha) {
+export function Escolha({ tipo, rotulo, vez, aoMudar, children }: PropsDaEscolha) {
   const [ligados, setLigados] = useState<Aparelho[] | null>(null)
   const escolhido = useEscolhido(tipo)
   const campo = useId()

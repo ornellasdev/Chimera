@@ -64,6 +64,7 @@
 }
 
 .conversa {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -82,61 +83,214 @@
 .mensagens ol {
   display: flex;
   flex-direction: column;
-  gap: 3px;
   margin: 0;
   padding: 12px 0;
   list-style: none;
 }
 
-.mensagens li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+/* A foto fica na coluna da esquerda, e o resto da mensagem, na da direita. */
+.mensagem {
+  position: relative;
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 0 14px;
+  padding: 3px 10px;
+  border-radius: 10px;
 }
 
-.mensagens .bloco:not(:first-child) {
+.mensagem.bloco:not(:first-child) {
   margin-top: 12px;
 }
 
-/* A foto vazia segura o lugar nas outras mensagens do bloco. */
-.mensagens .dele > .foto,
-.mensagens .dele > .foto .avatar {
-  align-self: flex-start;
-  width: 38px;
-  height: 38px;
-  font-size: 0.8125rem;
+.mensagem:is(:hover, :focus-within) {
+  background: rgb(255 255 255 / 0.03);
 }
 
-.mensagens .dele > .foto:empty {
-  height: 0;
+.mensagem.achada {
+  background: rgb(123 243 187 / 0.14);
 }
 
-.mensagens li > p > strong {
-  display: block;
+.mensagem > .foto,
+.mensagem > .foto .avatar {
+  width: 54px;
+  height: 54px;
+}
+
+.mensagem > div:not(.acoes-da-mensagem) {
+  min-width: 0;
+}
+
+.autor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.autor strong {
+  overflow: hidden;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A coroa de quem é dono do servidor. */
+.lucide-crown {
+  flex: none;
+  color: #ffbf3f;
+  fill: currentColor;
+}
+
+.autor time {
+  flex: none;
+  margin-left: 4px;
+  color: var(--texto-suave);
   font-size: 0.875rem;
 }
 
-/* Na mensagem dos outros, o botão de apagar fica depois do texto. */
-.mensagens .dele > .icone {
-  order: 1;
-}
-
-.mensagens .minha {
-  justify-content: flex-end;
-}
-
-.mensagens li > p {
-  max-width: min(78%, 560px);
-  padding: 8px 14px;
-  border-radius: 18px;
-  background: var(--elevada);
+.mensagem .texto {
   overflow-wrap: anywhere;
+  font-size: 1.0625rem;
   white-space: pre-wrap;
   user-select: text;
 }
 
-.mensagens .minha > p {
-  background: #1d4a3a;
+.texto > svg {
+  margin-left: 8px;
+  color: var(--texto-suave);
+  vertical-align: -2px;
+}
+
+/* No meio de um bloco, a hora só aparece na mensagem em uso. */
+.mensagem > time {
+  align-self: start;
+  padding-top: 5px;
+  color: var(--texto-suave);
+  font-size: 0.75rem;
+  text-align: center;
+  opacity: 0;
+}
+
+.mensagem:is(:hover, :focus-within) > time {
+  opacity: 1;
+}
+
+.dia {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 14px 0 6px;
+  color: var(--texto-suave);
+}
+
+.dia::before,
+.dia::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--linha);
+}
+
+.dia span::first-letter {
+  text-transform: uppercase;
+}
+
+.reacoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.reacoes > button,
+.mais-reacao {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 2px 13px;
+  border: 1px solid transparent;
+  border-radius: 17px;
+  background: var(--elevada);
+  font-variant-numeric: tabular-nums;
+}
+
+.reacoes > button[aria-pressed='true'] {
+  border-color: var(--destaque);
+  background: rgb(123 243 187 / 0.12);
+}
+
+.mais-reacao {
+  color: var(--texto-suave);
+}
+
+:is(.reacoes > button, .mais-reacao):hover {
+  background: #2a303b;
+}
+
+/* O que dá para fazer com a mensagem em uso: com o mouse, com Tab ou com um toque. */
+.acoes-da-mensagem {
+  position: absolute;
+  top: -14px;
+  right: 10px;
+  display: flex;
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  background: var(--elevada);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.mensagem:is(:hover, :focus-within) > .acoes-da-mensagem,
+.acoes-da-mensagem:has([aria-expanded='true']) {
+  z-index: 1;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.mensagem:not(.bloco):first-child > .acoes-da-mensagem,
+.dia + .mensagem > .acoes-da-mensagem {
+  top: 2px;
+}
+
+.emojis {
+  display: grid;
+  gap: 8px;
+  width: 292px;
+}
+
+.quadro > .emojis {
+  padding: 4px;
+}
+
+.emojis > div {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  max-height: 212px;
+  overflow-y: auto;
+}
+
+.emojis button {
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 8px;
+  font-size: 1.375rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.emojis button:hover {
+  background: #2a303b;
+}
+
+.emojis p {
+  grid-column: 1 / -1;
+  padding: 8px;
+  color: var(--texto-suave);
+}
+
+.emojis input {
+  width: 100%;
 }
 
 /* Os convites de servidor. */
@@ -162,10 +316,15 @@
   font-size: 0.875rem;
 }
 
+.mensagem .cartao-da-partida {
+  margin-top: 6px;
+}
+
 .cartao-do-convite {
   display: grid;
   gap: 12px;
-  width: min(78%, 320px);
+  width: min(100%, 340px);
+  margin-top: 6px;
   padding: 12px 14px;
   border: 1px solid var(--linha);
   border-radius: 14px;
@@ -314,13 +473,6 @@ dialog .resumo-do-convite {
   height: 40px;
 }
 
-.mensagens time {
-  float: right;
-  margin: 5px 0 0 12px;
-  color: #b9c0ca;
-  font-size: 0.75rem;
-}
-
 .mensagens .meio {
   justify-content: center;
   margin: 16px 0 6px;
@@ -329,20 +481,27 @@ dialog .resumo-do-convite {
   text-align: center;
 }
 
-.mensagens .pendente {
-  flex-wrap: wrap;
+.mensagens .meio {
+  display: flex;
 }
 
-.mensagens .pendente > p {
+.pendente :is(.texto, .anexos, .gif) {
   opacity: 0.65;
+}
+
+.enviando {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
 }
 
 .mensagens .falha {
   display: flex;
   flex-wrap: wrap;
-  flex-basis: 100%;
   align-items: center;
-  justify-content: flex-end;
   gap: 4px 14px;
   color: #ff9a9a;
   font-size: 0.875rem;
@@ -359,37 +518,309 @@ dialog .resumo-do-convite {
   text-underline-offset: 3px;
 }
 
-/* O botão de apagar só aparece na mensagem em uso: com o mouse, com Tab ou com um toque. */
-.mensagens li > .icone {
-  opacity: 0;
+/* Imagens e GIFs */
+
+.anexos {
+  max-width: 420px;
+  margin-top: 6px;
+}
+
+.anexos.lado-a-lado {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.anexos.de-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.anexos > button,
+.sem-imagem {
+  display: block;
+  max-width: 100%;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  background: var(--elevada);
+}
+
+.lado-a-lado > * {
+  aspect-ratio: 1;
+}
+
+.anexos img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.anexos > button:hover {
+  filter: brightness(1.08);
+}
+
+.sem-imagem {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: min(100%, 180px);
+  min-height: 120px;
+  padding: 8px;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.sem-imagem button {
+  color: var(--texto);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mensagem .gif {
+  display: block;
+  max-width: 100%;
+  min-width: 48px;
+  margin-top: 6px;
+  border-radius: 12px;
+  background: var(--elevada);
+  object-fit: cover;
+}
+
+.gif-perdido {
+  color: var(--texto-suave);
+  font-style: italic;
+}
+
+/* Inteira, do tamanho que couber na janela. */
+.janela-de-midia img.inteira {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  aspect-ratio: auto;
+  background: #000 center / contain no-repeat;
+}
+
+.miniaturas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.miniaturas img {
+  width: 64px;
+  height: 64px;
+  border-radius: 8px;
+  background: var(--elevada);
+  object-fit: cover;
+}
+
+.para-enviar {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 6px;
+}
+
+.para-enviar p {
+  flex: 1 0 100%;
+  color: #ff9a9a;
+  font-size: 0.875rem;
+}
+
+.escolhidas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.escolhidas li {
+  position: relative;
+}
+
+.escolhidas img {
+  display: block;
+  width: 84px;
+  height: 84px;
+  border-radius: 10px;
+  background: var(--fundo);
+  object-fit: cover;
+}
+
+.conversa .escolhidas .icone {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  width: 40px;
+  height: 40px;
+  background: none;
+}
+
+/* O toque vale além do círculo. */
+.escolhidas .icone svg {
+  width: 26px;
+  height: 26px;
+  padding: 5px;
+  border: 1px solid var(--linha);
+  border-radius: 50%;
+  background: var(--superficie);
+}
+
+.escolhidas .icone:hover svg {
+  background: #2a303b;
+}
+
+.conversa .por-imagem {
+  flex: none;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.08);
+}
+
+.selo-gif {
+  padding: 2px 4px;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+}
+
+.gifs {
+  display: grid;
+  gap: 8px;
+  width: min(440px, 100%);
+}
+
+.quadro > .gifs {
+  padding: 4px;
+}
+
+.quadro:has(> .gifs) {
+  width: min(456px, 100%);
+  max-width: none;
+}
+
+.gifs input {
+  width: 100%;
+}
+
+.gifs > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px;
+  height: min(380px, 46vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* A última linha não estica. */
+.gifs > div::after {
+  content: '';
+  flex: 100 1 0;
+}
+
+.quadro .gifs button {
+  height: 110px;
+  min-width: 48px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--superficie);
+}
+
+.gifs button:is(:hover, :focus-visible) {
+  outline: 2px solid var(--destaque);
+}
+
+.gifs button img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.gifs p {
+  width: 100%;
+  padding: 24px 8px;
+  color: var(--texto-suave);
+  text-align: center;
+}
+
+.soltar {
+  position: absolute;
+  inset: 8px;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 2px dashed var(--destaque);
+  border-radius: 16px;
+  background: rgb(11 13 17 / 0.86);
+  font-size: 1.125rem;
+  font-weight: 600;
   pointer-events: none;
 }
 
-.mensagens li:is(:hover, :focus-within) > .icone {
-  opacity: 1;
-  pointer-events: auto;
-}
+/* O campo e os botões dele ficam em uma caixa só. */
 
 .conversa form {
+  position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
-  gap: 8px;
+  gap: 4px;
+  border: 1px solid var(--linha);
+  background: var(--elevada);
+}
+
+/* Os quadros se alinham à caixa, porque são mais largos que os botões. */
+.conversa form > .menu {
+  position: static;
+}
+
+.conversa form:has(textarea:focus-visible) {
+  border-color: var(--destaque);
 }
 
 .conversa textarea {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
   max-height: 160px;
-  border: 1px solid transparent;
-  background: var(--elevada);
+  border: 0;
+  background: none;
   color: inherit;
   font: inherit;
   resize: none;
   field-sizing: content;
 }
 
+.conversa textarea:focus-visible {
+  outline: 0;
+}
+
 .conversa textarea::placeholder {
+  overflow: hidden;
   color: var(--texto-suave);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .enviar {
@@ -507,6 +938,209 @@ dialog .resumo-do-convite {
   color: var(--texto-suave);
 }
 
+/* O alto do servidor, com o desenho e a cor dele. */
+
+.capa-do-servidor {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 8px;
+  height: 150px;
+  padding: 12px 14px 10px 24px;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(transparent 40%, var(--fundo)), radial-gradient(120% 130% at 78% 0, var(--cor), var(--fundo) 130%);
+}
+
+.capa-do-servidor.roxo {
+  --cor: #6d3fd6;
+}
+
+.capa-do-servidor.laranja {
+  --cor: #b8500f;
+}
+
+.capa-do-servidor.azul {
+  --cor: #2264c9;
+}
+
+.capa-do-servidor.cinza {
+  --cor: #565e6c;
+}
+
+.capa-do-servidor.vermelho {
+  --cor: #bf2f3d;
+}
+
+.capa-do-servidor.verde {
+  --cor: #1b7a53;
+}
+
+.capa-do-servidor > svg {
+  position: absolute;
+  top: -8px;
+  right: 14px;
+  opacity: 0.28;
+}
+
+header.capa-do-servidor > h1 {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  max-height: 2.5em;
+  padding: 0 0 6px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 1.5rem;
+  line-height: 1.25;
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.6);
+}
+
+.capa-do-servidor .icone {
+  color: #fff;
+}
+
+/* O quadro das opções passa da borda da capa. */
+.capa-do-servidor:has([aria-expanded='true']) {
+  z-index: 2;
+  overflow: visible;
+}
+
+.grupo-de-canais {
+  padding: 10px 0;
+  border-top: 1px solid var(--linha);
+}
+
+.grupo-de-canais > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  padding-left: 10px;
+}
+
+.grupo-de-canais h2,
+.membros h3,
+.membros summary {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.canais > li > button[aria-current] > svg:first-child {
+  color: inherit;
+}
+
+.canais .silenciado:not([aria-current]) {
+  color: var(--texto-suave);
+}
+
+/* A coluna ao lado das mensagens, que no celular fica por cima delas. */
+
+.lateral-do-canal {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 340px;
+  min-height: 0;
+  padding: 0 16px 18px 20px;
+  overflow-y: auto;
+  border-left: 1px solid var(--linha);
+}
+
+.lateral-do-canal > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 66px;
+}
+
+.lateral-do-canal h2 {
+  font-size: 1.3125rem;
+}
+
+.lateral-do-canal > p {
+  color: var(--texto-suave);
+}
+
+.lateral-do-canal .busca {
+  width: auto;
+}
+
+.lista-amigos.membros {
+  gap: 0;
+  padding-top: 0;
+}
+
+.membros > section,
+.membros > details {
+  padding: 16px 0 10px;
+  border-bottom: 1px solid var(--linha);
+}
+
+.membros > :last-child {
+  border-bottom: 0;
+}
+
+.membros li strong:has(svg) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.achadas {
+  margin: 0 -10px;
+  padding: 0;
+  list-style: none;
+}
+
+.achadas button {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  padding: 10px;
+  border-radius: 10px;
+  text-align: left;
+}
+
+.achadas button:hover {
+  background: var(--elevada);
+}
+
+.achadas .foto .avatar {
+  width: 38px;
+  height: 38px;
+}
+
+.achadas button > span:last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.achadas .autor + span {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.achadas .autor strong {
+  flex: none;
+  max-width: 50%;
+}
+
+.achadas .autor time {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Voz */
 
 .tipos {
@@ -570,275 +1204,6 @@ dialog .resumo-do-convite {
   box-shadow: 0 0 0 2px var(--fundo), 0 0 0 4px var(--destaque);
 }
 
-/* Cada área da chamada é um quadro com título: a voz, a transmissão e o chat. */
-
-.area {
-  border: 1px solid var(--linha);
-  border-radius: 14px;
-  background: var(--superficie);
-}
-
-.area > header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--linha);
-  color: var(--texto-suave);
-  font-size: 0.875rem;
-}
-
-.area h3 {
-  color: var(--texto);
-  font-size: 0.9375rem;
-  font-weight: 600;
-}
-
-.area > header [role='status'] {
-  margin-left: auto;
-  color: var(--destaque);
-}
-
-.area > header .icone {
-  width: 32px;
-  height: 32px;
-  margin: -6px -6px -6px auto;
-}
-
-.chat {
-  display: flex;
-  /* Com um vídeo aberto, ainda cabem algumas mensagens e o campo. */
-  flex: 1 0 200px;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.chat.escondido {
-  flex: none;
-}
-
-.chat.escondido > header {
-  border-bottom: 0;
-}
-
-.chat.area > .conversa {
-  padding: 0 14px 14px;
-}
-
-.sala-de-voz {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  /* O que sobra da janela depois do resto da sala, para o vídeo caber inteiro. */
-  --video: max(150px, calc(100vh - 505px));
-  padding: 14px 0;
-  color: var(--texto-suave);
-}
-
-.sala-de-voz:last-child {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.sala-de-voz:not(:last-child) {
-  /* O chat também precisa do espaço dele. */
-  --video: max(150px, calc(100vh - 740px));
-  min-height: 0;
-  padding-bottom: 12px;
-  overflow-y: auto;
-}
-
-.sala-de-voz:has(+ .escondido) {
-  --video: max(150px, calc(100vh - 580px));
-}
-
-.sala-de-voz .area > p {
-  padding: 12px 14px 0;
-}
-
-.sala-de-voz .area > p:last-child {
-  padding-bottom: 14px;
-}
-
-.sala-de-voz .acoes {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  padding: 12px 14px 14px;
-  color: var(--texto);
-}
-
-.acoes .controle {
-  border-radius: 50%;
-  background: var(--elevada);
-  color: var(--texto);
-}
-
-.acoes .controle[aria-pressed='false'] {
-  color: #ff8a8a;
-}
-
-.sala-de-voz .acoes .perigo {
-  margin-left: auto;
-}
-
-.presentes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 10px;
-  margin: 0;
-  padding: 12px 14px 0;
-  list-style: none;
-}
-
-.presentes li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  background: var(--elevada);
-}
-
-.presentes li.falando {
-  border-color: var(--destaque);
-}
-
-.presentes li > div {
-  flex: 1;
-  min-width: 0;
-}
-
-.presentes strong {
-  display: block;
-  overflow: hidden;
-  color: var(--texto);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.presentes p {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.8125rem;
-}
-
-.presentes li > svg {
-  flex: none;
-  color: var(--destaque);
-}
-
-.presentes .falando p {
-  color: var(--destaque);
-}
-
-.presentes .desligado {
-  color: #ff9a9a;
-}
-
-.presentes .foto,
-.presentes .foto .avatar {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  font-size: 1rem;
-}
-
-.presentes .falando .avatar {
-  box-shadow: 0 0 0 2px var(--elevada), 0 0 0 4px var(--destaque);
-}
-
-.transmissoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 12px 14px 14px;
-}
-
-.convite-para-ver {
-  display: flex;
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  color: var(--texto);
-}
-
-.transmissoes .tela {
-  position: relative;
-  display: flex;
-  flex: 1 1 420px;
-  flex-direction: column;
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  border-radius: 12px;
-  background: var(--elevada);
-}
-
-.tela video {
-  display: block;
-  width: 100%;
-  max-height: var(--video);
-  background: #000;
-}
-
-.tela video:fullscreen {
-  max-height: none;
-}
-
-.tela > p {
-  padding: 56px 14px;
-  background: #000;
-  text-align: center;
-}
-
-.sobre-o-video {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: flex;
-  gap: 8px;
-}
-
-.sobre-o-video .icone {
-  background: rgb(0 0 0 / 0.6);
-  color: #fff;
-}
-
-.tela figcaption {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 10px 12px;
-  font-size: 0.875rem;
-}
-
-.tela figcaption > p:first-child {
-  flex: 1 1 160px;
-  min-width: 0;
-}
-
-.tela figcaption strong {
-  display: block;
-  overflow: hidden;
-  color: var(--texto);
-  text-overflow: ellipsis;
-}
-
-.tela figcaption span {
-  font-variant-numeric: tabular-nums;
-}
-
 .qualidade {
   display: flex;
   flex-wrap: wrap;
@@ -851,52 +1216,6 @@ dialog .resumo-do-convite {
   gap: 8px;
   color: var(--texto-suave);
   font-size: 0.875rem;
-}
-
-/* A própria imagem, ao lado do que sai dela agora. */
-
-.transmissoes .minha {
-  flex-flow: row wrap;
-}
-
-.minha video {
-  flex: 1 1 240px;
-  width: 0;
-  max-width: 420px;
-  aspect-ratio: 16 / 9;
-}
-
-.minha figcaption {
-  flex: 1 1 240px;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  min-width: 0;
-  padding: 12px 14px;
-}
-
-.minha figcaption > p:first-child {
-  flex: none;
-}
-
-.minha ul {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.minha li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.minha li span {
-  color: var(--texto);
 }
 
 .chamada-recebida {
@@ -1047,6 +1366,17 @@ dialog .resumo-do-convite {
 
 .aparelho .secundario {
   flex: 0 1 170px;
+}
+
+.aparelho .campo > small {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.aparelho .volume {
+  min-height: 24px;
+  font-weight: 400;
 }
 
 .aparelhos .nota {

@@ -124,6 +124,8 @@ Os jogos da Steam são percebidos no Linux pelo processo `reaper SteamLaunch` e 
 
 `src/main/conversas.ts` serve ao computador e ao celular. Ele ouve o canal de avisos do servidor e busca a lista de conversas quando algo muda. As mensagens não ficam guardadas no computador. Com o Kymera em segundo plano, uma mensagem nova aparece como notificação do sistema.
 
+`src/main/anexos.ts` guarda as imagens no servidor e busca os GIFs direto no KLIPY, com as [regras do servidor](../servidor/README.md#imagens-e-gifs). A interface prepara cada imagem em `src/renderer/src/imagens.ts`. Os botões só aparecem quando o servidor diz que aceita. O texto "Search KLIPY" do campo de busca é uma exigência do KLIPY.
+
 ## Saves
 
 A aba Saves guarda os saves no Google Drive da própria pessoa, na pasta "Saves do Kymera". A permissão é a `drive.file`, então o Kymera só enxerga os arquivos que ele criou. Os arquivos vão direto do computador para o Google; o [servidor](../servidor/README.md#saves) só cuida da permissão.
@@ -148,7 +150,11 @@ Ficam de fora os saves no registro do Windows, as pastas com mais de 200 MB ou 5
 
 `src/main/servidores.ts` e `src/main/voz.ts` falam com o servidor e servem ao computador e ao celular. A chamada em si é WebRTC e fica na interface, em `src/renderer/src/voz`: `chamada.ts` cuida da sala, e `ligacao.ts`, da conexão com cada pessoa dela. A chamada continua ao trocar de tela e volta sozinha depois de uma queda de internet.
 
-A câmera usa o mesmo caminho da tela, então as duas vão uma por vez, e versões antigas também a recebem. `src/renderer/src/voz/aparelhos.ts` guarda o microfone, a saída de som e a câmera escolhidos em cada aparelho. No Android, o navegador interno só deixa escolher o microfone, e o som sai pelo mesmo lugar.
+A câmera e a tela têm caminhos próprios na conexão, então vão ao mesmo tempo. As versões até a 0.28.0 não conhecem o da câmera: com elas, a voz e a tela funcionam, e a câmera não aparece. `src/renderer/src/voz/aparelhos.ts` guarda o microfone, a saída de som e a câmera escolhidos em cada aparelho. No Android, o navegador interno só deixa escolher o microfone, e o som sai pelo mesmo lugar.
+
+Os sons da chamada ficam em `Sons/OGG/chamada`, e `avisos.ts` escolhe qual tocar a cada mudança. Quem sai também derruba a conexão, então o som de queda espera um pouco para saber se foi isso. Os efeitos sonoros (`efeitos.ts`, `Sons/OGG/efeitos`) vão de um aparelho para o outro só pelo nome, no mesmo canal que combina as imagens: cada Kymera toca o próprio arquivo, e uma versão que não conhece o nome não toca nada.
+
+A sala tem três modos, em `vistas.ts`: a Sala mostra as pessoas, o Destaque, uma transmissão grande, e o Multiview, todas. Só chega o que está na tela, e no Multiview as transmissões pequenas vêm com menos pontos. Só uma toca o som por vez, até a pessoa ligar o de outra. O volume da voz e da transmissão de cada pessoa fica guardado no aparelho.
 
 A qualidade da tela tem dois limites, e vale o menor: o de quem transmite, guardado no aparelho, e o que cada pessoa que assiste pede. O pedido vai pela própria conexão, e as versões até a 0.22.0 o ignoram. Cada pessoa recebe uma cópia da imagem, e todas juntas usam até 12 Mbps. `qualidade.ts` faz essas contas e mede, a cada segundo, o que está passando.
 

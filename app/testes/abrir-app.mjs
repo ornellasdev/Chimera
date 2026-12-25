@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { crc32 } from 'node:zlib'
 import { _electron } from 'playwright-core'
+import { desenharGif, fazerPng, GIF_PEQUENO } from './anexos-de-mentira.mjs'
 import { criarDrive } from './drive-de-mentira.mjs'
 import { criarEpic, criarGog } from './lojas-de-mentira.mjs'
 import { desenharImagem } from './paginas-de-mentira.mjs'
@@ -470,6 +471,9 @@ try {
       if (String(url).startsWith('https://api.steampowered.com/') && !String(url).includes('GetGameAchievements')) {
         return buscar.call(net, String(url).replace('https://api.steampowered.com', `${origem}/steam`), opcoes)
       }
+      if (String(url).startsWith('https://api.klipy.com/')) {
+        return buscar.call(net, String(url).replace('https://api.klipy.com', `${origem}/klipy`), opcoes)
+      }
       return String(url).includes('GetGameAchievements')
         ? new Promise((_, rejeitar) =>
             opcoes.signal.addEventListener('abort', () => rejeitar(opcoes.signal.reason))
@@ -617,6 +621,89 @@ try {
   await conversa.getByText('Hoje às 21h?').waitFor({ state: 'detached' })
   await pagina.getByRole('button', { name: 'Conversas', exact: true }).waitFor()
 
+  // Imagens escolhidas, coladas e soltas na conversa. A maior ganha uma cópia menor.
+  await app.context().route('https://static.klipy.com/**', (rota) =>
+    rota.fulfill({ body: desenharGif(rota.request().url()), contentType: 'image/svg+xml' })
+  )
+  const paraEnviar = conversa.getByRole('list', { name: 'Imagens para enviar' }).getByRole('listitem')
+  const seletor = conversa.locator('input[type=file]')
+  await seletor.setInputFiles([
+    { name: 'praia.png', mimeType: 'image/png', buffer: fazerPng(2600, 1700) },
+    { name: 'leia.txt', mimeType: 'text/plain', buffer: Buffer.from('não é imagem') }
+  ])
+  await pagina.getByText('não conseguiu abrir esse arquivo').waitFor()
+  await paraEnviar.first().waitFor()
+  await app.evaluate(
+    ({ clipboard, ClipboardItem }, png) => clipboard.write([new ClipboardItem({ 'image/png': new Blob([Buffer.from(png, 'base64')], { type: 'image/png' }) })]),
+    fazerPng(300, 200, 60).toString('base64')
+  )
+  await escrever.focus()
+  await pagina.keyboard.press('ControlOrMeta+V')
+  await paraEnviar.nth(1).waitFor()
+  const solto = await pagina.evaluateHandle((gif) => {
+    const dados = new DataTransfer()
+    dados.items.add(new File([Uint8Array.from(atob(gif), (l) => l.charCodeAt(0))], 'pisca.gif', { type: 'image/gif' }))
+    return dados
+  }, GIF_PEQUENO.toString('base64'))
+  await conversa.locator('.conversa').dispatchEvent('dragover', { dataTransfer: solto })
+  await conversa.getByText('Solte para pôr na mensagem').waitFor()
+  await foto('soltar-imagem')
+  await conversa.locator('.conversa').dispatchEvent('drop', { dataTransfer: solto })
+  await paraEnviar.nth(2).waitFor()
+  await botao(conversa, 'Tirar a imagem 3').click()
+  await escrever.fill('Olha a praia')
+  await foto('imagens-para-enviar')
+  servidor.anexos.falhar = true
+  await escrever.press('Enter')
+  await conversa.getByText('Não deu para guardar a imagem agora').waitFor()
+  assert.equal(await paraEnviar.count(), 0)
+  await botao(conversa, 'Tentar de novo').click()
+  await conversa.locator('[data-mensagem]').filter({ hasText: 'Olha a praia' }).locator('.anexos img').nth(1).waitFor()
+  const [praia, colada] = servidor.anexos.recebidas.map(({ imagem, previa }) => [Buffer.from(imagem, 'base64'), previa])
+  for (const [bytes] of [praia, colada]) assert.equal(bytes.toString('latin1', 8, 12), 'WEBP')
+  assert.ok(praia[1], 'a imagem grande deve ter uma cópia menor')
+  assert.equal(colada[1], null)
+  assert.equal(servidor.anexos.recebidas.length, 2)
+  // Uma imagem que se mexe vai como está, e sem texto.
+  await seletor.setInputFiles({ name: 'pisca.gif', mimeType: 'image/gif', buffer: GIF_PEQUENO })
+  await paraEnviar.first().waitFor()
+  await botao(conversa, 'Enviar').click()
+  await conversa.locator('[data-mensagem]').getByRole('button', { name: 'Abrir: Imagem de Ana' }).waitFor()
+  assert.equal(servidor.anexos.recebidas.at(-1).imagem, GIF_PEQUENO.toString('base64'))
+  await pagina.getByRole('navigation', { name: 'Conversas' }).getByText('Você: Imagem').waitFor()
+  await conversa.getByRole('button', { name: 'Abrir: Imagem 1 de 2 de Ana' }).click()
+  const ampliada = pagina.getByRole('dialog', { name: 'Imagem 1 de 2 de Ana' })
+  await ampliada.getByRole('img').waitFor()
+  await foto('imagem-ampliada')
+  await botao(ampliada, 'Próxima imagem').click()
+  await botao(pagina.getByRole('dialog', { name: 'Imagem 2 de 2 de Ana' }), 'Fechar').click()
+
+  // GIFs: a busca, mais uma página ao rolar, e o envio sem mexer no que está escrito.
+  await escrever.fill('rascunho')
+  await botao(conversa, 'GIFs').click()
+  const gifs = conversa.locator('.gifs')
+  await botao(gifs, 'do momento 1').waitFor()
+  await gifs.getByLabel('Buscar GIF').fill('nada')
+  await gifs.getByText('Nenhum GIF com esse nome.').waitFor()
+  await gifs.getByLabel('Buscar GIF').fill('gato')
+  await gifs.getByLabel('Buscar GIF').press('Enter')
+  await botao(gifs, 'gato 24').scrollIntoViewIfNeeded()
+  await botao(gifs, 'gato 25').waitFor()
+  await botao(gifs, 'gato 1').scrollIntoViewIfNeeded()
+  await foto('escolher-gif')
+  await botao(gifs, 'gato 2').click()
+  await conversa.getByRole('img', { name: 'GIF: gato 2' }).waitFor()
+  assert.equal(await escrever.inputValue(), 'rascunho')
+  await escrever.fill('')
+  await foto('conversa-com-anexos')
+  for (const _ of [1, 2, 3]) {
+    await conversa.locator('[data-mensagem]').last().hover()
+    await botao(conversa, 'Apagar mensagem').last().click()
+    const quantas = await conversa.locator('[data-mensagem]').count()
+    await botao(pagina.getByRole('dialog'), 'Apagar').click()
+    await conversa.locator('[data-mensagem]').nth(quantas - 1).waitFor({ state: 'detached' })
+  }
+
   // Partidas: a Bia chama, a Ana aceita, marca outra e cancela.
   servidor.receber('Bora jogar Maré? Noite na praia: https://kymera.ornsoft.com.br/partida/MARE2345')
   await escrever.fill('Já vejo!')
@@ -686,14 +773,70 @@ try {
   await botao(adicionar, 'Entrar').click()
   const geral = pagina.getByRole('region', { name: 'geral' })
   await geral.getByText('Vou levar a lanterna.').waitFor()
-  assert.equal(await geral.locator('li strong').count(), 2, 'cada pessoa deve ter o nome uma vez por bloco')
-  // Quem é membro não apaga as mensagens dos outros.
+  assert.equal(await geral.locator('.mensagem strong').count(), 2, 'cada pessoa deve ter o nome uma vez por bloco')
+  // Quem é membro não apaga nem fixa as mensagens dos outros.
   assert.equal(await botao(geral, 'Apagar mensagem').count(), 0)
+  assert.equal(await botao(geral, 'Fixar mensagem').count(), 0)
   await geral.getByRole('textbox', { name: 'Mensagem em geral' }).fill('Cheguei!')
   await pagina.keyboard.press('Enter')
   await geral.getByText('Cheguei!').waitFor()
   await botao(lateral, 'Taverna do Farol').waitFor()
+  // Quem está no servidor, com o papel, a situação e o jogo de cada um.
+  const membros = pagina.getByRole('complementary', { name: 'Membros' })
+  await membros.getByRole('region', { name: 'Administração' }).getByText('Farol', { exact: true }).waitFor()
+  await membros.getByRole('region', { name: 'Moderação' }).getByText('Duda').waitFor()
+  await membros.getByText('Offline, 1 pessoa').click()
+  await membros.getByText('Davi').waitFor()
+  // Reagir a uma mensagem, tirar a reação e pôr um emoji no texto.
+  const lanterna = geral.locator('.mensagem').filter({ hasText: 'Vou levar a lanterna.' })
+  await botao(lanterna, '🔥 2').click()
+  await botao(lanterna, '🔥 3').click()
+  await botao(lanterna, '🔥 2').waitFor()
+  await botao(lanterna, 'Adicionar reação').click()
+  await pagina.getByLabel('Buscar emoji').fill('palmas')
+  await foto('escolher-emoji')
+  await botao(lanterna, 'palmas aplauso').click()
+  await botao(lanterna, '👏 1').waitFor()
   await foto('servidor')
+  // A busca e as fixadas levam à mensagem.
+  await botao(geral, 'Buscar mensagens').click()
+  const busca = pagina.getByRole('complementary', { name: 'Buscar mensagens' })
+  await busca.getByRole('searchbox').fill('LANTERNA')
+  await pagina.keyboard.press('Enter')
+  await busca.getByRole('listitem').getByRole('button').click()
+  await geral.locator('.achada').filter({ hasText: 'lanterna' }).waitFor()
+  await foto('buscar-mensagens')
+  await botao(geral, 'Mensagens fixadas').click()
+  await pagina.getByRole('complementary', { name: 'Mensagens fixadas' }).getByText('Bem-vinda!').waitFor()
+  await botao(pagina.getByRole('complementary', { name: 'Mensagens fixadas' }), 'Fechar').click()
+  await membros.waitFor()
+  await botao(geral, 'Silenciar canal').click()
+  const daTaverna = pagina.getByRole('navigation', { name: 'Taverna do Farol' })
+  await daTaverna.getByLabel('Silenciado').waitFor()
+  // Quem conta que o canal mudou é o Supabase, que não existe aqui.
+  const avisarQueMudou = () =>
+    app.evaluate(({ BrowserWindow }) => {
+      const [janela] = BrowserWindow.getAllWindows()
+      for (let canal = 1; canal < 100; canal++) janela.webContents.send('servidores:canal-mudou', canal)
+    })
+  // A partida marcada no canal vai como mensagem e entra nos eventos do servidor.
+  await botao(geral, 'Criar partida').click()
+  await criar.getByLabel('Jogo', { exact: true }).fill('Farol')
+  await criar.getByLabel('Nome da partida').fill('Farol na Taverna')
+  await botao(criar, 'Publicar convite').click()
+  await botao(marcada, 'Fechar').click()
+  await avisarQueMudou()
+  await geral.getByRole('article', { name: 'Partida Farol na Taverna' }).waitFor()
+  await foto('partida-no-canal')
+  await botao(daTaverna, 'Eventos').click()
+  const eventos = pagina.getByRole('region', { name: 'Eventos' })
+  await eventos.getByRole('article', { name: 'Partida Farol na Taverna' }).waitFor()
+  assert.equal(await eventos.getByRole('article').count(), 1, 'só entram as partidas deste servidor')
+  await foto('eventos')
+  await botao(daTaverna, 'Jogos em comum').click()
+  await comum.getByLabel('Comparar com mais alguém').selectOption({ label: 'Bia' })
+  await comum.getByText('2 de 2 possuem').waitFor()
+  await daTaverna.getByRole('button', { name: /^geral/ }).click()
 
   await botao(lateral, 'Adicionar servidor').click()
   await pagina.getByLabel('Nome do servidor').fill('Galera')
@@ -713,6 +856,9 @@ try {
   await botao(pagina.getByRole('dialog'), 'Fechar').click()
 
   // Quem é dono convida um amigo com o botão direito, e o convite vai pela conversa.
+  // Nos servidores, a coluna dos amigos dá lugar à dos membros.
+  assert.equal(await coluna.isVisible(), false)
+  await botao(pagina, 'Social').click()
   await botao(online, 'Bia').click({ button: 'right' })
   await foto('botao-direito')
   await botao(coluna, 'Convidar para servidor').click()
@@ -738,11 +884,18 @@ try {
   await botao(mapas, 'Apagar canal').click()
   await botao(pagina.getByRole('dialog'), 'Apagar').click()
   await pagina.getByRole('region', { name: 'geral' }).waitFor()
-  await botao(canais, 'Pessoas').click()
-  const pessoas = pagina.getByRole('region', { name: 'Pessoas' })
-  await botao(pessoas, 'Opções de Caio').click()
-  await botao(pessoas, 'Tornar moderador').click()
-  await pessoas.getByText('Moderador').waitFor()
+  // Quem cuida do servidor fixa mensagens e muda o papel dos membros.
+  await geral.getByRole('textbox', { name: 'Mensagem em geral' }).fill('Leiam as regras.')
+  await pagina.keyboard.press('Enter')
+  await geral.locator('[data-mensagem]').getByText('Leiam as regras.').waitFor()
+  await avisarQueMudou()
+  await geral.locator('[data-mensagem]').getByText('Leiam as regras.').hover()
+  await botao(geral, 'Fixar mensagem').click()
+  await geral.getByLabel('Fixada', { exact: true }).waitFor()
+  await membros.getByText('Caio').hover()
+  await botao(membros, 'Opções de Caio').click()
+  await botao(membros, 'Tornar moderador').click()
+  await membros.getByRole('region', { name: 'Moderação' }).getByText('Caio').waitFor()
   await foto('pessoas-do-servidor')
   await botao(canais, 'Opções de Galera').click()
   await botao(canais, 'Apagar servidor').click()

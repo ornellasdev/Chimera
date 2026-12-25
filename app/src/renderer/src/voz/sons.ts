@@ -1,0 +1,65 @@
+import { useSyncExternalStore } from 'react'
+import { usarSaida } from './aparelhos'
+
+export type Aviso = 'entrou' | 'saiu' | 'caiu' | 'voltou'
+
+/** De 0 a 1: os avisos da chamada e os efeitos que as pessoas tocam. Vale só neste aparelho. */
+export interface VolumesDosSons {
+  avisos: number
+  efeitos: number
+}
+
+const CHAVE = 'sons-da-chamada'
+const PADRAO: VolumesDosSons = { avisos: 1, efeitos: 0.7 }
+const AVISOS = import.meta.glob<string>('../../../../../Sons/OGG/chamada/*.ogg', { eager: true, query: '?url&no-inline', import: 'default' })
+
+/** O endereço de cada som, pelo nome do arquivo. */
+export const porNome = (arquivos: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(arquivos).map(([caminho, url]) => [caminho.replace(/^.*\/|\.ogg$/g, ''), url]))
+
+const DOS_AVISOS = porNome(AVISOS)
+const ouvintes = new Set<() => void>()
+let guardados = ler()
+
+function ler(): VolumesDosSons {
+  try {
+    const salvos = JSON.parse(localStorage.getItem(CHAVE) ?? '{}') as Partial<VolumesDosSons>
+    const entre = (qual: keyof VolumesDosSons) => {
+      const valor = salvos[qual]
+      return typeof valor === 'number' && valor >= 0 && valor <= 1 ? valor : PADRAO[qual]
+    }
+    return { avisos: entre('avisos'), efeitos: entre('efeitos') }
+  } catch {
+    return PADRAO
+  }
+}
+
+export const volumesDosSons = () => guardados
+
+export function mudarSons(mudanca: Partial<VolumesDosSons>): void {
+  guardados = { ...guardados, ...mudanca }
+  localStorage.setItem(CHAVE, JSON.stringify(guardados))
+  for (const avisar of ouvintes) avisar()
+}
+
+export function useSons(): VolumesDosSons {
+  return useSyncExternalStore((avisar) => {
+    ouvintes.add(avisar)
+    return () => void ouvintes.delete(avisar)
+  }, volumesDosSons)
+}
+
+/** Toca pelo aparelho que a pessoa escolheu para a chamada. */
+export async function tocar(url: string, volume: number): Promise<void> {
+  if (volume === 0) return
+  const som = new Audio(url)
+  som.volume = volume
+  try {
+    await usarSaida(som).catch((erro) => console.error('Saída de som:', erro))
+    await som.play()
+  } catch (erro) {
+    console.error('Tocar um som:', erro)
+  }
+}
+
+export const tocarAviso = (aviso: Aviso) => void tocar(DOS_AVISOS[aviso]!, guardados.avisos)

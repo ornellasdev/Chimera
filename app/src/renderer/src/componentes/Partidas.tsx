@@ -1,4 +1,4 @@
-import { Bell, CalendarDays, CalendarPlus, LoaderCircle, Minus, Plus, UserCheck, UserPlus, Volume2, X } from 'lucide-react'
+import { Bell, CalendarDays, CalendarPlus, Gamepad2, LoaderCircle, Minus, Plus, UserCheck, UserPlus, Volume2, X } from 'lucide-react'
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import {
   LETRAS_DA_PARTIDA,
@@ -161,6 +161,16 @@ export function PartidaDoLink({ codigo, aoFalhar }: { codigo: string; aoFalhar: 
   }
   if (!resultado.ok) return <span className="cartao-da-partida esperando">{resultado.erro}</span>
   return <CartaoDaPartida partida={resultado.partida} aoFalhar={aoFalhar} />
+}
+
+/** Ao lado do campo de escrever, marca uma partida com quem está na conversa. */
+export function BotaoCriarPartida({ rascunho }: { rascunho: Rascunho }) {
+  const { criar } = usePartidas()
+  return (
+    <button type="button" className="icone" aria-label="Criar partida" title="Criar partida" onClick={() => criar(rascunho)}>
+      <Gamepad2 aria-hidden size={24} />
+    </button>
+  )
 }
 
 interface PropsLista {

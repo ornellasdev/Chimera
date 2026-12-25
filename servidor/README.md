@@ -22,6 +22,7 @@ Este código é público. As chaves ficam só no Supabase.
 | `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` | Opcionais. Ligam o login com o Google. |
 | `EPIC_CLIENT_ID` e `EPIC_CLIENT_SECRET` | Opcionais. Ligam o login com a Epic Games. `EPIC_DEPLOYMENT_ID` só é preciso se a Epic pedir. |
 | `GGDEALS_KEY` | Opcional. Mostra o menor preço nas lojas oficiais de PC, pelo [GG.deals](https://gg.deals/api/). A chave grátis fica nas [configurações da conta](https://gg.deals/settings/) e só vale para uso não comercial. Sem ela, a página do jogo mostra só o preço da Steam. |
+| `KLIPY_KEY` | Opcional. Liga os [GIFs](#imagens-e-gifs), com uma chave grátis do [KLIPY](https://partner.klipy.com). Sem ela, o botão de GIF não aparece. |
 | `RESEND_KEY` | Opcional. Liga o login por e-mail, enviado pelo [Resend](https://resend.com). |
 | `EMAIL_REMETENTE` | Opcional. Vazio, vale `Kymera <entrar@kymera.ornsoft.com.br>`. |
 | `TURN_ENDERECO`, `TURN_USERNAME` e `TURN_PASSWORD` | Os três juntos ocultam o IP nas [chamadas](#chamadas). Sem eles, só entra em uma chamada quem desligar essa opção. |
@@ -104,7 +105,23 @@ O banco guarda, de cada conta: nome, foto, descrição, jogo da capa, formas de 
 
 Só amigos aceitos trocam mensagens, com até 2.000 letras cada e 60 por minuto por pessoa. O banco guarda o texto, quem enviou, a hora e a última mensagem que cada um leu. O texto não é cifrado de ponta a ponta. Quem escreveu pode apagar, e a mensagem some para os dois. Desfazer a amizade esconde a conversa, e apagar uma das contas apaga a conversa inteira. Ao juntar contas, as conversas vêm junto.
 
+Nas conversas e nos canais, cada pessoa pode pôr até 20 emojis diferentes em uma mensagem, e quem lê a mensagem vê quem reagiu.
+
 O aviso de mensagem nova sai pelo [Supabase Realtime](https://supabase.com/docs/guides/realtime/broadcast), sem nenhum conteúdo: os aplicativos ouvem um canal próprio, com nome secreto, e buscam o resto aqui. `GET /eu/canal` diz o nome e a chave pública. Se o aviso falhar, a mensagem aparece na próxima busca. O plano grátis aceita 200 aplicativos ligados ao mesmo tempo e 100 avisos por segundo. Quem passar disso recebe as mensagens com até um minuto de atraso.
+
+### Imagens e GIFs
+
+Uma mensagem leva até 4 imagens ou um GIF, com ou sem texto.
+
+- **Imagens:** o aplicativo desenha a foto de novo em WebP, o que tira o local e os outros dados da câmera, e faz uma cópia menor para a conversa. `POST /eu/imagens` recebe as duas em base64 e guarda no Supabase Storage, no lugar fechado `imagens`, antes de a mensagem sair. O servidor só aceita WebP e GIF de até 3 MB e recusa um WebP com dados da câmera. Uma imagem que se mexe vai como está.
+- **Quem abre:** quem pode ler a mensagem recebe endereços assinados, que abrem sem senha e valem por sete dias. Eles servem a todos os leitores e são trocados quando faltam menos de dois dias.
+- **Limites:** 50 MB por pessoa, 60 imagens por hora e 500 MB no total. O plano grátis do Supabase dá 1 GB de arquivos e [5 GB de tráfego por mês](https://supabase.com/docs/guides/platform/manage-your-usage/egress), somando todos os projetos da organização.
+- **Apagar:** a mensagem, o canal, o servidor ou a conta apagados levam junto os arquivos. Se o Storage não responder, eles ficam em uma lista e saem depois. Uma imagem que não foi enviada em uma hora também sai.
+- **GIFs:** o [KLIPY pede](https://docs.klipy.com/integration-requirements) que cada aplicativo busque e abra os GIFs direto dele, sem cópia no meio. Por isso, `GET /eu/canal` entrega a chave, que é feita para ficar nos aplicativos, e a mensagem guarda só o endereço do GIF. A busca usa o filtro de conteúdo mais forte. A chave de teste faz 100 buscas por hora, somando todos, e a de produção é pedida no mesmo painel.
+
+Em `/saude`, `"gifs":true` diz que a chave está salva.
+
+### Avisos no celular
 
 Com o aplicativo fechado, o celular é acordado pelo [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging), também sem conteúdo. Isso só liga com estes dois segredos no Supabase, do mesmo projeto do Firebase:
 
@@ -125,11 +142,19 @@ Um convite é um código de oito letras e números, que também vira um link par
 
 Antes de aceitar, a pessoa vê o nome, o símbolo e quantas pessoas há no servidor. Remover alguém cancela todos os convites.
 
+Toda sala de voz também tem um chat, com as mesmas regras dos canais de texto. Quem está no servidor pode:
+
+- **Buscar:** `GET /eu/canais/:id/busca?texto=` acha as mensagens de um canal, sem diferenciar acentos nem maiúsculas.
+- **Fixar:** só o dono e os moderadores, até 50 mensagens por canal. Todos veem as fixadas.
+- **Silenciar:** só para si. As mensagens continuam chegando, sem contar como novas.
+
+`GET /eu/servidores/:id/membros` mostra o papel, a situação e o jogo de cada membro, pelas mesmas regras dos amigos: quem está invisível aparece offline, e quem esconde o jogo não o mostra.
+
 Os avisos na hora usam um canal secreto por servidor. Quando alguém sai ou é removido, o nome desse canal muda, para a pessoa não ouvir mais nada.
 
 ## Chamadas
 
-A voz e a tela vão direto de um aparelho ao outro, por WebRTC, sem passar por este servidor. Ele confere quem pode entrar em cada sala, guarda só quem está nela agora e entrega a cada pessoa a descrição da conexão das outras, que não fica guardada. Cabem 8 pessoas por sala. Quem fica 150 segundos sem dar sinal sai dela.
+A voz e a tela vão direto de um aparelho ao outro, por WebRTC, sem passar por este servidor. Ele confere quem pode entrar em cada sala, guarda só quem está nela agora e entrega a cada pessoa a descrição da conexão das outras, que não fica guardada. Quem entra vê se cada pessoa está com o microfone, a câmera ou a tela ligados. Cabem 8 pessoas por sala. Quem fica 150 segundos sem dar sinal sai dela.
 
 Em uma conexão direta, quem está na sala consegue ver o IP das outras pessoas. Por isso os aplicativos já vêm com **Ocultar meu IP** ligado, e cada pessoa pode desligar. Com a opção, a chamada só passa por um servidor TURN, e os outros veem o endereço dele. Se ele falhar ou não estiver configurado, a chamada não conecta. O TURN também ajuda quem está em uma rede que não deixa ligar direto. Ele precisa de três segredos:
 

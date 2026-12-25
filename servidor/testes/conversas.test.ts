@@ -98,7 +98,7 @@ describe('conversas', () => {
 
     const [mensagem] = (await bia.pedir('GET', `/conversas/${idAna}`)).corpo.mensagens
     assert.ok(Date.parse(mensagem.em) > Date.now() - 60_000)
-    assert.deepEqual({ ...mensagem, em: '' }, { id: corpo.id, minha: false, texto: 'Oi!\nVamos jogar?', em: '' })
+    assert.deepEqual({ ...mensagem, em: '' }, { id: corpo.id, minha: false, texto: 'Oi!\nVamos jogar?', em: '', reacoes: [] })
 
     const [recebida] = await bia.conversas()
     assert.equal(recebida.amigo, idAna)
@@ -171,6 +171,24 @@ describe('conversas', () => {
     assert.deepEqual(await bia.textos(idAna), [])
     assert.deepEqual(await bia.conversas(), [])
     assert.deepEqual(toques, [[await ana.canal(), await bia.canal()]])
+  })
+
+  it('os dois reagem às mensagens, e mais ninguém', async () => {
+    const { id } = (await ana.dizer(idBia, 'consegui!')).corpo
+    const reagir = (p: Pessoa, emoji: string, por = true) => p.pedir('PUT', `/mensagens/${id}/reacao`, { emoji, por })
+    toques = []
+    assert.equal((await reagir(bia, '❤️')).status, 200)
+    assert.deepEqual(toques, [[await bia.canal(), await ana.canal()]])
+    const reacoes = async (p: Pessoa, com: string) => (await p.pedir('GET', `/conversas/${com}`)).corpo.mensagens[0].reacoes
+    const nomes = [(await bia.pedir('GET', '/perfil')).corpo.nome]
+    assert.deepEqual(await reacoes(ana, idBia), [{ emoji: '❤️', quantas: 1, minha: false, nomes }])
+    assert.equal((await reacoes(bia, idAna))[0].minha, true)
+    assert.equal((await reagir(caio, '❤️')).status, 400)
+    assert.equal((await reagir(ana, 'oi')).status, 400)
+    await reagir(bia, '❤️', false)
+    assert.deepEqual(await reacoes(ana, idBia), [])
+    // Reagir não conta como mensagem nova.
+    assert.equal((await ana.conversas())[0].novas, 0)
   })
 
   it('acorda só os celulares de quem recebe e esquece os que não existem mais', async () => {

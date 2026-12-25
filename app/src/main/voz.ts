@@ -75,7 +75,7 @@ export class Voz implements ApiDaVoz {
     }
   }
 
-  async entrar(sala: Sala, como: Aparelhagem & { oculto: boolean }) {
+  async entrar(sala: Sala, como: Aparelhagem & { oculto: boolean; camera: boolean }) {
     const resposta = await this.opcoes.pedir<{ bilhete: string; rele: Rele | null } & SalaNoServidor>('POST', '/voz/entrar', {
       ...sala,
       ...como
@@ -84,7 +84,7 @@ export class Voz implements ApiDaVoz {
     return this.comSala(resposta)
   }
 
-  async manter(bilhete: string, agora: Aparelhagem & { tela: boolean }) {
+  async manter(bilhete: string, agora: Aparelhagem & { tela: boolean; camera: boolean }) {
     return this.comSala(await this.opcoes.pedir<SalaNoServidor>('PUT', '/voz', { bilhete, ...agora }))
   }
 

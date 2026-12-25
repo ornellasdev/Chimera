@@ -60,7 +60,7 @@ async function naTela(codigo) {
       canal.onerror = () => falhou(new Error('A tela não respondeu'))
     })
     const resposta = new Promise((pronto) => (canal.onmessage = ({ data }) => pronto(JSON.parse(data))))
-    const params = { expression: `(async () => { ${codigo} })()`, awaitPromise: true, returnByValue: true }
+    const params = { expression: `(async () => { ${codigo} })()`, awaitPromise: true, returnByValue: true, userGesture: true }
     canal.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params }))
     const { result } = await resposta
     assert.equal(result.exceptionDetails, undefined, JSON.stringify(result.exceptionDetails))
@@ -184,6 +184,25 @@ try {
   await ate('o fim da chamada', () => !chamada())
   console.log('chamada e tela: certo')
   abrir(PACOTE, '.MainActivity')
+
+  // Uma transmissão ocupa a tela toda. O gesto de voltar sai dela sem sair do Kymera.
+  await ate('a tela cheia', () => naTela('await document.body.requestFullscreen(); return document.fullscreenElement === document.body'))
+  adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+  await ate('o fim da tela cheia', () => naTela('return document.fullscreenElement === null'))
+  // O Kymera encolhe para uma janela por cima dos outros aplicativos. O sistema avisa a saída dela antes de terminar
+  // a troca, e o relatório ainda guarda a configuração antiga, por isso vale o modo da tarefa, e com espera.
+  const pequena = () => adb('shell', 'dumpsys', 'activity', 'activities').includes(' mode=pinned')
+  assert.ok(!pequena(), 'já havia uma janela pequena')
+  await naTela(`
+    window.fechou = false
+    window.larguraInteira = innerWidth
+    await Capacitor.Plugins.Celular.addListener('janelinhaFechou', () => (window.fechou = true))
+    await Capacitor.Plugins.Celular.abrirJanelinha({ largura: 1280, altura: 720 })`)
+  await ate('a janela pequena', async () => pequena() && (await naTela('return innerWidth < larguraInteira')))
+  abrir(PACOTE, '.MainActivity')
+  await ate('o aviso da saída da janela pequena', () => naTela('return window.fechou'))
+  await ate('o Kymera inteiro de novo', async () => !pequena() && (await naTela('return innerWidth === larguraInteira')))
+  console.log('tela cheia e janela pequena: certo')
 
   // O mesmo APK serve de atualização, porque tem a mesma assinatura.
   const instaladoEm = () => adb('shell', 'dumpsys', 'package', PACOTE).match(/lastUpdateTime=(.*)/)[1]

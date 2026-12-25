@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { criarAdministracao } from './administracao-de-mentira.mjs'
+import { buscarNoKlipy, criarAnexos } from './anexos-de-mentira.mjs'
 import { criarPartidas } from './partidas-de-mentira.mjs'
 import { criarPaginas, responderDaLoja } from './paginas-de-mentira.mjs'
-import { criarServidores } from './servidores-de-mentira.mjs'
+import { criarServidores, reagir } from './servidores-de-mentira.mjs'
 
 const STEAM_ID = '76561197972611406'
 const JOGOS = [
@@ -77,11 +78,12 @@ export async function criarServidor() {
   const lista = criarAmigos()
   /** Conversa com a Bia, que mandou a última mensagem. */
   let mensagens = [
-    { id: 1, minha: true, texto: 'Você viu o final do farol?', em: '2026-02-01T12:00:00.000Z' },
-    { id: 2, minha: false, texto: 'Vi! Valeu cada hora.', em: '2026-02-01T12:01:00.000Z' }
+    { id: 1, minha: true, texto: 'Você viu o final do farol?', em: '2026-02-01T12:00:00.000Z', reacoes: [] },
+    { id: 2, minha: false, texto: 'Vi! Valeu cada hora.', em: '2026-02-01T12:01:00.000Z', reacoes: [] }
   ]
   let lida = 1
-  const servidores = criarServidores('ana')
+  const anexos = criarAnexos()
+  const servidores = criarServidores('ana', anexos)
   const receber = (minha, texto) => mensagens.push({ id: mensagens.at(-1).id + 1, minha, texto, em: new Date().toISOString() })
   const partidas = criarPartidas('ana', async (texto, { canal, convidados }) => {
     if (convidados.includes('bia')) receber(true, texto)
@@ -136,6 +138,10 @@ export async function criarServidor() {
       entrarCom(provedor)
       return json({ token: 'sessao-certa' })
     }
+    if (url.pathname.startsWith('/klipy/')) {
+      const achados = buscarNoKlipy(`http://klipy${pedido.url.slice('/klipy'.length)}`)
+      return json(achados ?? { result: false }, achados ? 200 : 404)
+    }
     if (pedido.headers.authorization !== 'Bearer sessao-certa') {
       return json({ erro: 'Entre de novo na sua conta.' }, 401)
     }
@@ -168,10 +174,16 @@ export async function criarServidor() {
       return json({ ok: true })
     }
     // Sem canal, o aplicativo busca as conversas depois de cada mudança.
-    if (url.pathname === `${PREFIXO}/eu/canal`) return json({ canal: null })
+    if (url.pathname === `${PREFIXO}/eu/canal`) return json({ canal: null, imagens: true, gifs: 'chave-do-klipy' })
+    if (url.pathname === `${PREFIXO}/eu/imagens`) {
+      const guardada = anexos.guardar(JSON.parse(corpo))
+      return json(guardada, guardada.erro ? 502 : 200)
+    }
     if (url.pathname === `${PREFIXO}/eu/conversas`) {
       const novas = mensagens.filter((m) => !m.minha && m.id > lida).length
-      return json({ conversas: [{ amigo: 'bia', nome: 'Bia', novas, ultima: mensagens.at(-1) }] })
+      const { imagens, gif, ...ultima } = mensagens.at(-1)
+      const anexo = gif ? 'gif' : 'imagem'
+      return json({ conversas: [{ amigo: 'bia', nome: 'Bia', novas, ultima: { ...ultima, ...((imagens || gif) && { anexo }) } }] })
     }
     if (url.pathname === `${PREFIXO}/eu/conversas/bia/lida`) {
       lida = JSON.parse(corpo).ate
@@ -179,13 +191,17 @@ export async function criarServidor() {
     }
     if (url.pathname === `${PREFIXO}/eu/conversas/bia`) {
       if (pedido.method === 'GET') return json({ mensagens })
-      const { texto } = JSON.parse(corpo)
+      const { texto, ...resto } = JSON.parse(corpo)
       if (texto === 'falhe') return json({ erro: 'Não deu.' }, 400)
-      mensagens.push({ id: mensagens.at(-1).id + 1, minha: true, texto, em: new Date().toISOString() })
+      mensagens.push({ id: mensagens.at(-1).id + 1, minha: true, texto, em: new Date().toISOString(), reacoes: [], ...anexos.ler(resto) })
       return json({ id: mensagens.at(-1).id })
     }
     if (url.pathname.startsWith(`${PREFIXO}/eu/conversas/`)) return json({ mensagens: [] })
     if (url.pathname.startsWith(`${PREFIXO}/eu/mensagens/`)) {
+      if (pedido.method === 'PUT') {
+        reagir(mensagens.find((m) => url.pathname.endsWith(`/${m.id}/reacao`)), JSON.parse(corpo))
+        return json({ ok: true })
+      }
       mensagens = mensagens.filter((m) => !url.pathname.endsWith(`/${m.id}`))
       return json({ ok: true })
     }
@@ -197,7 +213,7 @@ export async function criarServidor() {
     if (daAdministracao) return json(daAdministracao)
     const dasPartidas = await partidas(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo))
     if (dasPartidas) return json(dasPartidas, dasPartidas.erro ? 404 : 200)
-    const dosServidores = await servidores(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo))
+    const dosServidores = await servidores(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo), url.searchParams.get('texto'))
     if (dosServidores) return json(dosServidores, dosServidores.erro ? 400 : 200)
     if (url.pathname === `${PREFIXO}/eu/presenca`) {
       presencas.push(JSON.parse(corpo))
@@ -241,6 +257,7 @@ export async function criarServidor() {
     consultas,
     presencas,
     edicoes,
+    anexos,
     ligarVoz: servidores.ligarVoz,
     partilha: partidas.partilha,
     /** A Bia manda uma mensagem. */

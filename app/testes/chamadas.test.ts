@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { AvisoDaVoz, EstadoDaVoz } from '../src/compartilhado/api'
 import { ligacoesQueFaltam, SAIDA, type ObjetoDoPipeWire } from '../src/main/pipewire'
 import { Voz } from '../src/main/voz'
-import { descreverMedida, lerQualidade, limitesDoEnvio, medir, SEM_LIMITE, taxaDaTela } from '../src/renderer/src/voz/qualidade'
+import { descreverMedida, lerQualidade, limitesDoEnvio, medir, SEM_LIMITE, taxaDaImagem } from '../src/renderer/src/voz/qualidade'
 import { ajustarOpus, ocultarIp } from '../src/renderer/src/voz/sdp'
+import { mudarVista, quemTransmite, SEM_VISTA, type Vista } from '../src/renderer/src/voz/vistas'
 
 describe('som da tela no Linux', () => {
   const objeto = (tipo: string, id: number, props: Record<string, unknown>): ObjetoDoPipeWire => ({
@@ -60,7 +61,7 @@ describe('som da tela no Linux', () => {
 })
 
 describe('chamadas', () => {
-  const bia = { id: 'bia', nome: 'Bia', avatar: null, mudo: false, surdo: false, tela: false, entrou: 1 }
+  const bia = { id: 'bia', nome: 'Bia', avatar: null, mudo: false, surdo: false, tela: false, camera: false, entrou: 1 }
   const criar = (responder: (metodo: string, caminho: string) => unknown = () => ({})) => {
     const estados: EstadoDaVoz[] = []
     const avisos: AvisoDaVoz[] = []
@@ -89,7 +90,7 @@ describe('chamadas', () => {
   })
 
   it('acaba a chamada em uma recusa, e não em uma falha da internet', async () => {
-    const agora = { mudo: false, surdo: false, tela: false }
+    const agora = { mudo: false, surdo: false, tela: false, camera: false }
     const recusada = criar(() => new Error('Fora.', { cause: 410 }))
     expect(await recusada.voz.manter('b', agora)).toEqual({ ok: false, erro: 'Fora.', acabou: true })
     const semInternet = criar(() => new Error('Sem internet.', { cause: 0 }))
@@ -100,7 +101,7 @@ describe('chamadas', () => {
     const { voz, pedidos } = criar(() => ({ bilhete: 'b', rele: null, pessoas: [], quando: 1 }))
     await voz.despedir()
     expect(pedidos).toEqual([])
-    await voz.entrar({ canal: 1 }, { mudo: false, surdo: false, oculto: false })
+    await voz.entrar({ canal: 1 }, { mudo: false, surdo: false, oculto: false, camera: false })
     await voz.despedir()
     expect(pedidos).toEqual(['POST /voz/entrar', 'DELETE /voz'])
   })
@@ -134,10 +135,10 @@ describe('IP oculto', () => {
 describe('qualidade da tela', () => {
   it('divide a internet entre quem vê a tela', () => {
     const tela = { altura: 1080, quadros: 30 }
-    expect([0, 1, 2, 6].map((n) => taxaDaTela(tela, n))).toEqual([5_000_000, 5_000_000, 5_000_000, 2_000_000])
-    expect(taxaDaTela({ altura: 1080, quadros: 60 }, 1)).toBeGreaterThan(taxaDaTela(tela, 1))
+    expect([0, 1, 2, 6].map((n) => taxaDaImagem(tela, n))).toEqual([5_000_000, 5_000_000, 5_000_000, 2_000_000])
+    expect(taxaDaImagem({ altura: 1080, quadros: 60 }, 1)).toBeGreaterThan(taxaDaImagem(tela, 1))
     // O navegador entrega 478 linhas no lugar de 480.
-    expect(taxaDaTela({ altura: 478, quadros: 30 }, 1)).toBe(taxaDaTela({ altura: 480, quadros: 30 }, 1))
+    expect(taxaDaImagem({ altura: 478, quadros: 30 }, 1)).toBe(taxaDaImagem({ altura: 480, quadros: 30 }, 1))
   })
 
   it('usa o menor entre o que cada lado escolheu, sem nunca aumentar a imagem', () => {
@@ -163,5 +164,42 @@ describe('qualidade da tela', () => {
     expect(medida).toEqual({ altura: 1080, quadros: 30, taxa: 4_200_000, limite: 'internet' })
     expect(descreverMedida(medida)).toBe('1080p, 30 FPS, 4,2 Mbps')
     expect(descreverMedida({ ...medida, taxa: 640_400 })).toBe('1080p, 30 FPS, 640 kbps')
+  })
+})
+
+describe('o que a sala mostra', () => {
+  const caio = { id: 'caio', eu: false, tela: true }
+  const duda = { id: 'duda', eu: false, tela: true }
+  const ana = { id: 'ana', eu: true, tela: true }
+  const resumir = ({ modo, destaque, vendo, semSom }: Vista) => ({ modo, destaque, vendo: [...vendo], semSom: [...semSom] })
+
+  it('mostra uma transmissão grande, e no Multiview só ela toca', () => {
+    const pessoas = [ana, caio, duda]
+    expect(quemTransmite(pessoas).map((p) => p.id)).toEqual(['caio', 'duda', 'ana'])
+    const destaque = mudarVista(SEM_VISTA, pessoas, { modo: 'destaque' })
+    expect(resumir(destaque)).toEqual({ modo: 'destaque', destaque: 'caio', vendo: ['caio'], semSom: [] })
+    const multiview = mudarVista(destaque, pessoas, { modo: 'multiview' })
+    expect(resumir(multiview)).toEqual({ modo: 'multiview', destaque: 'caio', vendo: ['caio', 'duda'], semSom: ['duda'] })
+    // O som acompanha a que fica grande.
+    expect(resumir(mudarVista(multiview, pessoas, { destaque: 'duda' }))).toMatchObject({ destaque: 'duda', semSom: ['caio'] })
+    // Do mesmo tamanho, continua tocando a mesma.
+    expect(resumir(mudarVista(multiview, pessoas, { destaque: null }))).toMatchObject({ destaque: null, semSom: ['duda'] })
+  })
+
+  it('ver a própria tela não traz a de ninguém', () => {
+    expect(resumir(mudarVista(SEM_VISTA, [ana, caio], { modo: 'destaque', destaque: 'ana' }))).toMatchObject({ destaque: 'ana', vendo: [] })
+  })
+
+  it('passa para outra quando uma acaba, e volta para a sala quando acabam todas', () => {
+    const vendo = mudarVista(SEM_VISTA, [caio, duda], { modo: 'destaque', destaque: 'duda' })
+    expect(resumir(mudarVista(vendo, [caio, { ...duda, tela: false }]))).toMatchObject({ modo: 'destaque', destaque: 'caio' })
+    expect(resumir(mudarVista(vendo, []))).toEqual({ modo: 'sala', destaque: null, vendo: [], semSom: [] })
+    // Quem abre a tela sem ninguém transmitindo fica nela.
+    expect(mudarVista(SEM_VISTA, [], { modo: 'multiview' }).modo).toBe('multiview')
+  })
+
+  it('uma transmissão nova no Multiview chega sem som', () => {
+    const antes = mudarVista(SEM_VISTA, [caio], { modo: 'multiview' })
+    expect(resumir(mudarVista(antes, [caio, duda]))).toMatchObject({ destaque: 'caio', vendo: ['caio', 'duda'], semSom: ['duda'] })
   })
 })

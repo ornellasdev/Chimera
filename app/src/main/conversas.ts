@@ -1,10 +1,12 @@
 import type {
   ConversaNaTela,
   MensagemNaTela,
+  MensagemNova,
   Resultado,
   ResultadoEnvio,
   ResultadoMensagens
 } from '../compartilhado/api'
+import type { RecursosDoServidor } from './anexos'
 import type { Resposta } from './conta'
 
 /** O servidor de avisos derruba quem fica um minuto sem dar sinal. */
@@ -35,6 +37,8 @@ interface Opcoes {
   aoReceber?(conversa: ConversaNaTela): void
   /** Só no celular: o servidor sabe avisar com o aplicativo fechado. */
   aoTerFirebase?(firebase: Firebase): void
+  /** O que este servidor deixa enviar além do texto. */
+  aoSaberAnexos?(recursos: RecursosDoServidor): void
   abrirSoquete?(endereco: string): WebSocket
   /** Avisos que não são de conversas com amigos. */
   aoOuvir?(aviso: Aviso): void
@@ -122,8 +126,8 @@ export class Conversas {
     return resposta.ok ? { ok: true, mensagens: resposta.dados.mensagens } : resposta
   }
 
-  async enviar(amigo: string, texto: string, chave: string): Promise<ResultadoEnvio> {
-    const resposta = await this.mudar<{ id: number }>('POST', lugar(amigo), { texto, chave })
+  async enviar(amigo: string, mensagem: MensagemNova, chave: string): Promise<ResultadoEnvio> {
+    const resposta = await this.mudar<{ id: number }>('POST', lugar(amigo), { ...mensagem, chave })
     return resposta.ok ? { ok: true, id: resposta.dados.id } : resposta
   }
 
@@ -134,6 +138,11 @@ export class Conversas {
 
   async apagar(id: number): Promise<Resultado> {
     const resposta = await this.mudar('DELETE', `/mensagens/${id}`)
+    return resposta.ok ? { ok: true } : resposta
+  }
+
+  async reagir(id: number, emoji: string, por: boolean): Promise<Resultado> {
+    const resposta = await this.mudar('PUT', `/mensagens/${id}/reacao`, { emoji, por })
     return resposta.ok ? { ok: true } : resposta
   }
 
@@ -169,9 +178,10 @@ export class Conversas {
     const { vez } = this
     void this.buscar()
     if (!this.canal) {
-      const resposta = await this.opcoes.pedir<{ canal: Canal | null; firebase?: Firebase | null }>('GET', '/canal')
+      const resposta = await this.opcoes.pedir<{ canal: Canal | null; firebase?: Firebase | null } & RecursosDoServidor>('GET', '/canal')
       if (vez !== this.vez) return
       if (!resposta.ok) return this.tentarDeNovo()
+      this.opcoes.aoSaberAnexos?.(resposta.dados)
       if (resposta.dados.firebase) this.opcoes.aoTerFirebase?.(resposta.dados.firebase)
       // Este servidor não avisa. A busca de tempos em tempos continua.
       if (!resposta.dados.canal) return

@@ -53,6 +53,23 @@ try {
     if (capturas) await pagina.screenshot({ path: join(capturas, `${nome}.png`) })
   }
   const estudio = await criarEstudio(await janelaEscondida(app))
+  // Guarda o nome de cada som que o Kymera toca.
+  await pagina.evaluate(() => {
+    globalThis.tocados = []
+    const { play } = HTMLMediaElement.prototype
+    HTMLMediaElement.prototype.play = function () {
+      const [, nome] = /([a-z-]+?)-[^/]*\.ogg$/.exec(this.src) ?? []
+      if (nome) globalThis.tocados.push(nome)
+      return play.call(this)
+    }
+  })
+  const tocados = () => pagina.evaluate(() => globalThis.tocados.splice(0))
+  /** Espera estes sons, na ordem, e nenhum outro. */
+  const ouvir = async (...nomes) => {
+    const ouvidos = []
+    await esperar(`tocar ${nomes}`, async () => ouvidos.push(...(await tocados())) >= nomes.length)
+    assert.deepEqual(ouvidos, nomes)
+  }
   servidor.ligarVoz(estudio, (aviso) =>
     app.evaluate(({ BrowserWindow }, dados) => {
       for (const janela of BrowserWindow.getAllWindows()) janela.webContents.send('voz:avisou', dados)
@@ -74,7 +91,7 @@ try {
   // A sala mostra quem está nela antes de a pessoa entrar.
   const canais = pagina.getByRole('navigation', { name: 'Taverna do Farol' })
   await canais.getByText('Caio').waitFor()
-  await canais.getByRole('button', { name: /^Sala da galera/ }).click()
+  await botao(canais, 'Sala da galera').click()
   const sala = pagina.getByRole('region', { name: 'Sala da galera' })
 
   // O IP começa oculto. Sem nenhum servidor no meio, a chamada nem começa.
@@ -102,29 +119,96 @@ try {
   await esperar('a câmera aparecer', () => espelho.evaluate((v) => v.videoWidth > 2))
   await espelho.scrollIntoViewIfNeeded()
   await foto('aparelhos')
+  await botao(pagina, 'Ouvir: Avisos da chamada').scrollIntoViewIfNeeded()
+  await foto('sons-da-chamada')
+  await tocados()
+  await botao(pagina, 'Ouvir: Avisos da chamada').click()
+  await botao(pagina, 'Ouvir: Efeitos sonoros').click()
+  await ouvir('entrou', 'vitoria')
   assert.equal(await pagina.getByRole('alert').count(), 0)
   await botao(lateral, 'Taverna do Farol').click()
-  await canais.getByRole('button', { name: /^Sala da galera/ }).click()
+  await botao(canais, 'Sala da galera').click()
   await sala.getByText('pode ver o seu IP').waitFor()
 
   await botao(sala, 'Entrar na sala').click()
-  const painel = pagina.getByRole('complementary', { name: 'Amigos' }).locator('footer')
+  const painel = canais.locator('footer.voz')
   await painel.getByText('Voz conectada').waitFor()
   await esperar('a voz chegar do outro lado', async () => (await estudio.pedir('recebido')).som > 0)
-  // O Caio apita sem parar, então conta como falando.
-  await sala.locator('.falando').filter({ hasText: 'Caio' }).waitFor()
+  // O Caio apita sem parar, então conta como falando, e a câmera dele abre sozinha.
+  const quadro = (nome) => sala.locator('.quadro-da-pessoa').filter({ hasText: nome })
+  await quadro('Caio').getByLabel('Falando').waitFor()
+  const comImagem = (video) => () => video.evaluate((v) => v.videoWidth > 2)
+  await esperar('a câmera do Caio aparecer', comImagem(sala.getByLabel('Câmera de Caio')))
+  await quadro('Duda').getByLabel('Microfone desligado').waitFor()
+  // O chat da sala fica ao lado das pessoas.
+  const chat = sala.getByRole('complementary', { name: 'Chat da sala' })
+  await chat.getByText('Abri a transmissão!').waitFor()
+  await esperar('o tempo de resposta aparecer', async () => /\d+ ms/.test(await painel.innerText()))
   await foto('sala-de-voz')
+  await ouvir('entrou')
 
-  await botao(sala, 'Assistir').click()
-  const video = sala.getByLabel('Vídeo de Caio', { exact: true })
+  // Os efeitos sonoros tocam para todos, e a sala mostra de quem foi cada um.
+  await botao(sala, 'Efeitos sonoros').click()
+  await botao(sala, 'Palmas').click()
+  await quadro('Ana').getByLabel('Tocou Palmas').waitFor()
+  await esperar('o efeito chegar do outro lado', async () => (await estudio.pedir('efeito')) === 'palmas')
+  await estudio.pedir('tocarEfeito', 'um-que-ainda-nao-existe')
+  await estudio.pedir('tocarEfeito', 'buzina')
+  await quadro('Caio').getByLabel('Tocou Buzina').waitFor()
+  await foto('efeitos-sonoros')
+  await ouvir('palmas', 'buzina')
+  await pagina.keyboard.press('Escape')
+  await quadro('Caio').getByLabel('Tocou Buzina').waitFor({ state: 'detached' })
+
+  // A conexão com o Caio cai e volta, e cada coisa tem o seu som.
+  await estudio.pedir('cair', { segundos: 4 })
+  await ouvir('caiu')
+  await ouvir('voltou')
+  await esperar('a câmera do Caio voltar', comImagem(sala.getByLabel('Câmera de Caio')))
+
+  // A transmissão do Caio, em destaque, com o que ele joga, o volume e a qualidade.
+  await botao(sala, 'Ver 2 transmissões').click()
+  await foto('escolher-transmissao')
+  await botao(sala, 'Caio').click()
+  const doCaio = sala.getByRole('figure', { name: 'Transmissão de Caio' })
+  const video = doCaio.getByLabel('Vídeo de Caio', { exact: true })
   await video.waitFor()
-  await esperar('a imagem aparecer', () => video.evaluate((v) => v.videoWidth > 2))
-  // A qualidade que chega fica à vista, e quem assiste pode pedir outra.
-  await sala.getByText(/^360p, \d+ FPS, [\d,]+ [kM]bps$/).waitFor()
-  await sala.getByLabel('Qualidade do vídeo de Caio').selectOption('480p')
-  await sala.getByLabel('Quadros por segundo do vídeo de Caio').selectOption('15')
+  await esperar('a imagem aparecer', comImagem(video))
+  await doCaio.getByText(/^360p \d+ FPS$/).waitFor()
+  assert.equal(await chat.count(), 0, 'o chat começa fechado para a transmissão ficar grande')
+  await doCaio.getByLabel('Volume da transmissão de Caio').fill('40')
+  await foto('destaque')
+  await botao(doCaio, 'Qualidade').click()
+  await doCaio.getByText(/^Chegando agora: 360p, \d+ FPS, [\d,]+ [kM]bps$/).waitFor()
+  await doCaio.getByLabel('Qualidade do vídeo de Caio').selectOption('480p')
+  await doCaio.getByLabel('Quadros por segundo do vídeo de Caio').selectOption('15')
   await esperar('o pedido chegar a quem transmite', async () => JSON.stringify(await estudio.pedir('pedida')) === '{"altura":480,"quadros":15}')
-  await foto('vendo-a-tela')
+  await foto('qualidade')
+  await pagina.keyboard.press('Escape')
+  // A janela por cima dos outros programas abre e fecha.
+  const porCima = () => pagina.evaluate(() => document.pictureInPictureElement?.videoWidth ?? 0)
+  await botao(doCaio, 'Janela por cima dos outros programas').click()
+  await esperar('a janela por cima abrir', async () => (await porCima()) > 2)
+  await botao(doCaio, 'Janela por cima dos outros programas').click()
+  await esperar('a janela por cima fechar', async () => (await porCima()) === 0)
+  await botao(doCaio, 'Trocar de transmissão').click()
+  await botao(doCaio, 'Duda').click()
+  const daDuda = sala.getByRole('figure', { name: 'Transmissão de Duda' })
+  await esperar('a outra transmissão aparecer', comImagem(daDuda.getByLabel('Vídeo de Duda', { exact: true })))
+
+  // As duas ao mesmo tempo, com o som só da que está grande.
+  await botao(sala, 'Multiview').click()
+  await esperar('a transmissão do Caio voltar', comImagem(video))
+  await botao(doCaio, 'Ligar o som de Caio').waitFor()
+  await botao(doCaio, 'Pôr Caio em destaque').click()
+  await botao(doCaio, 'Desligar o som de Caio').waitFor()
+  await botao(daDuda, 'Ligar o som de Duda').waitFor()
+  await esperar('as duas imagens continuarem', async () => (await comImagem(video)()) && (await comImagem(daDuda.locator('video'))()))
+  await foto('multiview')
+  await botao(doCaio, 'Deixar todas do mesmo tamanho').click()
+  await foto('multiview-iguais')
+  await botao(doCaio, 'Caio em tela cheia').click()
+  await botao(doCaio, 'Sair da tela cheia').click()
 
   // O overlay mostra a mesma chamada por cima do jogo, e os botões dele valem no Kymera.
   await botao(pagina, 'Configurações').click()
@@ -138,9 +222,10 @@ try {
   overlay.on('pageerror', (e) => erros.push(e.message))
   await overlay.getByRole('heading', { name: 'Sala da galera' }).waitFor()
   await esperar('a imagem chegar ao overlay', () => overlay.locator('video').evaluate((v) => v.videoWidth > 2))
+  const naColuna = pagina.getByRole('complementary', { name: 'Amigos' }).locator('footer')
   for (const titulo of ['Ligar o microfone', 'Desligar o microfone']) {
     await botao(overlay, 'Microfone').click()
-    await painel.getByTitle(titulo).waitFor()
+    await naColuna.getByTitle(titulo).waitFor()
   }
   const chatDoOverlay = overlay.getByRole('region', { name: 'Chat' })
   await botao(chatDoOverlay, 'Fixar no jogo').click()
@@ -154,9 +239,7 @@ try {
   await esperar('o overlay sumir', () => !doOverlay('painel') && !doOverlay('fixo'))
   assert.equal(await pagina.getByRole('switch', { name: 'Chat' }).isChecked(), true)
   await botao(lateral, 'Taverna do Farol').click()
-  await canais.getByRole('button', { name: /^Sala da galera/ }).click()
-  await botao(sala, 'Parar de ver Caio').click()
-  await video.waitFor({ state: 'detached' })
+  await botao(canais, 'Sala da galera').click()
 
   // A Ana transmite a própria tela, e a imagem chega do outro lado.
   await botao(sala, 'Transmitir a tela').click()
@@ -168,23 +251,28 @@ try {
   await botao(sala, 'Parar de transmitir').waitFor()
   await esperar('a tela chegar do outro lado', async () => (await estudio.pedir('recebido')).quadros > 3)
   // A pessoa vê o que transmite, para quem vai e com que qualidade.
-  const previa = sala.getByLabel('Sua tela', { exact: true })
-  await esperar('a prévia aparecer', () => previa.evaluate((v) => v.videoWidth > 2))
-  await sala.getByRole('list', { name: 'Quem está vendo' }).getByText(/Caio\d+p, \d+ FPS, /).waitFor()
+  await botao(sala, 'Sala').click()
+  await esperar('a prévia aparecer', comImagem(quadro('Ana').getByLabel('Sua tela', { exact: true })))
+  await botao(quadro('Ana'), 'Ver a transmissão de você').click()
+  const minha = sala.getByRole('figure', { name: 'A sua transmissão' })
+  await minha.getByText('Vendo agora: Caio.').waitFor()
+  await botao(minha, 'Qualidade').click()
+  await minha.getByRole('list', { name: 'Quem está vendo' }).getByText(/Caio\d+p, \d+ FPS, /).waitFor()
   await foto('transmitindo')
   // Em uma máquina lenta, o vídeo encolhe sozinho, e aí a pessoa precisa ver o motivo.
-  const segurando = sala.getByText(/^(A internet|Este aparelho) está segurando a qualidade\.$/)
+  const segurando = minha.getByText(/^(A internet|Este aparelho) está segurando a qualidade\.$/)
   const chegaCom = (altura) => async () => {
     const chegou = (await estudio.pedir('recebido')).altura
     return chegou === altura || (chegou > 0 && chegou < altura && (await segurando.isVisible()))
   }
   await esperar('a tela chegar com a qualidade escolhida', chegaCom(720))
-  await sala.getByLabel('Qualidade da sua tela').selectOption('480p')
+  await minha.getByLabel('Qualidade da sua tela').selectOption('480p')
   await esperar('a mudança valer no meio da transmissão', chegaCom(480))
-  await sala.getByLabel('Qualidade da sua tela').selectOption('720p')
+  await minha.getByLabel('Qualidade da sua tela').selectOption('720p')
   await esperar('a qualidade voltar a subir', chegaCom(720))
   await estudio.pedir('pedirQualidade', { altura: 360, quadros: 15 })
   await esperar('valer o pedido de quem assiste', chegaCom(360))
+  await pagina.keyboard.press('Escape')
   if (somDeVerdade) {
     // O programa que toca no computador chega, e a voz do Caio, que o próprio Kymera toca, não.
     await esperar('o som do computador chegar', async () => (await estudio.pedir('ultimoSom', { tom: 440 })) > -60)
@@ -195,33 +283,42 @@ try {
     if (process.platform !== 'win32') await pagina.getByText('sem o som do computador').waitFor()
     if (await pagina.getByRole('alert').count()) await botao(pagina.getByRole('alert'), 'Fechar aviso').click()
   }
+
+  // A câmera vai junto com a tela, e a troca de aparelho vale no meio da chamada.
+  await botao(sala, 'Sala').click()
+  const antesDaCamera = (await estudio.pedir('recebido')).quadros
+  await botao(sala, 'Câmera').click()
+  await quadro('Ana').getByLabel('Sua câmera').waitFor()
+  await esperar('a câmera e a tela chegarem juntas', async () => {
+    const { daCamera, quadros } = await estudio.pedir('recebido')
+    return daCamera > 3 && quadros > antesDaCamera
+  })
+  await foto('com-camera')
   await botao(sala, 'Parar de transmitir').click()
   await botao(sala, 'Transmitir a tela').waitFor()
-
-  // A câmera vai no lugar da tela, e a troca de aparelho vale no meio da chamada.
-  const quadros = (await estudio.pedir('recebido')).quadros
-  await botao(sala, 'Ligar a câmera').click()
-  await sala.getByLabel('Sua câmera').waitFor()
-  await esperar('a câmera chegar do outro lado', async () => (await estudio.pedir('recebido')).quadros > quadros + 3)
-  await foto('com-camera')
   if (!somDeVerdade) {
-    await botao(pagina, 'Configurações').click()
-    await microfones.selectOption('Fake Audio Input 1')
-    await pagina.getByLabel('Saída de som').selectOption('Fake Audio Output 1')
-    await pagina.getByLabel('Câmera', { exact: true }).selectOption('')
-    await painel.getByRole('button', { name: /Sala da galera/ }).click()
+    await botao(sala, 'Escolher microfone e som').click()
+    await sala.getByLabel('Microfone', { exact: true }).and(sala.locator('select')).selectOption('Fake Audio Input 1')
+    await sala.getByLabel('Saída de som').selectOption('Fake Audio Output 1')
+    await sala.getByLabel('Câmera', { exact: true }).and(sala.locator('select')).selectOption('')
+    await foto('aparelhos-na-chamada')
+    await pagina.keyboard.press('Escape')
     const trocado = await estudio.pedir('recebido')
     await esperar('a voz e a câmera continuarem', async () => {
       const agora = await estudio.pedir('recebido')
-      return agora.som > trocado.som && agora.quadros > trocado.quadros + 3
+      return agora.som > trocado.som && agora.daCamera > trocado.daCamera + 3
     })
   }
-  await botao(sala, 'Desligar a câmera').click()
-  await botao(sala, 'Ligar a câmera').waitFor()
+  await botao(sala, 'Câmera').click()
+  await quadro('Ana').getByLabel('Sua câmera').waitFor({ state: 'detached' })
+  await botao(sala, 'Volume de cada pessoa').click()
+  await sala.getByLabel('Volume de Caio').fill('30')
+  await foto('volumes')
+  await pagina.keyboard.press('Escape')
 
   // Sem microfone, nada é dito.
   await botao(painel, 'Microfone').click()
-  await sala.locator('li').filter({ hasText: 'Ana' }).getByText('Microfone desligado').waitFor()
+  await quadro('Ana').getByLabel('Microfone desligado').waitFor()
   await new Promise((pronto) => setTimeout(pronto, 1000))
   const antes = (await estudio.pedir('recebido')).som
   await new Promise((pronto) => setTimeout(pronto, 1000))
@@ -237,13 +334,17 @@ try {
   await solta.getByText('Voz conectada').waitFor()
   await foto('chamada-na-biblioteca')
   await solta.getByRole('button', { name: /Sala da galera/ }).click()
-  await botao(sala, 'Sair').click()
+  await botao(sala, 'Sair da chamada').click()
   await botao(sala, 'Entrar na sala').waitFor()
-  await solta.waitFor({ state: 'hidden' })
+  await painel.waitFor({ state: 'detached' })
+  // Quem sai continua lendo o chat.
+  await chat.getByText('Abri a transmissão!').waitFor()
+  await foto('fora-da-sala')
+  await ouvir('saiu')
 
   // A Bia liga, e a Ana atende.
   await app.evaluate(({ BrowserWindow }) => {
-    const bia = { id: 'bia', nome: 'Bia', avatar: null, mudo: false, surdo: false, tela: false, entrou: 5, eu: false }
+    const bia = { id: 'bia', nome: 'Bia', avatar: null, mudo: false, surdo: false, tela: false, camera: false, entrou: 5, eu: false }
     for (const janela of BrowserWindow.getAllWindows()) {
       janela.webContents.send('voz:mudou', { disponivel: true, chamadas: [{ amigo: 'bia', pessoas: [bia] }] })
     }
@@ -251,30 +352,30 @@ try {
   await pagina.getByRole('alertdialog', { name: 'Bia está ligando' }).waitFor()
   await foto('chamada-recebida')
   await botao(pagina, 'Atender').click()
-  // A voz, a transmissão e o chat ficam em áreas separadas.
+  // A ligação com um amigo tem as mesmas três telas.
   const comBia = pagina.getByRole('region', { name: 'Bia', exact: true })
-  const area = (nome) => comBia.getByRole('region', { name: nome, exact: true })
-  await botao(area('Voz'), 'Sair').waitFor()
-  await area('Voz').getByText('2 pessoas').waitFor()
-  await area('Chat de texto').getByRole('heading', { name: 'Chat de texto' }).waitFor()
+  const chatDaBia = comBia.getByRole('complementary', { name: 'Chat da sala' })
+  await botao(comBia, 'Sair da chamada').waitFor()
+  await comBia.getByTitle('2 pessoas').waitFor()
+  await chatDaBia.getByText('Vi! Valeu cada hora.').waitFor()
   await foto('chamada-com-amigo')
-  await botao(area('Transmissão'), 'Assistir').click()
-  await area('Transmissão').getByText(/^360p, \d+ FPS, /).waitFor()
+  await botao(comBia, 'Ver a transmissão').click()
+  await botao(comBia, 'Bia').click()
+  await comBia.getByText(/^360p \d+ FPS$/).waitFor()
   await foto('chamada-com-amigo-e-tela')
-  // Em uma janela larga, o chat fica ao lado do vídeo.
-  await pagina.setViewportSize({ width: 1920, height: 1000 })
-  const [video1, chat1] = [await area('Transmissão').boundingBox(), await area('Chat de texto').boundingBox()]
-  assert.ok(chat1.x >= video1.x + video1.width)
-  await foto('chamada-com-amigo-e-tela-larga')
-  await botao(area('Chat de texto'), 'Esconder o chat').click()
-  await area('Chat de texto').getByRole('textbox').waitFor({ state: 'detached' })
-  await botao(area('Chat de texto'), 'Mostrar o chat').click()
-  await pagina.setViewportSize({ width: 1440, height: 860 })
-  assert.ok((await area('Chat de texto').boundingBox()).height >= 200, 'o chat não pode sumir embaixo do vídeo')
+  await botao(comBia, 'Abrir o chat').click()
+  const [video1, chat1] = [await comBia.getByRole('figure').boundingBox(), await chatDaBia.boundingBox()]
+  assert.ok(chat1.x >= video1.x + video1.width, 'o chat não pode cobrir o vídeo')
+  await botao(chatDaBia, 'Fechar o chat').click()
+  // Em uma janela pequena, tudo continua ao alcance.
+  await pagina.setViewportSize({ width: 960, height: 640 })
+  await foto('janela-pequena')
+  await botao(comBia, 'Sala').click()
+  await foto('janela-pequena-sala')
   // Na tela da chamada, os controles não se repetem embaixo.
   assert.equal(await solta.isVisible(), false)
-  await botao(area('Voz'), 'Sair').click()
-  await area('Voz').waitFor({ state: 'detached' })
+  await botao(comBia, 'Sair da chamada').click()
+  await comBia.getByRole('textbox', { name: 'Mensagem para Bia' }).waitFor()
   assert.deepEqual(erros, [])
   console.log('A chamada funciona do começo ao fim.')
 } catch (erro) {

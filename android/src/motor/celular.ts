@@ -61,6 +61,10 @@ export interface Celular {
   capturarTela(qualidade: QualidadeDaCaptura): Promise<{ aceitou: boolean }>
   mudarTela(qualidade: QualidadeDaCaptura): Promise<void>
   pararTela(): Promise<void>
+  /** Encolhe o Kymera para uma janela pequena, por cima dos outros aplicativos. */
+  abrirJanelinha(tamanho: { largura: number; altura: number }): Promise<void>
+  /** A pessoa voltou para o Kymera inteiro, ou fechou a janela pequena. */
+  addListener(evento: 'janelinhaFechou', avisar: () => void): Promise<PluginListenerHandle>
   /** A pessoa tocou em "Sair" na notificação da chamada. */
   addListener(evento: 'sairDaChamada', avisar: () => void): Promise<PluginListenerHandle>
   /** A captura acabou: a pessoa parou pela barra do Android, ou ele a encerrou. */
@@ -99,6 +103,7 @@ export const celular = registerPlugin<Celular>('Celular', {
     capturarTela: async () => ({ aceitou: false }),
     mudarTela: async () => {},
     pararTela: async () => {},
+    abrirJanelinha: async () => {},
     baixarVersao: async () => {},
     addListener: async () => ({ remove: async () => {} }),
     podeInstalar: async () => ({ pode: true }),

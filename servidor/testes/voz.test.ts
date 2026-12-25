@@ -43,7 +43,7 @@ function entrar(steamId: string, onde = app) {
     pedir,
     id: async () => (await pedir('GET', '/perfil')).corpo.id as string,
     canal: async () => (await pedir('GET', '/canal')).corpo.canal.nome as string,
-    chamar: (para: { canal?: number; amigo?: string; oculto?: boolean }) => pedir('POST', '/voz/entrar', para)
+    chamar: (para: { canal?: number; amigo?: string; oculto?: boolean; camera?: boolean }) => pedir('POST', '/voz/entrar', para)
   }
 }
 type Pessoa = ReturnType<typeof entrar>
@@ -217,6 +217,19 @@ describe('chamadas de voz', () => {
     assert.equal((await ana.pedir('PUT', '/voz', { bilhete, tela: true })).corpo.pessoas[0].tela, true)
     await ana.pedir('PUT', '/voz', { bilhete, tela: false })
     assert.deepEqual(toques.map((t) => (t.dados.pessoas as any[])[0].tela), [true, false])
+  })
+
+  it('conta a câmera à parte da tela, e só de quem tem um aplicativo que a mostra', async () => {
+    assert.equal((await ana.chamar({ canal: sala })).corpo.pessoas[0].camera, null)
+    const { bilhete, pessoas } = (await bia.chamar({ canal: sala, camera: false })).corpo
+    assert.deepEqual(pessoas.map((p: any) => p.camera), [null, false])
+    toques = []
+    const [, daBia] = (await bia.pedir('PUT', '/voz', { bilhete, tela: true, camera: true })).corpo.pessoas
+    assert.deepEqual([daBia.tela, daBia.camera], [true, true])
+    assert.equal(toques.length, 1)
+    // Sem a câmera no pedido, nada muda.
+    await bia.pedir('PUT', '/voz', { bilhete })
+    assert.equal(toques.length, 1)
   })
 
   it('fica desligada sem os avisos na hora', async () => {

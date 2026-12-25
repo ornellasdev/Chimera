@@ -4,10 +4,13 @@ import type { ConversaNaTela } from '@app/compartilhado/api'
 import { Conversa as Mensagens } from '@app/renderer/src/componentes/Conversa'
 import { descreverAmigo, Foto } from '@app/renderer/src/componentes/ListaAmigos'
 import { MenuDoAmigo } from '@app/renderer/src/componentes/MenuDoAmigo'
+import { BotaoCriarPartida } from '@app/renderer/src/componentes/Partidas'
 import { PerfilDoAmigo } from '@app/renderer/src/componentes/PerfilDoAmigo'
-import { BotaoLigar, ChamadaComAmigo, ChatComAmigo } from '@app/renderer/src/componentes/Voz'
+import { Sala } from '@app/renderer/src/componentes/Sala'
+import { BotaoLigar } from '@app/renderer/src/componentes/Voz'
 import { conversaCom } from '@app/renderer/src/mensagens'
 import { useAmigos } from '@app/renderer/src/useAmigos'
+import { useVoz } from '@app/renderer/src/voz/contexto'
 import type { Motor } from '../motor/motor'
 
 interface Props {
@@ -27,13 +30,42 @@ export function Conversa({ motor, id, conversas, aoVoltar, aoFalhar }: Props) {
     if (sumiu) aoVoltar()
   }, [sumiu, aoVoltar])
   useEffect(() => void motor.pedirAvisos(), [motor])
+  const { chamada, chamadas } = useVoz()
   if (!amigo) return null
+  const novas = conversas.find((c) => c.amigo === amigo.id)?.novas ?? 0
+  const mensagens = (
+    <Mensagens
+      key={amigo.id}
+      lugar={conversaCom(amigo)}
+      novas={novas}
+      quem={(de) => (de === amigo.id ? amigo : undefined)}
+      acoes={<BotaoCriarPartida rascunho={{ amigos: [amigo.id] }} />}
+      aoFalhar={aoFalhar}
+    />
+  )
+  const botaoVoltar = (
+    <button type="button" className="icone voltar" aria-label="Voltar" onClick={aoVoltar}>
+      <ArrowLeft aria-hidden size={24} />
+    </button>
+  )
+  const menu = <MenuDoAmigo amigo={amigo} aoConversar={() => {}} />
+  if (chamada.estaEm({ amigo: amigo.id })) {
+    return (
+      <Sala
+        sala={{ onde: { amigo: amigo.id }, nome: amigo.nome }}
+        pessoas={chamadas.find((c) => c.amigo === amigo.id)?.pessoas ?? []}
+        jogoDe={(de) => (de === amigo.id ? amigo.jogo?.nome : undefined)}
+        antes={botaoVoltar}
+        opcoes={menu}
+        chat={mensagens}
+        novas={novas}
+      />
+    )
+  }
   return (
     <>
       <header>
-        <button type="button" className="icone" aria-label="Voltar" onClick={aoVoltar}>
-          <ArrowLeft aria-hidden size={24} />
-        </button>
+        {botaoVoltar}
         <button type="button" className="abrir-perfil" title="Ver perfil" onClick={() => setVendo(true)}>
           <Foto key={amigo.avatar} pessoa={amigo} estado={amigo.estado} />
           <div>
@@ -42,17 +74,9 @@ export function Conversa({ motor, id, conversas, aoVoltar, aoFalhar }: Props) {
           </div>
         </button>
         <BotaoLigar amigo={amigo} />
-        <MenuDoAmigo amigo={amigo} aoConversar={() => {}} />
+        {menu}
       </header>
-      <ChamadaComAmigo amigo={amigo} />
-      <ChatComAmigo amigo={amigo}>
-        <Mensagens
-          key={amigo.id}
-          lugar={conversaCom(amigo)}
-          novas={conversas.find((c) => c.amigo === amigo.id)?.novas ?? 0}
-          aoFalhar={aoFalhar}
-        />
-      </ChatComAmigo>
+      {mensagens}
       {vendo && <PerfilDoAmigo amigo={amigo} aoFechar={() => setVendo(false)} />}
     </>
   )

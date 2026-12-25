@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { resumir } from '../../../compartilhado/anexos'
 import type { ConversaNaTela, JogoNaTela, MensagemNaTela, PessoaNaTela, ServidorNaTela } from '../../../compartilhado/api'
 import type { CenaDoOverlay, PedidoAoKymera, VezDoOverlay } from '../../../compartilhado/overlay'
 import { maisNovas, type ConquistaComJogo } from '../colecao'
@@ -32,7 +33,7 @@ export function ContarAoOverlay(props: Props) {
 
 function Contando({ eu, jogos, colecao, conversas, servidores, aberto }: Props & { aberto: boolean }) {
   const { chamada, estado, chamadas, ligando, atender, recusar, escolherTela } = useVoz()
-  const { sala, pessoas, telas } = estado
+  const { sala, pessoas, telas, destaque, semSom, volumes } = estado
   const jogo = jogos?.find((j) => j.rodando) ?? null
 
   const servidor = servidores.find((s) => s.id === sala?.servidor)
@@ -79,8 +80,9 @@ function Contando({ eu, jogos, colecao, conversas, servidores, aberto }: Props &
       surdo,
       tela,
       falando: estado.falando.has(id),
-      vendo: telas.has(id),
-      volume: estado.volumes.get(id) ?? 1
+      // No Multiview, o overlay mostra a que está em destaque.
+      vendo: telas.has(id) && (destaque === null || id === destaque),
+      volume: semSom.has(id) ? 0 : (volumes.get(id)?.tela ?? 1)
     })),
     ligando: quemLiga ? { id: quemLiga.id, nome: quemLiga.nome, avatar: quemLiga.avatar } : null,
     chat: {
@@ -89,9 +91,9 @@ function Contando({ eu, jogos, colecao, conversas, servidores, aberto }: Props &
       mensagens: mensagens.map((m) => ({
         id: m.id,
         minha: m.minha,
-        texto: m.texto,
+        texto: resumir(m),
         em: m.em,
-        autor: m.minha ? eu : (m.autor ?? { id: chat!.lugar.id, nome: chat!.lugar.nome, avatar: fotoDe(chat!.lugar.id) })
+        autor: m.minha ? eu : (m.autor ?? { ...chat!.lugar.outro, avatar: fotoDe(chat!.lugar.id) })
       })),
       erro,
       devolvido
@@ -118,11 +120,11 @@ function Contando({ eu, jogos, colecao, conversas, servidores, aberto }: Props &
       case 'parar-tela':
         return void chamada.pararTela()
       case 'assistir':
-        return chamada.assistir(pedido.pessoa)
+        return chamada.verComo('destaque', pedido.pessoa)
       case 'parar-de-assistir':
-        return chamada.pararDeAssistir(pedido.pessoa)
+        return chamada.verComo('sala')
       case 'volume':
-        return chamada.mudarVolume(pedido.pessoa, pedido.volume)
+        return chamada.mudarVolume(pedido.pessoa, { tela: pedido.volume })
       case 'abrir-chat':
         return setEscolhido(pedido.chat)
       case 'enviar':
@@ -188,7 +190,7 @@ function useChat(lugar: Lugar | null, novas: number) {
   const enviar = async (texto: string) => {
     if (!lugar) return
     setFalha(null)
-    const resultado = await lugar.enviar(texto, crypto.randomUUID())
+    const resultado = await lugar.enviar({ texto }, crypto.randomUUID())
     if (!resultado.ok) return setFalha({ erro: resultado.erro, devolvido: texto })
     await carregar.current()
   }

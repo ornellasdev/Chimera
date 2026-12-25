@@ -7,6 +7,7 @@ import type {
   LinkDeConvite,
   MembroNaTela,
   MensagemNaTela,
+  MensagemNova,
   Papel,
   PessoaNaVoz,
   Resultado,
@@ -15,6 +16,7 @@ import type {
   ResultadoMensagens,
   ServidorNaTela
 } from '../compartilhado/api'
+import type { JogoAberto } from './amigos'
 import type { Resposta } from './conta'
 import type { Aviso } from './conversas'
 import type { PessoaNoServidor, VozNoServidor } from './voz'
@@ -32,7 +34,10 @@ type Canal = Omit<CanalNaTela, 'pessoas'> & {
 /** `avisos` é o canal em que o servidor conta o que mudou. A interface não o recebe. */
 type Servidor = Omit<ServidorNaTela, 'vez' | 'canais'> & {
   canais: Canal[]
-  avisos: string }
+  avisos: string
+}
+
+type Membro = Omit<MembroNaTela, 'eu' | 'jogo'> & { jogo?: JogoAberto | null }
 
 interface Opcoes {
   pedir<T>(metodo: string, caminho: string, corpo?: unknown): Promise<Resposta<T>>
@@ -44,6 +49,8 @@ interface Opcoes {
   seguir(canais: string[]): void
   /** Troca o endereço da foto por um que a interface consiga abrir. */
   foto?(pessoa: string, avatar: string): string
+  /** Onde a interface acha a capa de um jogo da Steam. */
+  capa(appId: string): string
 }
 
 const parte = (valor: string | number) => encodeURIComponent(valor)
@@ -66,6 +73,8 @@ export class Servidores implements ApiDosServidores {
   private buscando: Promise<void> | null = null
   private buscarDeNovo = false
   private espera: ReturnType<typeof setTimeout> | undefined
+  /** Jogos da Steam que apareceram com os membros. */
+  private readonly jogos = new Set<string>()
   /** Última mensagem avisada em cada canal. */
   private readonly ultimas = new Map<number, number>()
 
@@ -116,6 +125,7 @@ export class Servidores implements ApiDosServidores {
       if (this.acharCanal(canal)?.novas) void this.buscar()
       return
     }
+    if (tipo === 'mudou') return this.opcoes.aoMudarCanal(canal)
     if (tipo === 'mensagem' && typeof id === 'number') {
       if (id <= (this.ultimas.get(canal) ?? 0)) return
       this.ultimas.set(canal, id)
@@ -179,8 +189,23 @@ export class Servidores implements ApiDosServidores {
   }
 
   async verMembros(servidor: string) {
-    const resposta = await this.opcoes.pedir<{ membros: Omit<MembroNaTela, 'eu'>[] }>('GET', `/servidores/${parte(servidor)}/membros`)
-    return comDados(resposta, ({ membros }) => ({ membros: membros.map((m) => ({ ...this.comFoto(m), eu: m.id === this.eu })) }))
+    const resposta = await this.opcoes.pedir<{ membros: Membro[] }>('GET', `/servidores/${parte(servidor)}/membros`)
+    return comDados(resposta, ({ membros }) => ({
+      membros: membros.map(({ jogo, ...membro }) => {
+        if (jogo?.appId) this.jogos.add(jogo.appId)
+        return {
+          ...this.comFoto(membro),
+          eu: membro.id === this.eu,
+          jogo: jogo
+            ? { nome: jogo.nome, capa: jogo.appId && this.opcoes.capa(jogo.appId), ...(jogo.noCelular && { noCelular: true }) }
+            : null
+        }
+      })
+    }))
+  }
+
+  algumJoga(appId: string): boolean {
+    return this.jogos.has(appId)
   }
 
   async mudarPapel(servidor: string, pessoa: string, papel: Papel) {
@@ -204,15 +229,27 @@ export class Servidores implements ApiDosServidores {
     return semDados(await this.eBuscar('DELETE', `/canais/${parte(canal)}`))
   }
 
-  async lerCanal(canal: number, antes?: number): Promise<ResultadoMensagens> {
-    const caminho = `/canais/${parte(canal)}/mensagens${antes ? `?antes=${parte(antes)}` : ''}`
+  lerCanal(canal: number, antes?: number): Promise<ResultadoMensagens> {
+    return this.lerMensagens(canal, `mensagens${antes ? `?antes=${parte(antes)}` : ''}`)
+  }
+
+  verFixadas(canal: number) {
+    return this.lerMensagens(canal, 'fixadas')
+  }
+
+  buscarNoCanal(canal: number, texto: string) {
+    return this.lerMensagens(canal, `busca?texto=${parte(texto)}`)
+  }
+
+  private async lerMensagens(canal: number, quais: string): Promise<ResultadoMensagens> {
+    const caminho = `/canais/${parte(canal)}/${quais}`
     return comDados(await this.opcoes.pedir<{ mensagens: MensagemNaTela[] }>('GET', caminho), ({ mensagens }) => ({
       mensagens: mensagens.map((m) => ({ ...m, ...(m.autor && { autor: this.comFoto(m.autor) }) }))
     }))
   }
 
-  async enviarNoCanal(canal: number, texto: string, chave: string): Promise<ResultadoEnvio> {
-    const resposta = await this.opcoes.pedir<{ id: number }>('POST', `/canais/${parte(canal)}/mensagens`, { texto, chave })
+  async enviarNoCanal(canal: number, mensagem: MensagemNova, chave: string): Promise<ResultadoEnvio> {
+    const resposta = await this.opcoes.pedir<{ id: number }>('POST', `/canais/${parte(canal)}/mensagens`, { ...mensagem, chave })
     if (resposta.ok) this.contar(canal, () => 0)
     return comDados(resposta, ({ id }) => ({ id }))
   }
@@ -225,6 +262,24 @@ export class Servidores implements ApiDosServidores {
 
   async apagarDoCanal(canal: number, mensagem: number) {
     const resposta = await this.opcoes.pedir('DELETE', `/canais/${parte(canal)}/mensagens/${parte(mensagem)}`)
+    if (resposta.ok) this.opcoes.aoMudarCanal(canal)
+    return semDados(resposta)
+  }
+
+  async reagirNoCanal(canal: number, mensagem: number, emoji: string, por: boolean) {
+    return this.mudarMensagem(canal, mensagem, 'reacao', { emoji, por })
+  }
+
+  async fixarNoCanal(canal: number, mensagem: number, fixada: boolean) {
+    return this.mudarMensagem(canal, mensagem, 'fixada', { fixada })
+  }
+
+  async silenciarCanal(canal: number, silenciado: boolean) {
+    return semDados(await this.eBuscar('PUT', `/canais/${parte(canal)}/silenciado`, { silenciado }))
+  }
+
+  private async mudarMensagem(canal: number, mensagem: number, o_que: string, corpo: object) {
+    const resposta = await this.opcoes.pedir('PUT', `/canais/${parte(canal)}/mensagens/${parte(mensagem)}/${o_que}`, corpo)
     if (resposta.ok) this.opcoes.aoMudarCanal(canal)
     return semDados(resposta)
   }

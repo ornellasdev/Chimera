@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Servidores } from '../src/main/servidores'
-import { separar } from '../src/renderer/src/mensagens'
+import { mudarReacao, separar } from '../src/renderer/src/mensagens'
 
 const galera = (novas = 0, ultima = 10, avisos = 'galera-1') => ({
   id: 'galera',
@@ -19,7 +19,7 @@ describe('servidores', () => {
     if (caminho.endsWith('/membros')) {
       return { ok: true, dados: { membros: [{ id: 'ana', nome: 'Ana', avatar: null, papel: 'membro' }, { id: 'bia', nome: 'Bia', avatar: 'https://foto', papel: 'dono' }] } }
     }
-    return { ok: true, dados: { id: 11 } }
+    return { ok: true, dados: { id: 11, mensagens: [] } }
   })
   const aoMudar = vi.fn()
   const aoMudarCanal = vi.fn()
@@ -28,7 +28,7 @@ describe('servidores', () => {
   const novas = () => aoMudar.mock.lastCall?.[0][0].canais[0].novas
   const esperar = (ms = 0) => vi.advanceTimersByTimeAsync(ms)
   const criar = async () => {
-    const servidores = new Servidores({ pedir, aoMudar, aoMudarCanal, seguir, foto: (id) => `capa://${id}` })
+    const servidores = new Servidores({ pedir, aoMudar, aoMudarCanal, seguir, foto: (id) => `capa://${id}`, capa: (jogo) => `capa://jogo/${jogo}` })
     servidores.ligar(true)
     await esperar()
     return servidores
@@ -95,6 +95,18 @@ describe('servidores', () => {
     expect(resultado).toMatchObject({ membros: [{ eu: true, avatar: null }, { eu: false, avatar: 'capa://bia' }] })
   })
 
+  it('lê o canal de novo quando alguém reage, fixa ou apaga', async () => {
+    const servidores = await criar()
+    servidores.ouvir({ tipo: 'mudou', canal: 1 })
+    expect(aoMudarCanal).toHaveBeenLastCalledWith(1)
+    expect(novas()).toBe(0)
+    await servidores.reagirNoCanal(1, 10, '🔥', true)
+    expect(pedir).toHaveBeenLastCalledWith('PUT', '/canais/1/mensagens/10/reacao', { emoji: '🔥', por: true })
+    expect(aoMudarCanal).toHaveBeenCalledTimes(2)
+    await servidores.buscarNoCanal(1, 'às 21h?')
+    expect(pedir).toHaveBeenLastCalledWith('GET', '/canais/1/busca?texto=%C3%A0s%2021h%3F')
+  })
+
   it('esquece tudo ao sair da conta, mesmo com uma resposta atrasada', async () => {
     const servidores = await criar()
     servidores.ouvir({ tipo: 'servidor' })
@@ -112,5 +124,14 @@ describe('mensagens de um canal', () => {
     const de = (id: string) => ({ id: 1, minha: false, texto: 'Oi', em: '2026-02-01T12:00:00.000Z', autor: { id, nome: id, avatar: null } })
     expect(separar(de('bia'), de('bia')).novoBloco).toBe(false)
     expect(separar(de('bia'), de('caio')).novoBloco).toBe(true)
+  })
+
+  it('põe e tira a própria reação antes de o servidor responder', () => {
+    const fogo = { emoji: '🔥', quantas: 2, minha: false, nomes: ['Bia', 'Caio'] }
+    const comigo = mudarReacao([fogo], '🔥', true, 'Ana')
+    expect(comigo).toMatchObject([{ quantas: 3, minha: true }])
+    expect(mudarReacao(comigo, '🔥', false, 'Ana')).toEqual([fogo])
+    expect(mudarReacao([], '👏', true, 'Ana')).toEqual([{ emoji: '👏', quantas: 1, minha: true, nomes: ['Ana'] }])
+    expect(mudarReacao([{ emoji: '👏', quantas: 1, minha: true, nomes: ['Ana'] }], '👏', false, 'Ana')).toEqual([])
   })
 })

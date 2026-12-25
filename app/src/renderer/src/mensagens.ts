@@ -1,7 +1,10 @@
 import {
   MENSAGENS_POR_VEZ,
+  type CanalNaTela,
   type MensagemNaTela,
+  type MensagemNova,
   type PessoaNaTela,
+  type ReacaoNaTela,
   type Resultado,
   type ResultadoEnvio,
   type ResultadoMensagens
@@ -17,44 +20,56 @@ export interface Lugar {
   titulo: string
   /** Nome do campo de escrever. */
   campo: string
+  /** O texto do campo vazio. */
+  convite: string
   /** Quem escreveu as mensagens sem autor. */
-  nome: string
+  outro: PessoaNaTela
   /** O que acontece ao apagar uma mensagem. */
   aoApagar: string
   apagaTodas: boolean
   ler(antes?: number): Promise<ResultadoMensagens>
-  enviar(texto: string, chave: string): Promise<ResultadoEnvio>
+  enviar(mensagem: MensagemNova, chave: string): Promise<ResultadoEnvio>
   marcarLida(ate: number): Promise<Resultado>
   apagar(id: number): Promise<Resultado>
+  reagir(id: number, emoji: string, por: boolean): Promise<Resultado>
+  /** Só em um canal, para quem cuida do servidor. */
+  fixar?(id: number, fixada: boolean): Promise<Resultado>
   /** Avisa quando as mensagens mudam. Devolve a função que cancela o aviso. */
   ouvir(avisar: () => void): () => void
 }
 
-export const conversaCom = ({ id, nome }: PessoaNaTela): Lugar => ({
+const ALGUEM: PessoaNaTela = { id: '', nome: 'Alguém', avatar: null }
+
+export const conversaCom = ({ id, nome, avatar }: PessoaNaTela): Lugar => ({
   id,
   titulo: `Conversa com ${nome}`,
   campo: `Mensagem para ${nome}`,
-  nome,
+  convite: `Conversar com ${nome}`,
+  outro: { id, nome, avatar },
   aoApagar: `Ela some para você e para ${nome}.`,
   apagaTodas: false,
   ler: (antes) => window.kymera.lerConversa(id, antes),
-  enviar: (texto, chave) => window.kymera.enviarMensagem(id, texto, chave),
+  enviar: (mensagem, chave) => window.kymera.enviarMensagem(id, mensagem, chave),
   marcarLida: (ate) => window.kymera.marcarLida(id, ate),
   apagar: (mensagem) => window.kymera.apagarMensagem(mensagem),
+  reagir: (mensagem, emoji, por) => window.kymera.reagirNaConversa(mensagem, emoji, por),
   ouvir: (avisar) => window.kymera.aoMudarConversas(avisar)
 })
 
-export const mensagensDoCanal = (canal: { id: number; nome: string }, apagaTodas: boolean): Lugar => ({
+export const mensagensDoCanal = (canal: Pick<CanalNaTela, 'id' | 'nome' | 'tipo'>, cuida: boolean): Lugar => ({
   id: `canal:${canal.id}`,
   titulo: `Mensagens de ${canal.nome}`,
   campo: `Mensagem em ${canal.nome}`,
-  nome: 'Alguém',
+  convite: canal.tipo === 'voz' ? 'Enviar mensagem' : `Conversar em #${canal.nome}`,
+  outro: ALGUEM,
   aoApagar: 'Ela some para todos do servidor.',
-  apagaTodas,
+  apagaTodas: cuida,
   ler: (antes) => window.kymera.servidores.lerCanal(canal.id, antes),
-  enviar: (texto, chave) => window.kymera.servidores.enviarNoCanal(canal.id, texto, chave),
+  enviar: (mensagem, chave) => window.kymera.servidores.enviarNoCanal(canal.id, mensagem, chave),
   marcarLida: (ate) => window.kymera.servidores.marcarCanalLido(canal.id, ate),
   apagar: (mensagem) => window.kymera.servidores.apagarDoCanal(canal.id, mensagem),
+  reagir: (mensagem, emoji, por) => window.kymera.servidores.reagirNoCanal(canal.id, mensagem, emoji, por),
+  ...(cuida && { fixar: (mensagem, fixada) => window.kymera.servidores.fixarNoCanal(canal.id, mensagem, fixada) }),
   ouvir: (avisar) => window.kymera.aoMudarCanal((mudou) => mudou === canal.id && avisar())
 })
 
@@ -104,6 +119,24 @@ export function formatarDia(iso: string, agora = new Date()): string {
   const data = new Date(iso)
   const ano = data.getFullYear() === agora.getFullYear() ? undefined : 'numeric'
   return data.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: ano })
+}
+
+const CORES_DOS_NOMES = ['#d98cff', '#7bf3bb', '#5cc8ff', '#ffb35c', '#ff8fb0', '#f0d264', '#9fb4ff', '#7fe3e3']
+
+/** Cada pessoa tem sempre a mesma cor. */
+export function corDoNome(id: string): string {
+  let soma = 0
+  for (const letra of id) soma = (soma * 31 + letra.charCodeAt(0)) >>> 0
+  return CORES_DOS_NOMES[soma % CORES_DOS_NOMES.length]!
+}
+
+/** Põe ou tira a reação antes de o servidor responder. */
+export function mudarReacao(reacoes: ReacaoNaTela[], emoji: string, por: boolean, eu: string): ReacaoNaTela[] {
+  const antes = reacoes.find((r) => r.emoji === emoji)
+  if ((antes?.minha ?? false) === por) return reacoes
+  if (!antes) return [...reacoes, { emoji, quantas: 1, minha: true, nomes: [eu] }]
+  const depois = { ...antes, minha: por, quantas: antes.quantas + (por ? 1 : -1), nomes: por ? [...antes.nomes, eu] : antes.nomes.filter((n) => n !== eu) }
+  return reacoes.map((r) => (r === antes ? depois : r)).filter((r) => r.quantas > 0)
 }
 
 export const formatarHora = (iso: string) =>

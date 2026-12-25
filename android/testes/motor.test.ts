@@ -43,6 +43,7 @@ function criarCelular() {
     capturarTela: vi.fn(async () => ({ aceitou: false })),
     mudarTela: async () => {},
     pararTela: vi.fn(async () => {}),
+    abrirJanelinha: async () => {},
     instalarVersao: vi.fn(async () => {})
   } satisfies Celular
   const soquetes: { close: () => void }[] = []

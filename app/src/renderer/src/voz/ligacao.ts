@@ -1,7 +1,8 @@
 import type { Rele, Sinal } from '../../../compartilhado/api'
 import { usarSaida } from './aparelhos'
-import { lerQualidade, limitesDoEnvio, medir, SEM_LIMITE, type Leitura, type Medida, type Qualidade } from './qualidade'
+import { DA_CAMERA, lerQualidade, limitesDoEnvio, medir, SEM_LIMITE, type Leitura, type Medida, type Qualidade } from './qualidade'
 import { ajustarOpus, ocultarIp, OPUS_DA_VOZ, OPUS_DO_SOM, TAXAS } from './sdp'
+import type { Volumes } from './volumes'
 
 const STUN = { urls: 'stun:stun.cloudflare.com:3478' }
 /** Até aqui se espera pelos caminhos de rede. O servidor no meio pode estar longe. */
@@ -15,7 +16,10 @@ const TOLERANCIA_MS = 6_000
 const PAUSA_MAXIMA_MS = 30_000
 /** Depois destas tentativas, a pessoa é avisada. Elas continuam. */
 const TENTATIVAS_CALADAS = 3
-const FAIXAS = ['audio', 'video', 'audio'] as const
+/** A câmera ficou por último porque o Kymera até a 0.24.0 só aceita as três primeiras. */
+const FAIXAS = ['audio', 'video', 'audio', 'video'] as const
+const [VOZ, TELA, SOM, CAMERA] = [0, 1, 2, 3] as const
+const FAIXAS_SEM_CAMERA = 3
 const OPUS = [OPUS_DA_VOZ, null, OPUS_DO_SOM]
 
 export interface OpcoesDaLigacao {
@@ -23,32 +27,53 @@ export interface OpcoesDaLigacao {
   /** O IP não pode chegar à outra pessoa: só vale o caminho pelo servidor no meio. */
   oculto: boolean
   microfone: MediaStreamTrack
+  /** O aplicativo da outra pessoa mostra a câmera à parte da tela. Só importa para quem chama. */
+  comCamera: boolean
   sinalizar(sinal: Sinal): Promise<unknown>
-  /** Conectou, caiu, ou a pessoa quis ver a tela. */
+  /** Conectou, caiu, ou a pessoa quis ver a tela ou a câmera. */
   aoMudar(): void
+  /** A outra pessoa tocou um efeito sonoro. */
+  aoTocarEfeito(id: unknown): void
   aoDesistir(motivo: 'rele' | 'rede'): void
 }
 
 interface Conexao {
   pc: RTCPeerConnection
   vez: string
-  /** A voz, a tela e o som dela, sempre nesta ordem. Existem desde o começo, para nada ser combinado de novo. */
+  /** A voz, a tela, o som dela e a câmera, sempre nesta ordem. Existem desde o começo, para nada ser combinado de novo. */
   faixas: RTCRtpTransceiver[]
+}
+
+/** O que passa de um lado para o outro, e com que qualidade. Nulo não passa. */
+export interface Imagens {
+  tela: Qualidade | null
+  camera: Qualidade | null
+}
+
+/** O que sai daqui para todos. */
+export interface Envio {
+  tela: MediaStream | null
+  camera: MediaStream | null
+  /** O limite que a pessoa escolheu para a própria tela. */
+  minha: Qualidade
+  quantosVeem: { tela: number; camera: number }
 }
 
 /** A conexão direta com uma pessoa da chamada. Quem entrou por último chama, e tenta de novo quando ela cai. */
 export class Ligacao {
   ligada = false
   jaLigou = false
-  /** A outra pessoa quer ver a tela transmitida aqui, e com que qualidade. */
-  querVer = false
+  /** O que a outra pessoa quer ver daqui. */
+  quer: Imagens = { tela: null, camera: null }
+  /** A tela da outra pessoa vem com som. As versões até a 0.24.0 não dizem. */
+  telaComSom = true
+  private somContado: boolean | null = null
   private pedida: Qualidade = SEM_LIMITE
   private conexao: Conexao | null = null
   private canal: RTCDataChannel | null = null
-  private vendo = false
   /** O que foi pedido à outra pessoa. */
-  private meuPedido: Qualidade = SEM_LIMITE
-  private saida: { tela: MediaStream | null; minha: Qualidade; quantosVeem: number } = { tela: null, minha: SEM_LIMITE, quantosVeem: 1 }
+  private meuPedido: Imagens = { tela: null, camera: null }
+  private saida: Envio = { tela: null, camera: null, minha: SEM_LIMITE, quantosVeem: { tela: 1, camera: 1 } }
   /** O lado menor do que é capturado aqui. Muda quando a janela ou o celular mudam de forma. */
   private fonte: number | null = null
   private leituras: { envio: Leitura | null; chegada: Leitura | null } = { envio: null, chegada: null }
@@ -74,7 +99,7 @@ export class Ligacao {
 
   async trocarMicrofone(microfone: MediaStreamTrack): Promise<void> {
     this.microfone = microfone
-    await this.conexao?.faixas[0]?.sender.replaceTrack(microfone)
+    await this.conexao?.faixas[VOZ]?.sender.replaceTrack(microfone)
   }
 
   /** Passa o som para o aparelho escolhido nas Configurações. */
@@ -94,82 +119,119 @@ export class Ligacao {
     }
   }
 
-  /** Pede ou dispensa a tela da outra pessoa. */
-  ver(vendo: boolean, qualidade: Qualidade = this.meuPedido): void {
-    this.vendo = vendo
-    this.meuPedido = qualidade
+  /** Pede ou dispensa as imagens da outra pessoa. */
+  ver(pedido: Imagens): void {
+    if (JSON.stringify(pedido) === JSON.stringify(this.meuPedido)) return
+    this.meuPedido = pedido
     if (this.canal?.readyState === 'open') this.pedir(this.canal)
   }
 
-  /** Até a 0.22.0, o Kymera só entende `ver` sozinho, e por último. */
-  private pedir(canal: RTCDataChannel): void {
-    if (this.vendo) canal.send(JSON.stringify({ qualidade: this.meuPedido }))
-    canal.send(JSON.stringify({ ver: this.vendo }))
+  /** As versões até a 0.28.0 não conhecem os efeitos, e deixam passar. */
+  tocarEfeito(id: string): void {
+    if (this.canal?.readyState === 'open') this.canal.send(JSON.stringify({ efeito: id }))
   }
 
-  /** A imagem que chega da outra pessoa. */
+  private pedir(canal: RTCDataChannel): void {
+    const { tela, camera } = this.meuPedido
+    canal.send(JSON.stringify({ camera }))
+    // Até a 0.22.0, o Kymera só entende `ver` sozinho, e por último.
+    if (tela) canal.send(JSON.stringify({ qualidade: tela }))
+    canal.send(JSON.stringify({ ver: tela !== null }))
+  }
+
+  /** As imagens que chegam da outra pessoa. */
   get tela(): MediaStreamTrack | null {
-    return this.ligada ? this.conexao!.faixas[1]!.receiver.track : null
+    return this.chegando(TELA)
+  }
+  get camera(): MediaStreamTrack | null {
+    return this.chegando(CAMERA)
+  }
+  private chegando(faixa: number): MediaStreamTrack | null {
+    return this.ligada ? (this.conexao!.faixas[faixa]?.receiver.track ?? null) : null
   }
 
   /** O volume da voz que chega, de 0 a 1. */
   get volume(): number {
-    return this.conexao?.faixas[0]?.receiver.getSynchronizationSources()[0]?.audioLevel ?? 0
+    return this.conexao?.faixas[VOZ]?.receiver.getSynchronizationSources()[0]?.audioLevel ?? 0
   }
 
-  /** A imagem que sai daqui e a que chega, com a qualidade de agora. */
-  async medir(): Promise<{ envio: Medida | null; chegada: Medida | null }> {
+  /** A tela que sai daqui e a que chega, com a qualidade de agora, e o tempo de ida e volta em milissegundos. */
+  async medir(): Promise<{ envio: Medida | null; chegada: Medida | null; atraso: number | null }> {
     const { conexao, leituras } = this
-    if (!conexao || !this.ligada) return { envio: null, chegada: null }
-    const [, imagem] = conexao.faixas
+    const nada = { envio: null, chegada: null, atraso: null }
+    if (!conexao || !this.ligada) return nada
+    const { mid, sender } = conexao.faixas[TELA]!
     const agora: typeof leituras = { envio: null, chegada: null }
-    for (const dados of (await conexao.pc.getStats()).values()) {
-      if (dados.kind !== 'video') continue
-      if (dados.type === 'media-source' && dados.width) this.mudarFonte(Math.min(dados.width, dados.height))
-      if (dados.type === 'outbound-rtp' && imagem!.sender.track) agora.envio = ler(dados, dados.bytesSent)
-      if (dados.type === 'inbound-rtp' && this.vendo) agora.chegada = ler(dados, dados.bytesReceived)
+    let atraso: number | null = null
+    const dados = await conexao.pc.getStats()
+    for (const d of dados.values()) {
+      if (d.type === 'candidate-pair' && d.nominated && d.currentRoundTripTime !== undefined) atraso = Math.round(d.currentRoundTripTime * 1000)
+      if (d.mid !== mid) continue
+      if (d.type === 'inbound-rtp' && this.meuPedido.tela) agora.chegada = ler(d, d.bytesReceived)
+      if (d.type === 'outbound-rtp' && sender.track) {
+        agora.envio = ler(d, d.bytesSent)
+        const { width, height } = dados.get(d.mediaSourceId) ?? {}
+        if (width) this.mudarFonte(Math.min(width, height))
+      }
     }
-    if (conexao !== this.conexao) return { envio: null, chegada: null }
+    if (conexao !== this.conexao) return nada
     this.leituras = agora
     return {
       envio: agora.envio && medir(leituras.envio, agora.envio),
-      chegada: agora.chegada && medir(leituras.chegada, agora.chegada)
+      chegada: agora.chegada && medir(leituras.chegada, agora.chegada),
+      atraso
     }
   }
 
   private mudarFonte(fonte: number): void {
     if (fonte === this.fonte) return
     this.fonte = fonte
-    void this.enviarTela(this.saida.tela, this.saida.minha, this.saida.quantosVeem)
+    void this.enviar(this.saida)
   }
 
   /** Troca o que é enviado, sem combinar nada de novo com a outra pessoa. Vale o último pedido. */
-  enviarTela(tela: MediaStream | null, minha: Qualidade, quantosVeem: number): Promise<void> {
-    this.saida = { tela, minha, quantosVeem }
-    this.envio = this.envio.then(() => this.trocarEnvio()).catch((erro) => console.error('Enviar a tela:', erro))
+  enviar(saida: Envio): Promise<void> {
+    this.saida = saida
+    this.envio = this.envio.then(() => this.trocarEnvio()).catch((erro) => console.error('Enviar a imagem:', erro))
     return this.envio
   }
 
   private async trocarEnvio(): Promise<void> {
-    const [, imagem, som] = this.conexao?.faixas ?? []
-    if (!imagem || !som || !this.ligada) return
-    const { tela, minha, quantosVeem } = this.saida
+    const { conexao, saida, quer } = this
+    if (!conexao || !this.ligada) return
+    const [imagem, som, rosto] = [conexao.faixas[TELA]!.sender, conexao.faixas[SOM]!.sender, conexao.faixas[CAMERA]?.sender]
+    const { minha, quantosVeem } = saida
+    const tela = quer.tela ? saida.tela : null
     const [trilha = null] = tela?.getVideoTracks() ?? []
     const [trilhaDoSom = null] = tela?.getAudioTracks() ?? []
-    const trocou = imagem.sender.track !== trilha
-    if (trocou) this.fonte = null
-    if (trilha) {
-      const { width, height } = trilha.getSettings()
-      const fonte = this.fonte ?? (width && height ? Math.min(width, height) : null)
-      await limitar(imagem.sender, limitesDoEnvio({ minha, pedida: this.pedida, fonte, quantosVeem }))
+    if (imagem.track !== trilha) this.fonte = null
+    if (trilha && quer.tela) {
+      const limites = { minha, pedida: quer.tela, fonte: this.fonte ?? ladoMenor(trilha), quantosVeem: quantosVeem.tela }
+      await limitar(imagem, limitesDoEnvio(limites))
+      this.contarSom(trilhaDoSom !== null)
     }
-    if (trocou) await imagem.sender.replaceTrack(trilha)
-    if (som.sender.track !== trilhaDoSom) await som.sender.replaceTrack(trilhaDoSom)
+    if (imagem.track !== trilha) await imagem.replaceTrack(trilha)
+    if (som.track !== trilhaDoSom) await som.replaceTrack(trilhaDoSom)
+    if (!rosto) return
+    const [camera = null] = (quer.camera && saida.camera?.getVideoTracks()) || []
+    if (camera && quer.camera) {
+      const limites = { minha: DA_CAMERA, pedida: quer.camera, fonte: ladoMenor(camera), quantosVeem: quantosVeem.camera, de: 'camera' as const }
+      await limitar(rosto, limitesDoEnvio(limites))
+    }
+    if (rosto.track !== camera) await rosto.replaceTrack(camera)
   }
 
-  /** O volume do som da tela. A voz não muda. */
-  mudarVolume(volume: number): void {
-    this.sons[1]!.volume = volume
+  /** Sem som na tela, quem assiste não precisa procurar o volume. */
+  private contarSom(som: boolean): void {
+    if (som === this.somContado || this.canal?.readyState !== 'open') return
+    this.somContado = som
+    this.canal.send(JSON.stringify({ som }))
+  }
+
+  /** A voz e o som da tela dela, de 0 a 1. */
+  ajustarVolume({ voz, tela }: Volumes): void {
+    this.sons[0]!.volume = voz
+    this.sons[1]!.volume = tela
   }
 
   emudecer(surdo: boolean): void {
@@ -187,7 +249,10 @@ export class Ligacao {
     this.conexao = null
     this.canal = null
     this.ligada = false
-    this.querVer = false
+    this.quer = { tela: null, camera: null }
+    this.pedida = SEM_LIMITE
+    this.telaComSom = true
+    this.somContado = null
     this.fonte = null
     this.leituras = { envio: null, chegada: null }
     for (const som of this.sons) {
@@ -214,8 +279,11 @@ export class Ligacao {
     canal.onmessage = ({ data }) => {
       if (conexao !== this.conexao) return
       const pedido = lerPedido(data)
+      if ('efeito' in pedido) return this.opcoes.aoTocarEfeito(pedido.efeito)
+      if ('som' in pedido) this.telaComSom = pedido.som !== false
+      if ('camera' in pedido) this.quer = { ...this.quer, camera: pedido.camera ? lerQualidade(pedido.camera) : null }
       if ('qualidade' in pedido) this.pedida = lerQualidade(pedido.qualidade)
-      if ('ver' in pedido) this.querVer = pedido.ver === true
+      if ('ver' in pedido) this.quer = { ...this.quer, tela: pedido.ver === true ? this.pedida : null }
       this.opcoes.aoMudar()
     }
     // Avisa bem antes do WebRTC quando o outro lado fecha.
@@ -229,8 +297,9 @@ export class Ligacao {
     const conexao = this.abrir(crypto.randomUUID())
     const { pc, vez } = conexao
     try {
-      conexao.faixas = FAIXAS.map((tipo) => pc.addTransceiver(tipo, { direction: 'sendrecv' }))
-      await conexao.faixas[0]!.sender.replaceTrack(this.microfone)
+      const tipos = this.opcoes.comCamera ? FAIXAS : FAIXAS.slice(0, FAIXAS_SEM_CAMERA)
+      conexao.faixas = tipos.map((tipo) => pc.addTransceiver(tipo, { direction: 'sendrecv' }))
+      await conexao.faixas[VOZ]!.sender.replaceTrack(this.microfone)
       await this.descrever(conexao, 'oferta', vez)
     } catch (erro) {
       if (conexao !== this.conexao) return
@@ -244,12 +313,12 @@ export class Ligacao {
     const { pc } = conexao
     await pc.setRemoteDescription({ type: 'offer', sdp })
     const faixas = pc.getTransceivers()
-    if (faixas.length !== FAIXAS.length || faixas.some((f, i) => f.receiver.track.kind !== FAIXAS[i])) {
+    if (faixas.length < FAIXAS_SEM_CAMERA || faixas.length > FAIXAS.length || faixas.some((f, i) => f.receiver.track.kind !== FAIXAS[i])) {
       throw new Error('A oferta não é do Kymera.')
     }
     conexao.faixas = faixas
     for (const faixa of faixas) faixa.direction = 'sendrecv'
-    await faixas[0]!.sender.replaceTrack(this.microfone)
+    await faixas[VOZ]!.sender.replaceTrack(this.microfone)
     try {
       await this.descrever(conexao, 'resposta', vez)
     } catch (erro) {
@@ -284,8 +353,8 @@ export class Ligacao {
       this.jaLigou = true
       this.tentativas = 0
       this.avisou = false
-      void limitar(conexao.faixas[0]!.sender, { maxBitrate: TAXAS.voz })
-      void limitar(conexao.faixas[2]!.sender, { maxBitrate: TAXAS.som })
+      void limitar(conexao.faixas[VOZ]!.sender, { maxBitrate: TAXAS.voz })
+      void limitar(conexao.faixas[SOM]!.sender, { maxBitrate: TAXAS.som })
       this.tocar(conexao)
       this.opcoes.aoMudar()
     } else if (connectionState === 'failed') this.cair(conexao)
@@ -296,7 +365,7 @@ export class Ligacao {
   }
 
   private tocar({ faixas }: Conexao): void {
-    for (const [i, faixa] of [faixas[0]!, faixas[2]!].entries()) {
+    for (const [i, faixa] of [faixas[VOZ]!, faixas[SOM]!].entries()) {
       const som = this.sons[i]!
       if (som.srcObject) continue
       som.srcObject = new MediaStream([faixa.receiver.track])
@@ -322,13 +391,18 @@ export class Ligacao {
 class SemRele extends Error {}
 
 /** O que a outra pessoa pediu. Uma versão mais nova pode pedir algo que esta não conhece. */
-function lerPedido(texto: unknown): { ver?: unknown; qualidade?: unknown } {
+function lerPedido(texto: unknown): { ver?: unknown; qualidade?: unknown; camera?: unknown; som?: unknown; efeito?: unknown } {
   try {
     const pedido: unknown = JSON.parse(String(texto))
     return typeof pedido === 'object' && pedido !== null ? pedido : {}
   } catch {
     return {}
   }
+}
+
+function ladoMenor(trilha: MediaStreamTrack): number | null {
+  const { width, height } = trilha.getSettings()
+  return width && height ? Math.min(width, height) : null
 }
 
 const ler = (dados: Record<string, any>, bytes: number): Leitura => ({

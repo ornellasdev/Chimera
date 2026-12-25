@@ -11,6 +11,7 @@ import { DialogoAtualizacao, DialogoNovidades } from './componentes/DialogosVers
 import { Entrada } from './telas/Entrada'
 import { Menu } from './componentes/Menu'
 import { SeloAlpha } from './componentes/Alpha'
+import type { LugarNoServidor } from './componentes/Servidores'
 import { DialogoAdicionarServidor } from './componentes/AdicionarServidor'
 import { PainelAmigos } from './componentes/PainelAmigos'
 import type { Filtro, Ordem } from './jogos'
@@ -26,7 +27,7 @@ import { Jogo } from './telas/Jogo'
 import type { JogoDeFora } from './componentes/jogo/ForaDaBiblioteca'
 import { ContextoDosAlertas, useAlertasDaConta } from './usePagina'
 import { Saves } from './telas/Saves'
-import { Servidor, type LugarNoServidor } from './telas/Servidor'
+import { Servidor } from './telas/Servidor'
 import { Social, type LugarNoSocial } from './telas/Social'
 import { ProvedorDePartidas } from './componentes/Partidas'
 import { TransmitirTela } from './componentes/TransmitirTela'
@@ -37,7 +38,7 @@ import { ChamadaRecebida, PainelDeVoz } from './componentes/Voz'
 import { Perfil, type AbaDoPerfil } from './telas/Perfil'
 import { useAmigos } from './useAmigos'
 import { useAtualizacao } from './useAtualizacao'
-import { useConta } from './useConta'
+import { ContextoDaPessoa, pessoaDaConta, useConta } from './useConta'
 import { useConversas } from './useConversas'
 import { useDownloads } from './useDownloads'
 import { useGuardado } from './useGuardado'
@@ -57,6 +58,9 @@ const ABAS = [
 const NENHUM_JOGO: JogoNaTela[] = []
 
 type Tela = (typeof ABAS)[number]['id'] | 'downloads' | 'servidores' | 'perfil' | 'configuracoes' | 'administracao'
+
+/** A aba que fica marcada em uma tela que não tem a própria. */
+const ABA_DA_TELA: Partial<Record<Tela, Tela>> = { downloads: 'biblioteca', servidores: 'social' }
 
 export function App() {
   const conta = useConta()
@@ -256,6 +260,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   return (
     <ContextoDosSaves value={saves}>
     <ContextoDosServidores value={{ servidores, abrirServidor }}>
+    <ContextoDaPessoa value={pessoaDaConta(conta)}>
     <ContextoDosAlertas value={alertas}>
     <ProvedorDaVoz aoFalhar={setErro} Transmitir={TransmitirTela}>
     <ProvedorDePartidas jogos={jogos ?? NENHUM_JOGO} amigos={amigos?.amigos ?? []} aoFalhar={setErro}>
@@ -273,7 +278,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             <button
               key={aba.id}
               type="button"
-              aria-current={(tela === 'downloads' ? 'biblioteca' : tela) === aba.id ? 'page' : undefined}
+              aria-current={(ABA_DA_TELA[tela] ?? tela) === aba.id ? 'page' : undefined}
               onClick={() => irPara(aba.id)}
             >
               {aba.nome}
@@ -446,9 +451,11 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             key={servidor}
             entrou={conta.nome != null}
             servidor={servidores.find((s) => s.id === servidor) ?? null}
+            amigos={amigos?.amigos.map((a) => a.id) ?? []}
             lugar={servidor ? lugares[servidor] : undefined}
             aoAbrir={(lugar) => servidor && setLugares((l) => ({ ...l, [servidor]: lugar }))}
             aoAdicionar={adicionarServidor}
+            abrirSala={abrirSala}
             abrirPerfil={() => abrirPerfil()}
             aoFalhar={setErro}
           />
@@ -543,6 +550,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
     </ProvedorDePartidas>
     </ProvedorDaVoz>
     </ContextoDosAlertas>
+    </ContextoDaPessoa>
     </ContextoDosServidores>
     </ContextoDosSaves>
   )

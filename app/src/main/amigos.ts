@@ -21,6 +21,9 @@ export interface JogoAberto {
   noCelular?: boolean
 }
 
+/** A capa do jogo aberto por alguém, que a interface pede ao Kymera. */
+export const capaDoAmigo = (appId: string) => `${PROTOCOLO_CAPA}://jogo-de-amigo/${appId}`
+
 interface Pessoa {
   id: string
   nome: string
@@ -85,7 +88,7 @@ export class Amigos {
           a.jogo && !this.falhou
             ? {
                 nome: a.jogo.nome,
-                capa: a.jogo.appId && `${PROTOCOLO_CAPA}://jogo-de-amigo/${a.jogo.appId}`,
+                capa: a.jogo.appId && capaDoAmigo(a.jogo.appId),
                 ...(a.jogo.noCelular && { noCelular: true })
               }
             : null

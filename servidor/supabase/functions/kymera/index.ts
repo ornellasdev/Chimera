@@ -3,6 +3,7 @@ import { criarCampainha } from './conversas.ts'
 import { criarDespertador } from './despertador.ts'
 import { criarGoogleDrive } from './drive.ts'
 import { criarCarteiro } from './email.ts'
+import { criarDeposito } from './imagens.ts'
 import { criarEpic, criarGoogle, type Chaves } from './provedores.ts'
 import { criarPrecos } from './precos.ts'
 import { lerRele } from './rele.ts'
@@ -50,7 +51,9 @@ const app = criarServidor({
   // A conta de serviço é secreta. O outro é o google-services.json, que vai dentro de qualquer aplicativo.
   despertador: criarDespertador(Deno.env.get('FIREBASE_ACCOUNT'), Deno.env.get('FIREBASE_APP')),
   rele: lerRele((nome) => Deno.env.get(nome)),
-  precos: chaveDosPrecos ? criarPrecos(chaveDosPrecos) : null
+  precos: chaveDosPrecos ? criarPrecos(chaveDosPrecos) : null,
+  deposito: criarDeposito({ endereco: variavel('SUPABASE_URL'), segredo: segredo ?? '' }),
+  gifs: Deno.env.get('KLIPY_KEY') || null
 })
 
 Deno.serve((pedido) => app.fetch(pedido))

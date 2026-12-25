@@ -18,7 +18,10 @@ export async function montarBanco(antesDe: Record<string, () => Promise<unknown>
   await pg.exec(`
     create role anon; create role authenticated; create role service_role bypassrls;
     alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-    alter default privileges in schema public grant all on functions to anon, authenticated, service_role;`)
+    alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+    create schema storage;
+    create table storage.buckets (id text primary key, name text not null, public boolean, file_size_limit bigint,
+      allowed_mime_types text[]);`)
   const pasta = new URL('../supabase/migrations/', import.meta.url)
   for (const arquivo of readdirSync(pasta).sort()) {
     await antesDe[arquivo.replace(/^\d+_/, '')]?.()

@@ -1407,29 +1407,36 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
   min-width: 0;
 }
 
-.com-conversa :is(h1, header p) {
+.com-conversa > header :is(h1, p) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.com-conversa h1 {
+.com-conversa > header h1 {
   font-size: 1.1875rem;
 }
 
-.com-conversa header p {
+.com-conversa > header p {
   color: var(--texto-suave);
   font-size: 0.875rem;
 }
 
-.com-conversa .foto {
+.voltar {
+  margin-left: -6px;
+}
+
+:is(.com-conversa > header, .mensagem, .achadas, .na-sala, .quadro-da-pessoa, .transmissao) .foto {
   position: relative;
   flex: none;
-  width: 44px;
-  height: 44px;
   overflow: visible;
   border: 0;
   font-size: 1rem;
+}
+
+.com-conversa > header .foto {
+  width: 44px;
+  height: 44px;
 }
 
 .conversa > * {
@@ -1438,14 +1445,61 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
   margin-inline: auto;
 }
 
-.mensagens li > .icone {
-  margin-block: -6px;
+.mensagem {
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 0 12px;
+  padding-inline: 4px;
+}
+
+.mensagem > .foto,
+.mensagem > .foto .avatar {
+  width: 44px;
+  height: 44px;
+}
+
+.mensagem > time {
+  font-size: 0.6875rem;
+}
+
+.mensagem .texto,
+.autor strong {
+  font-size: 1rem;
+}
+
+/* O toque vale um pouco além da borda, e o botão continua pequeno. */
+.reacoes button {
+  position: relative;
+  min-height: 36px;
+}
+
+.reacoes button::after {
+  content: '';
+  position: absolute;
+  inset: -6px -3px;
+}
+
+.quadro .emojis {
+  width: min(320px, 84vw);
+}
+
+.quadro .emojis button {
+  min-height: 48px;
+  padding: 0;
+  font-size: 1.625rem;
+}
+
+.emojis > div {
+  grid-template-columns: repeat(6, minmax(48px, 1fr));
+}
+
+.conversa form {
+  padding: 3px 4px;
+  border-radius: 28px;
 }
 
 .conversa textarea {
   min-height: 48px;
-  padding: 11px 18px;
-  border-radius: 24px;
+  padding: 11px 14px;
 }
 
 .enviar {
@@ -1453,14 +1507,73 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
   height: 48px;
 }
 
-.falha button {
+.conversa .escolhidas .icone {
+  width: 48px;
+  height: 48px;
+  top: -14px;
+  right: -14px;
+}
+
+.escolhidas {
+  gap: 14px;
+}
+
+.gifs > div {
+  height: 40vh;
+}
+
+:is(.falha, .sem-imagem) button {
   min-height: 48px;
+}
+
+/* Em pé, o campo fica em cima, e os botões dele, embaixo. */
+@media (max-width: 600px) {
+  .conversa form:has(.por-imagem, .selo-gif) {
+    border-radius: 22px;
+  }
+
+  .conversa form:has(.por-imagem, .selo-gif) textarea {
+    flex-basis: 100%;
+    order: -1;
+    min-height: 44px;
+    padding-bottom: 6px;
+  }
+
+  .conversa .para-enviar {
+    order: -2;
+  }
+
+  .conversa form:has(.por-imagem, .selo-gif) .enviar {
+    margin-left: auto;
+  }
 }
 
 /* Servidores */
 
-:is(.lista-servidores, .canais) {
+:is(.lista-servidores, .canais, .grupo-de-canais) {
   max-width: 640px;
+}
+
+/* Vai de borda a borda, por baixo da hora e da bateria. */
+.capa-do-servidor {
+  height: calc(168px + var(--topo));
+  margin: calc(-1 * var(--topo)) calc(-1 * (var(--margem) + var(--direita))) 8px calc(-1 * (var(--margem) + var(--esquerda)));
+  padding: 0 calc(12px + var(--direita)) 8px calc(var(--margem) + var(--esquerda));
+}
+
+.capa-do-servidor > .voltar {
+  position: absolute;
+  top: calc(6px + var(--topo));
+  left: calc(8px + var(--esquerda));
+  margin: 0;
+}
+
+.capa-do-servidor > h1 {
+  padding-bottom: 8px;
+}
+
+.grupo-de-canais > header {
+  padding-left: 0;
 }
 
 :is(.lista-servidores, .canais) button {
@@ -1473,7 +1586,7 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
 }
 
 .canais button {
-  min-height: 56px;
+  min-height: 52px;
 }
 
 .lista-servidores strong {
@@ -1484,7 +1597,7 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
 }
 
 /* A abertura do menu fica por cima do título grande da página. */
-.cabecalho .quadro {
+:is(.cabecalho, .capa-do-servidor) .quadro {
   z-index: 3;
 }
 
@@ -1521,7 +1634,13 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
   text-align: left;
 }
 
-.voz .sala > * {
+.voz .sala > svg {
+  float: left;
+  margin: 10px 12px 10px 0;
+  color: var(--destaque);
+}
+
+.voz .sala > :not(svg) {
   display: block;
   overflow: hidden;
   font-size: 0.875rem;
@@ -1546,18 +1665,28 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
   margin-inline: auto;
 }
 
-/* A conversa deixa as fotos do alto menores. */
-.presentes .foto,
-.presentes .foto .avatar {
-  width: 40px;
-  height: 40px;
-  font-size: 0.9375rem;
+/* A lista de canais mostra quem está em cada sala. */
+.na-sala {
+  padding: 0 0 8px 36px;
 }
 
-.na-sala .foto {
-  width: 26px;
-  height: 26px;
-  font-size: 0.6875rem;
+.na-sala .foto,
+.na-sala .foto .avatar {
+  width: 32px;
+  height: 32px;
+  font-size: 0.75rem;
+}
+
+.na-sala li {
+  min-height: 48px;
+}
+
+.canais .na-sala button.ao-vivo {
+  display: block;
+  width: auto;
+  min-height: 48px;
+  padding: 0 10px;
+  background: linear-gradient(#d9303c, #d9303c) center / 100% 26px no-repeat;
 }
 
 /* Sem as abas embaixo, a barra da chamada é a última coisa da tela. */
@@ -1569,58 +1698,280 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
   bottom: calc(148px + var(--base));
 }
 
-/* Uma área embaixo da outra, e a tela toda rola quando não cabe. */
-.com-conversa .sala-de-voz {
-  --video: 46vh;
-  gap: 10px;
-  padding: 8px 0;
+/* A sala ocupa a tela inteira e tem os próprios controles. */
+.app > .com-conversa:has(> .sala-aberta) {
+  padding: var(--topo) var(--direita) var(--base) var(--esquerda);
 }
 
-.com-conversa > .sala-de-voz:not(:last-child) {
-  flex: 0 1 auto;
-  max-height: 62%;
-}
-
-.com-conversa > .sala-de-voz:has(+ .escondido) {
-  max-height: none;
-}
-
-.com-conversa > .chat.area {
-  margin-bottom: 8px;
-}
-
-.com-conversa > .chat.area > .conversa {
-  padding: 0 10px 8px;
-}
-
-.area > header .icone {
-  width: 48px;
-  height: 48px;
-  margin: -10px -10px -10px auto;
-}
-
-/* O microfone, o som e a saída já estão na barra de baixo. */
-.sala-de-voz .acoes:not(:has(> .principal)) > :is(.controle, .perigo) {
+.app:has(> main > .sala-aberta) > .voz {
   display: none;
 }
 
-.sala-de-voz .acoes > * {
+.com-conversa > .sala-aberta {
+  position: relative;
   flex: 1;
-  gap: 6px;
-  padding-inline: 10px;
+}
+
+.sala-aberta > header {
+  gap: 6px 10px;
+  padding: 6px 10px;
+}
+
+.sala-aberta > header h2 {
+  font-size: 1.1875rem;
+}
+
+@container alto-da-sala (max-width: 640px) {
+  .sala-aberta > header h2 {
+    flex: 1 1 0;
+  }
+
+  .sala-aberta > header .folga {
+    display: none;
+  }
+}
+
+.quantos,
+.duracao {
+  font-size: 1rem;
+}
+
+.modos-da-sala button {
+  min-height: 48px;
+  padding: 0 10px;
+}
+
+.palco {
+  padding: 4px 10px;
+}
+
+.palco > .menu > button {
+  min-height: 48px;
+}
+
+.sala-aberta .quadro {
+  max-width: min(340px, 94vw);
+}
+
+.sala-aberta .quadro button {
+  border-radius: 14px;
+}
+
+.sala-aberta .quadro label select {
+  min-height: 48px;
+}
+
+.sala-aberta button.ao-vivo {
+  min-height: 48px;
+  margin: -11px 0;
+  background: linear-gradient(#d9303c, #d9303c) center / 100% 26px no-repeat;
+}
+
+.controles {
+  gap: clamp(0px, 1.4vw, 14px);
+  max-width: 100%;
+  margin: 8px 0 12px;
+  padding: 6px clamp(4px, 2.4vw, 22px);
+}
+
+.controles .icone {
+  width: 48px;
+  height: 48px;
+}
+
+.controles .icone.desligar,
+.controles .icone.desligar:hover {
+  width: clamp(48px, 17vw, 72px);
+  margin-left: 4px;
+}
+
+.modo-multiview .controles {
+  gap: clamp(4px, 2.4vw, 22px);
+}
+
+.modo-multiview .controles .icone {
+  width: 50px;
+  height: 50px;
+}
+
+/* Os sete botões cabem em uma linha até no celular mais estreito. */
+@media (max-width: 420px) {
+  .controles,
+  .modo-multiview .controles {
+    gap: 0;
+    padding-inline: 5px;
+  }
+
+  .modo-multiview .controles .icone {
+    width: 48px;
+    height: 48px;
+    border-color: transparent;
+  }
+
+  .controles .icone.desligar,
+  .controles .icone.desligar:hover {
+    width: 50px;
+    margin-left: 0;
+  }
+
+  .microfone {
+    padding-right: 0;
+    border-right: 0;
+  }
+}
+
+.microfone {
+  padding-right: 4px;
+}
+
+.microfone > .menu > .icone {
+  width: 48px;
+}
+
+input[type='range'] {
+  height: 4px;
+  min-height: 0;
+  margin-block: 22px;
+  padding: 0;
+}
+
+/* Os menus abrem dentro da tela, qualquer que seja o botão. */
+:is(.controles, .transmissao) .menu {
+  position: static;
+}
+
+.transmissao .menu > .quadro {
+  right: 8px;
+}
+
+.controles .menu > .quadro {
+  bottom: calc(100% + 8px);
+  max-height: calc(100dvh - 96px - var(--topo) - var(--base));
+  overflow-y: auto;
+}
+
+input[type='range']::-webkit-slider-thumb {
+  width: 24px;
+  height: 24px;
+}
+
+.transmissao > figcaption,
+.pe-do-video,
+.transmissao.pequena > :is(figcaption, .pe-do-video) {
+  padding: 4px 8px;
+}
+
+.transmissao figcaption .foto,
+.transmissao figcaption .foto .avatar {
+  width: 38px;
+  height: 38px;
+}
+
+.selo-da-qualidade {
+  padding: 2px 9px;
   font-size: 0.875rem;
 }
 
-.presentes {
-  gap: 8px;
+.quadro .efeitos button {
+  display: grid;
+  min-height: 72px;
+  padding: 6px 2px;
+  text-align: center;
 }
 
-.presentes li {
-  padding: 6px 12px;
+.sala-aberta .quadro > :is(.volumes, .aparelhos, .ajuste-da-qualidade, .efeitos) {
+  width: auto;
+  padding: 10px 12px;
 }
 
-.transmissoes .tela {
-  flex-basis: 260px;
+@container transmissao (max-width: 400px) {
+  .transmissao.unica .foto,
+  .transmissao .volume output {
+    display: none;
+  }
+}
+
+/* Com a letra maior, o nome vale mais que o selo. */
+@container transmissao (max-width: 18rem) {
+  .transmissao.unica .ao-vivo {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .sala-aberta .modos-da-sala svg {
+    display: none;
+  }
+}
+
+.lateral-do-canal .busca {
+  flex: none;
+}
+
+.lateral-do-canal .busca svg {
+  top: calc(50% - 10px);
+}
+
+.achadas .foto,
+.achadas .foto .avatar {
+  width: 40px;
+  height: 40px;
+}
+
+/* O chat e a busca abrem por cima, e o gesto de voltar os fecha. */
+.sala-aberta > .chat-da-sala,
+.lateral-do-canal {
+  z-index: 3;
+  background: var(--fundo);
+}
+
+.sala-aberta > .chat-da-sala {
+  position: absolute;
+  inset: 0;
+  padding: 0 12px 10px;
+  border: 0;
+}
+
+.lateral-do-canal {
+  grid-area: 1 / 1;
+  position: absolute;
+  inset: 0;
+  width: auto;
+  padding: var(--topo) calc(var(--margem) + var(--direita)) calc(18px + var(--base)) calc(var(--margem) + var(--esquerda));
+  border: 0;
+}
+
+.app > .com-conversa {
+  position: relative;
+}
+
+@media (min-width: 900px) {
+  .sala-aberta:has(> .chat-da-sala) {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+
+  .sala-aberta > .chat-da-sala {
+    position: static;
+    border-left: 1px solid var(--linha);
+  }
+}
+
+/* O Kymera encolhido em uma janela pequena: só a transmissão. */
+.janelinha {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background: #000;
+  color: var(--texto-suave);
+  text-align: center;
+}
+
+.janelinha video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 @media (min-width: 600px) {
@@ -1632,11 +1983,6 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
   .app:has(> .voz) > :is(.aviso, .carregando) {
     bottom: calc(76px + var(--base));
   }
-}
-
-:is(.presentes, .na-sala) .foto {
-  overflow: visible;
-  border: 0;
 }
 
 .cabecalho > .alpha {

@@ -1,6 +1,7 @@
 import {
   PROVEDORES,
   type AmigosNaTela,
+  type AnexosNaTela,
   type AssinaturaNaTela,
   type AvisoDaVoz,
   type Carregamento,
@@ -19,6 +20,7 @@ import {
   type Conquistas,
   type ContaNaTela,
   type JogoNaTela,
+  type MensagemNova,
   type NovidadesNaTela,
   type Resultado,
   type SavesNaTela,
@@ -28,6 +30,7 @@ import {
 } from '@app/compartilhado/api'
 import { emParalelo, emPartes } from '@app/compartilhado/paralelo'
 import { Administracao } from '@app/main/administracao'
+import { Anexos } from '@app/main/anexos'
 import { Atualizacao, type Motor as MotorDeAtualizacao } from '@app/main/atualizacao'
 import type { Resposta } from '@app/main/conta'
 import { Conversas } from '@app/main/conversas'
@@ -43,6 +46,7 @@ import { Saves, type ApiDosSavesNoCelular } from './saves'
 const PREFIXO_STEAM = 'steam:'
 /** Serve aos jogos que saíram da loja, que não respondem mais com o endereço das imagens. */
 const IMAGENS_STEAM = 'https://cdn.cloudflare.steamstatic.com/steam/apps'
+const capaNaSteam = (appId: string) => `${IMAGENS_STEAM}/${appId}/library_600x900.jpg`
 const RETORNO = 'br.com.ornsoft.kymera:'
 const MINUTO_MS = 60_000
 /** O servidor também guarda as respostas da Steam por este tempo. */
@@ -95,8 +99,11 @@ export type ApiDoCelular = Pick<
   | 'aoMudarConversas'
   | 'lerConversa'
   | 'enviarMensagem'
+  | 'anexos'
+  | 'aoMudarAnexos'
   | 'marcarLida'
   | 'apagarMensagem'
+  | 'reagirNaConversa'
   | 'servidores'
   | 'administracao'
   | 'partidas'
@@ -255,6 +262,7 @@ class Avisos<T> {
 /** Conta, biblioteca e conquistas no celular. Faz o papel do processo principal do computador. */
 export class Motor implements ApiDoCelular {
   private readonly loja: LojaSteam
+  readonly anexos: Anexos
   private readonly conversas: Conversas
   readonly servidores: Servidores
   readonly administracao: Administracao
@@ -298,6 +306,7 @@ export class Motor implements ApiDoCelular {
   private readonly carregamentoMudou = new Avisos<Carregamento | null>()
   private readonly atualizacaoMudou = new Avisos<AtualizacaoNaTela>()
   private readonly amigosMudaram = new Avisos<AmigosNaTela>()
+  private readonly anexosMudaram = new Avisos<AnexosNaTela>()
   private readonly conversasMudaram = new Avisos<ConversaNaTela[]>()
   private readonly servidoresMudaram = new Avisos<ServidorNaTela[]>()
   private readonly canalMudou = new Avisos<number>()
@@ -321,6 +330,7 @@ export class Motor implements ApiDoCelular {
   /** O link de convite que abriu o Kymera. */
   private convite: string | null = null
   readonly aoMudarCanal = this.canalMudou.ouvir
+  readonly aoMudarAnexos = this.anexosMudaram.ouvir
   readonly aoMudarConversas = this.conversasMudaram.ouvir
   readonly aoMudarJogos = this.jogosMudaram.ouvir
   readonly aoMudarConta = this.contaMudou.ouvir
@@ -336,8 +346,14 @@ export class Motor implements ApiDoCelular {
       jogoAberto: () => false,
       aoMudar: () => this.atualizacaoMudou.enviar(this.atualizacao.naTela())
     })
+    this.anexos = new Anexos({
+      pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
+      buscar: (url, o) => opcoes.buscar(url, o),
+      aoMudar: (anexos) => this.anexosMudaram.enviar(anexos)
+    })
     this.conversas = new Conversas({
       pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
+      aoSaberAnexos: (recursos) => this.anexos.receber(recursos),
       aoMudar: (conversas) => this.conversasMudaram.enviar(conversas),
       aoTerFirebase: (firebase) => {
         this.temAvisos = true
@@ -367,7 +383,8 @@ export class Motor implements ApiDoCelular {
       pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
       aoMudar: (servidores) => this.servidoresMudaram.enviar(servidores),
       aoMudarCanal: (canal) => this.canalMudou.enviar(canal),
-      seguir: (canais) => this.conversas.seguir(canais)
+      seguir: (canais) => this.conversas.seguir(canais),
+      capa: capaNaSteam
     })
     this.administracao = new Administracao({
       pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo)
@@ -800,7 +817,7 @@ export class Motor implements ApiDoCelular {
         if (!item) return
         const { appId } = parte[n]!
         novas[appId] = {
-          capa: item.capa ?? `${IMAGENS_STEAM}/${appId}/library_600x900.jpg`,
+          capa: item.capa ?? capaNaSteam(appId),
           arte: item.arte ?? `${IMAGENS_STEAM}/${appId}/library_hero.jpg`,
           quando: Date.now()
         }
@@ -990,7 +1007,7 @@ export class Motor implements ApiDoCelular {
           jogo && !this.amigosFalharam
             ? {
                 nome: jogo.nome,
-                capa: jogo.appId && `${IMAGENS_STEAM}/${jogo.appId}/library_600x900.jpg`,
+                capa: jogo.appId && capaNaSteam(jogo.appId),
                 ...(jogo.noCelular && { noCelular: true })
               }
             : null
@@ -1010,8 +1027,8 @@ export class Motor implements ApiDoCelular {
     return this.conversas.ler(amigo, antes)
   }
 
-  enviarMensagem(amigo: string, texto: string, chave: string) {
-    return this.conversas.enviar(amigo, texto, chave)
+  enviarMensagem(amigo: string, mensagem: MensagemNova, chave: string) {
+    return this.conversas.enviar(amigo, mensagem, chave)
   }
 
   marcarLida(amigo: string, ate: number): Promise<Resultado> {
@@ -1020,6 +1037,10 @@ export class Motor implements ApiDoCelular {
 
   apagarMensagem(id: number): Promise<Resultado> {
     return this.conversas.apagar(id)
+  }
+
+  reagirNaConversa(mensagem: number, emoji: string, por: boolean): Promise<Resultado> {
+    return this.conversas.reagir(mensagem, emoji, por)
   }
 
   /** `null` se o servidor ainda não tiver como avisar. */

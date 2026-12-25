@@ -40,8 +40,8 @@ export const ALTURAS_DE_QUEM_VE = [1080, 720, 480, 360]
 const CHAVE = 'qualidade-da-tela'
 export const DA_CAMERA: Qualidade = { altura: 720, quadros: 30 }
 
-/** Cada pessoa recebe a sua cópia da tela, então todas juntas dividem este limite. */
-const TELAS_JUNTAS = 12_000_000
+/** Cada pessoa recebe a sua cópia da imagem, então todas juntas dividem este limite. */
+const JUNTAS = { tela: 12_000_000, camera: 4_000_000 }
 /** Bits por segundo a 30 quadros, do maior para o menor. */
 const TAXAS_POR_ALTURA = [
   [1440, 8_000_000],
@@ -72,11 +72,12 @@ export const guardarQualidade = (qualidade: Qualidade) => localStorage.setItem(C
 
 const menor = (a: number | null, b: number | null) => (a === null || b === null ? (a ?? b) : Math.min(a, b))
 
-export function taxaDaTela({ altura, quadros }: Qualidade, quantosVeem: number): number {
+export function taxaDaImagem({ altura, quadros }: Qualidade, quantosVeem: number, de: keyof typeof JUNTAS = 'tela'): number {
   // Ao manter a forma da tela, o navegador entrega 478 linhas no lugar de 480.
   const base = TAXAS_POR_ALTURA.find(([de]) => (altura ?? Infinity) >= de * 0.95)![1]
   const taxa = base * ((quadros ?? 30) > 30 ? 1.5 : (quadros ?? 30) > 15 ? 1 : 0.6)
-  return Math.round(Math.min(taxa, TELAS_JUNTAS / Math.max(quantosVeem, 1)))
+  // Um rosto muda pouco de um quadro para o outro, e fica bom com a metade.
+  return Math.round(Math.min(de === 'camera' ? taxa / 2 : taxa, JUNTAS[de] / Math.max(quantosVeem, 1)))
 }
 
 interface Envio {
@@ -86,14 +87,15 @@ interface Envio {
   /** O lado menor da imagem capturada, se já for conhecido. */
   fonte: number | null
   quantosVeem: number
+  de?: keyof typeof JUNTAS
 }
 
 /** Os limites do WebRTC para a cópia de uma pessoa. */
-export function limitesDoEnvio({ minha, pedida, fonte, quantosVeem }: Envio) {
+export function limitesDoEnvio({ minha, pedida, fonte, quantosVeem, de }: Envio) {
   const altura = menor(minha.altura, pedida.altura)
   const quadros = menor(minha.quadros, pedida.quadros)
   return {
-    maxBitrate: taxaDaTela({ altura: menor(altura, fonte), quadros }, quantosVeem),
+    maxBitrate: taxaDaImagem({ altura: menor(altura, fonte), quadros }, quantosVeem, de),
     maxFramerate: quadros ?? 60,
     scaleResolutionDownBy: altura && fonte ? Math.max(1, fonte / altura) : 1
   }

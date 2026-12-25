@@ -166,7 +166,7 @@ export function AjustesDoOverlay({ jogos, aoFalhar }: Props) {
 }
 
 function Chave({ nome, ligada, aoMudar }: { nome: string; ligada: boolean; aoMudar: (ligada: boolean) => void }) {
-  return <input type="checkbox" role="switch" className="chave" aria-label={nome} checked={ligada} onChange={(e) => aoMudar(e.target.checked)} />
+  return <input type="checkbox" role="switch" aria-label={nome} checked={ligada} onChange={(e) => aoMudar(e.target.checked)} />
 }
 
 interface PropsDosFps {

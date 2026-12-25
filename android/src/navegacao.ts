@@ -1,4 +1,5 @@
 import { App as Aplicativo } from '@capacitor/app'
+import type { LugarNoServidor } from '@app/renderer/src/componentes/Servidores'
 import type { JogoDeFora } from '@app/renderer/src/componentes/jogo/ForaDaBiblioteca'
 import { useCallback, useEffect, useState } from 'react'
 
@@ -18,22 +19,25 @@ export interface Lugar {
     | { tipo: 'comuns' }
     | { tipo: 'conversa'; amigo: string }
     /** Sem `canal`, mostra os canais do servidor. */
-    | { tipo: 'servidor'; id: string; canal?: number | 'pessoas' }
+    | { tipo: 'servidor'; id: string; canal?: LugarNoServidor }
     | null
 }
 
 const INICIO: Lugar = { tela: 'inicio', aberto: null }
 
 /**
- * O gesto de voltar fecha o diálogo, depois a página aberta, depois leva ao início e, no início,
- * sai do aplicativo sem fechá-lo.
+ * O gesto de voltar sai da tela cheia, fecha o diálogo ou o painel por cima, depois a página aberta,
+ * depois leva ao início e, no início, sai do aplicativo sem fechá-lo.
  */
 export function useNavegacao() {
   const [lugar, setLugar] = useState<Lugar>(INICIO)
 
   const voltar = useCallback(() => {
+    if (document.fullscreenElement) return void document.exitFullscreen()
     const dialogo = [...document.querySelectorAll('dialog[open]')].at(-1)
     if (dialogo) return void dialogo.dispatchEvent(new Event('cancel', { cancelable: true }))
+    const painel = document.querySelector<HTMLElement>('[data-volta]')
+    if (painel) return painel.click()
     setLugar((atual) => {
       if (atual.aberto?.tipo === 'servidor' && atual.aberto.canal !== undefined) {
         return { ...atual, aberto: { tipo: 'servidor', id: atual.aberto.id } }
@@ -75,7 +79,7 @@ export function useNavegacao() {
       []
     ),
     abrirServidor: useCallback(
-      (id: string, canal?: number | 'pessoas') => setLugar({ tela: 'servidores', aberto: { tipo: 'servidor', id, canal } }),
+      (id: string, canal?: LugarNoServidor) => setLugar({ tela: 'servidores', aberto: { tipo: 'servidor', id, canal } }),
       []
     ),
     abrirConfiguracoes: () => setLugar((l) => ({ ...l, aberto: { tipo: 'configuracoes' } })),

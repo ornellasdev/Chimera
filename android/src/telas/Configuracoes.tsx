@@ -6,6 +6,7 @@ import { Aparelhos } from '@app/renderer/src/componentes/Aparelhos'
 import { FormasDeEntrar } from '@app/renderer/src/componentes/MinhaConta'
 import { Dialogo } from '@app/renderer/src/componentes/Dialogo'
 import { SOBRE_O_ALPHA } from '@app/renderer/src/componentes/Alpha'
+import { AjustarSons } from '@app/renderer/src/componentes/Sons'
 import { SITUACAO } from '@app/renderer/src/telas/Configuracoes'
 import { EXPLICACAO_DO_IP, useIpOculto } from '@app/renderer/src/voz/ip'
 import { Cabecalho } from '../Cabecalho'
@@ -89,6 +90,10 @@ export function Configuracoes(props: Props) {
       <section className="opcao grupo" aria-label="Microfone, som e câmera">
         <h2>Microfone, som e câmera</h2>
         <Aparelhos />
+      </section>
+      <section className="opcao grupo" aria-label="Sons da chamada">
+        <h2>Sons da chamada</h2>
+        <AjustarSons />
       </section>
       <div className="opcao">
         <span>

@@ -93,7 +93,9 @@ export function criarVoz(
       p_amigo: amigo,
       p_bilhete: bilhete,
       p_mudo: corpo.mudo === true,
-      p_surdo: corpo.surdo === true
+      p_surdo: corpo.surdo === true,
+      // Falta nos aplicativos até a 0.24.0, e é assim que os novos sabem que eles não recebem a câmera à parte.
+      p_camera: booleano(corpo.camera)
     })
     if (recusa) return recusar(recusa)
     const [agora] = await Promise.all([avisar(sala), antes && avisar(antes), faxina()])
@@ -102,7 +104,7 @@ export function criarVoz(
     return c.json({ bilhete, rele, ...agora })
   })
 
-  /** Sinal de vida, a cada minuto, com o microfone, o fone e a tela. */
+  /** Sinal de vida, a cada minuto, com o microfone, o fone, a tela e a câmera. */
   app.put('/voz', async (c) => {
     const corpo: any = await c.req.json().catch(() => null)
     if (!UUID.test(corpo?.bilhete ?? '')) return recusar('fora')
@@ -111,7 +113,8 @@ export function criarVoz(
       p_bilhete: corpo.bilhete,
       p_mudo: booleano(corpo.mudo),
       p_surdo: booleano(corpo.surdo),
-      p_tela: booleano(corpo.tela)
+      p_tela: booleano(corpo.tela),
+      p_camera: booleano(corpo.camera)
     })
     if (!chamada) return recusar('fora')
     await faxina()

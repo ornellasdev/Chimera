@@ -21,6 +21,7 @@ import {
   ACOES_DA_ADMINISTRACAO,
   ACOES_DAS_PARTIDAS,
   ACOES_DA_PAGINA,
+  ACOES_DOS_ANEXOS,
   ACOES_DOS_DOWNLOADS,
   ACOES_DOS_MODS,
   ACOES_DOS_SAVES,
@@ -37,6 +38,7 @@ import {
   type ExecutavelEscolhido,
   type Jogo,
   type JogoNaTela,
+  type MensagemNova,
   type PartidaNaTela,
   type PastaDeJogo,
   type Provedor,
@@ -44,12 +46,14 @@ import {
   type ResultadoConquistas,
   type ResultadoLogin
 } from '../compartilhado/api'
+import { resumir } from '../compartilhado/anexos'
 import { ACOES_DO_OVERLAY } from '../compartilhado/overlay'
 import { partidasNoTexto } from '../compartilhado/partida'
 import { procurarProgramas } from './achados'
 import { Administracao } from './administracao'
-import { Amigos, type JogoAberto } from './amigos'
+import { Amigos, capaDoAmigo, type JogoAberto } from './amigos'
 import { arquivoDaConta } from './arquivo-da-conta'
+import { Anexos } from './anexos'
 import { avisarPartida, avisoDoConvite, avisoDoLembrete, fecharAvisosDePartida } from './avisos-de-partida'
 import { Conversas } from './conversas'
 import { Biblioteca } from './biblioteca'
@@ -232,6 +236,11 @@ export function registrarJogos(): Jogos {
 
   /** Sem guardar o aviso, o Electron pode descartá-lo antes do clique. */
   let aviso: Notification | null = null
+  const anexos = new Anexos({
+    pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
+    buscar: (url, opcoes) => net.fetch(url, opcoes),
+    aoMudar: (novos) => enviar(CANAIS.anexosMudaram, novos)
+  })
   const conversas = new Conversas({
     pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
     aoOuvir: (aviso) => {
@@ -243,6 +252,7 @@ export function registrarJogos(): Jogos {
       servidores.conectou()
       partidas.conectou()
     },
+    aoSaberAnexos: (recursos) => anexos.receber(recursos),
     aoMudar: (lista) => enviar(CANAIS.conversasMudaram, lista),
     aoReceber: async ({ amigo, nome, ultima }) => {
       // Quem está com o Kymera na frente vê a contagem na própria tela.
@@ -266,7 +276,7 @@ export function registrarJogos(): Jogos {
         )
       }
       aviso?.close()
-      aviso = new Notification({ title: nome, body: ultima.texto.slice(0, LETRAS_NO_AVISO) })
+      aviso = new Notification({ title: nome, body: resumir(ultima).slice(0, LETRAS_NO_AVISO) })
       aviso.on('click', () => {
         const janela = janelaPrincipal()
         if (janela?.isMinimized()) janela.restore()
@@ -296,7 +306,8 @@ export function registrarJogos(): Jogos {
     aoMudarCanal: (canal) => enviar(CANAIS.canalMudou, canal),
     seguir: (canais) => conversas.seguir(canais),
     voz,
-    foto
+    foto,
+    capa: capaDoAmigo
   })
 
   /** Os jogos das partidas e dos jogos em comum podem não estar na biblioteca da pessoa. */
@@ -943,11 +954,19 @@ export function registrarJogos(): Jogos {
   ipcMain.handle(CANAIS.lerConversa, (_, amigo: unknown, antes: unknown) =>
     conversas.ler(String(amigo), Number(antes) || undefined)
   )
-  ipcMain.handle(CANAIS.enviarMensagem, (_, amigo: unknown, texto: unknown, chave: unknown) =>
-    conversas.enviar(String(amigo), String(texto), String(chave))
+  ipcMain.handle(CANAIS.enviarMensagem, (_, amigo: unknown, mensagem: MensagemNova, chave: unknown) =>
+    conversas.enviar(String(amigo), mensagem, String(chave))
   )
   ipcMain.handle(CANAIS.marcarLida, (_, amigo: unknown, ate: unknown) => conversas.marcarLida(String(amigo), Number(ate)))
   ipcMain.handle(CANAIS.apagarMensagem, (_, id: unknown) => conversas.apagar(Number(id)))
+  ipcMain.handle(CANAIS.reagirNaConversa, (_, id: unknown, emoji: unknown, por: unknown) =>
+    conversas.reagir(Number(id), String(emoji), por === true)
+  )
+  ipcMain.handle(CANAIS.anexos, (_, pedida: unknown, ...dados: unknown[]) => {
+    const acao = ACOES_DOS_ANEXOS.find((a) => a === pedida)
+    if (!acao) throw new Error('Ação desconhecida.')
+    return (anexos[acao] as (...dados: unknown[]) => unknown).apply(anexos, dados)
+  })
   ipcMain.handle(CANAIS.servidores, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DOS_SERVIDORES.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
@@ -1035,7 +1054,7 @@ export function registrarJogos(): Jogos {
     }
     if (hostname === 'jogo-de-amigo') {
       const appId = pathname.slice(1)
-      return (amigos.algumJoga(appId) && (await buscarNaLoja(appId, false))) || ausente
+      return ((amigos.algumJoga(appId) || servidores.algumJoga(appId)) && (await buscarNaLoja(appId, false))) || ausente
     }
     if (hostname === 'capa-de-partida' || hostname === 'arte-de-partida') {
       const appId = pathname.slice(1)

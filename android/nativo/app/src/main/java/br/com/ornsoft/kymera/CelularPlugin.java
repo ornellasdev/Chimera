@@ -2,6 +2,7 @@ package br.com.ornsoft.kymera;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.PictureInPictureParams;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.media.projection.MediaProjectionManager;
@@ -9,6 +10,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
 import android.util.Log;
+import android.util.Rational;
 import androidx.activity.result.ActivityResult;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
@@ -136,6 +138,30 @@ public class CelularPlugin extends Plugin {
     public void pararTela(PluginCall chamada) {
         ChamadaService.pararTela(getContext());
         chamada.resolve();
+    }
+
+    /** Encolhe o Kymera para uma janela pequena, com a forma do vídeo que ela vai mostrar. */
+    @PluginMethod
+    public void abrirJanelinha(PluginCall chamada) {
+        float forma = (float) chamada.getInt("largura", 16) / Math.max(1, chamada.getInt("altura", 9));
+        // O Android recusa uma janela mais comprida do que isto.
+        Rational proporcao = new Rational(Math.round(Math.max(0.42f, Math.min(2.38f, forma)) * 1000), 1000);
+        getActivity().runOnUiThread(() -> {
+            try {
+                if (getActivity().enterPictureInPictureMode(new PictureInPictureParams.Builder().setAspectRatio(proporcao).build())) {
+                    chamada.resolve();
+                    return;
+                }
+            } catch (IllegalStateException erro) {
+                Log.w("Kymera", "Janela pequena", erro);
+            }
+            // O aparelho não tem, ou a pessoa a desligou nas configurações do Android.
+            chamada.reject("O Android não deixou abrir a janela pequena.");
+        });
+    }
+
+    void janelinhaFechou() {
+        notifyListeners("janelinhaFechou", new JSObject());
     }
 
     @PluginMethod
