@@ -2,6 +2,7 @@ import { Check, ChevronDown, Ellipsis, Gamepad2, Search, Smartphone, UserPlus, U
 import { useState, type ReactNode } from 'react'
 import type { AmigoNaTela, AmigosNaTela, ConversaNaTela, PessoaNaTela, Resultado, SituacaoNaTela } from '../../../compartilhado/api'
 import { contar, iniciais, normalizar } from '../formato'
+import { useGatilho } from '../miniPerfil'
 import { AdicionarAmigo } from './AdicionarAmigo'
 import { Menu } from './Menu'
 import { MenuDoAmigo } from './MenuDoAmigo'
@@ -10,7 +11,7 @@ import { OpcoesDeProtecao } from './Protecao'
 import { Vazio } from './Vazio'
 import { NomeDaPessoa } from './Verificado'
 
-const ESTADOS = { online: 'Online', ausente: 'Ausente', offline: 'Offline' } as const
+export const ESTADOS = { online: 'Online', ausente: 'Ausente', offline: 'Offline' } as const
 
 interface Props {
   amigos: AmigosNaTela
@@ -155,7 +156,7 @@ function Grupo({ nome, quantos, children }: { nome: string; quantos: number; chi
 export function Foto({ pessoa, estado }: { pessoa: PessoaNaTela; estado?: AmigoNaTela['estado'] }) {
   const [falhou, setFalhou] = useState(false)
   return (
-    <span className="foto" aria-hidden>
+    <span className="foto" aria-hidden {...useGatilho(pessoa)}>
       <span className="avatar">
         {pessoa.avatar && !falhou ? (
           <img src={pessoa.avatar} alt="" onError={() => setFalhou(true)} />
@@ -200,12 +201,13 @@ export const descreverAmigo = ({ jogo, estado }: SituacaoNaTela) =>
 
 function Amigo({ amigo, novas, aoConversar }: { amigo: AmigoNaTela; novas: number; aoConversar: () => void }) {
   const { nome, estado, jogo, musica } = amigo
+  const gatilho = useGatilho(amigo)
   return (
     <li className={estado}>
       <Foto key={amigo.avatar} pessoa={amigo} estado={estado} />
       <div>
         {/* A área do botão cobre a linha toda. */}
-        <button type="button" className="abrir-conversa" title={`Conversar com ${nome}`} onClick={aoConversar}>
+        <button type="button" className="abrir-conversa" title={`Conversar com ${nome}`} {...gatilho} onClick={aoConversar}>
           <strong>
             <NomeDaPessoa pessoa={amigo} />
           </strong>

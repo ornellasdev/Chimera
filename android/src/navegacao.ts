@@ -26,7 +26,7 @@ export interface Lugar {
 const INICIO: Lugar = { tela: 'inicio', aberto: null }
 
 /**
- * O gesto de voltar sai da tela cheia, fecha o diálogo ou o painel por cima, depois a página aberta,
+ * O gesto de voltar sai da tela cheia, fecha o mini perfil, o diálogo ou o painel por cima, depois a página aberta,
  * depois leva ao início e, no início, sai do aplicativo sem fechá-lo.
  */
 export function useNavegacao() {
@@ -34,6 +34,8 @@ export function useNavegacao() {
 
   const voltar = useCallback(() => {
     if (document.fullscreenElement) return void document.exitFullscreen()
+    // O mini perfil fica por cima de tudo e fecha com esta tecla.
+    if (document.querySelector('.mini-perfil')) return void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     const dialogo = [...document.querySelectorAll('dialog[open]')].at(-1)
     if (dialogo) return void dialogo.dispatchEvent(new Event('cancel', { cancelable: true }))
     const painel = document.querySelector<HTMLElement>('[data-volta]')

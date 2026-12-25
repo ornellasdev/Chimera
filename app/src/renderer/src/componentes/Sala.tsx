@@ -41,6 +41,7 @@ import { Escolha } from './Aparelhos'
 import { EscolherQualidade } from './EscolherQualidade'
 import { Foto, Novas } from './ListaAmigos'
 import { Menu } from './Menu'
+import { ComMiniPerfil } from './MiniPerfil'
 import { EfeitosSonoros, QuemTocou } from './Sons'
 import { Vazio } from './Vazio'
 import { NomeDaPessoa } from './Verificado'
@@ -355,7 +356,9 @@ function Transmissao({ pessoa, jogo, todas, tamanho }: PropsTransmissao) {
       )}
       <figcaption>
         <Foto key={pessoa.avatar} pessoa={pessoa} />
-        <strong>{eu ? 'Você' : nome}</strong>
+        <strong>
+          <ComMiniPerfil pessoa={pessoa}>{eu ? 'Você' : nome}</ComMiniPerfil>
+        </strong>
         {jogo && <span className="jogo">{jogo}</span>}
         <span className="ao-vivo">Ao vivo</span>
         {tamanho === 'destaque' && outras.length > 0 && (
@@ -564,7 +567,7 @@ function Controles({ pessoas }: { pessoas: PessoaNaVoz[] }) {
             <div className="volumes">
               {outras.map((p) => (
                 <div key={p.id}>
-                  <span>{p.nome}</span>
+                  <ComMiniPerfil pessoa={p}>{p.nome}</ComMiniPerfil>
                   <Volume
                     rotulo={`Volume de ${p.nome}`}
                     valor={(estado.volumes.get(p.id) ?? VOLUME_CHEIO).voz}

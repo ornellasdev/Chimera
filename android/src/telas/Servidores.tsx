@@ -24,6 +24,7 @@ import {
 import { Vazio } from '@app/renderer/src/componentes/Vazio'
 import { NomeDoServidor } from '@app/renderer/src/componentes/Verificado'
 import { mensagensDoCanal } from '@app/renderer/src/mensagens'
+import { ContextoDosMembros } from '@app/renderer/src/miniPerfil'
 import { Cabecalho } from '../Cabecalho'
 
 interface PropsLista {
@@ -79,9 +80,17 @@ interface Props {
   aoFalhar: (erro: string) => void
 }
 
-export function Servidor({ servidor, amigos, lugar, aoAbrir, aoVoltar, aoFalhar }: Props) {
+export function Servidor(props: Props) {
+  const membros = useMembros(props.servidor)
+  return (
+    <ContextoDosMembros value={membros.membros}>
+      <PaginaDoServidor {...props} membros={membros} />
+    </ContextoDosMembros>
+  )
+}
+
+function PaginaDoServidor({ servidor, amigos, lugar, membros, aoAbrir, aoVoltar, aoFalhar }: Props & { membros: ReturnType<typeof useMembros> }) {
   const canal = servidor?.canais.find((c) => c.id === lugar)
-  const membros = useMembros(servidor)
   const sumiu = !servidor || (typeof lugar === 'number' && !canal)
   useEffect(() => {
     if (sumiu) aoVoltar()

@@ -580,6 +580,35 @@ try {
   await coluna.getByText('Davi').waitFor()
   await foto('amigos')
 
+  // O mini perfil abre com o mouse em cima, junta jogo, música e descrição, e deixa clicar na música.
+  const mini = (nome) => pagina.getByRole('group', { name: `Mini perfil de ${nome}` })
+  await botao(online, 'Bia Criador de conteúdo verificado').hover()
+  await mini('Bia').getByText('Farol').waitFor()
+  await mini('Bia').getByText('Chame depois das 21h.').waitFor()
+  await foto('mini-perfil-do-amigo')
+  await botao(mini('Bia'), 'Ouvir no Spotify: Maré alta, de Os Faróis').hover()
+  // Mais do que o quadro espera para fechar.
+  await pagina.waitForTimeout(500)
+  assert.equal(await mini('Bia').count(), 1, 'o quadro deve ficar aberto com o mouse nele')
+  await pagina.mouse.move(640, 790)
+  await mini('Bia').waitFor({ state: 'detached' })
+  await botao(pagina, 'Perfil').hover()
+  await mini('Ana Luz').getByText('farol de dia.').waitFor()
+  // O jogo e a música que começam com o quadro aberto aparecem nele. Aqui não há um Spotify.
+  const contar = (canal, dados) =>
+    app.evaluate(({ BrowserWindow }, [canal, dados]) => BrowserWindow.getAllWindows().forEach((j) => j.webContents.send(canal, dados)), [canal, dados])
+  const jogosDeAntes = await pagina.evaluate(() => window.kymera.listarJogos())
+  const amigosDeAntes = await pagina.evaluate(() => window.kymera.verAmigos())
+  await contar('jogos:mudaram', jogosDeAntes.map((j) => ({ ...j, rodando: j.nome === 'Farol' })))
+  await contar('amigos:mudaram', { ...amigosDeAntes, musica: { mostrar: true, tocando: { nome: 'Luz de proa', artista: 'Os Faróis', faixa: null }, escondida: false } })
+  await mini('Ana Luz').getByText('Jogando').waitFor()
+  await mini('Ana Luz').getByText('Luz de proa').waitFor()
+  await foto('mini-perfil-proprio')
+  await contar('jogos:mudaram', jogosDeAntes)
+  await contar('amigos:mudaram', amigosDeAntes)
+  await pagina.keyboard.press('Escape')
+  await mini('Ana Luz').waitFor({ state: 'detached' })
+
   // Conversa: chega uma mensagem nova, a pessoa lê, responde e apaga.
   await pagina.getByRole('button', { name: /Conversas.*1 mensagem nova/ }).waitFor({ timeout: 65_000 })
   await botao(online, 'Bia Criador de conteúdo verificado').click()
@@ -770,6 +799,14 @@ try {
   await membros.getByRole('region', { name: 'Moderação' }).getByText('Duda').waitFor()
   await membros.getByText('Offline, 1 pessoa').click()
   await membros.getByText('Davi').waitFor()
+  // De quem não é amigo, só o que o servidor já mostrava.
+  await membros.getByText('Duda').hover()
+  await mini('Duda').getByText('Pedra').waitFor()
+  await mini('Duda').getByText('só aparecem para amigos').waitFor()
+  await foto('mini-perfil-no-servidor')
+  await geral.locator('.mensagem strong').first().hover()
+  await mini('Bia').getByText('Maré alta').waitFor()
+  await foto('mini-perfil-na-mensagem')
   // Reagir a uma mensagem, tirar a reação e pôr um emoji no texto.
   const lanterna = geral.locator('.mensagem').filter({ hasText: 'Vou levar a lanterna.' })
   await botao(lanterna, '🔥 2').click()

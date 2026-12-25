@@ -1,6 +1,7 @@
 import { BadgeCheck, ShieldCheck } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import type { CaraDoServidor, PessoaNaTela, Verificacao } from '../../../compartilhado/api'
+import { useGatilho } from '../miniPerfil'
 
 /** O que o selo confirma: uma pessoa, a equipe ou um servidor. */
 export type Selo = Verificacao | 'oficial'
@@ -26,11 +27,11 @@ export function Verificado({ selo, solto, size = 16 }: { selo: Selo; solto?: boo
 }
 
 /** Um nome com o selo ao lado. Um nome comprido é cortado antes do selo, que continua à vista. */
-function ComSelo({ selo, size, children }: { selo: Selo | null; size?: number; children: ReactNode }) {
+function ComSelo({ selo, size, gatilho, children }: { selo: Selo | null; size?: number; gatilho?: ComponentProps<'span'>; children: ReactNode }) {
   // Um selo que esta versão ainda não conhece não aparece.
-  if (!selo || !Object.hasOwn(NOMES_DOS_SELOS, selo)) return children
+  if (!selo || !Object.hasOwn(NOMES_DOS_SELOS, selo)) return gatilho ? <span {...gatilho}>{children}</span> : children
   return (
-    <span className="com-selo">
+    <span className="com-selo" {...gatilho}>
       {/* O espaço separa o nome do selo para o leitor de tela. */}
       <span>{children}</span>{' '}
       <Verificado selo={selo} size={size} />
@@ -38,9 +39,9 @@ function ComSelo({ selo, size, children }: { selo: Selo | null; size?: number; c
   )
 }
 
-export function NomeDaPessoa({ pessoa, size }: { pessoa: Pick<PessoaNaTela, 'nome' | 'verificacao'>; size?: number }) {
+export function NomeDaPessoa({ pessoa, size }: { pessoa: PessoaNaTela; size?: number }) {
   return (
-    <ComSelo selo={pessoa.verificacao ?? null} size={size}>
+    <ComSelo selo={pessoa.verificacao ?? null} size={size} gatilho={useGatilho(pessoa)}>
       {pessoa.nome}
     </ComSelo>
   )

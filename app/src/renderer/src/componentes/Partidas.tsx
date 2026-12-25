@@ -17,6 +17,7 @@ import { useMeusServidores } from '../useServidores'
 import { BotaoJogar } from './BotaoJogar'
 import { Dialogo } from './Dialogo'
 import { Foto } from './ListaAmigos'
+import { ComMiniPerfil } from './MiniPerfil'
 import { Vazio } from './Vazio'
 
 const HORA_MS = 60 * 60_000
@@ -233,7 +234,7 @@ export function EscolherPessoas({ nome, opcoes, escolhidas, aoMudar }: {
         .map((p) => (
           <span key={p.id} className="pessoa">
             <Foto key={p.avatar} pessoa={p} />
-            {p.nome}
+            <ComMiniPerfil pessoa={p}>{p.nome}</ComMiniPerfil>
             <button type="button" className="icone" aria-label={`Tirar ${p.nome}`} onClick={() => aoMudar(escolhidas.filter((id) => id !== p.id))}>
               <X aria-hidden size={16} />
             </button>

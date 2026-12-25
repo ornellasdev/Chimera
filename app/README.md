@@ -136,6 +136,10 @@ Com a opção ligada em Configurações, `src/main/spotify.ts` olha a cada 10 se
 
 A API do Spotify ficou de fora: sem uma aprovação, ela só atende [cinco pessoas por aplicativo](https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security). A marca e o link seguem as [regras de marca do Spotify](https://developer.spotify.com/documentation/design), e a capa do álbum não aparece.
 
+## Mini perfil
+
+O mouse parado em uma foto ou em um nome abre um quadro com a situação, o jogo, a música e a descrição. No celular, é um toque. `Foto` e `NomeDaPessoa` já abrem o quadro sozinhos; para outro desenho, use `ComMiniPerfil`. O que aparece de cada pessoa é decidido em `src/renderer/src/miniPerfil.ts`, só com o que o aparelho já recebeu: música e descrição dos amigos, situação e jogo de quem está no servidor aberto. O overlay não tem o quadro.
+
 ## Conversas
 
 `src/main/conversas.ts` serve ao computador e ao celular. Ele ouve o canal de avisos do servidor e busca a lista de conversas quando algo muda. As mensagens não ficam guardadas no computador. Com o Kymera em segundo plano, uma mensagem nova aparece como notificação do sistema.
