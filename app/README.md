@@ -78,7 +78,7 @@ Jogos de Windows (`.exe`) abrem assim:
 
 No CachyOS, os jogos abertos pelo Kymera passam pelo `game-performance`, que liga o perfil de desempenho e impede a suspensão até o jogo fechar. Quem abre os jogos da Steam é a própria Steam: para eles, ponha `game-performance %command%` nas opções de inicialização.
 
-O que foi encontrado neste computador aparece em Configurações.
+O que foi encontrado neste computador aparece em Configurações, em "Jogos no Linux".
 
 ## Adicionar jogos
 
@@ -132,7 +132,7 @@ Os jogos da Steam são percebidos no Linux pelo processo `reaper SteamLaunch` e 
 
 ## Música do Spotify
 
-Com a opção ligada em Configurações, `src/main/spotify.ts` olha a cada 10 segundos o que toca no aplicativo do Spotify: no Linux, pelo MPRIS, com o `busctl` do systemd; no Windows, pelos controles de mídia do sistema, com o PowerShell. O Spotify aberto no navegador não conta. No Windows não vem o número da faixa, então o link abre a busca, e um podcast pode aparecer como música.
+Com a opção ligada em Configurações, na categoria "Atividade", `src/main/spotify.ts` olha a cada 10 segundos o que toca no aplicativo do Spotify: no Linux, pelo MPRIS, com o `busctl` do systemd; no Windows, pelos controles de mídia do sistema, com o PowerShell. O Spotify aberto no navegador não conta. No Windows não vem o número da faixa, então o link abre a busca, e um podcast pode aparecer como música.
 
 A API do Spotify ficou de fora: sem uma aprovação, ela só atende [cinco pessoas por aplicativo](https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security). A marca e o link seguem as [regras de marca do Spotify](https://developer.spotify.com/documentation/design), e a capa do álbum não aparece.
 

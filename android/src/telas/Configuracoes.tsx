@@ -1,9 +1,11 @@
+import { Activity, Bell, ChevronRight, Info, Mic, Palette, Search, ShieldCheck, UserRound, UserRoundX, Wrench } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { version } from '../../../app/package.json'
 import type { AtualizacaoNaTela, ContaNaTela } from '@app/compartilhado/api'
+import { procurarCategorias, type GrupoDeCategorias } from '@app/renderer/src/categorias'
 import { DialogoNome } from '@app/renderer/src/componentes/Entrar'
 import { Aparelhos } from '@app/renderer/src/componentes/Aparelhos'
-import { FormasDeEntrar } from '@app/renderer/src/componentes/MinhaConta'
+import { FormasDeEntrar, SeusDados } from '@app/renderer/src/componentes/MinhaConta'
 import { Dialogo } from '@app/renderer/src/componentes/Dialogo'
 import { SOBRE_O_ALPHA } from '@app/renderer/src/componentes/Alpha'
 import { AjustesDeProtecao } from '@app/renderer/src/componentes/Protecao'
@@ -15,11 +17,37 @@ import { Cabecalho } from '../Cabecalho'
 import { mudarFundo, pretoPuro } from '../fundo'
 import type { JogoAbertoNoCelular } from '../motor/celular'
 import type { Motor } from '../motor/motor'
+import type { CategoriaDoCelular } from '../navegacao'
+
+type ContaAberta = ContaNaTela & { nome: string }
+
+const GRUPOS: GrupoDeCategorias<CategoriaDoCelular>[] = [
+  {
+    nome: 'Sua conta',
+    categorias: [
+      { id: 'conta', nome: 'Conta', icone: UserRound, partes: ['Nome', 'Formas de entrar', 'Sair'], palavras: 'apagar login e-mail steam google epic' },
+      { id: 'privacidade', nome: 'Dados e privacidade', icone: ShieldCheck, partes: ['IP nas chamadas', 'Seus dados'], palavras: 'ocultar' },
+      { id: 'bloqueios', nome: 'Bloqueios e denúncias', icone: UserRoundX, partes: ['Pessoas bloqueadas', 'Denúncias e decisões'], palavras: 'desbloquear denunciar' },
+      { id: 'atividade', nome: 'Atividade', icone: Activity, partes: ['Jogo aberto', 'Música do Spotify'], palavras: 'amigos' }
+    ]
+  },
+  {
+    nome: 'Aplicativo',
+    categorias: [
+      { id: 'notificacoes', nome: 'Notificações', icone: Bell, partes: ['Mensagens novas'], palavras: 'avisos' },
+      { id: 'aparencia', nome: 'Aparência', icone: Palette, partes: ['Fundo preto puro'], palavras: 'tema amoled bateria' },
+      { id: 'voz', nome: 'Voz e vídeo', icone: Mic, partes: ['Microfone, som e câmera', 'Sons da chamada'], palavras: 'volume efeitos avisos' }
+    ]
+  }
+]
 
 interface Props {
   motor: Motor
-  conta: ContaNaTela & { nome: string }
+  conta: ContaAberta
   atualizacao: AtualizacaoNaTela | null
+  /** Sem ela, mostra a lista de categorias. */
+  categoria?: CategoriaDoCelular
+  abrirCategoria: (categoria: CategoriaDoCelular) => void
   abrirAtualizacao: () => void
   abrirNovidades: () => void
   abrirAdministracao: () => void
@@ -28,19 +56,101 @@ interface Props {
   aoFalhar: (erro: string) => void
 }
 
+const temVersaoNova = (atualizacao: AtualizacaoNaTela | null) => ['disponivel', 'baixando', 'pronta'].includes(atualizacao?.estado ?? '')
+
 export function Configuracoes(props: Props) {
-  const { motor, conta, atualizacao, abrirAtualizacao, abrirNovidades, abrirAdministracao, aoVoltar, aoSair, aoFalhar } = props
+  const { motor, conta, atualizacao, categoria, abrirCategoria, abrirAdministracao, aoVoltar, aoSair, aoFalhar } = props
+  const [busca, setBusca] = useState('')
+  const grupos: GrupoDeCategorias<CategoriaDoCelular | 'administracao'>[] = [
+    ...GRUPOS,
+    {
+      nome: 'Kymera',
+      categorias: [
+        {
+          id: 'sobre',
+          nome: 'Sobre e atualizações',
+          icone: Info,
+          partes: [`Versão ${version} Alpha`],
+          palavras: 'novidades histórico procurar',
+          aviso: temVersaoNova(atualizacao) ? 'Nova' : undefined
+        },
+        ...(conta.administra
+          ? [{ id: 'administracao' as const, nome: 'Administração', icone: Wrench, partes: ['Contas, assinaturas, servidores e denúncias'] }]
+          : [])
+      ]
+    }
+  ]
+
+  if (categoria) {
+    return (
+      <div className="configuracoes">
+        <Cabecalho titulo={grupos.flatMap((g) => g.categorias).find((c) => c.id === categoria)!.nome} aoVoltar={aoVoltar} />
+        {categoria === 'conta' && <Conta motor={motor} conta={conta} aoSair={aoSair} aoFalhar={aoFalhar} />}
+        {categoria === 'privacidade' && <Privacidade />}
+        {categoria === 'bloqueios' && (
+          <div className="opcao grupo">
+            <AjustesDeProtecao />
+          </div>
+        )}
+        {categoria === 'atividade' && (
+          <>
+            <MostrarJogo motor={motor} />
+            <MostrarMusica aoFalhar={aoFalhar} />
+          </>
+        )}
+        {categoria === 'notificacoes' && <AvisarMensagens motor={motor} />}
+        {categoria === 'aparencia' && <FundoPreto />}
+        {categoria === 'voz' && (
+          <>
+            <section className="opcao grupo" aria-label="Microfone, som e câmera">
+              <h2>Microfone, som e câmera</h2>
+              <Aparelhos />
+            </section>
+            <section className="opcao grupo" aria-label="Sons da chamada">
+              <h2>Sons da chamada</h2>
+              <AjustarSons />
+            </section>
+          </>
+        )}
+        {categoria === 'sobre' && <Sobre {...props} />}
+      </div>
+    )
+  }
+
+  const achados = procurarCategorias(grupos, busca)
+  return (
+    <div className="configuracoes">
+      <Cabecalho titulo="Configurações" aoVoltar={aoVoltar} />
+      <label className="busca">
+        <Search aria-hidden size={20} />
+        <input type="search" aria-label="Procurar nas configurações" placeholder="Procurar" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      </label>
+      {achados.map(({ nome: grupo, categorias }) => (
+        <section key={grupo} className="categorias" aria-label={grupo}>
+          <h2>{grupo}</h2>
+          {categorias.map(({ id, nome, icone: Icone, partes, aviso }) => (
+            <button key={id} type="button" onClick={() => (id === 'administracao' ? abrirAdministracao() : abrirCategoria(id))}>
+              <Icone aria-hidden size={22} />
+              <span>
+                <strong>{nome}</strong>
+                <small>{partes.join(' · ')}</small>
+              </span>
+              {aviso && <em>{aviso}</em>}
+              <ChevronRight aria-hidden size={20} />
+            </button>
+          ))}
+        </section>
+      ))}
+      {achados.length === 0 && <p role="status">Nada encontrado.</p>}
+    </div>
+  )
+}
+
+function Conta({ motor, conta, aoSair, aoFalhar }: Pick<Props, 'motor' | 'conta' | 'aoSair' | 'aoFalhar'>) {
   // Só esta tela mostra as formas de entrar que faltam ligar.
   useEffect(() => void motor.buscarProvedores(), [motor])
-  const [preto, setPreto] = useState(pretoPuro)
-  const [ocultar, setOcultar] = useIpOculto()
   const [dialogo, setDialogo] = useState<'nome' | 'sair' | 'apagar' | null>(null)
   const fechar = () => setDialogo(null)
-  const temVersao = ['disponivel', 'baixando', 'pronta'].includes(atualizacao?.estado ?? '')
-  const procurar = async () => {
-    const resultado = await motor.procurarAtualizacao()
-    if (!resultado.ok) aoFalhar(resultado.erro)
-  }
   const sair = async () => {
     await window.kymera.sair()
     aoSair()
@@ -52,66 +162,14 @@ export function Configuracoes(props: Props) {
     return resultado
   }
   return (
-    <div className="configuracoes">
-      <Cabecalho titulo="Configurações" aoVoltar={aoVoltar} />
-      {conta.administra && (
-        <div className="opcao">
-          <span>
-            <strong>Administração</strong>
-            <small>Contas, assinaturas, servidores e denúncias do Kymera.</small>
-          </span>
-          <button type="button" className="secundario" aria-label="Abrir a administração" onClick={abrirAdministracao}>
-            Abrir
-          </button>
-        </div>
-      )}
-      <label className="opcao">
-        <span>
-          <strong>Fundo preto puro</strong>
-          <small>Gasta menos bateria nas telas AMOLED.</small>
-        </span>
-        <input
-          type="checkbox"
-          role="switch"
-          checked={preto}
-          onChange={(e) => {
-            mudarFundo(e.target.checked)
-            setPreto(e.target.checked)
-          }}
-        />
-      </label>
-      <AvisarMensagens motor={motor} />
-      <MostrarJogo motor={motor} />
-      <MostrarMusica aoFalhar={aoFalhar} />
-      <label className="opcao">
-        <span>
-          <strong>Ocultar meu IP nas chamadas</strong>
-          <small>{EXPLICACAO_DO_IP}</small>
-        </span>
-        <input type="checkbox" role="switch" checked={ocultar} onChange={(e) => setOcultar(e.target.checked)} />
-      </label>
-      <section className="opcao grupo" aria-label="Microfone, som e câmera">
-        <h2>Microfone, som e câmera</h2>
-        <Aparelhos />
-      </section>
-      <section className="opcao grupo" aria-label="Sons da chamada">
-        <h2>Sons da chamada</h2>
-        <AjustarSons />
-      </section>
-      <section className="opcao grupo" aria-label="Bloqueios e denúncias">
-        <h2>Bloqueios e denúncias</h2>
-        <AjustesDeProtecao />
-      </section>
+    <>
       <div className="opcao">
         <span>
-          <strong>Conta</strong>
+          <strong>Nome</strong>
           <small>{conta.nome}</small>
         </span>
         <button type="button" className="secundario" aria-label="Mudar nome" onClick={() => setDialogo('nome')}>
           Mudar
-        </button>
-        <button type="button" className="secundario" onClick={() => setDialogo('sair')}>
-          Sair
         </button>
       </div>
       <section className="opcao grupo" aria-label="Formas de entrar">
@@ -120,20 +178,11 @@ export function Configuracoes(props: Props) {
       </section>
       <div className="opcao">
         <span>
-          <strong>Versão {version} Alpha</strong>
-          <small>{SOBRE_O_ALPHA}</small>
-          <small>{atualizacao && SITUACAO[atualizacao.estado]}</small>
-          <button type="button" className="mais" onClick={abrirNovidades}>
-            Novidades e histórico
-          </button>
+          <strong>Sair da conta</strong>
+          <small>Seus favoritos ficam guardados neste celular.</small>
         </span>
-        <button
-          type="button"
-          className="secundario"
-          disabled={atualizacao?.estado === 'procurando' || atualizacao?.estado === 'instalando'}
-          onClick={temVersao ? abrirAtualizacao : () => void procurar()}
-        >
-          {temVersao ? 'Ver' : 'Procurar'}
+        <button type="button" className="secundario" onClick={() => setDialogo('sair')}>
+          Sair
         </button>
       </div>
       <div className="opcao">
@@ -159,6 +208,74 @@ export function Configuracoes(props: Props) {
           </p>
         </Dialogo>
       )}
+    </>
+  )
+}
+
+function Privacidade() {
+  const [ocultar, setOcultar] = useIpOculto()
+  return (
+    <>
+      <label className="opcao">
+        <span>
+          <strong>Ocultar meu IP nas chamadas</strong>
+          <small>{EXPLICACAO_DO_IP}</small>
+        </span>
+        <input type="checkbox" role="switch" checked={ocultar} onChange={(e) => setOcultar(e.target.checked)} />
+      </label>
+      <section className="opcao grupo" aria-label="Seus dados">
+        <h2>Seus dados</h2>
+        <SeusDados />
+      </section>
+    </>
+  )
+}
+
+function FundoPreto() {
+  const [preto, setPreto] = useState(pretoPuro)
+  return (
+    <label className="opcao">
+      <span>
+        <strong>Fundo preto puro</strong>
+        <small>Gasta menos bateria nas telas AMOLED.</small>
+      </span>
+      <input
+        type="checkbox"
+        role="switch"
+        checked={preto}
+        onChange={(e) => {
+          mudarFundo(e.target.checked)
+          setPreto(e.target.checked)
+        }}
+      />
+    </label>
+  )
+}
+
+function Sobre({ motor, atualizacao, abrirAtualizacao, abrirNovidades, aoFalhar }: Props) {
+  const temNova = temVersaoNova(atualizacao)
+  const procurar = async () => {
+    const resultado = await motor.procurarAtualizacao()
+    if (!resultado.ok) aoFalhar(resultado.erro)
+  }
+  return (
+    <div className="opcao">
+      <span>
+        <strong>Versão {version} Alpha</strong>
+        <small>{SOBRE_O_ALPHA}</small>
+        <small>{atualizacao && SITUACAO[atualizacao.estado]}</small>
+        <button type="button" className="mais" onClick={abrirNovidades}>
+          Novidades e histórico
+        </button>
+      </span>
+      <button
+        type="button"
+        className="secundario"
+        disabled={atualizacao?.estado === 'procurando' || atualizacao?.estado === 'instalando'}
+        onClick={temNova ? abrirAtualizacao : () => void procurar()}
+      >
+        {temNova ? 'Ver' : 'Procurar'}
+      </button>
     </div>
   )
 }

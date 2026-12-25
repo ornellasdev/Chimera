@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from 'react'
 
 export type Tela = 'inicio' | 'biblioteca' | 'conquistas' | 'servidores' | 'amigos' | 'perfil'
 
+export type CategoriaDoCelular = 'conta' | 'privacidade' | 'bloqueios' | 'atividade' | 'notificacoes' | 'aparencia' | 'voz' | 'sobre'
+
 export interface Lugar {
   tela: Tela
   /** Página aberta por cima da tela: um jogo, uma conversa, um servidor, os saves, as configurações, a administração, as partidas ou os jogos em comum. */
@@ -12,7 +14,8 @@ export interface Lugar {
     | { tipo: 'jogo'; id: string }
     /** Um jogo da loja da Steam. */
     | ({ tipo: 'jogo-de-fora' } & JogoDeFora)
-    | { tipo: 'configuracoes' }
+    /** Sem `categoria`, mostra a lista delas. */
+    | { tipo: 'configuracoes'; categoria?: CategoriaDoCelular }
     | { tipo: 'saves' }
     | { tipo: 'administracao' }
     | { tipo: 'partidas' }
@@ -44,7 +47,7 @@ export function useNavegacao() {
       if (atual.aberto?.tipo === 'servidor' && atual.aberto.canal !== undefined) {
         return { ...atual, aberto: { tipo: 'servidor', id: atual.aberto.id } }
       }
-      if (atual.aberto?.tipo === 'administracao') return { ...atual, aberto: { tipo: 'configuracoes' } }
+      if (atual.aberto?.tipo === 'administracao' || (atual.aberto?.tipo === 'configuracoes' && atual.aberto.categoria)) return { ...atual, aberto: { tipo: 'configuracoes' } }
       if (atual.aberto) return { ...atual, aberto: null }
       // As conquistas abrem pelo perfil.
       if (atual.tela === 'conquistas') return { tela: 'perfil', aberto: null }
@@ -84,7 +87,7 @@ export function useNavegacao() {
       (id: string, canal?: LugarNoServidor) => setLugar({ tela: 'servidores', aberto: { tipo: 'servidor', id, canal } }),
       []
     ),
-    abrirConfiguracoes: () => setLugar((l) => ({ ...l, aberto: { tipo: 'configuracoes' } })),
+    abrirConfiguracoes: (categoria?: CategoriaDoCelular) => setLugar((l) => ({ ...l, aberto: { tipo: 'configuracoes', categoria } })),
     abrirAdministracao: () => setLugar((l) => ({ ...l, aberto: { tipo: 'administracao' } })),
     abrirPartidas: () => setLugar((l) => ({ ...l, aberto: { tipo: 'partidas' } })),
     abrirComuns: () => setLugar((l) => ({ ...l, aberto: { tipo: 'comuns' } })),

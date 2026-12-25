@@ -213,8 +213,12 @@ try {
   await titulo(pagina, 'Perfil')
   await botao(pagina, 'Configurações').click()
   await pagina.getByTestId('versao').filter({ hasText: /^\d+\.\d+\.\d+$/ }).waitFor()
-  if (process.platform === 'linux') await pagina.getByText('Modo de desempenho').waitFor()
   await foto('configuracoes')
+  if (process.platform === 'linux') {
+    await botao(pagina, 'Jogos no Linux').click()
+    await pagina.getByText('Modo de desempenho').waitFor()
+    await botao(pagina, 'Sobre e atualizações').click()
+  }
   await botao(pagina, 'Novidades e histórico').click()
   await pagina.getByRole('heading', { name: /^Novidades da versão \d/ }).waitFor()
   await foto('novidades')
@@ -986,8 +990,20 @@ try {
 
   // A música só é lida e contada aos amigos com a opção ligada. Aqui não há um Spotify aberto.
   const caixaDaMusica = (checked) =>
-    pagina.getByRole('checkbox', { name: /^Mostrar a música que estou ouvindo/, checked })
+    pagina.getByRole('switch', { name: /^Mostrar a música que estou ouvindo/, checked })
   await botao(pagina, 'Configurações').click()
+  await titulo(pagina, 'Conta')
+  // A busca acha a categoria pelo que há dentro dela, sem os acentos.
+  const categorias = pagina.getByRole('navigation', { name: 'Categorias das configurações' })
+  await categorias.getByRole('searchbox').fill('camera')
+  await botao(categorias, 'Conta').waitFor({ state: 'detached' })
+  await botao(categorias, 'Sons da chamada').click()
+  await titulo(pagina, 'Voz e vídeo')
+  await foto('configuracoes-busca')
+  await categorias.getByRole('searchbox').fill('')
+  await botao(categorias, 'Dados e privacidade').click()
+  await foto('configuracoes-privacidade')
+  await botao(categorias, 'Atividade').click()
   // A caixa só muda depois que o processo principal guarda a escolha.
   await caixaDaMusica(false).click()
   await caixaDaMusica(true).waitFor()

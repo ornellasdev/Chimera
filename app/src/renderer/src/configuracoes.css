@@ -1,0 +1,186 @@
+/* Configurações: as categorias à esquerda, e a escolhida à direita. */
+
+.configuracoes {
+  display: grid;
+  grid-template-columns: 252px minmax(0, 1fr);
+  gap: 32px;
+}
+
+.configuracoes > nav {
+  position: sticky;
+  top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  align-self: start;
+  gap: 10px;
+  /* A janela sem a barra de cima e sem as margens da tela. */
+  max-height: calc(100vh - 128px);
+  padding-right: 14px;
+  border-right: 1px solid var(--linha);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.configuracoes > nav section {
+  display: grid;
+  gap: 2px;
+}
+
+.configuracoes > nav section + section {
+  padding-top: 10px;
+  border-top: 1px solid var(--linha);
+}
+
+.configuracoes > nav h3 {
+  padding: 0 12px 4px;
+  color: var(--texto-suave);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.configuracoes > nav button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--texto-suave);
+  text-align: left;
+}
+
+.configuracoes > nav button::after {
+  display: none;
+}
+
+.configuracoes > nav button svg {
+  flex: none;
+}
+
+.configuracoes > nav button:hover {
+  background: var(--superficie);
+  color: var(--texto);
+}
+
+.configuracoes > nav button[aria-current] {
+  background: rgb(123 243 187 / 0.2);
+  color: var(--destaque);
+  font-weight: 600;
+}
+
+.configuracoes > nav em {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--destaque);
+  color: var(--sobre-destaque);
+  font-size: 0.75rem;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.configuracoes > nav ul {
+  margin: 2px 0 6px 21px;
+  padding: 0 0 0 9px;
+  border-left: 2px solid var(--linha);
+  list-style: none;
+}
+
+.configuracoes > nav li button {
+  padding: 5px 12px;
+}
+
+.configuracoes > nav p {
+  padding: 0 12px;
+  color: var(--texto-suave);
+}
+
+.configuracoes > nav .busca {
+  width: auto;
+}
+
+.configuracoes .quem {
+  color: var(--texto);
+}
+
+.configuracoes .quem > span:last-child {
+  min-width: 0;
+}
+
+.configuracoes .quem :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.configuracoes .quem small {
+  color: var(--texto-suave);
+  font-weight: 400;
+}
+
+.categoria {
+  max-width: 760px;
+}
+
+.categoria > h1 {
+  margin-bottom: 20px;
+}
+
+
+.categoria > section + section {
+  margin-top: 28px;
+  padding-top: 28px;
+  border-top: 1px solid var(--linha);
+}
+
+.ajuste {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  min-height: 60px;
+  padding: 10px 0;
+}
+
+.ajuste > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.ajuste strong {
+  font-weight: 600;
+}
+
+.ajuste small {
+  display: block;
+  max-width: 62ch;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.ajuste > span:not(:first-child) {
+  overflow-wrap: anywhere;
+  text-align: right;
+  user-select: text;
+}
+
+.ajuste .secundario,
+.ajuste .principal {
+  flex: none;
+}
+
+@container (max-width: 620px) {
+  .configuracoes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .configuracoes > nav {
+    position: static;
+    max-height: none;
+    padding: 0 0 18px;
+    border-right: 0;
+    border-bottom: 1px solid var(--linha);
+  }
+}
