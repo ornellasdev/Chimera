@@ -91,7 +91,7 @@ update public.pessoas set administra = true where id = '…';
 ```
 
 - **Assinaturas:** uma linha em `assinaturas` por pessoa, com `lite`, `plus` ou `pro`. Vencida, ela deixa de valer sozinha. `/eu/perfil` diz o plano. Ainda não há cobrança, e nenhum recurso depende dele.
-- **Selos:** nas contas, `criador` e `personalidade` (azul), `parceiro` (dourado: publishers, developers e empresas parceiras) e `staff` (vermelho: quem trabalha ou modera na plataforma). Nos servidores, `comunidade` (azul: segue as regras dos servidores) e `oficial` (dourado). Todos veem o selo ao lado do nome. Ele confirma um nome: `pessoas.nome_verificado` e `servidores.oficial_como` guardam qual, e com outro nome o selo não sai do banco. Volta com o nome de antes, ou quando a administração confirma o novo. Se o nome mudar enquanto ela decide, a resposta é 409. O selo preto e branco, `identidade`, vem de `pessoas.identidade_verificada` e só aparece em quem não tem outro. Ainda não há como verificar a identidade, e nada liga essa coluna.
+- **Selos:** as regras do azul dos servidores ficam em `/selo-azul`, no site. Nas contas, `criador` e `personalidade` (azul), `parceiro` (dourado: publishers, developers e empresas parceiras) e `staff` (vermelho: quem trabalha ou modera na plataforma). Nos servidores, `comunidade` (azul: segue as regras dos servidores) e `oficial` (dourado). Todos veem o selo ao lado do nome. Ele confirma um nome: `pessoas.nome_verificado` e `servidores.oficial_como` guardam qual, e com outro nome o selo não sai do banco. Volta com o nome de antes, ou quando a administração confirma o novo. Se o nome mudar enquanto ela decide, a resposta é 409. O selo preto e branco, `identidade`, vem de `pessoas.identidade_verificada` e só aparece em quem não tem outro. Ainda não há como verificar a identidade, e nada liga essa coluna.
 - **Suspensão:** com um prazo em dias, que acaba sozinho, ou até a administração reativar. A pessoa recebe 401 em tudo o que usa a conta, com o motivo, o prazo e o e-mail para contestar, e não cria outra sessão. Nada é apagado. Juntar a conta suspensa a outra suspende a outra também.
 - **Apagar:** é o mesmo que a própria pessoa faria, e não impede uma conta nova. A conta que administra não pode ser apagada nem suspensa.
 
@@ -161,7 +161,7 @@ A resposta de `/saude` tem `"firebase":true` quando os dois estão certos.
 
 ## Servidores
 
-Cada pessoa entra em um servidor com um convite, que o dono ou um moderador cria e cancela. Não há busca pública. O dono muda e apaga o servidor, cuida dos canais e escolhe os moderadores. Os moderadores cuidam dos convites e das pessoas, e apagam mensagens de qualquer um.
+Cada pessoa entra em um servidor com um convite, que o dono ou um moderador cria e cancela. Não há busca pública. Cabem 250 pessoas em cada um. O dono muda e apaga o servidor, cuida dos canais e escolhe os moderadores. Os moderadores cuidam dos convites e das pessoas, e apagam mensagens de qualquer um.
 
 Um convite é um código de oito letras e números, que também vira um link para `/convite/CÓDIGO` no site. Há três tipos:
 
