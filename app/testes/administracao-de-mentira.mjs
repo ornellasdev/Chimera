@@ -12,7 +12,7 @@ export function criarAdministracao() {
     pessoa('caio', 'Caio dos Santos Pereira de Albuquerque', { suspensa: true, seloPausado: { verificacao: 'criador', nome: 'Caio Joga' } })
   ]
   let servidores = [
-    { id: 'farol', nome: 'Taverna do Farol', simbolo: 'gato', cor: 'roxo', criadoEm: '2026-12-02T12:00:00.000Z', dono: 'Bia', pessoas: 2, oficial: false, seloPausado: null }
+    { id: 'farol', nome: 'Taverna do Farol', simbolo: 'gato', cor: 'roxo', criadoEm: '2026-12-02T12:00:00.000Z', dono: 'Bia', pessoas: 2, selo: null, seloPausado: null }
   ]
   let membros = [
     { id: 'bia', nome: 'Bia', avatar: null, papel: 'dono' },
@@ -41,7 +41,7 @@ export function criarAdministracao() {
         servidores: servidores.length,
         assinantes: pessoas.filter((p) => p.assinatura && !p.administra).length,
         suspensas: pessoas.filter((p) => p.suspensa).length,
-        verificadas: pessoas.filter(temSelo).length + servidores.filter((s) => s.oficial).length,
+        verificadas: pessoas.filter(temSelo).length + servidores.filter((s) => s.selo).length,
         denuncias: denuncias.filter((d) => d.aberta).length
       }
     }
@@ -71,11 +71,11 @@ export function criarAdministracao() {
       return { ok: true }
     }
     if (!id) {
-      const achados = servidores.filter((s) => (tem(s.nome) || tem(s.dono)) && (!soComSelo || s.oficial))
+      const achados = servidores.filter((s) => (tem(s.nome) || tem(s.dono)) && (!soComSelo || s.selo))
       return { total: achados.length, servidores: achados }
     }
     if (metodo === 'GET') return { membros }
-    if (acao === 'selo') servidores[0].oficial = corpo.oficial
+    if (acao === 'selo') servidores[0].selo = corpo.selo
     else if (acao === 'dono') {
       membros = membros.map((m) => ({ ...m, papel: m.id === corpo.pessoa ? 'dono' : 'moderador' }))
       servidores[0].dono = membros.find((m) => m.papel === 'dono').nome

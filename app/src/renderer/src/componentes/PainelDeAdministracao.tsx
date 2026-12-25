@@ -2,6 +2,7 @@ import { Ellipsis, Flag, Search, Server, Users } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   PLANOS,
+  SELOS_DE_SERVIDOR,
   VERIFICACOES,
   LETRAS_NA_DENUNCIA,
   type DenunciaAdministrada,
@@ -11,7 +12,6 @@ import {
   type Resultado,
   type ResumoDaPlataforma,
   type ServidorAdministrado,
-  type Verificacao
 } from '../../../compartilhado/api'
 import { separarCodigo } from '../../../compartilhado/convite'
 import { contar, NOMES_DOS_LOGINS } from '../formato'
@@ -21,7 +21,7 @@ import { Foto, Novas } from './ListaAmigos'
 import { Menu } from './Menu'
 import { descreverAssinatura, NOMES_DOS_PLANOS } from './Plano'
 import { SimboloDoServidor } from './Servidores'
-import { NomeDaPessoa, NomeDoServidor, NOMES_DOS_SELOS } from './Verificado'
+import { NomeDaPessoa, NomeDoServidor, NOMES_DOS_SELOS, Verificado, type Selo } from './Verificado'
 
 /** Tempo sem digitar antes de buscar. */
 const PAUSA_MS = 300
@@ -197,6 +197,8 @@ function LinhaDaPessoa({ pessoa, aoMudar }: { pessoa: PessoaAdministrada } & Mud
   const [aberto, setAberto] = useState<'assinatura' | 'selo' | 'suspender' | 'apagar' | null>(null)
   const { id, nome, administra, suspensa, suspensaAte, assinatura, seloPausado } = pessoa
   const [motivo, setMotivo] = useState('')
+  // O de identidade não sai daqui.
+  const dado = VERIFICACOES.find((v) => v === (seloPausado?.verificacao ?? pessoa.verificacao)) ?? null
   const fechar = () => setAberto(null)
   return (
     <li>
@@ -219,7 +221,7 @@ function LinhaDaPessoa({ pessoa, aoMudar }: { pessoa: PessoaAdministrada } & Mud
       </div>
       <Menu nome={`Opções de ${nome}`} icone={<Ellipsis aria-hidden size={20} />} naLinha>
         <button type="button" onClick={() => setAberto('selo')}>
-          {pessoa.verificacao || seloPausado ? 'Mudar selo' : 'Dar selo'}
+          {dado ? 'Mudar selo' : 'Dar selo'}
         </button>
         {!administra && (
           <>
@@ -235,7 +237,21 @@ function LinhaDaPessoa({ pessoa, aoMudar }: { pessoa: PessoaAdministrada } & Mud
           </>
         )}
       </Menu>
-      {aberto === 'selo' && <DialogoSelo pessoa={pessoa} aoMudar={aoMudar} aoFechar={fechar} />}
+      {aberto === 'selo' && (
+        <DialogoSelo
+          nome={nome}
+          atual={dado}
+          parado={seloPausado?.nome}
+          opcoes={VERIFICACOES}
+          aviso={(selo) =>
+            selo === 'staff'
+              ? 'O selo não dá nenhum poder no Kymera.'
+              : 'Antes de salvar, confirme por um canal oficial da pessoa ou da empresa que esta conta é mesmo dela.'
+          }
+          salvar={(selo) => eBuscar(acoes().verificar(id, nome, selo), aoMudar)}
+          aoFechar={fechar}
+        />
+      )}
       {aberto === 'assinatura' && <DialogoAssinatura pessoa={pessoa} aoMudar={aoMudar} aoFechar={fechar} />}
       {aberto === 'suspender' && (
         <Dialogo
@@ -274,6 +290,16 @@ function LinhaDaPessoa({ pessoa, aoMudar }: { pessoa: PessoaAdministrada } & Mud
   )
 }
 
+const PARA_QUEM: Record<Selo, string> = {
+  criador: 'Azul. Quem cria conteúdo.',
+  personalidade: 'Azul. Pessoas relevantes e famosas.',
+  parceiro: 'Dourado. Publishers, developers e empresas parceiras.',
+  staff: 'Vermelho. Quem trabalha ou modera na plataforma.',
+  identidade: 'Preto e branco. Quem verificou a identidade.',
+  comunidade: 'Azul. Comunidades relevantes que seguem as regras dos servidores.',
+  oficial: 'Dourado. Jogos, publishers, developers e empresas parceiras.'
+}
+
 /** O selo confirma um nome. Com outro, ele some para todos até a administração confirmar de novo. */
 function SeloParado({ selo, nome }: { selo: string; nome: string }) {
   return (
@@ -283,33 +309,41 @@ function SeloParado({ selo, nome }: { selo: string; nome: string }) {
   )
 }
 
-function DialogoSelo({ pessoa, aoMudar, aoFechar }: { pessoa: PessoaAdministrada; aoFechar: () => void } & Mudar) {
-  const { id, nome, seloPausado } = pessoa
-  const atual = pessoa.verificacao ?? seloPausado?.verificacao
-  const [selo, setSelo] = useState<Verificacao | ''>(atual ?? 'criador')
+function DialogoSelo<S extends Selo>({ nome, atual, parado, opcoes, aviso, salvar, aoFechar }: {
+  nome: string
+  atual: S | null
+  parado: string | undefined
+  opcoes: readonly S[]
+  /** O que conferir antes de dar cada selo. */
+  aviso: (selo: S) => string
+  salvar: (selo: S | null) => Promise<Resultado>
+  aoFechar: () => void
+}) {
+  const [selo, setSelo] = useState<S | ''>(atual ?? opcoes[0]!)
   return (
-    <Dialogo
-      titulo={`Selo de ${nome}`}
-      confirmar="Salvar"
-      aoConfirmar={() => eBuscar(acoes().verificar(id, nome, selo || null), aoMudar)}
-      aoFechar={aoFechar}
-    >
-      {seloPausado && <SeloParado selo={NOMES_DOS_SELOS[seloPausado.verificacao]} nome={seloPausado.nome} />}
-      <label className="campo">
-        Selo
-        <select value={selo} onChange={(e) => setSelo(e.target.value as Verificacao | '')}>
-          {VERIFICACOES.map((v) => (
-            <option key={v} value={v}>
-              {NOMES_DOS_SELOS[v]}
-            </option>
-          ))}
-          {atual && <option value="">Nenhum, tirar o selo</option>}
-        </select>
-      </label>
+    <Dialogo titulo={`Selo de ${nome}`} confirmar="Salvar" aoConfirmar={() => salvar(selo || null)} aoFechar={aoFechar}>
+      {atual && parado && <SeloParado selo={NOMES_DOS_SELOS[atual]} nome={parado} />}
+      <fieldset className="escolher-selo">
+        <legend className="so-leitor">Selo</legend>
+        {opcoes.map((s) => (
+          <label key={s}>
+            <input type="radio" name="selo" checked={selo === s} onChange={() => setSelo(s)} />
+            <Verificado selo={s} solto size={22} />
+            <span>
+              {NOMES_DOS_SELOS[s]}
+              <small>{PARA_QUEM[s]}</small>
+            </span>
+          </label>
+        ))}
+        {atual && (
+          <label>
+            <input type="radio" name="selo" checked={selo === ''} onChange={() => setSelo('')} />
+            Nenhum, tirar o selo
+          </label>
+        )}
+      </fieldset>
       <p className="dica">
-        {selo
-          ? `Antes de salvar, confirme com a pessoa, por um canal oficial dela, que esta conta é mesmo dela. O selo vale para o nome ${nome} e para de aparecer se ele mudar.`
-          : 'O selo some para todos.'}
+        {selo ? `${aviso(selo)} O selo vale para o nome ${nome} e para de aparecer se ele mudar.` : 'O selo some para todos.'}
       </p>
     </Dialogo>
   )
@@ -381,7 +415,8 @@ function DialogoApagar({ titulo, nome, apagar, aoFechar, children }: PropsApagar
 
 function LinhaDoServidor({ servidor, aoMudar }: { servidor: ServidorAdministrado } & Mudar) {
   const [aberto, setAberto] = useState<'selo' | 'dono' | 'remover' | 'apagar' | null>(null)
-  const { id, nome, oficial, seloPausado } = servidor
+  const { id, nome, seloPausado } = servidor
+  const dado = servidor.selo ?? seloPausado?.selo ?? null
   const fechar = () => setAberto(null)
   return (
     <li>
@@ -394,11 +429,11 @@ function LinhaDoServidor({ servidor, aoMudar }: { servidor: ServidorAdministrado
         <p>
           {contar(servidor.pessoas, 'pessoa', 'pessoas')} · Desde {dia(servidor.criadoEm)}
         </p>
-        {seloPausado && <SeloParado selo={NOMES_DOS_SELOS.oficial} nome={seloPausado} />}
+        {seloPausado && <SeloParado selo={NOMES_DOS_SELOS[seloPausado.selo]} nome={seloPausado.nome} />}
       </div>
       <Menu nome={`Opções de ${nome}`} icone={<Ellipsis aria-hidden size={20} />} naLinha>
         <button type="button" onClick={() => setAberto('selo')}>
-          {oficial ? 'Tirar o selo de oficial' : 'Tornar servidor oficial'}
+          {dado ? 'Mudar selo' : 'Dar selo'}
         </button>
         {servidor.pessoas > 1 && (
           <>
@@ -415,19 +450,19 @@ function LinhaDoServidor({ servidor, aoMudar }: { servidor: ServidorAdministrado
         </button>
       </Menu>
       {aberto === 'selo' && (
-        <Dialogo
-          titulo={oficial ? `Tirar o selo de ${nome}?` : `Tornar ${nome} um servidor oficial?`}
-          confirmar={oficial ? 'Tirar o selo' : 'Tornar oficial'}
-          perigo={oficial}
-          aoConfirmar={() => eBuscar(acoes().oficializar(id, nome, !oficial), aoMudar)}
+        <DialogoSelo
+          nome={nome}
+          atual={dado}
+          parado={seloPausado?.nome}
+          opcoes={SELOS_DE_SERVIDOR}
+          aviso={(selo) =>
+            selo === 'oficial'
+              ? `Antes de salvar, confirme com a empresa, por um canal oficial, que o servidor de ${servidor.dono} é mesmo dela.`
+              : 'Antes de salvar, confira se o servidor segue as regras.'
+          }
+          salvar={(selo) => eBuscar(acoes().selarServidor(id, nome, selo), aoMudar)}
           aoFechar={fechar}
-        >
-          <p>
-            {oficial
-              ? 'O selo some para todos, e o servidor continua igual.'
-              : `Antes, confirme com quem faz o jogo, por um canal oficial, que o servidor de ${servidor.dono} é mesmo dele. O selo vale para o nome ${nome} e para de aparecer se ele mudar.`}
-          </p>
-        </Dialogo>
+        />
       )}
       {(aberto === 'dono' || aberto === 'remover') && (
         <DialogoDoMembro servidor={servidor} acao={aberto} aoMudar={aoMudar} aoFechar={fechar} />

@@ -10,6 +10,7 @@ import type {
   Resultado,
   ResumoDaPlataforma,
   ServidorAdministrado,
+  SeloDeServidor,
   Verificacao
 } from '../compartilhado/api'
 import type { Resposta } from './conta'
@@ -68,8 +69,8 @@ export class Administracao implements ApiDaAdministracao {
     return this.comFotos(comDados(await this.opcoes.pedir<{ membros: MembroAdministrado[] }>('GET', caminho)), 'membros')
   }
 
-  async oficializar(servidor: string, nome: string, oficial: boolean) {
-    return semDados(await this.opcoes.pedir('PUT', `/admin/servidores/${parte(servidor)}/selo`, { nome, oficial }))
+  async selarServidor(servidor: string, nome: string, selo: SeloDeServidor | null) {
+    return semDados(await this.opcoes.pedir('PUT', `/admin/servidores/${parte(servidor)}/selo`, { nome, selo }))
   }
 
   async trocarDono(servidor: string, pessoa: string) {

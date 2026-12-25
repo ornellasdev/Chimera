@@ -33,7 +33,7 @@ export interface Conta {
   /** Plano que vale agora. Sem `ate`, ele não vence. */
   assinatura: { plano: 'lite' | 'plus' | 'pro'; ate: string | null } | null
   /** O selo que vale agora. Só a administração dá. */
-  verificacao: 'criador' | 'personalidade' | 'staff' | null
+  verificacao: 'criador' | 'personalidade' | 'parceiro' | 'staff' | 'identidade' | null
   steamId: string | null
   logins: { provedor: NomeDoProvedor; rotulo: string | null }[]
 }
@@ -248,8 +248,8 @@ export class Contas {
         }
       }
       const semNome = !nomeEscolhido && !steamId
-      // O selo é do nome guardado. Um nome novo da Steam ainda não foi confirmado.
-      const verificacao = nome === guardado.nome ? selo : null
+      // O selo é do nome guardado, menos o de identidade. Um nome novo da Steam ainda não foi confirmado.
+      const verificacao = nome === guardado.nome || selo === 'identidade' ? selo : null
       return c.json({ id, steamId, nome, avatar, logins, semNome, fotoEscolhida, descricao, fundo, administra, assinatura, verificacao })
     })
 
