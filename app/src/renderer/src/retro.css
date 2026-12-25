@@ -1,0 +1,119 @@
+/* RetroAchievements, na tela Conquistas */
+
+.ligar-retro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 16px 20px;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  background: var(--superficie);
+}
+
+.ligar-retro > svg {
+  flex: none;
+  color: var(--destaque);
+}
+
+.ligar-retro > p {
+  flex: 1;
+  min-width: 220px;
+}
+
+.conta-retro,
+.agora-retro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.conta-retro > img {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+}
+
+.conta-retro > span,
+.jogos-retro small {
+  color: var(--texto-suave);
+}
+
+.agora-retro {
+  flex-wrap: nowrap;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  background: var(--superficie);
+}
+
+.agora-retro > svg {
+  flex: none;
+  color: var(--destaque);
+}
+
+.retro > .erro {
+  margin-top: 12px;
+}
+
+.jogos-retro {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 4px 24px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jogos-retro button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 0;
+  text-align: left;
+}
+
+.jogos-retro button > :is(img, .sem-icone) {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+}
+
+.jogos-retro button > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.jogos-retro :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jogos-retro small {
+  margin-bottom: 6px;
+}
+
+.jogos-retro button:hover strong {
+  color: var(--destaque);
+}
+
+.jogos-retro .contagem {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.conquistas-do-retro {
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+dialog:has(.conquistas-do-retro) {
+  width: min(720px, calc(100vw - 32px));
+}

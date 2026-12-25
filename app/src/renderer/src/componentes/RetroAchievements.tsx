@@ -1,0 +1,191 @@
+import { ExternalLink, Gamepad2, RefreshCw, Unplug } from 'lucide-react'
+import { useState } from 'react'
+import type { JogoDoRetro, LugarDoRetro, RetroNaTela } from '../../../compartilhado/api'
+import { contar } from '../formato'
+import { useRetro } from '../useRetro'
+import { IconeConquista } from './Conquistas'
+import { Dialogo } from './Dialogo'
+import { ListaDeConquistas } from './ListaConquistas'
+import { Progresso } from './Progresso'
+
+const POR_VEZ = 8
+
+interface Props {
+  aoFalhar: (erro: string) => void
+}
+
+/** Conquistas dos jogos de emulador, iguais no computador e no celular. */
+export function RetroAchievements({ aoFalhar }: Props) {
+  const retro = useRetro()
+  const [aberto, setAberto] = useState<'ligar' | 'desligar' | JogoDoRetro | null>(null)
+  const [quantos, setQuantos] = useState(POR_VEZ)
+  if (!retro) return null
+  const { conta, jogos, atualizando } = retro
+  const fechar = () => setAberto(null)
+  const abrirFora = async (lugar: LugarDoRetro) => {
+    const resultado = await window.kymera.retro.abrirFora(lugar)
+    if (!resultado.ok) aoFalhar(resultado.erro)
+  }
+  const atualizar = async () => {
+    const resultado = await window.kymera.retro.atualizar()
+    if (!resultado.ok) aoFalhar(resultado.erro)
+  }
+
+  return (
+    <section className="secao larga retro" aria-label="RetroAchievements">
+      <header>
+        <h2>RetroAchievements</h2>
+        {conta && (
+          <div className="acoes">
+            <button type="button" className="icone" aria-label="Atualizar o RetroAchievements" disabled={atualizando} onClick={atualizar}>
+              <RefreshCw aria-hidden size={20} className={atualizando ? 'roda' : undefined} />
+            </button>
+            <button type="button" className="icone" aria-label="Desligar o RetroAchievements" onClick={() => setAberto('desligar')}>
+              <Unplug aria-hidden size={20} />
+            </button>
+          </div>
+        )}
+      </header>
+      {!conta ? (
+        <div className="ligar-retro">
+          <Gamepad2 aria-hidden size={32} strokeWidth={1.5} />
+          <p>
+            Joga em emulador? Ligue a sua conta para ver aqui as conquistas dos jogos clássicos. Quem as desbloqueia é o
+            emulador, com a mesma conta ligada nele. O Kymera não fornece emuladores nem jogos.
+          </p>
+          <button type="button" className="principal" onClick={() => setAberto('ligar')}>
+            Ligar conta
+          </button>
+        </div>
+      ) : (
+        <>
+          <p className="conta-retro">
+            {conta.foto && <img src={conta.foto} alt="" />}
+            <strong>{conta.nome}</strong>
+            <span>
+              {contar(conta.pontos, 'ponto', 'pontos')} no hardcore
+              {conta.pontosCasuais > 0 && ` · ${conta.pontosCasuais.toLocaleString('pt-BR')} no casual`}
+            </span>
+          </p>
+          <Agora retro={retro} abrirFora={abrirFora} />
+          {retro.erro && (
+            <p className="erro" role="alert">
+              {retro.erro}
+            </p>
+          )}
+          {jogos.length === 0 && !retro.erro && (
+            <p className="nota" role="status">
+              {atualizando
+                ? 'Buscando os seus jogos…'
+                : 'Nenhuma conquista ainda. Entre com esta conta nas configurações do emulador e comece a jogar.'}
+            </p>
+          )}
+          <ul className="jogos-retro">
+            {jogos.slice(0, quantos).map((jogo) => (
+              <li key={jogo.id}>
+                <button type="button" onClick={() => setAberto(jogo)}>
+                  <IconeConquista icone={jogo.icone} />
+                  <span>
+                    <strong>{jogo.nome}</strong>
+                    <small>{jogo.console}</small>
+                    <Progresso {...jogo} />
+                  </span>
+                  <span className="contagem">
+                    {jogo.feitas}/{jogo.total}
+                    <span className="so-leitor"> conquistas</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {jogos.length > quantos && (
+            <button type="button" className="secundario mostrar" onClick={() => setQuantos(quantos + POR_VEZ * 3)}>
+              Mostrar mais jogos
+            </button>
+          )}
+        </>
+      )}
+
+      {aberto === 'ligar' && <Ligar abrirFora={abrirFora} aoFechar={fechar} />}
+      {aberto === 'desligar' && (
+        <Dialogo
+          titulo="Desligar o RetroAchievements?"
+          confirmar="Desligar"
+          perigo
+          aoConfirmar={async () => {
+            await window.kymera.retro.desligar()
+            return { ok: true }
+          }}
+          aoFechar={fechar}
+        >
+          <p>A chave sai deste aparelho, e as conquistas somem do Kymera. No site, tudo continua como está.</p>
+        </Dialogo>
+      )}
+      {aberto && typeof aberto === 'object' && (
+        <Dialogo titulo={aberto.nome} subtitulo={aberto.console} confirmar={null} comX aoFechar={fechar}>
+          <div className="conquistas-do-retro">
+            <ListaDeConquistas chave={`retro ${aberto.id}`} buscar={() => window.kymera.retro.verJogo(aberto.id)} />
+          </div>
+          <button type="button" className="secundario" onClick={() => void abrirFora(aberto.id)}>
+            <ExternalLink aria-hidden size={18} />
+            Ver no site
+          </button>
+        </Dialogo>
+      )}
+    </section>
+  )
+}
+
+/** O emulador aberto neste computador. No celular, nunca aparece. */
+function Agora({ retro: { emulador, jogando }, abrirFora }: { retro: RetroNaTela; abrirFora: (lugar: LugarDoRetro) => void }) {
+  if (!emulador) return null
+  return (
+    <p className="agora-retro" role="status">
+      <Gamepad2 aria-hidden size={20} />
+      {!emulador.temConquistas ? (
+        <span>
+          {emulador.nome} está aberto, mas não funciona com o RetroAchievements.{' '}
+          <button type="button" className="mais" onClick={() => abrirFora('emuladores')}>
+            Ver os que funcionam
+          </button>
+        </span>
+      ) : jogando ? (
+        <span>
+          Jogando <strong>{jogando.nome}</strong> ({jogando.console}) no {emulador.nome}
+        </span>
+      ) : (
+        <span>{emulador.nome} está aberto. O jogo aparece aqui em alguns minutos, se a sua conta estiver ligada nele.</span>
+      )}
+    </p>
+  )
+}
+
+function Ligar({ abrirFora, aoFechar }: { abrirFora: (lugar: LugarDoRetro) => void; aoFechar: () => void }) {
+  const [nome, setNome] = useState('')
+  const [chave, setChave] = useState('')
+  return (
+    <Dialogo
+      titulo="Ligar o RetroAchievements"
+      confirmar="Ligar"
+      aoConfirmar={() => window.kymera.retro.ligar(nome, chave)}
+      aoFechar={aoFechar}
+    >
+      <label className="campo">
+        Seu nome no RetroAchievements
+        <input value={nome} required autoFocus autoComplete="off" onChange={(e) => setNome(e.target.value)} />
+      </label>
+      <label className="campo">
+        Web API Key
+        <input type="password" value={chave} required autoComplete="off" onChange={(e) => setChave(e.target.value)} />
+      </label>
+      <button type="button" className="secundario" onClick={() => abrirFora('chave')}>
+        <ExternalLink aria-hidden size={18} />
+        Pegar a chave no site
+      </button>
+      <p className="nota">
+        No site, entre na sua conta e copie a "Web API Key", na parte "Keys". O Kymera nunca pede a sua senha. A chave só
+        lê as suas conquistas e fica guardada só neste aparelho.
+      </p>
+    </Dialogo>
+  )
+}
