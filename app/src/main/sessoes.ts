@@ -4,6 +4,8 @@ import type { Resultado } from '../compartilhado/api'
 interface Sessao {
   /** Momento da última contagem já gravada, em milissegundos. */
   contadoAte: number
+  /** Hora em que o jogo abriu. */
+  desde: number
 }
 
 interface Opcoes {
@@ -11,7 +13,7 @@ interface Opcoes {
   registrar: (id: string, segundos: number, quando: Date) => Resultado
   aoMudar: () => void
   /** O jogo fechou. */
-  aoTerminar?: (id: string) => void
+  aoTerminar?: (id: string, desde: number) => void
   relogio?: () => number
 }
 
@@ -46,17 +48,18 @@ export class Sessoes {
 
   /** Passa a contar um jogo que já está aberto. */
   comecar(id: string): void {
-    this.abertas.set(id, { contadoAte: this.relogio() })
+    this.abertas.set(id, { contadoAte: this.relogio(), desde: Date.now() })
     this.opcoes.registrar(id, 0, new Date())
     this.opcoes.aoMudar()
   }
 
   terminar(id: string): void {
-    if (!this.abertas.has(id)) return
+    const sessao = this.abertas.get(id)
+    if (!sessao) return
     this.contar(id)
     this.abertas.delete(id)
     this.opcoes.aoMudar()
-    this.opcoes.aoTerminar?.(id)
+    this.opcoes.aoTerminar?.(id, sessao.desde)
   }
 
   /**
@@ -67,7 +70,7 @@ export class Sessoes {
     if (this.abertas.has(id)) return Promise.resolve({ ok: false, erro: 'Esse jogo já está aberto.' })
 
     // Reserva a vaga antes de iniciar, para dois cliques não abrirem o jogo duas vezes.
-    this.abertas.set(id, { contadoAte: this.relogio() })
+    this.abertas.set(id, { contadoAte: this.relogio(), desde: Date.now() })
 
     return new Promise((responder) => {
       const falhar = (erro: NodeJS.ErrnoException) => {

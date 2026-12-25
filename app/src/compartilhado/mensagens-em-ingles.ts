@@ -99,6 +99,7 @@ export const MENSAGENS = {
   'Este backup guarda os saves em um lugar que não existe aqui. Abra o jogo uma vez ou escolha a pasta do save.': 'This backup keeps saves in a place that doesn\'t exist here. Open the game once or choose the save folder.',
   'Feche o jogo antes de restaurar.': 'Close the game before restoring.',
   'O save mudou agora há pouco. Tente de novo.': 'The save changed just now. Try again.',
+  'Escolha a pasta de novo.': 'Choose the folder again.',
   'Essa pasta tem muito mais do que o save. Escolha a pasta do save deste jogo.': 'That folder has much more than the save. Choose this game\'s save folder.',
   'Este jogo não está neste computador. Instale e abra uma vez para restaurar o save.': 'This game isn\'t on this computer. Install it and open it once to restore the save.',
   'A conta mudou.': 'The account changed.',
