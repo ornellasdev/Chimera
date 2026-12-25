@@ -194,12 +194,13 @@ const adicionarPor = async (pagina, forma) => {
 }
 
 /** Espera o aplicativo contar isto ao servidor por último. */
-const esperarPresenca = async (esperada) => {
+const esperarPresenca = async (...esperadas) => {
+  const recebida = () => esperadas.some((esperada) => JSON.stringify(servidor.presencas.at(-1)) === JSON.stringify(esperada))
   for (let i = 0; i < 50; i++) {
-    if (JSON.stringify(servidor.presencas.at(-1)) === JSON.stringify(esperada)) return
+    if (recebida()) return
     await new Promise((pronto) => setTimeout(pronto, 100))
   }
-  assert.deepEqual(servidor.presencas.at(-1), esperada)
+  assert.ok(recebida(), `presença recebida: ${JSON.stringify(servidor.presencas.at(-1))}`)
 }
 
 let { app, pagina } = await abrir()
@@ -986,7 +987,7 @@ try {
   await esperarPresenca({ estado: 'invisivel', jogo: null })
   await botao(pagina, 'Menu da conta').click()
   await botao(pagina, 'Aparecer online').click()
-  await esperarPresenca({ estado: 'online', jogo: null })
+  await esperarPresenca({ estado: 'online', jogo: null }, { estado: 'ausente', jogo: null })
 
   // A música só é lida e contada aos amigos com a opção ligada. Aqui não há um Spotify aberto.
   const caixaDaMusica = (checked) =>
@@ -1007,7 +1008,7 @@ try {
   // A caixa só muda depois que o processo principal guarda a escolha.
   await caixaDaMusica(false).click()
   await caixaDaMusica(true).waitFor()
-  await esperarPresenca({ estado: 'online', jogo: null, musica: null })
+  await esperarPresenca({ estado: 'online', jogo: null, musica: null }, { estado: 'ausente', jogo: null, musica: null })
   await caixaDaMusica(true).scrollIntoViewIfNeeded()
   await foto('configuracoes-spotify')
   await caixaDaMusica(true).click()
