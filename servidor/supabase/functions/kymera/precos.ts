@@ -22,7 +22,9 @@ export interface Precos {
  * Pergunta ao GG.deals, que é grátis para uso não comercial. Ele pede crédito com link em toda tela que mostre
  * o preço, e que o botão leve à página dele. Os revendedores de chaves (`currentKeyshops`) ficam de fora.
  */
-export function criarPrecos(chave: string, buscar: typeof fetch = fetch): Precos {
+export function criarPrecos(chaveSalva: string, buscar: typeof fetch = fetch): Precos {
+  // Um espaço ou uma quebra de linha copiados junto invalidam a chave.
+  const chave = chaveSalva.trim()
   return {
     async ofertas(appId) {
       const parametros = new URLSearchParams({ ids: appId, region: 'br', key: chave })
@@ -30,7 +32,12 @@ export function criarPrecos(chave: string, buscar: typeof fetch = fetch): Precos
       const resposta = await buscar(`${API}?${parametros}`, { signal: AbortSignal.timeout(ESPERA_MS) }).catch(() => {
         throw new Error('GG.deals: sem resposta')
       })
-      if (!resposta.ok) throw new Error(`GG.deals: resposta ${resposta.status}`)
+      if (!resposta.ok) {
+        // O motivo diz se a chave não vale ou se o limite acabou.
+        const motivo = await resposta.json().then((r: any) => r?.data?.message, () => null)
+        const texto = typeof motivo === 'string' ? `: ${motivo.replaceAll(chave, '[chave]').slice(0, 200)}` : ''
+        throw new Error(`GG.deals: resposta ${resposta.status}${texto}`)
+      }
       const { success, data } = (await resposta.json()) as any
       if (!success) throw new Error('GG.deals: pedido recusado')
       const jogo = data?.[appId]
