@@ -1,5 +1,3 @@
-# 0.35.0
+# 0.35.1
 
-- O login agora confere se há uma pessoa entrando, no computador e no celular, para barrar robôs. Quase sempre é automático; às vezes, é preciso marcar uma caixa.
-- Com a Steam, o Google ou a Epic Games, a verificação aparece no navegador, antes da página delas. Com o e-mail, ela fica na janela em que você pede o código.
-- Quem já está na conta não precisa fazer nada.
+- Entrar pela Steam funciona mesmo quando ela não responde na hora. Se os seus jogos não aparecerem logo depois do login, o Kymera os busca de novo a cada minuto.

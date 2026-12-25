@@ -25,6 +25,7 @@ const ESPERA_SERVIDOR_MS = 40_000
 /** O máximo de jogos que o servidor aceita por pedido de conquistas. */
 const JOGOS_POR_PEDIDO = 20
 const PEDIDOS_JUNTOS = 3
+const ESPERA_DOS_JOGOS_MS = 60_000
 
 export interface JogoDaConta {
   appId: string
@@ -87,6 +88,8 @@ interface Opcoes {
   cofre: Cofre
   abrirNavegador(endereco: string): Promise<void>
   aoMudar(): void
+  /** Os jogos que a Steam não entregou no login chegaram. */
+  aoReceberJogos?(): void
 }
 
 /** Chave que abre o Drive da pessoa por cerca de uma hora, e a que pede outra. */
@@ -138,6 +141,7 @@ export class Conta {
   private email: string | null = null
   /** Login de outra conta, que espera a pessoa decidir se junta as duas. */
   private aJuntar: Comprovante | null = null
+  private buscaDosJogos: NodeJS.Timeout | undefined
 
   constructor(private readonly opcoes: Opcoes) {}
 
@@ -338,15 +342,28 @@ export class Conta {
     this.opcoes.aoMudar()
     try {
       const { token } = await this.pedir<{ token: string }>('/sessao', pedido)
-      const novo = await this.buscar(token)
+      let faltamJogos = false
+      const novo = await this.buscar(token, () => (faltamJogos = true))
       this.abrindo = false
       this.nivelPronto = false
       await this.guardar(novo)
+      if (faltamJogos) this.insistirNosJogos(token)
     } catch (erro) {
       this.abrindo = false
       this.opcoes.aoMudar()
       throw erro
     }
+  }
+
+  /** Busca os jogos de novo a cada minuto, até a Steam responder ou a pessoa sair. */
+  private insistirNosJogos(token: string): void {
+    clearTimeout(this.buscaDosJogos)
+    this.buscaDosJogos = setTimeout(async () => {
+      if (this.guardado?.token !== token) return
+      if ((await this.atualizar()).ok) this.opcoes.aoReceberJogos?.()
+      else this.insistirNosJogos(token)
+    }, ESPERA_DOS_JOGOS_MS)
+    this.buscaDosJogos.unref()
   }
 
   /** Guarda a sessão nova da mesma conta antes de buscar o perfil, porque a antiga pode não servir mais. */
@@ -483,11 +500,16 @@ export class Conta {
     return { ok: false, erro: 'Não foi possível entrar.' }
   }
 
-  private async buscar(token: string): Promise<Guardado> {
+  /** Com `semJogos`, a falta de resposta da Steam não impede de entrar. */
+  private async buscar(token: string, semJogos?: () => void): Promise<Guardado> {
     const headers = { Authorization: `Bearer ${token}` }
     const [perfil, { jogos }] = await Promise.all([
       this.pedir<Perfil>('/eu/perfil', { headers }),
-      this.pedir<{ jogos: JogoDaConta[] | null }>('/eu/jogos', { headers })
+      this.pedir<{ jogos: JogoDaConta[] | null }>('/eu/jogos', { headers }).catch((erro) => {
+        if (!semJogos || !(erro instanceof ErroConta) || erro.status !== 502) throw erro
+        semJogos()
+        return { jogos: [] }
+      })
     ])
     return { token, perfil, jogos, conquistas: {} }
   }
