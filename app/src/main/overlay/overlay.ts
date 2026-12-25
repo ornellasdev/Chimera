@@ -27,7 +27,7 @@ import type { Anfitriao, AvisosDasJanelas } from './janelas'
 const AVISO_MS = 8_000
 /** Por quanto tempo ele ainda pode ser respondido no painel. */
 const AVISO_NO_PAINEL_MS = 10 * 60_000
-const SEM_MEDIDA: Desempenho = { cpu: null, gpu: null, temperatura: null }
+const SEM_MEDIDA: Desempenho = { fps: null, cpu: null, gpu: null, temperatura: null }
 
 export interface Aviso {
   /** Um aviso com o mesmo id troca o anterior. */
@@ -43,9 +43,11 @@ interface Opcoes {
   arquivo: string
   wayland: boolean
   indisponivel: boolean
+  verFps(): OverlayNaTela['fps']
   criarJanelas(avisos: AvisosDasJanelas, aoCair: () => void): Anfitriao
   medidor: { ligar(): void; desligar(): void }
   aoMudar(overlay: OverlayNaTela): void
+  aoGuardar(config: ConfigDoOverlay): void
   /** Muda o que a interface do Kymera precisa contar. */
   aoMudarVez(vez: VezDoOverlay): void
   aoPedir(pedido: PedidoAoKymera): void
@@ -87,7 +89,8 @@ export class Overlay implements ApiDoOverlay {
   }
 
   medir(desempenho: Desempenho): void {
-    this.desempenho = desempenho
+    // Um jogo da Steam pode abrir com o MangoHud mesmo com os FPS desligados aqui.
+    this.desempenho = ajustesDoJogo(this.config, this.jogo).fps ? desempenho : { ...desempenho, fps: null }
     this.atualizar()
   }
 
@@ -113,6 +116,11 @@ export class Overlay implements ApiDoOverlay {
     return true
   }
 
+  /** Se o jogo deve abrir com o MangoHud. */
+  contaFps(jogo: string): boolean {
+    return this.config.ligado && ajustesDoJogo(this.config, jogo).fps
+  }
+
   /** Abre ou fecha o painel, com ou sem um jogo. */
   alternar(): void {
     if (this.janelas) return this.janelas.alternar()
@@ -131,6 +139,7 @@ export class Overlay implements ApiDoOverlay {
 
   async guardar(config: ConfigDoOverlay): Promise<Resultado> {
     this.config = lerConfig(config)
+    this.opcoes.aoGuardar(this.config)
     this.falhou = false
     this.conferir()
     this.atualizar()
@@ -279,7 +288,7 @@ export class Overlay implements ApiDoOverlay {
 
   private naTela(): OverlayNaTela {
     const { wayland, indisponivel } = this.opcoes
-    return { config: this.config, ativo: this.janelas !== null, atalhoOcupado: this.atalhoOcupado, wayland, indisponivel }
+    return { config: this.config, ativo: this.janelas !== null, atalhoOcupado: this.atalhoOcupado, wayland, indisponivel, fps: this.opcoes.verFps() }
   }
 
   private tirarAviso(id: string): void {
