@@ -1,15 +1,15 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { ServidorNaTela } from '../../compartilhado/api'
+import { acompanhar } from './acompanhar'
 
 /** Servidores da pessoa, sempre atualizados. */
 export function useServidores(): ServidorNaTela[] {
   const [servidores, setServidores] = useState<ServidorNaTela[]>([])
 
-  useEffect(() => {
-    const cancelar = window.kymera.aoMudarServidores(setServidores)
-    void window.kymera.servidores.ver().then(setServidores)
-    return cancelar
-  }, [])
+  useEffect(
+    () => acompanhar(() => window.kymera.servidores.ver(), (avisar) => window.kymera.aoMudarServidores(avisar), setServidores),
+    []
+  )
 
   return servidores
 }
