@@ -367,9 +367,9 @@ describe('servidores', () => {
   it('respeita os limites de pessoas, servidores e canais', async () => {
     await pg.query(
       `with novas as (
-        insert into public.pessoas (nome, codigo) select 'x', 'LOTA' || lpad(translate(n::text, '01', 'ZY'), 4, 'Z') from generate_series(1, 99) n returning id)
+        insert into public.pessoas (nome, codigo) select 'x', 'LOTA' || lpad(translate(n::text, '01', 'ZY'), 4, 'Z') from generate_series(1, 249) n returning id)
       insert into public.membros (servidor, pessoa) select $1, id from novas`, [id])
-    assert.match((await juntar(bia)).corpo.erro, /100 pessoas/)
+    assert.match((await juntar(bia)).corpo.erro, /250 pessoas/)
     for (let i = 0; i < 28; i++) await ana.pedir('POST', `/servidores/${id}/canais`, { tipo: 'texto', nome: `c${i}` })
     assert.match((await ana.pedir('POST', `/servidores/${id}/canais`, { tipo: 'texto', nome: 'x' })).corpo.erro, /30 canais/)
     for (let i = 0; i < 49; i++) await ana.pedir('POST', '/servidores', CARA)
