@@ -88,8 +88,14 @@ try {
   adb('reverse', `tcp:${PORTA_SERVIDOR}`, `tcp:${PORTA_SERVIDOR}`)
 
   abrir(PACOTE, '.MainActivity')
-  await ate('a tela de entrada', () => naTela(`return document.body.innerText.includes('Entrar com a Steam')`))
+  // O Android simulado está em inglês. Quem acabou de instalar começa no idioma do celular.
+  await ate('a tela de entrada em inglês', () => naTela(`return document.body.innerText.includes('Sign in with Steam')`))
   console.log('abre: certo')
+
+  // Daqui em diante o Kymera fica em português com o celular em inglês, e os avisos seguem o Kymera.
+  await naTela(`[...document.querySelectorAll('button')].find((botao) => botao.innerText === 'Português (Brasil)').click()`)
+  await ate('a tela de entrada em português', () => naTela(`return document.body.innerText.includes('Entrar com a Steam')`))
+  console.log('idioma: certo')
 
   const lida = await naTela(`
     const { Celular } = Capacitor.Plugins
