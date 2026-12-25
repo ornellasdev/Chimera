@@ -24,12 +24,14 @@ let destinatario = 'app-google'
 /** Últimos números enviados por e-mail. */
 let enviados: [string, string][] = []
 let emailFora = false
+let steamFora = false
 
 /** Steam, Google e Epic de mentira. */
 const buscar = (async (entrada: string | URL, opcoes?: RequestInit) => {
   const url = new URL(entrada)
   if (url.host === 'steamcommunity.com') return new Response('is_valid:true\n')
   if (url.host === 'api.steampowered.com') {
+    if (steamFora) return new Response('', { status: 403 })
     const id = url.searchParams.get('steamids')!
     if (url.pathname.includes('GetOwnedGames')) return Response.json({ response: { game_count: 0 } })
     return Response.json({ response: { players: [{ personaname: NOMES[id], avatarfull: `https://a/${id}.jpg` }] } })
@@ -453,6 +455,25 @@ describe('uma conta, vários logins', () => {
     const bia = await sessao(await codigoDe('google', 'g2'))
     await ligar(bia, codigoDaSteam(BIA))
     assert.equal((await verAmigos(bia)) && (await verPerfil(bia)).nome, 'Bia')
+  })
+
+  it('entra e liga a Steam mesmo quando ela recusa o perfil, que se completa depois', async (t) => {
+    t.mock.method(console, 'error', () => {})
+    const antes = await verPerfil(await sessao(codigoDaSteam(ANA)))
+    const gil = await sessao(await codigoDe('google', 'g1'))
+    steamFora = true
+    try {
+      const ana = await verPerfil(await sessao(codigoDaSteam(ANA)))
+      assert.deepEqual([ana.id, ana.nome, ana.avatar], [antes.id, 'Ana', antes.avatar])
+      const caio = await sessao(codigoDaSteam(CAIO))
+      assert.equal((await verPerfil(caio)).nome, 'Jogador')
+      assert.equal((await ligar(gil, codigoDaSteam(BIA))).status, 200)
+      steamFora = false
+      assert.equal((await verPerfil(caio)).nome, 'Caio')
+      assert.equal((await verPerfil(gil)).steamId, BIA)
+    } finally {
+      steamFora = false
+    }
   })
 
   it('junta duas contas da mesma pessoa só depois de ela confirmar', async () => {

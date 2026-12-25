@@ -57,6 +57,7 @@ const RETORNO = 'br.com.ornsoft.kymera:'
 const MINUTO_MS = 60_000
 /** O servidor também guarda as respostas da Steam por este tempo. */
 const VALIDADE_MS = 5 * MINUTO_MS
+const ESPERA_DOS_JOGOS_MS = MINUTO_MS
 const INTERVALO_DOS_AMIGOS_MS = MINUTO_MS
 const VALIDADE_LOGIN_MS = 15 * MINUTO_MS
 const INTERVALO_PROCURA_MS = 6 * 60 * MINUTO_MS
@@ -307,6 +308,7 @@ export class Motor implements ApiDoCelular {
   private aJuntar: Comprovante | null = null
   private trocandoCodigo = false
   private atualizadoEm = 0
+  private buscaDosJogos: ReturnType<typeof setTimeout> | undefined
   /** O servidor sabe avisar com o Kymera fechado. */
   private temAvisos = false
   private readonly atualizacao: Atualizacao
@@ -668,7 +670,8 @@ export class Motor implements ApiDoCelular {
     this.mudarAbrindo(true)
     try {
       const { token } = await this.pedir<{ token: string }>('/sessao', null, pedido)
-      const novos = await this.buscarConta(token)
+      let faltamJogos = false
+      const novos = await this.buscarConta(token, () => (faltamJogos = true))
       const { steamId } = novos.perfil
       if (steamId === null || steamId !== this.dados?.perfil.steamId) await this.esquecer()
       this.favoritos = await this.lerFavoritos(novos.perfil.id)
@@ -676,9 +679,21 @@ export class Motor implements ApiDoCelular {
       this.sessao = token
       this.nivelPronto = false
       this.receberConta(novos)
+      if (faltamJogos) this.insistirNosJogos(token)
     } finally {
       this.mudarAbrindo(false)
     }
+  }
+
+  /** Busca os jogos de novo a cada minuto, até a Steam responder ou a pessoa sair. */
+  private insistirNosJogos(sessao: string): void {
+    // Quem sai do Kymera e volta também busca de novo.
+    this.atualizadoEm = 0
+    clearTimeout(this.buscaDosJogos)
+    this.buscaDosJogos = setTimeout(async () => {
+      if (this.sessao !== sessao || this.atualizadoEm > 0) return
+      if (!this.visivel() || !(await this.atualizar()).ok) this.insistirNosJogos(sessao)
+    }, ESPERA_DOS_JOGOS_MS)
   }
 
   /** Os logins mudaram, e o servidor deu uma sessão nova. */
@@ -1436,10 +1451,15 @@ export class Motor implements ApiDoCelular {
     return id.slice(PREFIXO_STEAM.length)
   }
 
-  private async buscarConta(sessao: string): Promise<DadosDaConta> {
+  /** Com `semJogos`, a falta de resposta da Steam não impede de entrar. */
+  private async buscarConta(sessao: string, semJogos?: () => void): Promise<DadosDaConta> {
     const [perfil, { jogos }] = await Promise.all([
       this.pedir<DadosDaConta['perfil']>('/eu/perfil', sessao),
-      this.pedir<{ jogos: JogoDaConta[] | null }>('/eu/jogos', sessao)
+      this.pedir<{ jogos: JogoDaConta[] | null }>('/eu/jogos', sessao).catch((erro) => {
+        if (!semJogos || !(erro instanceof ErroServidor) || erro.status !== 502) throw erro
+        semJogos()
+        return { jogos: [] }
+      })
     ])
     return { perfil, jogos, conquistas: {} }
   }

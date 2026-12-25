@@ -214,6 +214,7 @@ export function registrarJogos(): Jogos {
     servidor: SERVIDOR,
     cofre,
     abrirNavegador: (endereco) => shell.openExternal(endereco),
+    aoReceberJogos: () => void atualizarConquistas(),
     aoMudar: () => {
       trocarBiblioteca()
       enviar(CANAIS.contaMudou, conta.naTela())
