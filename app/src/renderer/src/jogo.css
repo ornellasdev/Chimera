@@ -265,7 +265,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: 8px 12px;
   width: 100%;
   min-height: 72px;
   padding: 10px 16px;
@@ -284,7 +284,7 @@
 }
 
 .lojas-do-jogo button > span:nth-of-type(1) {
-  flex: 1 0 90px;
+  flex: 1 0 75px;
   color: var(--texto-suave);
   font-size: 0.875rem;
 }

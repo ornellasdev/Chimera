@@ -59,7 +59,7 @@ import { Conta, type Cofre } from './conta'
 import { Downloads } from './downloads/downloads'
 import { MotorRemoto } from './downloads/motor-remoto'
 import { comRom, descreverEmulador, procurarEmuladores } from './emuladores'
-import { ehDeWindows, montarComandoLinux, prefixoDoJogo, procurarFerramentas } from './linux'
+import { descobrirSistema, ehDeWindows, montarComandoLinux, prefixoDoJogo, procurarFerramentas } from './linux'
 import { enderecoDoIcone, LojaSteam } from './loja-steam'
 import { lerJogosDasLojas, type JogoEpic, type JogoLoja } from './lojas'
 import { Mods } from './mods/mods'
@@ -72,6 +72,7 @@ import { Voz } from './voz'
 import { enviarAPrincipal as enviar, janelaPrincipal, mostrarKymera } from './janela-principal'
 import { Medidor } from './overlay/desempenho'
 import { Janelas } from './overlay/janelas'
+import { MangoHud } from './overlay/mangohud'
 import { Overlay } from './overlay/overlay'
 import { JanelasDeFora } from './overlay/processo'
 import { Sessoes } from './sessoes'
@@ -122,22 +123,22 @@ const cofre: Cofre = {
 const FILTROS: FileFilter[] =
   process.platform === 'win32' ? [{ name: 'Programas', extensions: ['exe'] }] : []
 
-function comandoDoPrograma(executavel: string): Comando {
+function comandoDoPrograma(executavel: string, mangohud: string | null): Comando {
   if (process.platform !== 'linux') return montarComando(executavel, process.platform)
   // O modo de desempenho abre qualquer arquivo sem avisar da falha, então a permissão é vista antes.
   if (!ehDeWindows(executavel)) accessSync(executavel, constants.X_OK)
-  return montarComandoLinux(executavel, procurarFerramentas(limparAmbiente(process.env)))
+  return montarComandoLinux(executavel, procurarFerramentas(limparAmbiente(process.env)), mangohud)
 }
 
-function abrirJogoAdicionado({ executavel, emulador, nucleo }: Jogo) {
+function abrirJogoAdicionado({ executavel, emulador, nucleo }: Jogo, mangohud: string | null) {
   const conferir = (arquivo: string, code: string) => {
     if (!existsSync(arquivo)) throw Object.assign(new Error('Arquivo ausente'), { code })
   }
   conferir(executavel, 'ENOENT')
-  if (!emulador) return iniciarProcesso(comandoDoPrograma(executavel))
+  if (!emulador) return iniciarProcesso(comandoDoPrograma(executavel, mangohud))
   conferir(emulador, 'SEM_EMULADOR')
   return iniciarProcesso(
-    comRom(comandoDoPrograma(emulador), { emulador, rom: executavel, nucleo }, process.platform)
+    comRom(comandoDoPrograma(emulador, mangohud), { emulador, rom: executavel, nucleo }, process.platform)
   )
 }
 
@@ -607,15 +608,31 @@ export function registrarJogos(): Jogos {
 
   // No Wayland, só o XWayland deixa uma janela ficar por cima das outras.
   const wayland = process.platform === 'linux' && Boolean(process.env.WAYLAND_DISPLAY)
-  const medidor = new Medidor((desempenho) => overlay.medir(desempenho))
+  const mangohud = process.platform === 'linux' ? new MangoHud(join(app.getPath('userData'), 'fps')) : null
+  const prepararMangohud = () => {
+    mangohud?.preparar(true)
+    return mangohud?.configuracao ?? null
+  }
+  const medidor = new Medidor(
+    (desempenho) => overlay.medir(desempenho),
+    async () => (await mangohud?.ler()) ?? null
+  )
   const overlay: Overlay = new Overlay({
     arquivo: join(app.getPath('userData'), 'overlay.json'),
     wayland,
     indisponivel: wayland && !process.env.DISPLAY,
     criarJanelas: (avisos, aoCair) => (wayland ? new JanelasDeFora(avisos, responderCapa, aoCair) : new Janelas(avisos)),
     medidor,
+    verFps: () =>
+      mangohud && {
+        instalado: procurarFerramentas(limparAmbiente(process.env), []).mangohud,
+        opcoesDaSteam: mangohud.opcoesDaSteam,
+        sistema: descobrirSistema()
+      },
     aoMudar: (estado) => enviar(CANAIS.overlayMudou, estado),
+    aoGuardar: ({ ligado, geral, jogos }) => mangohud?.preparar(ligado && [geral, ...Object.values(jogos)].some((a) => a.fps)),
     aoMudarVez: (vez) => {
+      void mangohud?.limpar()
       // Atrás do jogo, a interface ficaria lenta para contar quem está falando.
       janelaPrincipal()?.webContents.setBackgroundThrottling(!vez.ativo)
       enviar(CANAIS.overlayVez, vez)
@@ -782,7 +799,7 @@ export function registrarJogos(): Jogos {
     if (daLoja) return sessoes.abrir(id, () => iniciarProcesso(daLoja.comando))
     const jogo = biblioteca.buscar(id)
     if (!jogo) return { ok: false, erro: 'Esse jogo não está mais na biblioteca.' }
-    return sessoes.abrir(id, () => abrirJogoAdicionado(jogo))
+    return sessoes.abrir(id, () => abrirJogoAdicionado(jogo, overlay.contaFps(id) ? prepararMangohud() : null))
   })
 
   ipcMain.handle(CANAIS.importarJogos, async (): Promise<Resultado> => {

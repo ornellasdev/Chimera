@@ -16,7 +16,7 @@ const inteiro = (valor: unknown, minimo: number, maximo: number): valor is numbe
 /** O que a página de um jogo mostra e que passa pelo Kymera: análises, alertas, preços de fora da Steam e mods. */
 export function rotasDeJogos(banco: Banco, steam: ApiSteam, precos: Precos | null) {
   const app = new Hono<{ Variables: Variaveis }>()
-  const ofertas = new Memoria<Awaited<ReturnType<Precos['ofertas']>>>(30 * MINUTO_MS)
+  const ofertas = new Memoria<Awaited<ReturnType<Precos['ofertas']>>>(60 * MINUTO_MS)
   const mods = new Memoria<ModsDaOficina>(10 * MINUTO_MS)
 
   app.use('/jogos/:jogo/*', async (c, next) => {
@@ -85,7 +85,7 @@ export function rotasDeJogos(banco: Banco, steam: ApiSteam, precos: Precos | nul
     return c.json({ ok: true })
   })
 
-  /** `ofertas` é `null` enquanto o servidor não tiver a chave do IsThereAnyDeal. */
+  /** `ofertas` é `null` enquanto o servidor não tiver a chave do GG.deals. */
   app.get('/jogos/:jogo/precos', async (c) => {
     if (!precos) return c.json({ ofertas: null })
     const jogo = c.req.param('jogo')

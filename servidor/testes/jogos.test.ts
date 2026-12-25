@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { after, before, beforeEach, describe, it } from 'node:test'
+import { after, before, beforeEach, describe, it, mock } from 'node:test'
 import { criarPrecos } from '../supabase/functions/kymera/precos.ts'
 import { Selo } from '../supabase/functions/kymera/selo.ts'
 import { criarServidor } from '../supabase/functions/kymera/servidor.ts'
@@ -183,35 +183,39 @@ describe('jogos', () => {
     assert.deepEqual([pedido!.get('appid'), pedido!.get('search_text'), pedido!.get('page')], ['100', 'mapa', '2'])
   })
 
-  it('compara as outras lojas só com a chave do IsThereAnyDeal', async () => {
+  it('procura o menor preço das outras lojas só com a chave do GG.deals', async () => {
     assert.deepEqual((await ana.eu('GET', '/jogos/100/precos')).corpo, { ofertas: null })
-    const oferta = (id: number, name: string, amountInt: number, currency = 'BRL') => ({
-      shop: { id, name }, price: { amount: amountInt / 100, amountInt, currency }, regular: { amountInt: 20000 }, cut: 30,
-      drm: [{ id: 61, name: 'Steam' }], url: 'https://itad.link/x'
+    const pedidos: URL[] = []
+    let fora: (() => Response) | null = null
+    const jogo = (currentRetail: string | null) => ({
+      title: 'Farol', url: 'https://gg.deals/game/farol/',
+      prices: { currentRetail, currentKeyshops: '1.00', historicalRetail: '2.00', historicalKeyshops: '0.50', currency: 'BRL' }
     })
-    const pedidos: [string, RequestInit | undefined][] = []
-    let fora = false
-    const itad = (async (url: string, opcoes?: RequestInit) => {
-      pedidos.push([url, opcoes])
-      if (fora) return new Response(null, { status: 500 })
-      if (url.includes('/lookup/')) return Response.json(url.includes('appid=100') ? { found: true, game: { id: 'uuid' } } : { found: false })
-      const deals = [oferta(35, 'GOG', 1200, 'USD'), oferta(61, 'Steam', 1), oferta(50, 'Nuuvem', 13990), oferta(6, 'Fanatical', 12000)]
-      return Response.json([{ id: 'uuid', deals }])
+    const ggDeals = (async (url: string) => {
+      pedidos.push(new URL(url))
+      if (fora) return fora()
+      return Response.json({ success: true, data: { 100: jogo('139.90'), 200: jogo(null), 201: null } })
     }) as typeof fetch
-    const comChave = criarServidor({ ...configuracao, precos: criarPrecos('chave-secreta', itad) })
-    const precos = (jogo: number) => pedir(ana.token, 'GET', `/eu/jogos/${jogo}/precos`, undefined, comChave)
-    const { ofertas } = (await precos(100)).corpo
-    assert.deepEqual(ofertas.map((o: any) => [o.loja, o.centavos, o.moeda]), [
-      ['Fanatical', 12000, 'BRL'], ['Nuuvem', 13990, 'BRL'], ['GOG', 1200, 'USD']
-    ])
-    assert.deepEqual(ofertas[1], {
-      loja: 'Nuuvem', centavos: 13990, cheio: 20000, desconto: 30, moeda: 'BRL', ativa: 'Steam', endereco: 'https://itad.link/x'
+    const comChave = criarServidor({ ...configuracao, precos: criarPrecos('chave-secreta', ggDeals) })
+    const precos = (id: number) => pedir(ana.token, 'GET', `/eu/jogos/${id}/precos`, undefined, comChave)
+    assert.deepEqual((await precos(100)).corpo, {
+      ofertas: [{
+        loja: 'GG.deals', centavos: 13990, cheio: 13990, desconto: 0, moeda: 'BRL', endereco: 'https://gg.deals/game/farol/'
+      }]
     })
-    assert.ok(pedidos.every(([url]) => !url.includes('chave-secreta')))
-    assert.ok(pedidos[1]![0].includes('country=BR'))
-    assert.deepEqual((await precos(200)).corpo, { ofertas: [] })
-    fora = true
+    assert.equal(pedidos[0]!.searchParams.get('region'), 'br')
+    assert.equal(pedidos[0]!.searchParams.get('ids'), '100')
+    for (const id of [200, 201]) assert.deepEqual((await precos(id)).corpo, { ofertas: [] })
+
+    // Nem uma falha de rede, que traz o endereço do pedido, põe a chave no registro.
+    const registro = mock.method(console, 'error', () => {})
+    fora = () => { throw new TypeError(`falhou: ${pedidos.at(-1)}`) }
     assert.equal((await precos(300)).status, 502)
+    fora = () => Response.json({ success: false, data: { status: 429 } }, { status: 429 })
+    assert.equal((await precos(300)).status, 502)
+    assert.equal(registro.mock.callCount(), 2)
+    assert.ok(registro.mock.calls.every((c) => !c.arguments.map(String).join().includes('chave-secreta')))
+    registro.mock.restore()
     // A resposta de antes continua valendo.
     assert.equal((await precos(100)).status, 200)
   })

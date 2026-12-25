@@ -22,7 +22,7 @@ function chaves(nome: string): Chaves | null {
 }
 const google = chaves('GOOGLE')
 const epic = chaves('EPIC')
-const chaveDosPrecos = Deno.env.get('ITAD_KEY')
+const chaveDosPrecos = Deno.env.get('GGDEALS_KEY')
 const chaveEmail = Deno.env.get('RESEND_KEY')
 
 /** Chave que o próprio Supabase cria e guarda. Trocá-la no painel desconecta todo mundo. */

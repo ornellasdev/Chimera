@@ -7,7 +7,6 @@ import { AbasDoJogo, type AbaDoJogo } from '@app/renderer/src/componentes/jogo/A
 import type { JogoDeFora } from '@app/renderer/src/componentes/jogo/ForaDaBiblioteca'
 import { VerTrailer } from '@app/renderer/src/componentes/jogo/Midia'
 import { formatarPreco } from '@app/renderer/src/formato'
-import { compararOfertas } from '@app/renderer/src/ofertas'
 import { DadosDoJogo } from '@app/renderer/src/telas/Inicio'
 import { usePagina } from '@app/renderer/src/usePagina'
 import { usePartidas } from '@app/renderer/src/usePartidas'
@@ -29,7 +28,8 @@ export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
   const { pagina } = estado
   const { criar } = usePartidas()
   const trailer = pagina?.trailers[0]
-  const [maisBarata] = pagina ? compararOfertas(pagina, estado.ofertas ?? []) : []
+  // Só a Steam: o preço do GG.deals precisa do crédito ao lado, e ele fica na comparação.
+  const naSteam = pagina?.edicoes[0]?.preco
   const abrir = async () => {
     const resultado = jogo
       ? await window.kymera.abrirJogo(jogo.id)
@@ -60,9 +60,9 @@ export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
           {jogo && <BotaoFavorito jogo={jogo} aoFalhar={aoFalhar} />}
         </div>
         {/* A visão geral e a comparação já mostram os preços. */}
-        {maisBarata && aba !== 'geral' && aba !== 'comprar' && (
+        {naSteam && aba !== 'geral' && aba !== 'comprar' && (
           <button type="button" className="a-partir-de" onClick={() => setAba('comprar')}>
-            <Tag aria-hidden size={18} />A partir de {formatarPreco(maisBarata.preco.centavos, maisBarata.moeda)}
+            <Tag aria-hidden size={18} />Na Steam: {formatarPreco(naSteam.centavos)}
           </button>
         )}
       </div>

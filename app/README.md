@@ -34,7 +34,7 @@ A página tem as abas Visão geral, Análises, Onde comprar, Conquistas, Mídia 
 
 - **Steam** (`src/main/loja-steam.ts`): preço em reais, edições, descontos, gêneros, capturas, trailers, nota e análises em português. São consultas públicas, sem chave.
 - **Jogos de fora da Steam** (`src/main/pagina.ts`): são procurados na loja pelo nome. A página só aparece se houver um jogo, e um só, com o mesmo nome.
-- **Outras lojas de PC:** vêm do servidor, pelo IsThereAnyDeal, se ele tiver a chave. Xbox e PlayStation não oferecem os preços a outros aplicativos, então o botão só procura o jogo na loja. O Kymera nunca mostra um preço estimado.
+- **Outras lojas de PC:** o menor preço em lojas oficiais vem do servidor, pelo GG.deals, se ele tiver a chave. Os termos pedem crédito com link em toda tela que mostre esse preço, e que o botão leve à página do GG.deals. Xbox e PlayStation não oferecem os preços a outros aplicativos, então o botão só procura o jogo na loja. O Kymera nunca mostra um preço estimado.
 - **Alertas de preço:** ficam na conta. O preço da Steam é conferido ao abrir o Kymera e a cada 6 horas com ele aberto, e o aviso aparece no sino do computador e no início do celular.
 - **Mods** (`src/main/mods`): a pessoa escolhe um .zip ou uma pasta, confere o que vai mudar e confirma. Os arquivos trocados ficam guardados em `mods`, na pasta de dados, e voltam quando o mod é desligado ou removido. Um arquivo que a loja atualizou depois fica como está. Nada é gravado fora da pasta do jogo, e dois mods ligados não podem trocar o mesmo arquivo. No celular, a aba só mostra os mods da Oficina da Steam.
 
@@ -163,7 +163,7 @@ Ao transmitir a tela, o som do computador vai junto, sem as vozes da chamada:
 
 ## Overlay
 
-O overlay é feito de duas janelas transparentes, sempre no alto. Nada entra no processo do jogo, para não ser confundido com trapaça. A janela `fixo` mostra o que está fixado e deixa os cliques passarem para o jogo. A janela `painel` abre com o atalho, `Ctrl+Shift+O` de início, e recebe o mouse e o teclado. As duas só existem enquanto um jogo está aberto ou com "Experimentar agora".
+O overlay é feito de duas janelas transparentes, sempre no alto. Elas não entram no processo do jogo, para não ser confundidas com trapaça. A janela `fixo` mostra o que está fixado e deixa os cliques passarem para o jogo. A janela `painel` abre com o atalho, `Ctrl+Shift+O` de início, e recebe o mouse e o teclado. As duas só existem enquanto um jogo está aberto ou com "Experimentar agora".
 
 - `src/main/overlay/overlay.ts` guarda os ajustes, em `overlay.json`, e decide quando as janelas existem. `avisar` mostra um cartão por cima do jogo.
 - `src/main/overlay/janelas.ts` cria as janelas e registra o atalho.
@@ -173,6 +173,6 @@ O overlay é feito de duas janelas transparentes, sempre no alto. Nada entra no 
 
 Limites:
 
-- **FPS:** só dá para contar por dentro do jogo ou com permissão de administrador, então não aparece.
+- **FPS:** só dá para contar por dentro do jogo. No Linux, a pessoa pode ligar o MangoHud, que vem desligado por causa dos programas anti-trapaça. O jogo abre com ele, sem mostrar nada, e `src/main/overlay/mangohud.ts` lê as medições que ele grava em `fps/medicoes`, na pasta de dados do Kymera. Um jogo da Steam só abre com ele se a pessoa colar o texto dos ajustes nas opções de inicialização. No Windows, os FPS não aparecem.
 - **Windows:** um jogo em tela cheia exclusiva cobre o overlay. Em janela sem bordas, funciona.
 - **Wayland:** o atalho chega ao Kymera quando o jogo usa o XWayland, como quase todos os do Proton. Para um jogo que usa o Wayland direto, crie nas configurações do sistema um atalho para `kymera --overlay`, que abre e fecha o painel.
