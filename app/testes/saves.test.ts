@@ -340,6 +340,41 @@ describe('jogo adicionado à mão', () => {
     expect(drive.copias()).toHaveLength(1)
   })
 
+  it('aprende a pasta do save pelo que o jogo gravou, e não muda depois que a pessoa volta atrás', async () => {
+    const pc = criarComputador('pc', 'linux')
+    const usuario = adicionar(pc, 'Um jogo meu')
+    await pc.ligar()
+    const desde = Date.now()
+    escrever(join(usuario, 'AppData/Local/Um jogo meu/Saves/um.dat'), '1')
+    await pc.saves.jogoFechou('Um jogo meu', desde)
+    const pasta = join(usuario, 'AppData/Local/Um jogo meu/Saves')
+    expect(ver(pc, 'Um jogo meu')).toMatchObject({ situacao: 'em-dia', pasta, sugestoes: [] })
+    expect(drive.copias()).toHaveLength(1)
+    expect(pc.estado.avisos).toEqual([])
+
+    await pc.saves.esquecerPasta(ver(pc, 'Um jogo meu')!.chave)
+    await pc.saves.jogoFechou('Um jogo meu', desde)
+    expect(ver(pc, 'Um jogo meu')).toMatchObject({ pasta: null, sugestoes: [] })
+  })
+
+  it('pergunta uma vez se houver dúvida, e só aceita uma das pastas sugeridas', async () => {
+    const pc = criarComputador('pc', 'linux')
+    const usuario = adicionar(pc, 'Um jogo meu')
+    await pc.ligar()
+    const desde = Date.now()
+    escrever(join(usuario, 'AppData/Local/Um jogo meu/Saves/um.dat'), '1')
+    escrever(join(usuario, 'Documents/Um jogo meu/save.dat'), '2')
+    await pc.saves.jogoFechou('Um jogo meu', desde)
+    await pc.saves.jogoFechou('Um jogo meu', desde)
+    expect(pc.estado.avisos).toMatchObject([{ duvida: true }])
+    const { chave, sugestoes } = ver(pc, 'Um jogo meu')!
+    expect(sugestoes).toHaveLength(2)
+    expect((await pc.saves.usarSugestao(chave, pc.casa)).ok).toBe(false)
+    expect(await pc.saves.usarSugestao(chave, sugestoes![0]!)).toEqual({ ok: true })
+    expect(ver(pc, 'Um jogo meu')).toMatchObject({ situacao: 'em-dia', pasta: sugestoes![0], sugestoes: [] })
+    expect(drive.copias()).toHaveLength(1)
+  })
+
   it('avisa uma vez que falta a pasta, e guarda assim que ela é escolhida', async () => {
     const pc = criarComputador('pc', 'linux')
     adicionar(pc, 'Um jogo meu')

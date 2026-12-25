@@ -1,3 +1,4 @@
+import type { Procura } from './aprender'
 import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
@@ -276,6 +277,33 @@ export function lugaresDoJogo(
     }
   }
   return [...lugares.values()]
+}
+
+/** Onde procurar o que um jogo adicionado à mão gravou, quando a lista não conhece o lugar do save. */
+export function ondeAprender(jogo: JogoInstalado, sistema: Sistema): Pick<Procura, 'raizes' | 'doJogo' | 'nomes'> {
+  const windows = sistema.plataforma === 'win32'
+  const doWindows = windows ? raizesDoWindows(sistema) : jogo.prefixo && raizesDoPrefixo(jogo.prefixo, sistema.usuario)
+  const doLinux = windows ? null : raizesDoLinux(sistema)
+  const pastas = jogo.pasta ? acima(jogo.pasta, sistema.casa) : []
+  const programa = jogo.executavel && nomeDoPrograma(jogo.executavel)
+  return {
+    raizes: [
+      ...(doWindows
+        ? [
+            join(doWindows.winHome!, 'Saved Games'),
+            doWindows.winDocuments!,
+            doWindows.winAppData!,
+            doWindows.winLocalAppData!,
+            doWindows.winLocalAppDataLow!,
+            join(doWindows.winPublic!, 'Documents')
+          ]
+        : []),
+      ...(doLinux ? [doLinux.xdgData!, doLinux.xdgConfig!] : [])
+    ],
+    // Um arquivo solto em Downloads não tem uma pasta própria.
+    doJogo: pastas[0] === jogo.pasta ? jogo.pasta : null,
+    nomes: [jogo.nome, semEdicao(jogo.nome), ...(programa ? [programa] : []), ...pastas.map((p) => basename(p))].map(simplificar)
+  }
 }
 
 /** Nos jogos adicionados à mão, o executável pode estar em uma pasta de dentro. */

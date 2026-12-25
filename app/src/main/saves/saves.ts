@@ -3,12 +3,14 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname, join, resolve, sep } from 'node:path'
 import type { ApiDosSaves, Resultado, SaveNaTela, SavesNaTela } from '../../compartilhado/api'
 import type { AcessoAoDrive, Cofre, Resposta } from '../conta'
-import { desempacotar, empacotar, ErroDeSave, Leitor, trocar, type Save } from './arquivos'
+import { CLARO, escolherClara, procurarOndeGravou } from './aprender'
+import { desempacotar, empacotar, ErroDeSave, Leitor, procurar, trocar, type Save } from './arquivos'
 import { atuais, comparar, maisNova, mostrarCopias, porJogo, sobrando, type Copia } from './copias'
 import { Drive, ErroDoDrive } from './drive'
 import {
   chaveDoJogo,
   lugaresDoJogo,
+  ondeAprender,
   RAIZ_ESCOLHIDA,
   type Catalogo,
   type JogoInstalado,
@@ -20,6 +22,7 @@ import {
 const ESPERA_AO_FECHAR_MS = 5_000
 const TENTATIVAS = 3
 const VALIDADE_DA_LISTA_MS = 5 * 60_000
+const MAXIMO_DE_SUGESTOES = 3
 const OK: Resultado = { ok: true }
 
 /** O que fica guardado por conta neste computador. */
@@ -40,6 +43,10 @@ interface Dados {
       pendente?: boolean
       /** O jogo foi jogado, e nenhum save apareceu. A pessoa é avisada uma vez. */
       semSave?: boolean
+      /** Pastas em que o jogo gravou, quando não dá para saber qual é a do save. */
+      sugestoes?: string[]
+      /** A pessoa já respondeu. O Kymera não muda mais a pasta sozinho. */
+      naoAprender?: boolean
     }
   >
 }
@@ -69,6 +76,8 @@ export interface SaveNaoGuardado {
   nome: string
   /** `null` quando falta a pessoa dizer em que pasta o save está. */
   erro: string | null
+  /** Há pastas para a pessoa escolher. */
+  duvida?: boolean
 }
 
 interface Opcoes {
@@ -295,11 +304,30 @@ export class Saves implements ApiDosSaves {
   async escolherPasta(chave: string): Promise<Resultado> {
     const pasta = await this.opcoes.escolherPasta()
     if (!pasta) return OK
+    return this.usarPasta(chave, pasta)
+  }
+
+  async usarSugestao(chave: string, pasta: string): Promise<Resultado> {
+    // A interface só pode apontar para uma pasta que o Kymera sugeriu.
+    if (!this.perfil?.dados.jogos[chave]?.sugestoes?.includes(pasta)) return { ok: false, erro: 'Escolha a pasta de novo.' }
+    return this.usarPasta(chave, pasta)
+  }
+
+  recusarSugestoes(chave: string): Promise<Resultado> {
+    return this.tarefa(chave, null, async (perfil) => {
+      const { sugestoes: _, ...resto } = perfil.dados.jogos[chave] ?? {}
+      perfil.dados.jogos[chave] = { ...resto, naoAprender: true }
+      this.gravar(perfil)
+    })
+  }
+
+  private async usarPasta(chave: string, pasta: string): Promise<Resultado> {
     if (this.grandeDemais(pasta)) {
       return { ok: false, erro: 'Essa pasta tem muito mais do que o save. Escolha a pasta do save deste jogo.' }
     }
     const { perfil } = this
-    const esperava = perfil?.dados.jogos[chave]?.semSave === true
+    const { semSave, sugestoes } = perfil?.dados.jogos[chave] ?? {}
+    const esperava = semSave === true || !!sugestoes
     const mudou = await this.mudarPasta(chave, pasta)
     // A pessoa já jogou, e o backup só esperava a pasta.
     if (mudou.ok && esperava && perfil?.drive && perfil.dados.automatico) return this.guardarSozinho(perfil, chave)
@@ -316,8 +344,8 @@ export class Saves implements ApiDosSaves {
     return this.tarefa(null, null, (perfil) => fazer(this.exigirDrive(perfil)))
   }
 
-  /** O jogo fechou: guarda o save, se ele mudou. */
-  async jogoFechou(id: string): Promise<void> {
+  /** O jogo fechou: guarda o save, se ele mudou. Com a hora em que abriu, também aprende onde o save fica. */
+  async jogoFechou(id: string, desde?: number): Promise<void> {
     const { perfil } = this
     if (!perfil?.drive || !perfil.dados.automatico) return
     const chaves = this.chaves()
@@ -331,18 +359,55 @@ export class Saves implements ApiDosSaves {
     perfil.dados.jogos[chave] = { ...perfil.dados.jogos[chave], pendente: true }
     this.gravar(perfil)
     await this.esperar(ESPERA_AO_FECHAR_MS)
-    const guardado = await this.guardarSozinho(perfil, chave)
+    let guardado = await this.guardarSozinho(perfil, chave)
+    const aprendeu = guardado.ok && desde !== undefined ? await this.aprender(perfil, chave, desde) : null
+    if (aprendeu === 'aprendeu') guardado = await this.guardarSozinho(perfil, chave)
     // Com outra conta aberta, o aviso apareceria para outra pessoa.
     if (perfil !== this.perfil) return
     const local = this.locais.get(chave)
     const nome = local?.nome ?? chave
     if (!guardado.ok) return this.opcoes.aoNaoGuardar?.({ chave, nome, erro: guardado.erro })
+    if (aprendeu === 'duvida') return this.opcoes.aoNaoGuardar?.({ chave, nome, erro: null, duvida: true })
     // Nos jogos das lojas, a lista é confiável: sem save, quase sempre ele fica com a própria loja.
-    if (local?.jogo.origem !== 'manual' || local.save || local.noRegistro || perfil.dados.jogos[chave]?.semSave) return
+    if (local?.jogo.origem !== 'manual' || local.save || local.noRegistro) return
+    const { semSave, sugestoes } = perfil.dados.jogos[chave] ?? {}
+    if (semSave || sugestoes) return
     perfil.dados.jogos[chave] = { ...perfil.dados.jogos[chave], semSave: true }
     this.gravar(perfil)
     this.avisar()
     this.opcoes.aoNaoGuardar?.({ chave, nome, erro: null })
+  }
+
+  /** Procura onde o jogo gravou durante a partida, se o save não estava no lugar conhecido. */
+  private async aprender(perfil: Perfil, chave: string, desde: number): Promise<'aprendeu' | 'duvida' | null> {
+    const local = this.locais.get(chave)
+    const dados = perfil.dados.jogos[chave] ?? {}
+    if (local?.jogo.origem !== 'manual' || dados.pasta || dados.naoAprender || dados.sugestoes || local.noRegistro) return null
+    if (local.save && local.save.mudouEm >= desde) return null
+    const achadas = await procurarOndeGravou({ ...ondeAprender(local.jogo, this.opcoes.sistema), desde })
+    const servem: typeof achadas = []
+    for (const candidata of achadas) {
+      // Com um save já conhecido, só vale perguntar por algo que tenha tudo para ser outro.
+      if (servem.length === MAXIMO_DE_SUGESTOES || (local.save && candidata.pontos < CLARO)) break
+      if (await this.cabe(candidata.pasta)) servem.push(candidata)
+    }
+    if (servem.length === 0 || perfil !== this.perfil) return null
+    const clara = local.save ? null : escolherClara(servem)
+    if (clara) return (await this.mudarPasta(chave, clara)).ok ? 'aprendeu' : null
+    perfil.dados.jogos[chave] = { ...perfil.dados.jogos[chave], sugestoes: servem.map((c) => c.pasta) }
+    this.gravar(perfil)
+    this.avisar()
+    return 'duvida'
+  }
+
+  /** Uma pasta grande demais não é só do save. */
+  private async cabe(pasta: string): Promise<boolean> {
+    if (this.grandeDemais(pasta)) return false
+    const lugar: Lugar = { raiz: RAIZ_ESCOLHIDA, caminho: pasta, partes: [], semCaixa: false }
+    return procurar([lugar], null).then(
+      (arquivos) => arquivos.length > 0,
+      () => false
+    )
   }
 
   /** Ao abrir o Kymera: termina o que ficou pela metade e guarda o que mudou enquanto ele estava fechado. */
@@ -399,7 +464,8 @@ export class Saves implements ApiDosSaves {
           erro: this.erros.get(chave) ?? local?.erro ?? null,
           noRegistro: local?.noRegistro ?? false,
           pasta: perfil.dados.jogos[chave]?.pasta ?? null,
-          faltaPasta: !!local && !save && perfil.dados.jogos[chave]?.semSave === true
+          faltaPasta: !!local && !save && perfil.dados.jogos[chave]?.semSave === true,
+          sugestoes: (local && perfil.dados.jogos[chave]?.sugestoes) || []
         }
       })
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
@@ -588,8 +654,9 @@ export class Saves implements ApiDosSaves {
 
   private mudarPasta(chave: string, pasta: string | null): Promise<Resultado> {
     return this.tarefa(chave, null, async (perfil) => {
-      const { pasta: _, ...resto } = perfil.dados.jogos[chave] ?? {}
-      perfil.dados.jogos[chave] = pasta ? { ...resto, pasta } : resto
+      const { pasta: _, sugestoes: _s, ...resto } = perfil.dados.jogos[chave] ?? {}
+      // Quem volta à pasta de sempre não quer que o Kymera mude de novo.
+      perfil.dados.jogos[chave] = pasta ? { ...resto, pasta } : { ...resto, naoAprender: true }
       this.gravar(perfil)
       await this.lerLocal(perfil, chave)
     })
