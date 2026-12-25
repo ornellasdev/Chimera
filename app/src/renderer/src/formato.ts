@@ -78,6 +78,17 @@ export const formatarResumo = (jogo: Pick<JogoNaTela, 'segundosJogados' | 'ultim
 export const contar = (n: number, um: string, varios: string) =>
   `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`
 
+export const formatarPreco = (centavos: number, moeda = 'BRL') =>
+  (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: moeda })
+
+/** Lê o que a pessoa digitou, como `89,90` ou `R$ 1.200`. É `null` se não for um preço. */
+export function lerPreco(texto: string): number | null {
+  const limpo = texto.replace(/[R$\s]/gi, '')
+  if (!/^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,2})?$|^\d+\.\d{1,2}$/.test(limpo)) return null
+  const emReais = /\.\d{1,2}$/.test(limpo) ? limpo : limpo.replaceAll('.', '').replace(',', '.')
+  return Math.round(Number(emReais) * 100)
+}
+
 export const formatarRaridade = (porcentagem: number) =>
   `${porcentagem.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
 

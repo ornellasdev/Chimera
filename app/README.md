@@ -28,6 +28,16 @@ Clicar na capa abre a página do jogo, onde ficam renomear, remover e ocultar. O
 
 O nível do perfil é calculado no aplicativo: 100 XP por conquista e 50 por hora jogada. A platina dá um bônus de 100 XP por conquista do jogo: com 32 conquistas, são 3.200. O nível 1 pede 100 XP, e cada nível pede 8 a mais que o anterior (`src/renderer/src/nivel.ts`). A cor e a borda mudam a cada 10 níveis, até o 1000: a dezena dá a forma, e a centena, o enfeite e o degradê (`FAIXAS`, no mesmo arquivo).
 
+## Página do jogo
+
+A página tem as abas Visão geral, Análises, Onde comprar, Conquistas, Mídia e Mods. A busca também mostra jogos da loja da Steam que a pessoa não tem, e eles abrem a mesma página. As partes ficam em `src/renderer/src/componentes/jogo`, e o celular usa as mesmas. Sem uma conta ligada, nada é buscado na internet.
+
+- **Steam** (`src/main/loja-steam.ts`): preço em reais, edições, descontos, gêneros, capturas, trailers, nota e análises em português. São consultas públicas, sem chave.
+- **Jogos de fora da Steam** (`src/main/pagina.ts`): são procurados na loja pelo nome. A página só aparece se houver um jogo, e um só, com o mesmo nome.
+- **Outras lojas de PC:** o menor preço em lojas oficiais vem do servidor, pelo GG.deals, se ele tiver a chave. Os termos pedem crédito com link em toda tela que mostre esse preço, e que o botão leve à página do GG.deals. Xbox e PlayStation não oferecem os preços a outros aplicativos, então o botão só procura o jogo na loja. O Kymera nunca mostra um preço estimado.
+- **Alertas de preço:** ficam na conta. O preço da Steam é conferido ao abrir o Kymera e a cada 6 horas com ele aberto, e o aviso aparece no sino do computador e no início do celular.
+- **Mods** (`src/main/mods`): a pessoa escolhe um .zip ou uma pasta, confere o que vai mudar e confirma. Os arquivos trocados ficam guardados em `mods`, na pasta de dados, e voltam quando o mod é desligado ou removido. Um arquivo que a loja atualizou depois fica como está. Nada é gravado fora da pasta do jogo, e dois mods ligados não podem trocar o mesmo arquivo. No celular, a aba só mostra os mods da Oficina da Steam.
+
 ## Atualizações
 
 O Kymera procura uma versão nova 5 segundos depois de abrir e a cada 6 horas, na página de [versões do GitHub](https://github.com/ornellasdev/KymeraLauncher/releases). Ele mostra as novidades, baixa quando a pessoa aceita e confere o arquivo antes de instalar:

@@ -23,6 +23,10 @@ As telas são em React e reaproveitam componentes e regras de [`app/`](../app/RE
 
 O login volta por `br.com.ornsoft.kymera:/entrar`, porque o Android congela o aplicativo enquanto a pessoa está no navegador. O código que volta só vale com o verificador, que não sai do celular. O celular lê os amigos por `GET /eu/amigos`, que não muda a situação nem o jogo mostrado pelo computador.
 
+## Página do jogo
+
+As abas são as do computador, com o visual de `src/jogo.css`. A aba Mods só mostra os da Oficina da Steam, porque no celular não há a pasta do jogo. O alerta de preço aparece no Início.
+
 ## Conversas
 
 As mensagens chegam na hora com o aplicativo aberto. Em segundo plano, ele se desliga do canal de avisos para poupar bateria, e busca o que chegou quando a pessoa volta.

@@ -7,6 +7,7 @@ import { preview } from 'vite'
 import { criarAdministracao } from '../../app/testes/administracao-de-mentira.mjs'
 import { criarDrive } from '../../app/testes/drive-de-mentira.mjs'
 import { criarEstudio } from '../../app/testes/estudio-de-mentira.mjs'
+import { criarPaginas, desenharImagem, responderDaLoja } from '../../app/testes/paginas-de-mentira.mjs'
 import { criarServidores } from '../../app/testes/servidores-de-mentira.mjs'
 
 /** Tamanhos em pixels de CSS. O último valor é a altura do furo da câmera. */
@@ -47,11 +48,14 @@ let perfil = {}
 
 let servidores
 let administracao
+let paginas
 /** Enquanto não termina, as contagens de conquistas ficam sem resposta. */
 let contagens
 
 async function responder(url, metodo, corpo) {
   const { pathname, searchParams } = url
+  const daPagina = paginas(metodo, pathname.split('/eu')[1] ?? '', searchParams, corpo)
+  if (daPagina) return daPagina
   const daAdministracao = administracao(metodo, pathname.split('/eu')[1] ?? '', searchParams.get('busca'), corpo)
   if (daAdministracao) return daAdministracao
   const dosServidores = await servidores(metodo, pathname.split('/eu')[1] ?? '', corpo)
@@ -109,7 +113,12 @@ async function responder(url, metodo, corpo) {
   if (pathname.includes('GetGameAchievements')) {
     return { response: { achievements: LISTA.map((c, i) => ({ localized_name: c.nome, player_percent_unlocked: String(60 / (i + 1)) })) } }
   }
-  const { ids } = JSON.parse(searchParams.get('input_json'))
+  const pedido = JSON.parse(searchParams.get('input_json') ?? '{}')
+  // As capas de muitos jogos vêm em uma consulta. A página pede um jogo só, com tudo.
+  if (!pathname.includes('GetItems') || pedido.data_request.include_screenshots) {
+    return responderDaLoja(url, (id) => JOGOS.find((j) => j.appId === id)?.nome)
+  }
+  const { ids } = pedido
   return {
     response: {
       store_items: ids.map(({ appid }) => ({
@@ -170,6 +179,9 @@ try {
         const json = await responder(url, pedido.method(), pedido.postDataJSON())
         return rota.fulfill({ json, status: json?.erro ? 400 : 200, headers })
       }
+      if (!url.pathname.endsWith('.svg')) {
+        return rota.fulfill({ body: desenharImagem(url.pathname), contentType: 'image/svg+xml', headers })
+      }
       const id = Number(/(\d+)\/\w+\.svg/.exec(url.pathname)[1])
       const corpo = url.pathname.endsWith('capa.svg') ? capa(id, 300, 450) : capa(id, 960, 310)
       return rota.fulfill({ body: corpo, contentType: 'image/svg+xml', headers })
@@ -193,6 +205,7 @@ try {
 
     servidores = criarServidores('ana')
     administracao = criarAdministracao()
+    paginas = criarPaginas()
     const outroLado = await contexto.newPage()
     const estudio = await criarEstudio((codigo) => outroLado.evaluate(codigo))
     servidores.ligarVoz(estudio, (aviso) => pagina.evaluate((a) => window.kymera.vozAvisou.enviar(a), aviso))
@@ -262,12 +275,51 @@ try {
     await pagina.getByRole('searchbox').fill('ancora')
     await pagina.getByRole('button', { name: /Âncora/ }).click()
     await pagina.getByText('Um farol, uma ilha').waitFor()
-    await pagina.getByText('Conquista 1', { exact: true }).waitFor()
+    await pagina.getByRole('button', { name: /^GG\.deals.*Melhor preço/ }).waitFor()
+    await pagina.getByText('67% recomendam').waitFor()
     await conferir('jogo')
+    const partes = pagina.getByRole('navigation', { name: 'Partes da página' })
+    const dialogo = pagina.getByRole('dialog')
+    await partes.getByRole('button', { name: 'Onde comprar' }).click()
+    await pagina.getByText('Farol Edição Completa').waitFor()
+    await conferir('jogo-onde-comprar')
+    await pagina.getByRole('button', { name: 'Criar alerta' }).click()
+    await dialogo.getByLabel('Avisar quando custar até').fill('99,90')
+    await conferir('jogo-alerta')
+    await dialogo.getByRole('button', { name: 'Criar alerta' }).click()
+    await pagina.getByRole('button', { name: /^Alerta em/ }).waitFor()
+    await partes.getByRole('button', { name: 'Análises' }).click()
+    await pagina.getByRole('button', { name: 'Escrever análise' }).click()
+    await dialogo.getByRole('button', { name: 'Recomendo', exact: true }).click()
+    await dialogo.getByLabel('O que você achou?').fill('Terminei em duas noites e já quero voltar.')
+    await conferir('jogo-escrever-analise')
+    await dialogo.getByRole('button', { name: 'Publicar' }).click()
+    await pagina.getByText('(você)').waitFor()
+    await conferir('jogo-analises')
+    await pagina.getByRole('button', { name: /^Steam 1/ }).click()
+    await pagina.getByText('A ilha parece viva').waitFor()
+    await partes.getByRole('button', { name: 'Conquistas' }).click()
+    await pagina.getByText('Conquista 1', { exact: true }).waitFor()
+    await conferir('jogo-conquistas')
+    await partes.getByRole('button', { name: 'Mídia' }).click()
+    await conferir('jogo-midia')
+    await pagina.getByRole('button', { name: 'Ampliar a captura 1' }).click()
+    await conferir('jogo-captura')
+    await dialogo.getByRole('button', { name: 'Fechar' }).click()
+    await partes.getByRole('button', { name: 'Mods' }).click()
+    await pagina.getByText('Mapa em português').waitFor()
+    assert.equal(await pagina.getByText('No seu computador').count(), 0)
+    await conferir('jogo-mods')
     await pagina.getByRole('button', { name: /Favoritar/ }).click()
     await pagina.keyboard.press('Escape')
     assert.equal(await pagina.getByRole('searchbox').inputValue(), 'ancora')
     await pagina.getByRole('button', { name: 'Favoritos 1' }).waitFor()
+    // A busca também acha jogos da loja, que abrem a mesma página.
+    await pagina.getByRole('button', { name: 'Ver Farol do Norte' }).click()
+    await pagina.getByText('Fora da sua biblioteca').last().waitFor()
+    await pagina.getByText('67% recomendam').or(pagina.getByText('75% recomendam')).waitFor()
+    await conferir('jogo-de-fora')
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
 
     await abas.getByRole('button', { name: 'Servidores' }).click()
     await conferir('sem-servidores')

@@ -1,62 +1,67 @@
-import { ExternalLink } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import type { JogoNaTela, SobreOJogo } from '@app/compartilhado/api'
+import { CirclePlay, ExternalLink, Tag } from 'lucide-react'
+import { useState } from 'react'
+import type { JogoNaTela } from '@app/compartilhado/api'
 import { BotaoFavorito } from '@app/renderer/src/componentes/BotaoFavorito'
 import { Arte } from '@app/renderer/src/componentes/Imagens'
-import { ListaConquistas } from '@app/renderer/src/componentes/ListaConquistas'
-import { Progresso } from '@app/renderer/src/componentes/Progresso'
+import { AbasDoJogo, type AbaDoJogo } from '@app/renderer/src/componentes/jogo/AbasDoJogo'
+import type { JogoDeFora } from '@app/renderer/src/componentes/jogo/ForaDaBiblioteca'
+import { VerTrailer } from '@app/renderer/src/componentes/jogo/Midia'
+import { formatarPreco } from '@app/renderer/src/formato'
 import { DadosDoJogo } from '@app/renderer/src/telas/Inicio'
+import { usePagina } from '@app/renderer/src/usePagina'
 import { Cabecalho } from '../Cabecalho'
 
-interface Props {
-  jogo: JogoNaTela
+type Props = {
   aoVoltar: () => void
   aoFalhar: (erro: string) => void
-}
+} & ({ jogo: JogoNaTela } | { jogo: null; deFora: JogoDeFora })
 
-export function Jogo({ jogo, aoVoltar, aoFalhar }: Props) {
-  const { conquistas } = jogo
-  const [sobre, setSobre] = useState<SobreOJogo | null>(null)
-  useEffect(() => void window.kymera.verSobre(jogo.id).then(setSobre), [jogo.id])
+/** A página de um jogo da biblioteca ou, com `deFora`, de um da loja da Steam. */
+export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
+  const { jogo } = quem
+  const appId = quem.jogo ? null : quem.deFora.appId
+  const nome = quem.jogo ? quem.jogo.nome : quem.deFora.nome
+  const [aba, setAba] = useState<AbaDoJogo>('geral')
+  const [comTrailer, setComTrailer] = useState(false)
+  const estado = usePagina(jogo?.id ?? null, appId)
+  const { pagina } = estado
+  const trailer = pagina?.trailers[0]
+  // Só a Steam: o preço do GG.deals precisa do crédito ao lado, e ele fica na comparação.
+  const naSteam = pagina?.edicoes[0]?.preco
   const abrir = async () => {
-    const resultado = await window.kymera.abrirJogo(jogo.id)
+    const resultado = jogo
+      ? await window.kymera.abrirJogo(jogo.id)
+      : await window.kymera.pagina.abrirFora({ tipo: 'steam', appId: appId! })
     if (!resultado.ok) aoFalhar(resultado.erro)
   }
   return (
-    <article className="jogo">
-      <Arte jogo={jogo} />
-      <Cabecalho titulo={jogo.nome} aoVoltar={aoVoltar} />
+    <article className={aba === 'geral' ? 'jogo' : 'jogo baixo'}>
+      <Arte jogo={jogo ?? { id: `steam:${appId}`, nome, capa: pagina?.capa ?? null, arte: pagina?.arte ?? null }} />
+      <Cabecalho titulo={nome} aoVoltar={aoVoltar} />
       <div>
-        <DadosDoJogo jogo={jogo} />
+        {jogo ? <DadosDoJogo jogo={jogo} /> : <p className="nota">Fora da sua biblioteca</p>}
         <div className="acoes">
           <button type="button" className="principal" onClick={abrir}>
             <ExternalLink aria-hidden size={18} />
             Abrir na Steam
           </button>
-          <BotaoFavorito jogo={jogo} aoFalhar={aoFalhar} />
+          {trailer && (
+            <button type="button" className="secundario" onClick={() => setComTrailer(true)}>
+              <CirclePlay aria-hidden size={18} />
+              Trailer
+            </button>
+          )}
+          {jogo && <BotaoFavorito jogo={jogo} aoFalhar={aoFalhar} />}
         </div>
-        {sobre && (
-          <section className="secao">
-            <h2>Sobre o jogo</h2>
-            <p>{sobre.descricao}</p>
-            <p className="nota">
-              {[sobre.desenvolvedora, sobre.lancadoEm && new Date(sobre.lancadoEm).getFullYear()]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-          </section>
+        {/* A visão geral e a comparação já mostram os preços. */}
+        {naSteam && aba !== 'geral' && aba !== 'comprar' && (
+          <button type="button" className="a-partir-de" onClick={() => setAba('comprar')}>
+            <Tag aria-hidden size={18} />Na Steam: {formatarPreco(naSteam.centavos)}
+          </button>
         )}
       </div>
-      {conquistas && (
-        <section className="secao">
-          <header>
-            <h2>Conquistas</h2>
-            <Progresso {...conquistas} />
-            <span>{Math.floor((conquistas.feitas / conquistas.total) * 100)}%</span>
-          </header>
-          <ListaConquistas jogo={jogo} />
-        </section>
-      )}
+      <AbasDoJogo jogo={jogo} estado={estado} aba={aba} aoMudarAba={setAba} aoFalhar={aoFalhar} />
+      {trailer && comTrailer && <VerTrailer trailer={trailer} aoFechar={() => setComTrailer(false)} />}
     </article>
   )
 }
