@@ -2,7 +2,6 @@ import {
   Box,
   ChevronRight,
   Copy,
-  Download,
   Folder,
   FolderSearch,
   Gamepad2,
@@ -20,36 +19,31 @@ import type {
   Resultado
 } from '../../../compartilhado/api'
 import { NOMES_DAS_LOJAS, contar } from '../formato'
-import { AdicionarTorrent } from './AdicionarTorrent'
 import { Dialogo } from './Dialogo'
 import { CampoNome } from './DialogosJogo'
 import { IconeLoja } from './Loja'
 
-type Forma = 'pc' | 'importar' | 'emulador' | 'recomp' | 'torrent'
+type Forma = 'pc' | 'importar' | 'emulador' | 'recomp'
 
 const FORMAS: { id: Forma; nome: string; texto: string; icone: LucideIcon }[] = [
   { id: 'pc', nome: 'Jogo do PC', texto: 'Escolha um executável ou uma pasta.', icone: Folder },
   { id: 'importar', nome: 'Importar de outro launcher', texto: 'Encontre jogos da Steam, Epic e GOG.', icone: Copy },
   { id: 'emulador', nome: 'Emulador', texto: 'Associe uma ROM ao emulador de sua escolha.', icone: Gamepad2 },
-  { id: 'recomp', nome: 'Recompilação nativa', texto: 'Selecione o executável de um recomp.', icone: Box },
-  { id: 'torrent', nome: 'Torrent', texto: 'Abra um arquivo .torrent ou cole um link magnet.', icone: Download }
+  { id: 'recomp', nome: 'Recompilação nativa', texto: 'Selecione o executável de um recomp.', icone: Box }
 ]
 
 interface Props {
   jogos: JogoNaTela[]
-  /** Um torrent começou a ser baixado. */
-  aoBaixar: () => void
   aoFechar: () => void
 }
 
 /** Todas as formas de pôr um jogo na biblioteca. */
-export function AdicionarJogo({ jogos, aoBaixar, aoFechar }: Props) {
+export function AdicionarJogo({ jogos, aoFechar }: Props) {
   const [forma, setForma] = useState<Forma | null>(null)
   const passo = { aoVoltar: () => setForma(null), aoFechar }
   if (forma === 'pc' || forma === 'recomp') return <EscolherPrograma recomp={forma === 'recomp'} {...passo} />
   if (forma === 'importar') return <Importar jogos={jogos} {...passo} />
   if (forma === 'emulador') return <Emulador {...passo} />
-  if (forma === 'torrent') return <AdicionarTorrent aoBaixar={aoBaixar} {...passo} />
   return (
     <Dialogo
       titulo="Adicionar jogo"
@@ -76,19 +70,19 @@ export function AdicionarJogo({ jogos, aoBaixar, aoFechar }: Props) {
       </ul>
       <p className="autorizacao">
         <ShieldCheck aria-hidden size={22} />
-        Use apenas arquivos que você tem autorização para baixar e compartilhar.
+        Use apenas arquivos que você tem autorização para usar.
       </p>
     </Dialogo>
   )
 }
 
 interface Passo {
-  aoVoltar?: () => void
+  aoVoltar: () => void
   aoFechar: () => void
 }
 
 /** Linha com o que foi escolhido e o botão que abre a janela do sistema. */
-export function Escolha(props: { rotulo: string; valor: string | null; vazio: string; icone: ReactNode; aoEscolher: () => void }) {
+function Escolha(props: { rotulo: string; valor: string | null; vazio: string; icone: ReactNode; aoEscolher: () => void }) {
   const { rotulo, valor, vazio, icone, aoEscolher } = props
   return (
     <div className="escolha-de-arquivo">
@@ -106,11 +100,11 @@ export function Escolha(props: { rotulo: string; valor: string | null; vazio: st
 
 const nomeDoArquivo = (caminho: string) => caminho.split(/[\\/]/).pop() ?? caminho
 
-/** Escolhe o programa do jogo por arquivo ou por pasta. Um download já chega com a pasta procurada. */
-export function EscolherPrograma({ recomp = false, inicial = null, aoVoltar, aoFechar }: Passo & { recomp?: boolean; inicial?: PastaDeJogo | null }) {
-  const [achado, setAchado] = useState<PastaDeJogo | null>(inicial)
-  const [escolhido, setEscolhido] = useState<ExecutavelEscolhido | null>(inicial?.achados[0] ?? null)
-  const [nome, setNome] = useState(escolhido?.nomeSugerido ?? '')
+/** Escolhe o programa do jogo por arquivo ou por pasta. */
+function EscolherPrograma({ recomp, aoVoltar, aoFechar }: Passo & { recomp: boolean }) {
+  const [achado, setAchado] = useState<PastaDeJogo | null>(null)
+  const [escolhido, setEscolhido] = useState<ExecutavelEscolhido | null>(null)
+  const [nome, setNome] = useState('')
   const [procurando, setProcurando] = useState(false)
   const escolher = (novo: ExecutavelEscolhido | null) => {
     setEscolhido(novo)

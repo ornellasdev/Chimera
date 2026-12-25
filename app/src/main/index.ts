@@ -5,7 +5,7 @@ import { convitesNoTexto } from '../compartilhado/convite'
 import { partidasNoTexto } from '../compartilhado/partida'
 import { registrarAtualizacao } from './atualizacao-ipc'
 import { limparAmbiente } from './comando'
-import { NOMES_ANTIGOS, trazerDadosAntigos } from './dados-antigos'
+import { apagarListaDeTorrents, NOMES_ANTIGOS, trazerDadosAntigos } from './dados-antigos'
 import { guardarPrincipal } from './janela-principal'
 import { registrarJogos } from './jogos-ipc'
 import { gravarJanela, lerJanela, TAMANHO_MINIMO } from './janela-salva'
@@ -132,6 +132,7 @@ if (ehProcessoDoOverlay()) {
       const antigas = NOMES_ANTIGOS.map((nome) => join(app.getPath('appData'), nome))
       trazerDadosAntigos(antigas, app.getPath('userData'))
     }
+    apagarListaDeTorrents(app.getPath('userData'))
     ipcMain.handle(CANAIS.infoApp, infoApp)
     ipcMain.handle(CANAIS.pegarConvite, () => {
       const chegou = convite

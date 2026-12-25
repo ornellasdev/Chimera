@@ -6,7 +6,6 @@ import {
   ACOES_DA_TELA,
   ACOES_DA_VOZ,
   ACOES_DOS_ANEXOS,
-  ACOES_DOS_DOWNLOADS,
   ACOES_DOS_MODS,
   ACOES_DOS_SAVES,
   ACOES_DOS_SERVIDORES,
@@ -17,7 +16,6 @@ import {
   type ApiDaTela,
   type ApiDaVoz,
   type ApiDosAnexos,
-  type ApiDosDownloads,
   type ApiDosMods,
   type ApiDosSaves,
   type ApiDosServidores,
@@ -66,12 +64,6 @@ const mods = Object.fromEntries(
   ACOES_DOS_MODS.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.mods, acao, ...dados)])
 ) as unknown as ApiDosMods
 
-const downloads = Object.fromEntries(
-  ACOES_DOS_DOWNLOADS.map((acao) => [
-    acao,
-    (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.downloads, acao, ...dados)
-  ])
-) as unknown as ApiDosDownloads
 
 const administracao = Object.fromEntries(
   ACOES_DA_ADMINISTRACAO.map((acao) => [
@@ -160,8 +152,6 @@ const api: ApiKymera = {
   mods,
   saves,
   aoMudarSaves: (avisar) => ouvir(CANAIS.savesMudaram, avisar),
-  downloads,
-  aoMudarDownloads: (avisar) => ouvir(CANAIS.downloadsMudaram, avisar),
   aoAbrirConversa: (avisar) => ouvir(CANAIS.abrirConversa, avisar),
   verAtualizacao: () => ipcRenderer.invoke(CANAIS.verAtualizacao),
   procurarAtualizacao: () => ipcRenderer.invoke(CANAIS.procurarAtualizacao),
