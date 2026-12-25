@@ -1,4 +1,4 @@
-import { Activity, Check, MessageSquareText, MonitorPlay, Move, ShieldCheck, Trophy, Users, type LucideIcon } from 'lucide-react'
+import { Activity, Check, Gauge, MessageSquareText, MonitorPlay, Move, ShieldCheck, Trophy, Users, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { JogoNaTela } from '../../../compartilhado/api'
 import {
@@ -6,12 +6,14 @@ import {
   lerTeclas,
   OPACIDADE_MINIMA,
   PECAS,
+  SISTEMAS_LINUX,
   teclasDoAtalho,
   type AjustesDoOverlay as Ajustes,
   type ConfigDoOverlay,
   type Lugar,
   type OverlayNaTela,
-  type Peca
+  type Peca,
+  type SistemaLinux
 } from '../../../compartilhado/overlay'
 import { posicao } from '../overlay/partes'
 
@@ -39,8 +41,14 @@ export function AjustesDoOverlay({ jogos, aoFalhar }: Props) {
   const [jogo, setJogo] = useState<string>(() => jogos.find((j) => j.rodando)?.id ?? TODOS)
   useEffect(() => {
     const cancelar = window.kymera.aoMudarOverlay(setOverlay)
-    void window.kymera.overlay.ver().then(setOverlay)
-    return cancelar
+    const ver = () => void window.kymera.overlay.ver().then(setOverlay)
+    ver()
+    // A pessoa pode voltar do terminal, onde instalou o MangoHud.
+    window.addEventListener('focus', ver)
+    return () => {
+      window.removeEventListener('focus', ver)
+      cancelar()
+    }
   }, [])
   if (!overlay) return null
 
@@ -107,6 +115,7 @@ export function AjustesDoOverlay({ jogos, aoFalhar }: Props) {
             <input type="range" min={OPACIDADE_MINIMA} max={1} step={0.05} value={ajustes.opacidade} onChange={(e) => ajustar({ opacidade: Number(e.target.value) })} />
             <output>{Math.round(ajustes.opacidade * 100)}%</output>
           </label>
+          {overlay.fps && <Fps fps={overlay.fps} ligado={ajustes.fps} steam={!doJogo || doJogo.startsWith('steam:')} aoMudar={(fps) => ajustar({ fps })} />}
         </section>
         <section aria-labelledby="fixados-no-jogo">
           <h2 id="fixados-no-jogo">Fixados no jogo</h2>
@@ -134,7 +143,7 @@ export function AjustesDoOverlay({ jogos, aoFalhar }: Props) {
         </section>
       </div>
       <p className="nota">
-        O overlay é uma janela por cima do jogo e não mexe nele.
+        O overlay é uma janela por cima do jogo e não mexe nele{overlay.fps && ', a não ser com os FPS ligados'}.
         {navigator.userAgent.includes('Windows') &&
           ' Ele não aparece sobre jogos em tela cheia exclusiva: escolha “janela sem bordas” nas opções do jogo.'}
         {overlay.wayland &&
@@ -158,6 +167,80 @@ export function AjustesDoOverlay({ jogos, aoFalhar }: Props) {
 
 function Chave({ nome, ligada, aoMudar }: { nome: string; ligada: boolean; aoMudar: (ligada: boolean) => void }) {
   return <input type="checkbox" role="switch" aria-label={nome} checked={ligada} onChange={(e) => aoMudar(e.target.checked)} />
+}
+
+interface PropsDosFps {
+  fps: NonNullable<OverlayNaTela['fps']>
+  ligado: boolean
+  steam: boolean
+  aoMudar: (ligado: boolean) => void
+}
+
+function Fps({ fps, ligado, steam, aoMudar }: PropsDosFps) {
+  /** Os passos não se fecham sozinhos quando a instalação termina no meio deles. */
+  const [faltava] = useState(!fps.instalado)
+  const [sistema, setSistema] = useState<SistemaLinux>(fps.sistema ?? 'arch')
+  return (
+    <>
+      <h2>FPS</h2>
+      <div className="linha">
+        <Gauge aria-hidden size={22} />
+        <span>Contar os FPS com o MangoHud</span>
+        <Chave nome="Contar os FPS com o MangoHud" ligada={ligado} aoMudar={aoMudar} />
+      </div>
+      <p className="nota">
+        O MangoHud entra no jogo para contar os quadros. Em jogos online com anti-trapaça, isso pode bloquear a sua conta. Para ligar em um jogo só, escolha-o em “Perfil do jogo”.
+      </p>
+      <details className="passos-do-mangohud" open={faltava}>
+        <summary>Como instalar e usar o MangoHud</summary>
+        <p role="status" className={fps.instalado ? 'instalado' : undefined}>
+          {fps.instalado ? 'O MangoHud já está instalado. Siga do passo 3.' : 'O MangoHud ainda não está neste computador.'}
+        </p>
+        <ol>
+          <li>
+            <label>
+              Escolha o seu sistema:
+              <select value={sistema} onChange={(e) => setSistema(e.target.value as SistemaLinux)}>
+                {Object.entries(SISTEMAS_LINUX).map(([id, { nome }]) => (
+                  <option key={id} value={id}>
+                    {nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </li>
+          <li>
+            Abra o terminal, cole este comando e aperte Enter. Ele pede a sua senha.
+            <ParaCopiar nome="Copiar o comando" texto={SISTEMAS_LINUX[sistema].comando} />
+          </li>
+          <li>Volte para esta tela, ligue “Contar os FPS com o MangoHud” e clique em “Salvar alterações”.</li>
+          {steam && (
+            <li>
+              Só para jogos da Steam: na Steam, clique com o botão direito no jogo, abra Propriedades e cole este texto em Opções de inicialização, na parte Geral.
+              <ParaCopiar nome="Copiar o texto da Steam" texto={fps.opcoesDaSteam} />
+            </li>
+          )}
+          <li>Abra o jogo. Se ele já estava aberto, feche e abra de novo. Os FPS aparecem em Desempenho, no overlay.</li>
+        </ol>
+      </details>
+    </>
+  )
+}
+
+function ParaCopiar({ nome, texto }: { nome: string; texto: string }) {
+  const [copiado, setCopiado] = useState<string | null>(null)
+  const copiar = async () => {
+    await window.kymera.copiarTexto(texto)
+    setCopiado(texto)
+  }
+  return (
+    <div className="para-copiar">
+      <code>{texto}</code>
+      <button type="button" className="secundario" aria-label={nome} onClick={() => void copiar()}>
+        {copiado === texto ? 'Copiado' : 'Copiar'}
+      </button>
+    </div>
+  )
 }
 
 function Atalho({ atalho, aoMudar }: { atalho: string; aoMudar: (atalho: string) => void }) {

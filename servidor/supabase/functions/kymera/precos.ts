@@ -1,7 +1,6 @@
-const API = 'https://api.isthereanydeal.com'
+const API = 'https://api.gg.deals/v1/prices/by-steam-app-id/'
+const SITE = 'https://gg.deals/'
 const ESPERA_MS = 10_000
-/** A Steam responde direto ao aplicativo, com as edições e em português. */
-const STEAM = 61
 
 export interface Oferta {
   loja: string
@@ -9,59 +8,38 @@ export interface Oferta {
   /** Sem o desconto. */
   cheio: number
   desconto: number
-  /** Código da moeda. Nem toda loja vende em reais. */
+  /** Código da moeda. */
   moeda: string
-  /** Onde a chave da loja é ativada, como `Steam`, ou `null` se ela não disser. */
-  ativa: string | null
   endereco: string
 }
 
 export interface Precos {
-  /** Preços no Brasil, do menor para o maior, com os que estão em reais primeiro. */
+  /** O menor preço no Brasil entre as lojas oficiais, a Steam inclusive. Vazio se não houver nenhum. */
   ofertas(appId: string): Promise<Oferta[]>
 }
 
-const texto = (valor: unknown) => (typeof valor === 'string' && valor.trim() ? valor.trim() : null)
-const centavos = (preco: any): number | null => (Number.isSafeInteger(preco?.amountInt) ? preco.amountInt : null)
-
-function lerOferta(oferta: any): Oferta | null {
-  const preco = centavos(oferta?.price)
-  const loja = texto(oferta?.shop?.name)
-  const endereco = texto(oferta?.url)
-  if (preco === null || !loja || !endereco?.startsWith('https://') || oferta.shop.id === STEAM) return null
-  return {
-    loja,
-    centavos: preco,
-    cheio: centavos(oferta.regular) ?? preco,
-    desconto: Number(oferta.cut) || 0,
-    moeda: texto(oferta.price.currency) ?? 'BRL',
-    ativa: texto(oferta.drm?.[0]?.name),
-    endereco
-  }
-}
-
-/** Compara lojas autorizadas pelo IsThereAnyDeal. A chave é grátis e fica só no servidor. */
+/**
+ * Pergunta ao GG.deals, que é grátis para uso não comercial. Ele pede crédito com link em toda tela que mostre
+ * o preço, e que o botão leve à página dele. Os revendedores de chaves (`currentKeyshops`) ficam de fora.
+ */
 export function criarPrecos(chave: string, buscar: typeof fetch = fetch): Precos {
-  const pedir = async (caminho: string, parametros: Record<string, string>, corpo?: unknown): Promise<any> => {
-    const resposta = await buscar(`${API}${caminho}?${new URLSearchParams(parametros)}`, {
-      method: corpo ? 'POST' : 'GET',
-      headers: { 'ITAD-API-Key': chave, ...(corpo ? { 'Content-Type': 'application/json' } : {}) },
-      body: corpo ? JSON.stringify(corpo) : undefined,
-      signal: AbortSignal.timeout(ESPERA_MS)
-    })
-    if (!resposta.ok) throw new Error(`IsThereAnyDeal: resposta ${resposta.status}`)
-    return resposta.json()
-  }
   return {
     async ofertas(appId) {
-      const { found, game } = await pedir('/games/lookup/v1', { appid: appId })
-      if (!found || !game?.id) return []
-      const [achado] = await pedir('/games/prices/v3', { country: 'BR' }, [game.id])
-      const lista: any[] = achado?.deals ?? []
-      return lista
-        .map(lerOferta)
-        .filter((o) => o !== null)
-        .sort((a, b) => Number(a.moeda !== 'BRL') - Number(b.moeda !== 'BRL') || a.centavos - b.centavos)
+      const parametros = new URLSearchParams({ ids: appId, region: 'br', key: chave })
+      // O erro de rede traz o endereço, com a chave, e não pode ir para o registro.
+      const resposta = await buscar(`${API}?${parametros}`, { signal: AbortSignal.timeout(ESPERA_MS) }).catch(() => {
+        throw new Error('GG.deals: sem resposta')
+      })
+      if (!resposta.ok) throw new Error(`GG.deals: resposta ${resposta.status}`)
+      const { success, data } = (await resposta.json()) as any
+      if (!success) throw new Error('GG.deals: pedido recusado')
+      const jogo = data?.[appId]
+      const valor = jogo?.prices?.currentRetail
+      const centavos = Math.round(Number(valor) * 100)
+      const moeda = jogo?.prices?.currency
+      if (typeof valor !== 'string' || !valor || !Number.isSafeInteger(centavos) || centavos < 0) return []
+      if (typeof moeda !== 'string' || !/^[A-Z]{3}$/.test(moeda) || !String(jogo.url).startsWith(SITE)) return []
+      return [{ loja: 'GG.deals', centavos, cheio: centavos, desconto: 0, moeda, endereco: jogo.url }]
     }
   }
 }

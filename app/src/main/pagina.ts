@@ -207,8 +207,8 @@ export class Pagina implements ApiDaPagina {
         return `https://store.playstation.com/pt-br/search/${nome}`
       case 'nexus':
         return 'https://www.nexusmods.com/games'
-      case 'isthereanydeal':
-        return 'https://isthereanydeal.com/'
+      case 'ggdeals':
+        return 'https://gg.deals/'
       default:
         return null
     }

@@ -122,8 +122,7 @@ export function criarPaginas() {
     if (acao === 'precos') {
       return {
         ofertas: [
-          { loja: 'Nuuvem', centavos: 13990, cheio: 19990, desconto: 30, moeda: 'BRL', ativa: 'Steam', endereco: 'https://exemplo.com.br/nuuvem' },
-          { loja: 'GOG', centavos: 15990, cheio: 15990, desconto: 0, moeda: 'BRL', ativa: null, endereco: 'https://exemplo.com.br/gog' }
+          { loja: 'GG.deals', centavos: 13990, cheio: 13990, desconto: 0, moeda: 'BRL', endereco: 'https://gg.deals/game/farol/' }
         ]
       }
     }

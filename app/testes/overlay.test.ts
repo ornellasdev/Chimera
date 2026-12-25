@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -17,6 +17,7 @@ import {
 } from '../src/compartilhado/overlay'
 import { lerAmd, lerNvidia, somarTempos, usoDoProcessador } from '../src/main/overlay/desempenho'
 import type { AvisosDasJanelas } from '../src/main/overlay/janelas'
+import { lerFps, MangoHud } from '../src/main/overlay/mangohud'
 import { Overlay } from '../src/main/overlay/overlay'
 
 let pasta: string
@@ -81,6 +82,35 @@ describe('desempenho', () => {
   })
 })
 
+describe('MangoHud', () => {
+  const CABECALHO = 'os,cpu\nCachyOS,Ryzen\nfps,frametime,elapsed\n'
+
+  it('faz a média dos quadros e ignora a linha pela metade', () => {
+    expect(lerFps(CABECALHO)).toBeNull()
+    expect(lerFps(`${CABECALHO}60,16.6,1\n30,33.3,2\n9`)).toBe(40)
+    expect(lerFps(`0.5,2\n${'60.1,16.6,1\n'.repeat(9)}`)).toBe(60)
+  })
+
+  it('lê a medição do jogo aberto e apaga as antigas', async () => {
+    const mango = new MangoHud(join(pasta, 'fps'))
+    expect(await mango.ler()).toBeNull()
+    mango.preparar(true)
+    expect(readFileSync(mango.configuracao, 'utf8')).toContain(`output_folder=${join(pasta, 'fps/medicoes')}\n`)
+    const [velha, atual, resumo] = ['a.csv', 'b.csv', 'b_summary.csv'].map((n) => join(pasta, 'fps/medicoes', n)) as [string, string, string]
+    writeFileSync(velha, `${CABECALHO}999,1,1\n`)
+    utimesSync(velha, new Date(0), new Date(0))
+    writeFileSync(atual, `${CABECALHO}144,6.9,1\n`)
+    writeFileSync(resumo, 'Average FPS\n1,\n')
+    expect(await mango.ler()).toBe(144)
+    expect(await mango.ler(Date.now() + 10_000)).toBeNull()
+    await mango.limpar()
+    expect(existsSync(velha)).toBe(false)
+    expect(existsSync(atual)).toBe(true)
+    mango.preparar(false)
+    expect(readFileSync(mango.configuracao, 'utf8')).toBe('no_display\n')
+  })
+})
+
 const NA_SALA: CenaDoOverlay = {
   ...CENA_VAZIA,
   sala: { nome: 'Sala', detalhe: null, situacao: 'conectada', mudo: false, surdo: false, transmitindo: false }
@@ -106,7 +136,9 @@ function criar({ indisponivel = false } = {}) {
     indisponivel,
     criarJanelas,
     medidor,
+    verFps: () => null,
     aoMudar: vi.fn(),
+    aoGuardar: vi.fn(),
     aoMudarVez: vi.fn(),
     aoPedir,
     aoSinalizar: vi.fn(),
@@ -167,7 +199,7 @@ describe('overlay', () => {
     const { overlay, criarJanelas, cair } = criar()
     overlay.jogoMudou('farol')
     cair()
-    overlay.medir({ cpu: 1, gpu: null, temperatura: null })
+    overlay.medir({ fps: null, cpu: 1, gpu: null, temperatura: null })
     expect(criarJanelas).toHaveBeenCalledOnce()
     overlay.jogoMudou('dunas')
     expect(criarJanelas).toHaveBeenCalledTimes(2)
@@ -183,6 +215,20 @@ describe('overlay', () => {
     expect(config.jogos.farol!.fixadas.chat).toBe(true)
     expect(config.geral.fixadas.chat).toBe(false)
     await vi.waitFor(() => expect(lerConfig(JSON.parse(readFileSync(arquivo, 'utf8')))).toEqual(config))
+  })
+
+  it('os FPS começam desligados e podem valer para um jogo só', async () => {
+    const { overlay, ultimo } = criar()
+    const medida = { fps: 60, cpu: 12, gpu: null, temperatura: null }
+    expect(overlay.contaFps('farol')).toBe(false)
+    await overlay.guardar({ ...CONFIG_PADRAO, jogos: { farol: { ...AJUSTES_PADRAO, fps: true } } })
+    expect([overlay.contaFps('farol'), overlay.contaFps('dunas')]).toEqual([true, false])
+    overlay.jogoMudou('farol')
+    overlay.medir(medida)
+    expect(ultimo().desempenho.fps).toBe(60)
+    overlay.jogoMudou('dunas')
+    overlay.medir(medida)
+    expect(ultimo().desempenho.fps).toBeNull()
   })
 
   it('mostra o aviso por um tempo, e depois só no painel', () => {
@@ -221,7 +267,7 @@ describe('overlay', () => {
     overlay.jogoMudou('farol')
     expect(pecasNaTela(ultimo())).toEqual([])
     await overlay.contar(NA_SALA)
-    overlay.medir({ cpu: 12, gpu: null, temperatura: null })
+    overlay.medir({ fps: 60, cpu: 12, gpu: null, temperatura: null })
     expect(pecasNaTela(ultimo())).toEqual(['desempenho', 'voz'])
   })
 })
