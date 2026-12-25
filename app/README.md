@@ -163,7 +163,7 @@ Ao transmitir a tela, o som do computador vai junto, sem as vozes da chamada:
 
 ## Overlay
 
-O overlay é feito de duas janelas transparentes, sempre no alto. Nada entra no processo do jogo, para não ser confundido com trapaça. A janela `fixo` mostra o que está fixado e deixa os cliques passarem para o jogo. A janela `painel` abre com o atalho, `Ctrl+Shift+O` de início, e recebe o mouse e o teclado. As duas só existem enquanto um jogo está aberto ou com "Experimentar agora".
+O overlay é feito de duas janelas transparentes, sempre no alto. Elas não entram no processo do jogo, para não ser confundidas com trapaça. A janela `fixo` mostra o que está fixado e deixa os cliques passarem para o jogo. A janela `painel` abre com o atalho, `Ctrl+Shift+O` de início, e recebe o mouse e o teclado. As duas só existem enquanto um jogo está aberto ou com "Experimentar agora".
 
 - `src/main/overlay/overlay.ts` guarda os ajustes, em `overlay.json`, e decide quando as janelas existem. `avisar` mostra um cartão por cima do jogo.
 - `src/main/overlay/janelas.ts` cria as janelas e registra o atalho.
@@ -173,6 +173,6 @@ O overlay é feito de duas janelas transparentes, sempre no alto. Nada entra no 
 
 Limites:
 
-- **FPS:** só dá para contar por dentro do jogo ou com permissão de administrador, então não aparece.
+- **FPS:** só dá para contar por dentro do jogo. No Linux, a pessoa pode ligar o MangoHud, que vem desligado por causa dos programas anti-trapaça. O jogo abre com ele, sem mostrar nada, e `src/main/overlay/mangohud.ts` lê as medições que ele grava em `fps/medicoes`, na pasta de dados do Kymera. Um jogo da Steam só abre com ele se a pessoa colar o texto dos ajustes nas opções de inicialização. No Windows, os FPS não aparecem.
 - **Windows:** um jogo em tela cheia exclusiva cobre o overlay. Em janela sem bordas, funciona.
 - **Wayland:** o atalho chega ao Kymera quando o jogo usa o XWayland, como quase todos os do Proton. Para um jogo que usa o Wayland direto, crie nas configurações do sistema um atalho para `kymera --overlay`, que abre e fecha o painel.

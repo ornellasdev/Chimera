@@ -15,7 +15,7 @@ export function compararOfertas(pagina: PaginaNaTela, outras: OfertaNaTela[]): O
   const { appId, edicoes } = pagina
   const ofertas: Omit<Oferta, 'melhor'>[] = outras.map(({ loja, moeda, endereco, ...preco }) => ({
     loja,
-    plataforma: 'Menor preço em lojas oficiais',
+    plataforma: 'Lojas oficiais',
     preco,
     moeda,
     lugar: { tipo: 'oferta', endereco }

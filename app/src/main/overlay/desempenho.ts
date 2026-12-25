@@ -54,14 +54,17 @@ export async function lerAmd(pasta = '/sys/class/drm'): Promise<Placa> {
   return SEM_PLACA
 }
 
-/** Mede o computador por fora do jogo, enquanto o overlay está ativo. */
+/** Mede o computador por fora do jogo, e lê os FPS que o MangoHud gravar, enquanto o overlay está ativo. */
 export class Medidor {
   private relogio: ReturnType<typeof setInterval> | undefined
   private nvidia: ChildProcess | null = null
   private placa: Placa | null = null
   private antes: Tempos = { ocupado: 0, total: 0 }
 
-  constructor(private readonly aoMedir: (desempenho: Desempenho) => void) {}
+  constructor(
+    private readonly aoMedir: (desempenho: Desempenho) => void,
+    private readonly lerFps: () => Promise<number | null>
+  ) {}
 
   ligar(): void {
     if (this.relogio) return
@@ -83,7 +86,8 @@ export class Medidor {
     const cpu = usoDoProcessador(this.antes, agora)
     this.antes = agora
     const placa = this.placa ?? (process.platform === 'linux' ? await lerAmd() : SEM_PLACA)
-    if (this.relogio) this.aoMedir({ cpu, ...placa })
+    const fps = await this.lerFps()
+    if (this.relogio) this.aoMedir({ fps, cpu, ...placa })
   }
 
   /** Vem com o driver, e um processo só escreve uma linha a cada medida. */

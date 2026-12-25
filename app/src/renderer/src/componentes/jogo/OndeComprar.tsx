@@ -181,11 +181,10 @@ export function OndeComprar({ estado, abrirFora }: Props) {
         <p className="nota">O preço mostrado é o da Steam. A comparação com outras lojas de PC ainda não está ligada.</p>
       ) : (
         <p className="nota">
-          O menor preço em lojas oficiais de PC vem do{' '}
+          A página do GG.deals mostra em qual loja está o menor preço. Fonte:{' '}
           <button type="button" className="elo" onClick={() => abrirFora({ tipo: 'ggdeals' })}>
             GG.deals
           </button>
-          , que mostra em qual loja ele está.
         </p>
       )}
       <p className="nota">

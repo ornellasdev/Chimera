@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { after, before, beforeEach, describe, it } from 'node:test'
+import { after, before, beforeEach, describe, it, mock } from 'node:test'
 import { criarPrecos } from '../supabase/functions/kymera/precos.ts'
 import { Selo } from '../supabase/functions/kymera/selo.ts'
 import { criarServidor } from '../supabase/functions/kymera/servidor.ts'
@@ -184,7 +184,6 @@ describe('jogos', () => {
   })
 
   it('procura o menor preço das outras lojas só com a chave do GG.deals', async () => {
-    const ana = await entrar(1)
     assert.deepEqual((await ana.eu('GET', '/jogos/100/precos')).corpo, { ofertas: null })
     const pedidos: URL[] = []
     let fora: (() => Response) | null = null
