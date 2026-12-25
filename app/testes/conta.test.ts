@@ -24,14 +24,16 @@ const inverter = async (texto: string) => [...texto].reverse().join('')
 
 function criar(
   abrirNavegador: (endereco: string) => Promise<void> = async (e) => void fetch(e),
-  aoMudar = () => {}
+  aoMudar = () => {},
+  aoReceberJogos = () => {}
 ) {
   return new Conta({
     arquivo,
     servidor: servidor.endereco,
     cofre: { cifrar: inverter, decifrar: inverter },
     abrirNavegador,
-    aoMudar
+    aoMudar,
+    aoReceberJogos
   })
 }
 
@@ -44,6 +46,30 @@ it('entra, guarda a sessão cifrada e continua na próxima vez', async () => {
   expect(outra.naTela()).toMatchObject({ nome: 'Ana', entrando: false, jogosPrivados: false })
   expect(outra.jogos).toHaveLength(7)
   expect(await outra.atualizar()).toEqual({ ok: true })
+})
+
+it('entra mesmo sem a Steam entregar os jogos, e os busca de novo', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    servidor.steamFora = true
+    const aoReceberJogos = vi.fn()
+    const conta = criar(undefined, undefined, aoReceberJogos)
+    expect(await conta.entrar('steam')).toEqual({ ok: true })
+    expect(conta.naTela()).toMatchObject({ nome: 'Ana', jogosPrivados: false })
+    expect(conta.jogos).toEqual([])
+    // Depois do login, a falha continua sendo avisada.
+    expect((await conta.atualizar()).ok).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(60_000)
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0))
+    expect(aoReceberJogos).not.toHaveBeenCalled()
+    servidor.steamFora = false
+    await vi.advanceTimersByTimeAsync(60_000)
+    await vi.waitFor(() => expect(aoReceberJogos).toHaveBeenCalledOnce())
+    expect(conta.jogos).toHaveLength(7)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 it('entra com um código por e-mail, escolhe o nome e liga a Steam sem trocar de conta', async () => {

@@ -136,9 +136,19 @@ export class Contas {
     }
   }
 
+  /** A Steam às vezes recusa o pedido. O login já foi confirmado, e o perfil se completa depois. */
+  async #perfilDaSteam(steamId: string): Promise<PerfilSteam | null> {
+    try {
+      return await this.#opcoes.perfil(steamId)
+    } catch (erro) {
+      console.error('Steam: login sem o perfil,', erro instanceof Error ? erro.message : erro)
+      return null
+    }
+  }
+
   /** Encontra a conta do login, ou cria uma. Devolve o id dela. */
   async entrar(provedor: NomeDoProvedor, { sujeito, rotulo, nome }: Identidade): Promise<string> {
-    const daSteam = provedor === 'steam' ? await this.#opcoes.perfil(sujeito) : null
+    const daSteam = provedor === 'steam' ? await this.#perfilDaSteam(sujeito) : null
     return this.#opcoes.banco('entrar', {
       p_provedor: provedor,
       p_sujeito: sujeito,
@@ -286,7 +296,7 @@ export class Contas {
       if (!login) return c.json({ erro: 'O login venceu. Tente de novo.' }, 400)
       const { provedor, identidade } = login
       const { id } = await c.get('conta')()
-      const daSteam = provedor === 'steam' ? await perfil(identidade.sujeito) : null
+      const daSteam = provedor === 'steam' ? await this.#perfilDaSteam(identidade.sujeito) : null
       const resultado = await banco('ligar_login', {
         p_eu: id,
         p_provedor: provedor,

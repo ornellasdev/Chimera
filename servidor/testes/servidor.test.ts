@@ -216,7 +216,7 @@ describe('saúde', () => {
     assert.equal((await app.request('/kymera/saude')).status, 503)
     const token = new Selo(SEGREDO).criar('sessao', { steamId: STEAM_ID }, 60)
     const headers = { Authorization: `Bearer ${token}` }
-    assert.equal((await app.request('/kymera/eu/perfil', { headers })).status, 502)
+    assert.equal((await app.request('/kymera/eu/jogos', { headers })).status, 502)
     assert.equal(pedidos.length, 0)
   })
 })

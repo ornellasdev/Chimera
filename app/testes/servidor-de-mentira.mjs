@@ -65,6 +65,8 @@ const PREFIXO = '/functions/v1/kymera'
  * sem nome, e o login da Epic já é de outra conta. O código do e-mail é 123456.
  */
 export async function criarServidor() {
+  /** Com `steamFora`, a lista de jogos falha como no servidor de verdade. */
+  const servidorFalso = { steamFora: false }
   let desafio = ''
   let provedor = 'steam'
   /** Verificações já usadas, porque cada uma vale uma vez. */
@@ -262,10 +264,11 @@ export async function criarServidor() {
     if (url.pathname === `${PREFIXO}/eu/perfil`) {
       return json({ ...conta, steamId: temSteam() ? STEAM_ID : null })
     }
+    if (servidorFalso.steamFora) return json({ erro: 'A Steam não respondeu. Tente de novo em alguns minutos.' }, 502)
     json({ jogos: temSteam() ? JOGOS : [] })
   })
   await new Promise((pronto) => servidor.listen(0, '127.0.0.1', pronto))
-  return {
+  return Object.assign(servidorFalso, {
     endereco: `http://127.0.0.1:${servidor.address().port}${PREFIXO}`,
     consultas,
     presencas,
@@ -289,5 +292,5 @@ export async function criarServidor() {
       servidor.close()
       servidor.closeAllConnections()
     }
-  }
+  })
 }

@@ -50,7 +50,7 @@ function criarCelular() {
   const paginas: URL[] = []
   const falhas: string[] = []
   const pedidos: string[] = []
-  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1', deOutraConta: false, versao: '0.17.0', semRaridade: false, sessao: 'sessao-certa', juntar: 0, driveVencido: false, drive: '', perfil: {}, partidas: [] as unknown[] }
+  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1', deOutraConta: false, versao: '0.17.0', semRaridade: false, steamFora: false, sessao: 'sessao-certa', juntar: 0, driveVencido: false, drive: '', perfil: {}, partidas: [] as unknown[] }
 
   const responder = (url: URL, opcoes?: RequestInit): unknown => {
     if (url.hostname === 'api.steampowered.com') {
@@ -121,6 +121,7 @@ function criarCelular() {
     }
     if (caminho === '/eu/perfil') return { id: `conta-${estado.steamId}`, steamId: estado.steamId, nome: 'Ana', avatar: null, ...estado.perfil }
     if (caminho === '/eu/jogos') {
+      if (estado.steamFora) return Response.json({ erro: 'A Steam não respondeu.' }, { status: 502 })
       return {
         jogos: [
           { appId: '10', nome: 'Farol', minutosJogados: 120, ultimaVez: '2026-12-01T00:00:00.000Z' },
@@ -420,6 +421,19 @@ describe('biblioteca', () => {
     await motor.sair()
     expect(aparelho.soquetes[1]!.close).toHaveBeenCalled()
     expect(await motor.verConversas()).toEqual([])
+  })
+
+  it('entra mesmo sem a Steam entregar os jogos, e os busca quando a pessoa volta', async () => {
+    aparelho.estado.steamFora = true
+    const motor = aparelho.abrir()
+    await motor.entrar('steam')
+    await motor.receberRetorno(`${RETORNO}?codigo=certo`)
+    expect(aparelho.falhas).toEqual([])
+    expect(await motor.verConta()).toMatchObject({ nome: 'Ana', jogosPrivados: false })
+    expect(await motor.listarJogos()).toEqual([])
+    aparelho.estado.steamFora = false
+    await motor.aoVoltar()
+    expect(await motor.listarJogos()).toHaveLength(2)
   })
 
   it('para de buscar em segundo plano e continua quando a pessoa volta', async () => {
