@@ -40,6 +40,26 @@ describe('Catalogo', () => {
     expect(new Set(iguais.map((j) => chaveDoJogo(j, catalogo.buscar(j))))).toEqual(new Set(['steam:413150']))
   })
 
+  it('não confunde com outro jogo as pastas em que a pessoa junta os dela', () => {
+    const doLinux = new Catalogo(join(import.meta.dirname, '../dados/lugares-dos-saves.json'), '/home/ana')
+    const daAna = ['/home/ana/Jogos/x', '/home/ana/x', '/home/ana/Downloads/x', '/home/outra/x', '/mnt/dev/Games/x']
+    expect(daAna.map((pasta) => doLinux.buscar(jogo({ nome: 'Jogo que não existe', pasta })))).toEqual(daAna.map(() => null))
+    const [um, dois] = ['Um jogo meu', 'Outro jogo meu'].map((nome) => jogo({ nome, pasta: '/home/ana/Jogos/x' }))
+    expect(chaveDoJogo(um!, doLinux.buscar(um!))).not.toBe(chaveDoJogo(dois!, doLinux.buscar(dois!)))
+  })
+
+  it('procura o save de outra edição, ou pelo nome do programa, sem mudar a chave', () => {
+    const sunset = jogo({ nome: 'Sea of Stars: Sunset Edition', pasta: '/home/ana/Jogos/sos' })
+    expect(catalogo.buscarParecido(sunset)?.nome).toBe('Sea of Stars')
+    expect(chaveDoJogo(sunset, catalogo.buscar(sunset))).toBe('nome:seaofstarssunsetedition')
+    const parecido = (nome: string, executavel?: string) => catalogo.buscarParecido(jogo({ nome, executavel }))?.nome
+    expect(parecido('Elden Ring Deluxe Edition')).toBe('Elden Ring')
+    expect(parecido('Stardew Valley v1.6.15')).toBe('Stardew Valley')
+    expect(parecido('Meu favorito', '/jogos/x/SeaOfStars.exe')).toBe('Sea of Stars')
+    expect(parecido('Meu favorito', '/jogos/x/Launcher.exe')).toBeUndefined()
+    expect(catalogo.buscarParecido(jogo({ id: 'steam:1', origem: 'steam', nome: 'Elden Ring Deluxe Edition' }))).toBeNull()
+  })
+
   it('não adivinha um jogo da Steam pelo nome', () => {
     expect(catalogo.buscar(jogo({ id: 'steam:1', origem: 'steam', nome: 'Stardew Valley' }))).toBeNull()
   })

@@ -91,7 +91,8 @@ function Lista({ saves, jogos, falar }: { saves: SavesNaTela; jogos: JogoNaTela[
   const esperando = saves.jogos.filter((s) => copiasDeFora(s).length > 0)
   const daqui = saves.jogos.filter((s) => s.jogo && s.situacao !== 'sem-save' && !esperando.includes(s))
   const deFora = saves.jogos.filter((s) => !s.jogo)
-  const sem = saves.jogos.filter((s) => s.situacao === 'sem-save')
+  const faltaPasta = saves.jogos.filter((s) => s.faltaPasta && s.situacao === 'sem-save')
+  const sem = saves.jogos.filter((s) => s.situacao === 'sem-save' && !s.faltaPasta)
   const porGuardar = daqui.filter((s) => s.situacao === 'sem-copia' || s.situacao === 'mudou')
   const linhas = (lista: SaveNaTela[]) =>
     lista.map((save) => <Linha key={save.chave} save={save} jogo={jogos.find((j) => j.id === save.jogo)} falar={falar} />)
@@ -143,9 +144,10 @@ function Lista({ saves, jogos, falar }: { saves: SavesNaTela; jogos: JogoNaTela[
         </p>
       )}
       {grupo(t('Escolha qual save usar'), esperando)}
+      {grupo(t('Diga onde o save fica'), faltaPasta)}
       {grupo(t('Neste computador'), daqui)}
       {grupo(t('Só na nuvem'), deFora)}
-      {daqui.length + deFora.length + esperando.length === 0 && !atualizando && (
+      {daqui.length + deFora.length + esperando.length + faltaPasta.length === 0 && !atualizando && (
         <Vazio
           icone={Save}
           titulo={t('Nenhum save por aqui')}
@@ -166,13 +168,15 @@ function Lista({ saves, jogos, falar }: { saves: SavesNaTela; jogos: JogoNaTela[
   )
 }
 
-function descrever({ situacao, copias, local, fazendo, jogo }: SaveNaTela): string {
+function descrever({ situacao, copias, local, fazendo, jogo, faltaPasta }: SaveNaTela): string {
   if (fazendo) return fazendo === 'guardando' ? t('Guardando na nuvem…') : t('Restaurando…')
   const [ultima] = copias
   const mudou = local ? t('Mudou {momento}', { momento: formatarMomento(local.mudouEm) }) : ''
   switch (situacao) {
     case 'sem-save':
-      return t('O Kymera não achou um save deste jogo.')
+      return faltaPasta
+        ? t('Você já jogou, mas o Kymera não achou o save. Escolha a pasta dele para guardar na nuvem.')
+        : t('O Kymera não achou um save deste jogo.')
     case 'sem-copia':
       return t('{mudou} · Ainda sem cópia na nuvem', { mudou })
     case 'em-dia':

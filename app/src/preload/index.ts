@@ -171,6 +171,7 @@ const api: ApiKymera = {
   saves,
   aoMudarSaves: (avisar) => ouvir(CANAIS.savesMudaram, avisar),
   aoAbrirConversa: (avisar) => ouvir(CANAIS.abrirConversa, avisar),
+  aoAbrirSaves: (avisar) => ouvir(CANAIS.abrirSaves, avisar),
   verAtualizacao: () => ipcRenderer.invoke(CANAIS.verAtualizacao),
   procurarAtualizacao: () => ipcRenderer.invoke(CANAIS.procurarAtualizacao),
   baixarAtualizacao: () => ipcRenderer.invoke(CANAIS.baixarAtualizacao),

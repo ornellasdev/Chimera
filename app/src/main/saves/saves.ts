@@ -38,6 +38,8 @@ interface Dados {
       pasta?: string
       /** O jogo fechou e o backup ainda não terminou. */
       pendente?: boolean
+      /** O jogo foi jogado, e nenhum save apareceu. A pessoa é avisada uma vez. */
+      semSave?: boolean
     }
   >
 }
@@ -59,6 +61,13 @@ interface Local {
   lugares: Lugar[]
   save: Save | null
   noRegistro: boolean
+  erro: string | null
+}
+
+export interface SaveNaoGuardado {
+  chave: string
+  nome: string
+  /** `null` quando falta a pessoa dizer em que pasta o save está. */
   erro: string | null
 }
 
@@ -85,6 +94,8 @@ interface Opcoes {
   buscar(url: string, opcoes?: RequestInit): Promise<Response>
   escolherPasta(): Promise<string | null>
   aoMudar(saves: SavesNaTela): void
+  /** O jogo fechou, e o save dele não foi guardado. */
+  aoNaoGuardar?(aviso: SaveNaoGuardado): void
   esperar?(ms: number): Promise<void>
 }
 
@@ -287,7 +298,12 @@ export class Saves implements ApiDosSaves {
     if (this.grandeDemais(pasta)) {
       return { ok: false, erro: 'Essa pasta tem muito mais do que o save. Escolha a pasta do save deste jogo.' }
     }
-    return this.mudarPasta(chave, pasta)
+    const { perfil } = this
+    const esperava = perfil?.dados.jogos[chave]?.semSave === true
+    const mudou = await this.mudarPasta(chave, pasta)
+    // A pessoa já jogou, e o backup só esperava a pasta.
+    if (mudou.ok && esperava && perfil?.drive && perfil.dados.automatico) return this.guardarSozinho(perfil, chave)
+    return mudou
   }
 
   esquecerPasta(chave: string): Promise<Resultado> {
@@ -309,7 +325,18 @@ export class Saves implements ApiDosSaves {
     perfil.dados.jogos[chave] = { ...perfil.dados.jogos[chave], pendente: true }
     this.gravar(perfil)
     await this.esperar(ESPERA_AO_FECHAR_MS)
-    await this.guardarSozinho(perfil, chave)
+    const guardado = await this.guardarSozinho(perfil, chave)
+    // Com outra conta aberta, o aviso apareceria para outra pessoa.
+    if (perfil !== this.perfil) return
+    const local = this.locais.get(chave)
+    const nome = local?.nome ?? chave
+    if (!guardado.ok) return this.opcoes.aoNaoGuardar?.({ chave, nome, erro: guardado.erro })
+    // Nos jogos das lojas, a lista é confiável: sem save, quase sempre ele fica com a própria loja.
+    if (local?.jogo.origem !== 'manual' || local.save || local.noRegistro || perfil.dados.jogos[chave]?.semSave) return
+    perfil.dados.jogos[chave] = { ...perfil.dados.jogos[chave], semSave: true }
+    this.gravar(perfil)
+    this.avisar()
+    this.opcoes.aoNaoGuardar?.({ chave, nome, erro: null })
   }
 
   /** Ao abrir o Kymera: termina o que ficou pela metade e guarda o que mudou enquanto ele estava fechado. */
@@ -365,14 +392,15 @@ export class Saves implements ApiDosSaves {
           fazendo: this.fazendo.get(chave) ?? null,
           erro: this.erros.get(chave) ?? local?.erro ?? null,
           noRegistro: local?.noRegistro ?? false,
-          pasta: perfil.dados.jogos[chave]?.pasta ?? null
+          pasta: perfil.dados.jogos[chave]?.pasta ?? null,
+          faltaPasta: !!local && !save && perfil.dados.jogos[chave]?.semSave === true
         }
       })
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
   }
 
-  private async guardarSozinho(perfil: Perfil, chave: string): Promise<void> {
-    await this.tarefa(
+  private async guardarSozinho(perfil: Perfil, chave: string): Promise<Resultado> {
+    return this.tarefa(
       chave,
       'guardando',
       async () => {
@@ -513,7 +541,7 @@ export class Saves implements ApiDosSaves {
       throw new ErroDeSave('Este jogo não está neste computador. Instale e abra uma vez para restaurar o save.')
     }
     const { pasta } = perfil.dados.jogos[chave] ?? {}
-    const dados = catalogo.buscar(jogo)
+    const dados = catalogo.buscar(jogo) ?? catalogo.buscarParecido(jogo)
     const lugares: Lugar[] = []
     if (pasta) {
       const semCaixa = sistema.plataforma === 'win32' || pasta.includes('/drive_c/')

@@ -101,6 +101,7 @@ import { lerJogoAbertoNaSteam } from './steam-aberto'
 import { vigiarPasta } from './vigia'
 import lugaresDosSaves from '../../dados/lugares-dos-saves.json?asset'
 import { t } from '../compartilhado/idioma'
+import { traduzirMensagem } from '../compartilhado/mensagens'
 
 const INTERVALO_CONTAGEM_MS = 60_000
 const INTERVALO_STEAM_MS = 20_000
@@ -437,6 +438,7 @@ export function registrarJogos(): Jogos {
         origem: tipo === 'emulador' ? ('emulador' as const) : ('manual' as const),
         nome,
         pasta: dirname(executavel),
+        executavel,
         prefixo: linux && tipo !== 'emulador' ? prefixoDoJogo(executavel, ferramentas, ambiente) : null
       }))
     ]
@@ -478,8 +480,23 @@ export function registrarJogos(): Jogos {
       if (drive === driveDe) return
       driveDe = drive
       if (drive) void progresso.sincronizar()
+    },
+    aoNaoGuardar: ({ nome, erro }) => {
+      if (!Notification.isSupported()) return
+      avisoDoSave?.close()
+      avisoDoSave = new Notification({
+        title: t('O save de {nome} não foi guardado', { nome }),
+        body: erro ? traduzirMensagem(erro) : t('O Kymera não achou a pasta do save. Clique para escolher.')
+      })
+      avisoDoSave.on('click', () => {
+        mostrarKymera()
+        enviar(CANAIS.abrirSaves)
+      })
+      avisoDoSave.show()
     }
   })
+  /** Sem guardar o aviso, o Electron pode descartá-lo antes do clique. */
+  let avisoDoSave: Notification | null = null
   /** Conta com o Drive ligado agora. */
   let driveDe: string | null = null
 

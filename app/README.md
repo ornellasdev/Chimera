@@ -163,7 +163,7 @@ A aba Saves guarda os saves no Google Drive da própria pessoa, na pasta "Saves 
 
 O código fica em `src/main/saves`:
 
-- `lugares.ts` diz onde cada jogo guarda os saves no Windows, no Linux e dentro do Proton ou do Wine. A lista, `dados/lugares-dos-saves.json`, vem do [Ludusavi Manifest](https://github.com/mtkennerly/ludusavi-manifest) (MIT), feito com os dados da [PCGamingWiki](https://www.pcgamingwiki.com). `scripts/lugares-dos-saves.py` a atualiza. Para um jogo fora dela, a pessoa escolhe a pasta.
+- `lugares.ts` diz onde cada jogo guarda os saves no Windows, no Linux e dentro do Proton ou do Wine. A lista, `dados/lugares-dos-saves.json`, vem do [Ludusavi Manifest](https://github.com/mtkennerly/ludusavi-manifest) (MIT), feito com os dados da [PCGamingWiki](https://www.pcgamingwiki.com). `scripts/lugares-dos-saves.py` a atualiza. Para um jogo fora dela, a pessoa escolhe a pasta; se ela já tiver jogado, o Kymera avisa. O nome das pastas só conta até a da pessoa ou uma em que ela junta jogos.
 - `arquivos.ts` lê, empacota e troca os arquivos.
 - `copias.ts` compara o save daqui com os da nuvem, e `drive.ts` fala com o Google. Os dois servem também ao celular.
 - `saves.ts` junta tudo: guarda quando um jogo fecha, e ao abrir o Kymera termina o que ficou pendente.
