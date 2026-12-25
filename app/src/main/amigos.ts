@@ -8,6 +8,7 @@ import {
   type Resultado,
   type Verificacao
 } from '../compartilhado/api'
+import type { Musica } from '../compartilhado/musica'
 import type { Resposta } from './conta'
 
 /** Intervalo entre os avisos ao servidor. Ele dá alguém por offline depois de 7 minutos sem aviso. */
@@ -36,7 +37,7 @@ interface Pessoa {
 interface Lista {
   codigo: string
   /** A descrição falta nos servidores mais antigos. */
-  amigos: (Pessoa & { descricao?: string; estado: 'online' | 'ausente' | 'offline'; jogo: JogoAberto | null })[]
+  amigos: (Pessoa & { descricao?: string; estado: 'online' | 'ausente' | 'offline'; jogo: JogoAberto | null; musica?: Musica | null })[]
   recebidos: Pessoa[]
   enviados: Pessoa[]
 }
@@ -46,6 +47,7 @@ interface Opcoes {
   arquivo(): string
   pedir<T>(metodo: string, caminho: string, corpo?: unknown): Promise<Resposta<T>>
   jogoAberto(): JogoAberto | null
+  spotify: { readonly tocando: Musica | null; ligar(ligado: boolean): void }
   /** A pessoa saiu de perto do computador. */
   longe(): boolean
   emUso(): boolean
@@ -57,17 +59,19 @@ const VAZIA: Lista = { codigo: '', amigos: [], recebidos: [], enviados: [] }
 /** Amigos da conta. Enquanto ela está ligada, avisa o servidor e recebe a situação de cada um. */
 export class Amigos {
   private modo: Modo
+  private mostraMusica: boolean
   private lista: Lista | null = null
   private falhou = false
   private ligado = false
   private espera: NodeJS.Timeout | undefined
+  private apagarMusica = false
   private avisando = false
   private avisarDeNovo = false
   private ultimoAviso = 0
-  private ultimoJogo: string | undefined
+  private ultimoContado: string | undefined
 
   constructor(private readonly opcoes: Opcoes) {
-    this.modo = this.lerModo()
+    ;({ modo: this.modo, musica: this.mostraMusica } = this.lerEscolhas())
   }
 
   naTela(): AmigosNaTela {
@@ -82,6 +86,7 @@ export class Amigos {
     return {
       situacao: this.falhou ? 'sem-conexao' : this.lista ? 'pronta' : 'carregando',
       modo: this.modo,
+      musica: { mostrar: this.mostraMusica, tocando: this.opcoes.spotify.tocando, escondida: this.modo === 'invisivel' },
       codigo,
       amigos: amigos.map((a) => ({
         ...pessoa(a),
@@ -95,7 +100,8 @@ export class Amigos {
                 capa: a.jogo.appId && capaDoAmigo(a.jogo.appId),
                 ...(a.jogo.noCelular && { noCelular: true })
               }
-            : null
+            : null,
+        musica: this.falhou ? null : (a.musica ?? null)
       })),
       recebidos: recebidos.map(pessoa),
       enviados: enviados.map(pessoa)
@@ -119,12 +125,11 @@ export class Amigos {
     clearTimeout(this.espera)
     this.lista = null
     this.falhou = false
-    this.ultimoJogo = undefined
-    if (ligado) {
-      // A escolha é de cada conta.
-      this.modo = this.lerModo()
-      void this.avisar()
-    }
+    this.ultimoContado = undefined
+    // As escolhas são de cada conta.
+    if (ligado) ({ modo: this.modo, musica: this.mostraMusica } = this.lerEscolhas())
+    this.opcoes.spotify.ligar(ligado && this.mostraMusica)
+    if (ligado) void this.avisar()
     this.opcoes.aoMudar()
   }
 
@@ -138,33 +143,66 @@ export class Amigos {
     void this.avisar()
   }
 
-  /** Avisa na hora se o jogo aberto for outro. */
-  jogoMudou(): void {
-    if (this.ligado && JSON.stringify(this.opcoes.jogoAberto()) !== this.ultimoJogo) void this.avisar()
+  /** Avisa na hora se o jogo aberto ou a música for outra. */
+  algoMudou(): void {
+    if (this.ligado && this.contado() !== this.ultimoContado) void this.avisar()
+  }
+
+  musicaMudou(): void {
+    this.opcoes.aoMudar()
+    this.algoMudou()
+  }
+
+  private contado(): string {
+    return JSON.stringify([this.opcoes.jogoAberto(), this.opcoes.spotify.tocando])
   }
 
   /** Some da lista dos amigos sem esperar o prazo, antes de fechar ou sair da conta. */
   async despedir(): Promise<void> {
     if (!this.ligado) return
-    const pedido = this.opcoes.pedir('POST', '/presenca', { estado: 'invisivel', jogo: null })
+    const pedido = this.opcoes.pedir('POST', '/presenca', {
+      estado: 'invisivel',
+      jogo: null,
+      ...(this.mostraMusica && { musica: null }),
+      // Quem não escolheu ficar invisível continua aparecendo pelo celular.
+      ...(this.modo !== 'invisivel' && { saindo: true })
+    })
     this.ligar(false)
     await pedido
   }
 
   async mudarModo(modo: unknown): Promise<Resultado> {
     if (!MODOS.includes(modo as Modo)) return { ok: false, erro: 'Opção inválida.' }
-    try {
-      const arquivo = this.opcoes.arquivo()
-      mkdirSync(dirname(arquivo), { recursive: true })
-      writeFileSync(arquivo, JSON.stringify({ versao: 1, modo }))
-    } catch (erro) {
-      console.error('Não foi possível salvar o modo:', erro)
-      return { ok: false, erro: 'Não foi possível salvar a sua escolha.' }
-    }
+    const salvo = this.salvarEscolhas(modo as Modo, this.mostraMusica)
+    if (!salvo.ok) return salvo
     this.modo = modo as Modo
     this.opcoes.aoMudar()
     await this.avisar()
     return { ok: true }
+  }
+
+  async mostrarMusica(mostrar: boolean): Promise<Resultado> {
+    const salvo = this.salvarEscolhas(this.modo, mostrar)
+    if (!salvo.ok) return salvo
+    // Ao desligar, um último aviso apaga a música que os amigos veem.
+    this.apagarMusica = !mostrar
+    this.mostraMusica = mostrar
+    this.opcoes.spotify.ligar(this.ligado && mostrar)
+    this.opcoes.aoMudar()
+    await this.avisar()
+    return { ok: true }
+  }
+
+  private salvarEscolhas(modo: Modo, musica: boolean): Resultado {
+    try {
+      const arquivo = this.opcoes.arquivo()
+      mkdirSync(dirname(arquivo), { recursive: true })
+      writeFileSync(arquivo, JSON.stringify({ versao: 1, modo, musica }))
+      return { ok: true }
+    } catch (erro) {
+      console.error('Não foi possível salvar as escolhas:', erro)
+      return { ok: false, erro: 'Não foi possível salvar a sua escolha.' }
+    }
   }
 
   adicionar(codigo: string): Promise<Resultado> {
@@ -226,31 +264,37 @@ export class Amigos {
 
   private async avisarUmaVez(): Promise<void> {
     const jogo = this.opcoes.jogoAberto()
-    this.ultimoJogo = JSON.stringify(jogo)
+    const musica = this.modo === 'invisivel' ? null : this.opcoes.spotify.tocando
+    const apagando = this.apagarMusica
+    this.ultimoContado = this.contado()
     this.ultimoAviso = Date.now()
     const estado =
       this.modo === 'invisivel' ? 'invisivel' : !jogo && this.opcoes.longe() ? 'ausente' : 'online'
     const resposta = await this.opcoes.pedir<Lista>('POST', '/presenca', {
       estado,
-      jogo: this.modo === 'visivel' ? jogo : null
+      jogo: this.modo === 'visivel' ? jogo : null,
+      ...((this.mostraMusica || apagando) && { musica })
     })
     // A pessoa pode ter saído enquanto o servidor respondia.
     if (!this.ligado) return
     this.falhou = !resposta.ok
-    if (resposta.ok) this.lista = resposta.dados
+    if (resposta.ok) {
+      this.lista = resposta.dados
+      if (apagando) this.apagarMusica = false
+    }
     this.opcoes.aoMudar()
   }
 
-  private lerModo(): Modo {
+  private lerEscolhas(): { modo: Modo; musica: boolean } {
     try {
-      const { modo } = JSON.parse(readFileSync(this.opcoes.arquivo(), 'utf8'))
-      if (MODOS.includes(modo)) return modo
+      const { modo, musica } = JSON.parse(readFileSync(this.opcoes.arquivo(), 'utf8'))
+      if (MODOS.includes(modo)) return { modo, musica: musica === true }
       throw new Error('formato inesperado')
     } catch (erro) {
-      if ((erro as NodeJS.ErrnoException).code === 'ENOENT') return 'visivel'
-      console.error('Não foi possível ler o modo:', erro)
+      if ((erro as NodeJS.ErrnoException).code === 'ENOENT') return { modo: 'visivel', musica: false }
+      console.error('Não foi possível ler as escolhas:', erro)
       // Na dúvida, ninguém aparece sem querer.
-      return 'invisivel'
+      return { modo: 'invisivel', musica: false }
     }
   }
 }

@@ -49,7 +49,7 @@ const pessoa = (id, nome) => ({ id, nome, avatar: null })
 const criarAmigos = () => ({
   codigo: 'ABCD2345',
   amigos: [
-    { ...pessoa('bia', 'Bia'), verificacao: 'criador', descricao: 'Só jogo de história.\nChame depois das 21h.', estado: 'online', jogo: { nome: 'Farol', appId: null } },
+    { ...pessoa('bia', 'Bia'), verificacao: 'criador', descricao: 'Só jogo de história.\nChame depois das 21h.', estado: 'online', jogo: { nome: 'Farol', appId: null }, musica: { nome: 'Maré alta', artista: 'Os Faróis', faixa: null } },
     { ...pessoa('caio', 'Caio'), estado: 'ausente', jogo: null },
     { ...pessoa('davi', 'Davi'), estado: 'offline', jogo: null }
   ],

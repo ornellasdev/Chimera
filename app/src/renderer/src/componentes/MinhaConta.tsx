@@ -31,7 +31,7 @@ export function MinhaConta({ conta, aoFalhar }: Props) {
       <h3 className="subtitulo">Seus dados</h3>
       <p className="nota">
         O servidor do Kymera guarda seu perfil (nome, foto, descrição e arte), suas formas de entrar, sua lista de amigos,
-        se você está online e o jogo aberto. Só amigos que você aceitou veem sua descrição, sua situação e o jogo, e ninguém
+        se você está online, o jogo aberto e, se você ligar a opção, a música do Spotify. Só amigos que você aceitou veem sua descrição, sua situação, o jogo e a música, e ninguém
         vê suas formas de entrar.
       </p>
       <div className="botoes">

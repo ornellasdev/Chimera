@@ -574,6 +574,7 @@ try {
   const coluna = pagina.getByRole('complementary', { name: 'Amigos' })
   const online = coluna.getByRole('region', { name: 'Online' })
   await online.getByText('Farol').waitFor()
+  await botao(online, 'Ouvir no Spotify: Maré alta, de Os Faróis').waitFor()
   await online.getByText('Ausente').waitFor()
   await coluna.getByText('Offline — 1').click()
   await coluna.getByText('Davi').waitFor()
@@ -941,6 +942,17 @@ try {
   await botao(pagina, 'Menu da conta').click()
   await botao(pagina, 'Aparecer online').click()
   await esperarPresenca({ estado: 'online', jogo: null })
+
+  // A música só é lida e contada aos amigos com a opção ligada. Aqui não há um Spotify aberto.
+  const mostrarMusica = pagina.getByRole('checkbox', { name: /^Mostrar a música que estou ouvindo/ })
+  await botao(pagina, 'Configurações').click()
+  await mostrarMusica.check()
+  await esperarPresenca({ estado: 'online', jogo: null, musica: null })
+  await mostrarMusica.scrollIntoViewIfNeeded()
+  await foto('configuracoes-spotify')
+  await mostrarMusica.uncheck()
+  await pagina.waitForFunction(() => window.kymera.verAmigos().then((a) => !a.musica.mostrar))
+  await botao(pagina, 'Perfil').click()
   await botao(abas, 'Visão geral').click()
 
   // Administração: dar uma assinatura, reativar uma conta e cuidar de um servidor.
@@ -1162,7 +1174,7 @@ try {
   const terminou = app.waitForEvent('close')
   await pagina.close({ runBeforeUnload: false })
   await terminou
-  await esperarPresenca({ estado: 'invisivel', jogo: null })
+  await esperarPresenca({ estado: 'invisivel', jogo: null, saindo: true })
 
   // A conta continua depois de fechar, mesmo com o servidor fora do ar.
   servidor.fechar()

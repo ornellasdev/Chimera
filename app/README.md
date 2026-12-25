@@ -128,6 +128,12 @@ Com a conta ligada, o aplicativo avisa o servidor a cada minuto, ou a cada 3 min
 
 Os jogos da Steam são percebidos no Linux pelo processo `reaper SteamLaunch` e no Windows pelo valor `RunningAppID` do registro. Um jogo oculto da biblioteca não aparece para os amigos. A escolha de esconder o jogo ou ficar invisível fica em `amigos.json`, só neste computador.
 
+## Música do Spotify
+
+Com a opção ligada em Configurações, `src/main/spotify.ts` olha a cada 10 segundos o que toca no aplicativo do Spotify: no Linux, pelo MPRIS, com o `busctl` do systemd; no Windows, pelos controles de mídia do sistema, com o PowerShell. O Spotify aberto no navegador não conta. No Windows não vem o número da faixa, então o link abre a busca, e um podcast pode aparecer como música.
+
+A API do Spotify ficou de fora: sem uma aprovação, ela só atende [cinco pessoas por aplicativo](https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security). A marca e o link seguem as [regras de marca do Spotify](https://developer.spotify.com/documentation/design), e a capa do álbum não aparece.
+
 ## Conversas
 
 `src/main/conversas.ts` serve ao computador e ao celular. Ele ouve o canal de avisos do servidor e busca a lista de conversas quando algo muda. As mensagens não ficam guardadas no computador. Com o Kymera em segundo plano, uma mensagem nova aparece como notificação do sistema.

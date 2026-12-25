@@ -48,6 +48,7 @@ public class CelularPlugin extends Plugin {
     /** Por aqui chegam às telas as imagens da transmissão. O Android antigo demais para isso não transmite. */
     @Override
     public void load() {
+        MusicaService.ouvinte = () -> notifyListeners("musicaMudou", new JSObject());
         ChamadaService.ouvinte = new ChamadaService.Ouvinte() {
             @Override
             public void sair() {
@@ -80,6 +81,7 @@ public class CelularPlugin extends Plugin {
         // As telas fecharam, e a chamada estava nelas.
         TelaCapturada.destino = null;
         ChamadaService.ouvinte = null;
+        MusicaService.ouvinte = null;
         ChamadaService.terminar(getContext());
     }
 
@@ -187,8 +189,9 @@ public class CelularPlugin extends Plugin {
 
     @PluginMethod
     public void apagarSessao(PluginCall chamada) {
-        // Quem entrar depois decide de novo se quer mostrar o jogo.
+        // Quem entrar depois decide de novo se quer mostrar o jogo e a música.
         JogoService.desligar(getContext());
+        MusicaService.desligar(getContext());
         new Avisos(getContext()).desligar();
         cofre().apagar();
         try {
@@ -309,6 +312,36 @@ public class CelularPlugin extends Plugin {
     @PluginMethod
     public void desligarJogoAberto(PluginCall chamada) {
         JogoService.desligar(getContext());
+        chamada.resolve();
+    }
+
+    /** Como está a opção de mostrar a música do Spotify, e o que toca agora. */
+    @PluginMethod
+    public void verMusica(PluginCall chamada) {
+        JSONObject tocando = MusicaService.tocando;
+        chamada.resolve(
+            new JSObject()
+                .put("ligado", MusicaService.ligado(getContext()))
+                .put("ouviu", MusicaService.ouviu(getContext()))
+                .put("invisivel", MusicaService.invisivel(getContext()))
+                .put("tocando", tocando == null ? JSONObject.NULL : tocando)
+        );
+    }
+
+    @PluginMethod
+    public void ligarMusica(PluginCall chamada) {
+        String servidor = chamada.getString("servidor", "");
+        if (!servidor.startsWith("https://")) {
+            chamada.reject("Endereço inválido.");
+            return;
+        }
+        MusicaService.ligar(getContext(), servidor);
+        chamada.resolve();
+    }
+
+    @PluginMethod
+    public void desligarMusica(PluginCall chamada) {
+        MusicaService.desligar(getContext());
         chamada.resolve();
     }
 

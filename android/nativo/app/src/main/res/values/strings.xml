@@ -4,6 +4,8 @@
     <string name="canal_das_mensagens">Mensagens</string>
     <string name="canal_do_jogo">Jogo aberto</string>
     <string name="aviso_do_jogo">Mostrando seu jogo aos amigos</string>
+    <string name="canal_da_musica">Música</string>
+    <string name="aviso_da_musica">Mostrando sua música aos amigos</string>
     <string name="canal_da_chamada">Chamada aberta</string>
     <string name="em_chamada">Em chamada</string>
     <string name="sair_da_chamada">Sair</string>

@@ -49,6 +49,7 @@ import {
 } from '../compartilhado/api'
 import { resumir } from '../compartilhado/anexos'
 import { ACOES_DO_OVERLAY } from '../compartilhado/overlay'
+import { enderecoDaMusica, type Musica } from '../compartilhado/musica'
 import { partidasNoTexto } from '../compartilhado/partida'
 import { contagem, temProgresso } from '../compartilhado/progresso'
 import { procurarProgramas } from './achados'
@@ -95,6 +96,7 @@ import {
   type JogoSteam,
   type JogoSteamNaLista
 } from './steam'
+import { Spotify } from './spotify'
 import { lerJogoAbertoNaSteam } from './steam-aberto'
 import { vigiarPasta } from './vigia'
 import lugaresDosSaves from '../../dados/lugares-dos-saves.json?asset'
@@ -235,10 +237,12 @@ export function registrarJogos(): Jogos {
     return retro.jogoAberto ? { nome: retro.jogoAberto, appId: null } : null
   }
 
+  const spotify = new Spotify(() => amigos.musicaMudou())
   const amigos = new Amigos({
     arquivo: () => arquivo('amigos', conta.id),
     pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
     jogoAberto,
+    spotify,
     longe: () => powerMonitor.getSystemIdleTime() >= AUSENTE_SEGUNDOS,
     emUso: () => janelaPrincipal()?.isFocused() ?? false,
     aoMudar: () => enviar(CANAIS.amigosMudaram, amigos.naTela())
@@ -393,7 +397,7 @@ export function registrarJogos(): Jogos {
       // Os jogos de emulador da biblioteca mostram estas conquistas.
       avisar()
       enviar(CANAIS.colecaoMudou, verColecao())
-      amigos.jogoMudou()
+      amigos.algoMudou()
     },
     aoTerminarPartida: contarPartida
   })
@@ -788,7 +792,7 @@ export function registrarJogos(): Jogos {
     registrar: registrarTempo,
     aoMudar: () => {
       avisar()
-      amigos.jogoMudou()
+      amigos.algoMudou()
     },
     aoTerminar: (id) => {
       void saves.jogoFechou(id)
@@ -1049,6 +1053,16 @@ export function registrarJogos(): Jogos {
   ipcMain.handle(CANAIS.copiarCodigo, () => clipboard.writeText(amigos.naTela().codigo))
   ipcMain.handle(CANAIS.trocarCodigo, () => amigos.trocarCodigo())
   ipcMain.handle(CANAIS.mudarModo, (_, modo: unknown) => amigos.mudarModo(modo))
+  ipcMain.handle(CANAIS.mostrarMusica, (_, mostrar: unknown) => amigos.mostrarMusica(mostrar === true))
+  ipcMain.handle(CANAIS.ouvirMusica, async (_, musica: Musica): Promise<Resultado> => {
+    try {
+      await shell.openExternal(enderecoDaMusica(musica))
+      return { ok: true }
+    } catch (erro) {
+      console.error('Não foi possível abrir o Spotify:', erro)
+      return { ok: false, erro: 'Não foi possível abrir o Spotify.' }
+    }
+  })
   ipcMain.handle(CANAIS.verConversas, () => conversas.naTela())
   ipcMain.handle(CANAIS.lerConversa, (_, amigo: unknown, antes: unknown) =>
     conversas.ler(String(amigo), Number(antes) || undefined)
@@ -1202,7 +1216,7 @@ export function registrarJogos(): Jogos {
     if (abertoNaSteam) void saves.jogoFechou(PREFIXO_STEAM + abertoNaSteam)
     abertoNaSteam = appId
     avisar()
-    amigos.jogoMudou()
+    amigos.algoMudou()
   }
   void verSteam()
   setInterval(() => void verSteam(), INTERVALO_STEAM_MS)

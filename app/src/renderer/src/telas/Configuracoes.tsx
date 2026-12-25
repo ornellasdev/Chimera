@@ -6,6 +6,7 @@ import { Aparelhos } from '../componentes/Aparelhos'
 import { MinhaConta } from '../componentes/MinhaConta'
 import { AjustesDeProtecao } from '../componentes/Protecao'
 import { AjustarSons } from '../componentes/Sons'
+import { useAmigos } from '../useAmigos'
 import { EXPLICACAO_DO_IP, useIpOculto } from '../voz/ip'
 import { AjustesDoOverlay } from './AjustesDoOverlay'
 
@@ -62,6 +63,11 @@ function Geral(props: Props) {
   }, [])
 
   const [ocultar, setOcultar] = useIpOculto()
+  const amigos = useAmigos()
+  const mostrarMusica = async (mostrar: boolean) => {
+    const resultado = await window.kymera.mostrarMusica(mostrar)
+    if (!resultado.ok) aoFalhar(resultado.erro)
+  }
   const { estado } = atualizacao
   const temNova = estado === 'disponivel' || estado === 'baixando' || estado === 'pronta'
 
@@ -111,6 +117,23 @@ function Geral(props: Props) {
       {conta && conta.nome !== null && <MinhaConta conta={{ ...conta, nome: conta.nome }} aoFalhar={aoFalhar} />}
       {conta && conta.nome !== null && (
         <>
+          <h2>Spotify</h2>
+          <label className="com-som">
+            <input
+              type="checkbox"
+              checked={amigos?.musica.mostrar ?? false}
+              disabled={!amigos}
+              onChange={(e) => void mostrarMusica(e.target.checked)}
+            />
+            <span>
+              Mostrar a música que estou ouvindo
+              <small>
+                {amigos?.musica.mostrar && amigos.musica.escondida
+                  ? 'Você está invisível, então seus amigos não veem a música.'
+                  : 'Seus amigos veem o nome da música e o artista enquanto ela toca no aplicativo do Spotify deste computador. Não precisa entrar na sua conta do Spotify.'}
+              </small>
+            </span>
+          </label>
           <h2>Bloqueios e denúncias</h2>
           <AjustesDeProtecao />
           <h2>Microfone, som e câmera</h2>

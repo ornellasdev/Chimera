@@ -29,6 +29,9 @@ function criarCelular() {
     ligarJogoAberto: vi.fn(async () => {}),
     desligarJogoAberto: vi.fn(async () => {}),
     pedirAcessoAoUso: async () => {},
+    verMusica: async () => ({ ligado: false, ouviu: false, invisivel: false, tocando: null }),
+    ligarMusica: vi.fn(async () => {}),
+    desligarMusica: vi.fn(async () => {}),
     ligarAvisos: vi.fn(async () => {}),
     verAvisos: async () => ({ permitidos: true }),
     pedirAvisos: vi.fn(async () => ({ permitidos: true })),
@@ -104,6 +107,7 @@ function criarCelular() {
       const bia = { id: 'b', nome: 'Bia', avatar: null }
       return { codigo: 'ABCD2345', amigos: [{ ...bia, estado: 'online', jogo: { nome: 'Farol', appId: '10' } }], recebidos: [], enviados: [] }
     }
+    if (caminho === '/eu/musica') return { invisivel: false }
     if (caminho === '/eu/celular') return { invisivel: false }
     if (caminho === '/eu/canal') return { canal: { endereco: 'wss://avisos', chave: 'x', nome: 'ana' }, firebase: { projeto: 'p', remetente: '1', app: 'a', chave: 'c' } }
     if (caminho === '/eu/partidas') return { partidas: estado.partidas }
@@ -470,6 +474,19 @@ describe('saída', () => {
     await motor.mostrarJogoAberto(false)
     expect(aparelho.celular.desligarJogoAberto).toHaveBeenCalled()
     expect(aparelho.pedidos).toContain('/api/eu/celular')
+  })
+
+  it('liga o serviço que mostra a música, apaga ao desligar e abre só o Spotify', async () => {
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    expect(await motor.mostrarMusica(true)).toEqual({ ok: true })
+    expect(aparelho.celular.ligarMusica).toHaveBeenCalledWith({ servidor: SERVIDOR })
+    expect(aparelho.pedidos).not.toContain('/api/eu/musica')
+    expect(await motor.mostrarMusica(false)).toEqual({ ok: true })
+    expect(aparelho.celular.desligarMusica).toHaveBeenCalled()
+    expect(aparelho.pedidos).toContain('/api/eu/musica')
+    await motor.ouvirMusica({ nome: 'Maré', artista: 'Os Faróis', faixa: null })
+    expect(aparelho.celular.abrirFora).toHaveBeenCalledWith({ endereco: 'https://open.spotify.com/search/Mar%C3%A9%20Os%20Far%C3%B3is' })
   })
 
   it('marca no Android os lembretes das partidas da pessoa, e os tira ao sair', async () => {

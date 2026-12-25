@@ -129,6 +129,22 @@ try {
   await ate('o fim do serviço', () => !servico())
   console.log('desligar: certo')
 
+  // O teste faz o papel do Spotify.
+  const spotify = (acao, ...dados) => adb('shell', 'am', 'broadcast', '-a', `com.spotify.music.${acao}`, ...dados)
+  const verMusica = () => naTela('return await Capacitor.Plugins.Celular.verMusica()')
+  avisos = 0
+  await naTela(`await Capacitor.Plugins.Celular.ligarMusica({ servidor: 'https://127.0.0.1:${PORTA_SERVIDOR}' })`)
+  await ate('o serviço da música', servico)
+  assert.equal((await verMusica()).ouviu, false)
+  spotify('metadatachanged', '--es', 'id', 'spotify:track:4uLU6hMCjMI75M1A2tKUQC', '--es', 'track', 'Mare', '--es', 'artist', 'Farois', '--ei', 'length', '200000')
+  await ate('a música', async () => (await verMusica()).tocando?.nome === 'Mare')
+  await ate('o aviso da música', () => avisos > 0)
+  spotify('playbackstatechanged', '--ez', 'playing', 'false', '--ei', 'playbackPosition', '9000')
+  await ate('a pausa', async () => (await verMusica()).tocando === null)
+  await naTela('await Capacitor.Plugins.Celular.desligarMusica()')
+  await ate('o fim do serviço da música', () => !servico())
+  console.log('música: certo')
+
   adb('shell', 'pm', 'grant', PACOTE, 'android.permission.POST_NOTIFICATIONS')
   adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
   // Um código que só existe no APK de teste mostra uma conversa como se ela viesse do servidor.

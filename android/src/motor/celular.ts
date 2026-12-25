@@ -1,4 +1,5 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import type { Musica } from '@app/compartilhado/musica'
 import type { Firebase } from '@app/main/conversas'
 
 export interface JogoAbertoNoCelular {
@@ -7,6 +8,15 @@ export interface JogoAbertoNoCelular {
   permitido: boolean
   /** Está invisível no computador, então os amigos não veem o jogo. */
   invisivel: boolean
+}
+
+export interface MusicaNoCelular {
+  ligado: boolean
+  /** O Spotify já mandou algum aviso. Sem nenhum, falta a pessoa ligar a opção dentro dele. */
+  ouviu: boolean
+  /** Está invisível no computador, então os amigos não veem a música. */
+  invisivel: boolean
+  tocando: Musica | null
 }
 
 export interface JogoDaPlayStore {
@@ -45,6 +55,11 @@ export interface Celular {
   ligarJogoAberto(dados: { servidor: string }): Promise<void>
   desligarJogoAberto(): Promise<void>
   pedirAcessoAoUso(): Promise<void>
+  verMusica(): Promise<MusicaNoCelular>
+  /** Um serviço nativo passa a ouvir o Spotify e a dizer ao servidor qual música toca. */
+  ligarMusica(dados: { servidor: string }): Promise<void>
+  desligarMusica(): Promise<void>
+  addListener(evento: 'musicaMudou', avisar: () => void): Promise<PluginListenerHandle>
   /** Registra o celular no Firebase, para receber mensagens com o Kymera fechado. */
   ligarAvisos(dados: { servidor: string; firebase: Firebase }): Promise<void>
   /** A pessoa deixou o Kymera mostrar notificações. */
@@ -93,6 +108,12 @@ export const celular = registerPlugin<Celular>('Celular', {
     ligarJogoAberto: async () => {},
     desligarJogoAberto: async () => {},
     pedirAcessoAoUso: async () => {},
+    verMusica: async () => JSON.parse(localStorage.getItem('musica-de-teste') ?? '{"ligado":false,"ouviu":false,"invisivel":false,"tocando":null}'),
+    ligarMusica: async () => {
+      const tocando = { nome: 'Maré alta', artista: 'Os Faróis', faixa: null }
+      localStorage.setItem('musica-de-teste', JSON.stringify({ ligado: true, ouviu: true, invisivel: false, tocando }))
+    },
+    desligarMusica: async () => localStorage.removeItem('musica-de-teste'),
     ligarAvisos: async () => {},
     verAvisos: async () => ({ permitidos: true }),
     pedirAvisos: async () => ({ permitidos: true }),
