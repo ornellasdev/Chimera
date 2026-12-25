@@ -1254,6 +1254,31 @@ try {
   await pagina.getByRole('dialog').waitFor({ state: 'hidden' })
   assert.equal(drive.copias().length, 2)
 
+  // Um jogo adicionado à mão grava em duas pastas, e a pessoa diz qual delas é a do save.
+  if (!windows) {
+    const pastaDaIlha = join(pasta, 'Ilha de Prata')
+    mkdirSync(pastaDaIlha)
+    const ilha = join(pastaDaIlha, 'ilha.sh')
+    writeFileSync(ilha, '#!/bin/sh\ncd "$(dirname "$0")"\nmkdir -p saves savegames\necho 1 > saves/um.dat\necho 2 > savegames/dois.dat\nsleep 2\n')
+    chmodSync(ilha, 0o755)
+    await botao(pagina, 'Biblioteca').click()
+    await escolher(ilha)
+    await adicionarPor(pagina, 'Jogo do PC')
+    await botao(pagina, 'Escolher arquivo').click()
+    await pagina.getByRole('textbox', { name: 'Nome' }).fill('Ilha de Prata')
+    await botao(pagina, 'Adicionar').click()
+    await botao(pagina, 'Jogar Ilha de Prata').click()
+    await pagina.getByRole('button', { name: 'Saves', exact: true }).click()
+    const falta = pagina.getByRole('region', { name: 'Diga onde o save fica' })
+    await falta.getByText('Qual é a do save?').waitFor({ timeout: 30_000 })
+    await foto('saves-duvida')
+    await botao(falta, `Usar ${join(pastaDaIlha, 'saves')}`).click()
+    await falta.waitFor({ state: 'hidden' })
+    await daqui.getByRole('heading', { name: 'Ilha de Prata' }).waitFor()
+    for (let i = 0; i < 50 && drive.copias().length < 3; i++) await new Promise((pronto) => setTimeout(pronto, 100))
+    assert.equal(drive.copias().length, 3)
+  }
+
   // Fechar a janela avisa os amigos antes de o aplicativo terminar.
   const terminou = app.waitForEvent('close')
   await pagina.close({ runBeforeUnload: false })

@@ -255,7 +255,7 @@ function Linha({ save, jogo, falar }: { save: SaveNaTela; jogo: JogoNaTela | und
           ))}
           {!!save.sugestoes?.length && (
             <p className="caminho">
-              <button type="button" className="mais" onClick={() => falar(api.recusarSugestoes(chave))}>
+              <button type="button" className="mais" style={{ marginLeft: 0 }} onClick={() => falar(api.recusarSugestoes(chave))}>
                 {t('Nenhuma destas')}
               </button>
             </p>
