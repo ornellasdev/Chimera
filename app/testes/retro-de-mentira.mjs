@@ -22,6 +22,8 @@ export function criarRetro() {
     /** Quando fez a última. */
     ultima: new Date('2026-12-01T12:00:00Z'),
     jogandoEm: new Date('2026-12-01T12:00:00Z'),
+    /** De outros jogos, das mais antigas para as mais novas. */
+    antigas: [],
     status: 200,
     pedidos: []
   }
@@ -47,15 +49,20 @@ export function criarRetro() {
           MostRecentAwardedDate: i === 0 ? estado.ultima.toISOString() : `2026-10-${20 - i}T10:00:00+00:00`
         }))
       }),
-      GetUserRecentAchievements: () =>
-        CONQUISTAS.slice(0, estado.feitas).map((Title, i) => ({
+      GetAchievementsEarnedBetween: () => {
+        const daVez = (texto) => Date.parse(`${texto.replace(' ', 'T')}Z`) / 1000
+        const doSonic = CONQUISTAS.slice(0, estado.feitas).map((Title, i) => ({
           Date: noFormato(i === estado.feitas - 1 ? estado.ultima : new Date('2026-11-30T10:00:00Z')),
           AchievementID: i + 1,
           Title,
           Description: 'Uma descrição.',
           BadgeURL: `/Badge/${i + 1}.png`,
           GameID: 1
-        })),
+        }))
+        return [...estado.antigas, ...doSonic]
+          .filter((c) => daVez(c.Date) >= Number(searchParams.get('f')) && daVez(c.Date) <= Number(searchParams.get('t')))
+          .slice(0, 500)
+      },
       GetUserRecentlyPlayedGames: () => [
         { GameID: 1, Title: JOGOS[0][1], ConsoleName: JOGOS[0][2], LastPlayed: noFormato(estado.jogandoEm), NumAchieved: estado.feitas }
       ],

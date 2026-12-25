@@ -1,20 +1,21 @@
-import type { JogoNaTela } from '../../../compartilhado/api'
+import type { JogoDoRetro, JogoNaTela } from '../../../compartilhado/api'
 import type { ConquistaComJogo } from '../colecao'
 import { TodasAsConquistas } from '../componentes/Conquistas'
 import { Fileira } from '../componentes/Fileira'
 import { RetroAchievements } from '../componentes/RetroAchievements'
 import { contar } from '../formato'
-import { pertoDeCompletar } from '../jogos'
+import { contarConquistas, pertoDeCompletar } from '../jogos'
 
 interface Props {
   jogos: JogoNaTela[]
+  retro: JogoDoRetro[]
   colecao: ConquistaComJogo[]
   aoAbrir: (id: string) => void
   aoFalhar: (erro: string) => void
 }
 
-export function Conquistas({ jogos, colecao, aoAbrir, aoFalhar }: Props) {
-  const total = jogos.reduce((soma, j) => soma + (j.conquistas?.feitas ?? 0), 0)
+export function Conquistas({ jogos, retro, colecao, aoAbrir, aoFalhar }: Props) {
+  const total = contarConquistas(jogos, retro).feitas
   return (
     <>
       <header className="cabecalho">

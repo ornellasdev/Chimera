@@ -120,6 +120,8 @@ A chave e as conquistas ficam só no aparelho, em `retro-<conta>.json`, com a ch
 
 Com a conta ligada, `src/main/emulador-aberto.ts` procura a cada 20 segundos um emulador entre os programas abertos. Enquanto houver um, o Kymera pergunta ao site, no máximo uma vez por minuto, qual é o jogo. O nome dele aparece para os amigos, com as mesmas escolhas de privacidade dos outros jogos.
 
+Todas as conquistas do site contam no nível e aparecem no perfil, mesmo as de jogos que não estão na biblioteca. Um jogo de emulador da biblioteca não conta duas vezes. Na primeira leitura depois de abrir, o Kymera pede a lista inteira, em partes de 500, e depois só as novas. A raridade pede uma consulta por jogo, uma de cada vez, e fica guardada.
+
 Um jogo de emulador da biblioteca é ligado ao do site pelo nome, sem contar acentos, pontuação e maiúsculas. Se o site tiver o mesmo nome em dois consoles, o Kymera não escolhe nenhum. Para testes, `KYMERA_RETRO` troca o endereço do site.
 
 ## Amigos

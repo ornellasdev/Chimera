@@ -1,6 +1,6 @@
 import { House, LibraryBig, Server, UserRound, Users, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import type { NovidadesNaTela } from '@app/compartilhado/api'
+import { PREFIXO_RETRO, type NovidadesNaTela } from '@app/compartilhado/api'
 import { JogosEmComum } from '@app/renderer/src/componentes/JogosEmComum'
 import { ListaDePartidas, ProvedorDePartidas } from '@app/renderer/src/componentes/Partidas'
 import { ProvedorDoMiniPerfil } from '@app/renderer/src/componentes/MiniPerfil'
@@ -13,6 +13,8 @@ import { useConversas } from '@app/renderer/src/useConversas'
 import type { JogoDeFora } from '@app/renderer/src/componentes/jogo/ForaDaBiblioteca'
 import { ContextoDosAlertas, useAlertasDaConta } from '@app/renderer/src/usePagina'
 import { useJogos } from '@app/renderer/src/useJogos'
+import { useRetro } from '@app/renderer/src/useRetro'
+import { DialogoDoJogo } from '@app/renderer/src/componentes/RetroAchievements'
 import { ContextoDosServidores, useServidores } from '@app/renderer/src/useServidores'
 import { DO_CELULAR } from '@app/renderer/src/voz/qualidade'
 import { ProvedorDaVoz, useVoz } from '@app/renderer/src/voz/contexto'
@@ -68,6 +70,10 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
   const conta = useConta()
   const jogos = useJogos()
   const colecao = useColecao(jogos)
+  const retro = useRetro()?.jogos ?? null
+  /** Id de um jogo do RetroAchievements, que nunca está na biblioteca do celular. */
+  const [noRetro, setNoRetro] = useState<string | null>(null)
+  const jogoDoRetro = retro?.find((j) => PREFIXO_RETRO + j.id === noRetro)
   const amigos = useAmigos()
   const conversas = useConversas()
   const servidores = useServidores()
@@ -174,7 +180,8 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
     if (jogos.some((j) => j.id === id)) abrirJogo(id)
     else abrirJogoDeFora(deFora)
   }
-  const comum = { jogos, aoAbrir: abrirJogo, aoFalhar: setErro }
+  const abrir = (id: string) => (id.startsWith(PREFIXO_RETRO) ? setNoRetro(id) : abrirJogo(id))
+  const comum = { jogos, aoAbrir: abrir, aoFalhar: setErro }
   const atualizar = async () => {
     const resultado = await motor.atualizar()
     if (!resultado.ok) setErro(resultado.erro)
@@ -204,7 +211,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
       <main key={tela} hidden={aberto !== null}>
         {tela === 'inicio' && <Inicio {...comum} motor={motor} aoAbrirDaLoja={abrirDaLoja} aoAtualizar={atualizar} abrirBiblioteca={() => irPara('biblioteca')} />}
         {tela === 'biblioteca' && <Biblioteca {...comum} motor={motor} aoAbrirDaLoja={abrirDaLoja} aoAtualizar={atualizar} />}
-        {tela === 'conquistas' && <Conquistas {...comum} colecao={colecao} aoVoltar={voltar} />}
+        {tela === 'conquistas' && <Conquistas {...comum} retro={retro ?? []} colecao={colecao} aoVoltar={voltar} />}
         {tela === 'servidores' && <Servidores servidores={servidores} aoAbrir={abrirServidor} aoAdicionar={() => setAdicionando({ convite: null })} />}
         {tela === 'amigos' && <Amigos conversas={conversas} aoConversar={abrirConversa} abrirPartidas={abrirPartidas} abrirComuns={abrirComuns} aoFalhar={setErro} />}
         {tela === 'perfil' && (
@@ -212,6 +219,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
             {...comum}
             conta={conta}
             nome={conta.nome}
+            retro={retro}
             colecao={colecao}
             abrirConfiguracoes={abrirConfiguracoes}
             abrirConquistas={() => irPara('conquistas')}
@@ -313,6 +321,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
           aoFechar={() => setAdicionando(null)}
         />
       )}
+      {jogoDoRetro && <DialogoDoJogo jogo={jogoDoRetro} aoFalhar={setErro} aoFechar={() => setNoRetro(null)} />}
       {juntando && <DialogoJuntar aoFechar={() => setJuntando(false)} />}
       {conta.semNome && !nomeAdiado ? (
         <DialogoNome atual={conta.nome} aoFechar={() => setNomeAdiado(true)} />

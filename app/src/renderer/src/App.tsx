@@ -1,6 +1,6 @@
 import { Bell, Check, ChevronDown, Monitor, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { MODOS, type AtualizacaoNaTela, type ContaNaTela, type JogoNaTela, type Modo, type NovidadesNaTela } from '../../compartilhado/api'
+import { MODOS, PREFIXO_RETRO, type AtualizacaoNaTela, type ContaNaTela, type JogoNaTela, type Modo, type NovidadesNaTela } from '../../compartilhado/api'
 import { useColecao } from './colecao'
 import { PainelDeAdministracao } from './componentes/PainelDeAdministracao'
 import { Avatar } from './componentes/Avatar'
@@ -36,6 +36,7 @@ import { ContarAoOverlay } from './overlay/ContarAoOverlay'
 import { ProvedorDaVoz } from './voz/contexto'
 import type { SalaAberta } from './voz/chamada'
 import { ChamadaRecebida, PainelDeVoz } from './componentes/Voz'
+import { DialogoDoJogo } from './componentes/RetroAchievements'
 import { Perfil, type AbaDoPerfil } from './telas/Perfil'
 import { useAmigos } from './useAmigos'
 import { useAtualizacao } from './useAtualizacao'
@@ -43,6 +44,7 @@ import { ContextoDaPessoa, pessoaDaConta, useConta } from './useConta'
 import { useConversas } from './useConversas'
 import { useGuardado } from './useGuardado'
 import { useJogos } from './useJogos'
+import { useRetro } from './useRetro'
 import { ContextoDosServidores, useServidores } from './useServidores'
 import { copiasDeFora, ContextoDosSaves, useSavesDoComputador } from './useSaves'
 
@@ -154,8 +156,12 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   const alertas = useAlertasDaConta(conta.nome != null)
   const precosBons = alertas.alertas?.filter((a) => a.chegou) ?? []
   const colecao = useColecao(jogos)
+  const retro = useRetro()?.jogos ?? null
+  /** Id de um jogo do RetroAchievements que não está na biblioteca. */
+  const [noRetro, setNoRetro] = useState<string | null>(null)
+  const jogoDoRetro = retro?.find((j) => PREFIXO_RETRO + j.id === noRetro)
   const [amigosFechados, setAmigosFechados] = useGuardado('amigos-fechados')
-  const faixa = conta.nome && conta.nivelPronto && jogos ? faixaDoNivel(calcularNivel(jogos).numero) : null
+  const faixa = conta.nome && conta.nivelPronto && jogos && retro ? faixaDoNivel(calcularNivel(jogos, retro).numero) : null
   const amigos = useAmigos()
   const conversas = useConversas()
   /** Amigo da conversa aberta em Social. */
@@ -224,6 +230,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   }
   const abrirJogo = (id: string) => {
     setErro(null)
+    if (id.startsWith(PREFIXO_RETRO)) return setNoRetro(id)
     origem.current = document.activeElement as HTMLElement | null
     setAberto(id)
   }
@@ -419,6 +426,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
           <Perfil
             conta={conta}
             jogos={jogos}
+            retro={retro}
             colecao={colecao}
             amigos={amigos}
             conversas={conversas}
@@ -430,7 +438,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
           />
         )}
         {tela === 'conquistas' && jogos && (
-          <Conquistas jogos={jogos} colecao={colecao} aoAbrir={abrirJogo} aoFalhar={setErro} />
+          <Conquistas jogos={jogos} retro={retro ?? []} colecao={colecao} aoAbrir={abrirJogo} aoFalhar={setErro} />
         )}
         {tela === 'social' && (
           <Social
@@ -521,6 +529,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
       />
       {/* Nas outras telas, o aviso cobriria o campo de escrever. */}
       {tela !== 'social' && tela !== 'servidores' && <Carregando />}
+      {jogoDoRetro && <DialogoDoJogo jogo={jogoDoRetro} aoFalhar={setErro} aoFechar={() => setNoRetro(null)} />}
       {adicionando && (
         <DialogoAdicionarServidor
           // Um link novo troca o que estava aberto.

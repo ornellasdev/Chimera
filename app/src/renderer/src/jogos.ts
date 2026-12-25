@@ -1,4 +1,4 @@
-import type { JogoNaTela } from '../../compartilhado/api'
+import type { Conquistas, JogoDoRetro, JogoNaTela } from '../../compartilhado/api'
 import { normalizar } from './formato'
 
 export type Filtro =
@@ -11,8 +11,32 @@ export type Filtro =
 
 export type Ordem = 'recentes' | 'nome' | 'tempo'
 
-export const estaCompleto = ({ conquistas }: JogoNaTela) =>
-  conquistas !== null && conquistas.feitas === conquistas.total
+const completas = ({ feitas, total }: Conquistas) => feitas === total
+
+export const estaCompleto = ({ conquistas }: JogoNaTela) => conquistas !== null && completas(conquistas)
+
+export interface ContagemDeConquistas {
+  feitas: number
+  platinas: number
+  /** Conquistas dos jogos com platina. */
+  comPlatina: number
+}
+
+/**
+ * As conquistas da biblioteca e as do RetroAchievements. Os jogos de emulador da biblioteca já estão na lista do
+ * site, então só contam por ela.
+ */
+export function contarConquistas(jogos: JogoNaTela[], retro: JogoDoRetro[]): ContagemDeConquistas {
+  const daBiblioteca = jogos.flatMap((j) => (j.origem !== 'emulador' && j.conquistas ? [j.conquistas] : []))
+  const soma = { feitas: 0, platinas: 0, comPlatina: 0 }
+  for (const jogo of [...daBiblioteca, ...retro]) {
+    soma.feitas += jogo.feitas
+    if (!completas(jogo)) continue
+    soma.platinas++
+    soma.comPlatina += jogo.feitas
+  }
+  return soma
+}
 
 const PASSA: Record<Exclude<Filtro, JogoNaTela['origem']>, (j: JogoNaTela) => boolean> = {
   todos: () => true,
