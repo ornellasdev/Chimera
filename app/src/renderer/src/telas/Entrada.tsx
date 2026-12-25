@@ -59,6 +59,7 @@ export function Entrada({ conta, erro = null }: Props) {
               <p>Ao entrar, você confirma que tem 18 anos ou mais.</p>
               <BotoesDeLogin
                 provedores={conta.provedores}
+                humano={conta.humano}
                 verbo="Entrar com"
                 aoTerminar={(resultado) => setFalha(resultado.ok ? null : resultado.erro)}
               />

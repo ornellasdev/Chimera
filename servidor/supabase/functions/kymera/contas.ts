@@ -3,6 +3,7 @@ import { createHash, createHmac, randomInt, randomUUID } from 'node:crypto'
 import { Hono } from 'hono'
 import type { Banco } from './banco.ts'
 import { lerEmail, type Carteiro } from './email.ts'
+import type { Porteiro } from './humano.ts'
 import type { Identidade } from './provedores.ts'
 import type { Selo } from './selo.ts'
 import type { PerfilSteam } from './steam.ts'
@@ -102,6 +103,8 @@ interface Opcoes {
   perfil(steamId: string): Promise<PerfilSteam>
   /** `null` enquanto o envio de e-mails não estiver configurado. */
   carteiro: Carteiro | null
+  /** `null` enquanto a verificação humana não estiver configurada. */
+  porteiro: Porteiro | null
 }
 
 /** Liga cada forma de entrar a uma conta do Kymera. */
@@ -157,7 +160,7 @@ export class Contas {
 
   /** Rotas do login por e-mail, para quem ainda não tem sessão. */
   rotasDeEmail() {
-    const { banco, segredo, carteiro } = this.#opcoes
+    const { banco, segredo, carteiro, porteiro } = this.#opcoes
     const app = new Hono()
     const resumir = (email: string, numero: string) =>
       createHmac('sha256', segredo).update(`email.${email}.${numero}`).digest('base64url')
@@ -167,6 +170,13 @@ export class Contas {
       const corpo: any = await c.req.json().catch(() => null)
       const email = lerEmail(corpo?.email)
       if (!email) return c.json({ erro: 'Confira o e-mail digitado.' }, 400)
+      if (porteiro && !(await porteiro(corpo.humano, 'email'))) {
+        // As versões até a 0.34 não mostram a verificação.
+        const erro = corpo.humano
+          ? 'Não deu para confirmar que você é uma pessoa. Tente de novo.'
+          : 'Reabra ou atualize o Kymera para entrar por e-mail, ou entre de outra forma.'
+        return c.json({ erro }, 403)
+      }
       const numero = String(randomInt(1_000_000)).padStart(6, '0')
       const situacao = await banco('pedir_codigo_email', { p_email: email, p_resumo: resumir(email, numero) })
       const recusa = RECUSAS_EMAIL[situacao]

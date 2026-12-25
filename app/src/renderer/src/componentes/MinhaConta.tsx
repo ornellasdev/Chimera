@@ -99,7 +99,7 @@ export function FormasDeEntrar({ conta, aoFalhar }: Props) {
         faltam.length > 0 && (
           <>
             <p className="nota">Ligue outra forma de entrar para não perder a conta se ficar sem uma delas.</p>
-            <BotoesDeLogin provedores={faltam} verbo="Ligar" aoTerminar={aoTerminar} />
+            <BotoesDeLogin provedores={faltam} humano={conta.humano} verbo="Ligar" aoTerminar={aoTerminar} />
           </>
         )
       )}

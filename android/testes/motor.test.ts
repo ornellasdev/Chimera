@@ -91,8 +91,8 @@ function criarCelular() {
       return { acesso: 'acesso-certo', segundos: 3600 }
     }
     if (caminho === '/eu/logins/google') return { token: (estado.sessao = 'sessao-sem-google') }
-    if (caminho === '/entrar/opcoes') return { provedores: ['steam', 'email', 'outro'], drive: true }
-    if (caminho === '/email') return { ok: true }
+    if (caminho === '/entrar/opcoes') return { provedores: ['steam', 'email', 'outro'], drive: true, humano: 'https://k.exemplo/verificar?em=app' }
+    if (caminho === '/email') return JSON.parse(String(opcoes?.body)).humano === 'email-1' ? { ok: true } : null
     if (caminho === '/email/conferir') {
       const { email, numero, desafio } = JSON.parse(String(opcoes?.body))
       if (email !== 'ana@exemplo.com' || numero !== '123456') return null
@@ -251,7 +251,9 @@ describe('login por e-mail', () => {
     const motor = aparelho.abrir()
     await motor.buscarProvedores()
     expect((await motor.verConta()).provedores).toEqual(['steam', 'email'])
-    await motor.pedirCodigoEmail('ana@exemplo.com')
+    expect((await motor.verConta()).humano).toBe('https://k.exemplo/verificar?em=app')
+    expect((await motor.pedirCodigoEmail('ana@exemplo.com', null)).ok).toBe(false)
+    expect(await motor.pedirCodigoEmail('ana@exemplo.com', 'email-1')).toEqual({ ok: true })
     expect((await motor.entrarComEmail('000000')).ok).toBe(false)
     expect(await motor.entrarComEmail('123456')).toEqual({ ok: true })
     expect((await motor.verConta()).nome).toBe('Ana')

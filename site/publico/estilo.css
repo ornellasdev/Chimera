@@ -117,3 +117,37 @@ footer {
 .texto ul {
   padding-left: 20px;
 }
+
+.verificar h1 {
+  font-size: 1.5rem;
+}
+
+.verificar .resumo {
+  margin: 12px 0 28px;
+  font-size: 1rem;
+}
+
+#situacao {
+  margin-top: 16px;
+}
+
+/* No login por e-mail, a página fica dentro do diálogo do aplicativo, que já diz para que ela serve. */
+.no-app {
+  display: block;
+  padding: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.no-app main {
+  justify-self: stretch;
+  max-width: none;
+}
+
+.no-app :is(.logo, h1, .resumo) {
+  display: none;
+}
+
+.no-app #situacao {
+  margin-top: 0;
+}

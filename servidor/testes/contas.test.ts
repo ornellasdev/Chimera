@@ -3,6 +3,7 @@ import { Buffer } from 'node:buffer'
 import { createHash } from 'node:crypto'
 import { after, before, beforeEach, describe, it } from 'node:test'
 import { criarCarteiro, lerEmail } from '../supabase/functions/kymera/email.ts'
+import { criarPorteiro, type Porteiro } from '../supabase/functions/kymera/humano.ts'
 import { criarEpic, criarGoogle } from '../supabase/functions/kymera/provedores.ts'
 import { Selo } from '../supabase/functions/kymera/selo.ts'
 import { criarServidor } from '../supabase/functions/kymera/servidor.ts'
@@ -55,8 +56,9 @@ const buscar = (async (entrada: string | URL, opcoes?: RequestInit) => {
   return Response.json({ sub: quem, preferred_username: 'GilNaEpic' })
 }) as typeof fetch
 
-const criar = () =>
+const criar = (porteiro: Porteiro | null = null) =>
   criarServidor({
+    porteiro,
     chaveSteam: 'x',
     segredo: SEGREDO,
     enderecoPublico: 'https://kymera.exemplo/api',
@@ -183,11 +185,12 @@ describe('formas de entrar', () => {
   it('mostra só os logins configurados', async () => {
     assert.deepEqual((await pedir('GET', '/entrar/opcoes')).corpo, {
       provedores: ['steam', 'google', 'epic', 'email'],
-      drive: false
+      drive: false,
+      humano: null
     })
     const semChaves = criarServidor({ chaveSteam: 'x', segredo: SEGREDO, enderecoPublico: 'https://k.e/api', banco })
     const opcoes = await semChaves.request('/kymera/entrar/opcoes')
-    assert.deepEqual(await opcoes.json(), { provedores: ['steam'], drive: false })
+    assert.deepEqual(await opcoes.json(), { provedores: ['steam'], drive: false, humano: null })
     for (const provedor of ['google', 'gog', 'email', 'constructor']) {
       const ida = await semChaves.request(`/kymera/entrar?porta=50000&desafio=${DESAFIO}&provedor=${provedor}`)
       assert.equal(ida.status, 400, provedor)
@@ -285,6 +288,67 @@ describe('código por e-mail', () => {
     assert.deepEqual(JSON.parse(String(body)).to, ['gil@exemplo.com'])
     assert.equal(String(body).includes('chave'), false)
     await assert.rejects(carteiro('gil@exemplo.com', '123456'), /resposta 403/)
+  })
+})
+
+describe('verificação humana', () => {
+  /** Turnstile de mentira: o token diz onde foi feito, e cada um vale uma vez. */
+  const usados = new Set<string>()
+  const turnstile = (async (url: string, { body }: RequestInit) => {
+    assert.equal(url, 'https://challenges.cloudflare.com/turnstile/v0/siteverify')
+    const { secret, response } = Object.fromEntries(body as URLSearchParams) as Record<string, string>
+    assert.equal(secret, 'secreta')
+    if (response === 'fora') throw new Error('sem rede')
+    if (response === 'erro') return new Response('', { status: 500 })
+    const [action, hostname] = response!.split('@')
+    if (usados.has(response!)) return Response.json({ success: false, 'error-codes': ['timeout-or-duplicate'] })
+    usados.add(response!)
+    return Response.json({ success: true, action, hostname })
+  }) as typeof fetch
+  const comPorteiro = criar(criarPorteiro('secreta', 'kymera.exemplo', turnstile))
+  const mandar = (corpo: object) =>
+    comPorteiro.request('/kymera/email', { method: 'POST', body: JSON.stringify({ email: 'gil@exemplo.com', ...corpo }) })
+  const ir = (mais: string) => comPorteiro.request(`/kymera/entrar?porta=50000&desafio=${DESAFIO}${mais}`)
+
+  beforeEach(() => usados.clear())
+
+  it('só envia o código por e-mail a quem passou, uma vez por verificação', async (t) => {
+    t.mock.method(console, 'error', () => {})
+    const recusados = ['fora', 'erro', 'entrar@kymera.exemplo', 'email@outro.exemplo', 'x'.repeat(2049), 7]
+    for (const humano of recusados) assert.equal((await mandar({ humano })).status, 403, String(humano))
+    const semToken = await mandar({})
+    assert.equal(semToken.status, 403)
+    assert.match(((await semToken.json()) as any).erro, /atualize o Kymera/)
+    assert.equal(await contar('codigos_email'), 0)
+    assert.equal(enviados.length, 0)
+
+    assert.equal((await mandar({ humano: 'email@kymera.exemplo' })).status, 200)
+    assert.equal(enviados.length, 1)
+    assert.equal((await mandar({ humano: 'email@kymera.exemplo', email: 'bia@exemplo.com' })).status, 403)
+  })
+
+  it('passa pela página de verificação antes de cada provedor, com o mesmo pedido', async (t) => {
+    t.mock.method(console, 'error', () => {})
+    for (const [mais, provedor] of [['', 'steam'], ['&provedor=google', 'google'], ['&provedor=epic', 'epic']]) {
+      usados.clear()
+      const ida = new URL((await ir(mais!)).headers.get('Location')!)
+      assert.equal(ida.origin + ida.pathname, 'https://kymera.exemplo/verificar')
+      assert.deepEqual(Object.fromEntries(ida.searchParams), { porta: '50000', desafio: DESAFIO, provedor })
+      const depois = await ir(`${mais}&humano=entrar@kymera.exemplo`)
+      assert.equal(depois.status, 302)
+      assert.notEqual(new URL(depois.headers.get('Location')!).host, 'kymera.exemplo')
+      assert.equal((await ir(`${mais}&humano=entrar@kymera.exemplo`)).status, 403)
+    }
+    assert.equal((await ir('&humano=email@kymera.exemplo')).status, 403)
+    const celular = await comPorteiro.request(`/kymera/entrar?app=android&desafio=${DESAFIO}&provedor=google`)
+    assert.equal(new URL(celular.headers.get('Location')!).searchParams.get('app'), 'android')
+    // Um pedido que não veio do aplicativo nem chega à verificação.
+    assert.equal((await comPorteiro.request('/kymera/entrar')).status, 400)
+  })
+
+  it('diz ao aplicativo qual página mostrar', async () => {
+    const opcoes = (await (await comPorteiro.request('/kymera/entrar/opcoes')).json()) as any
+    assert.equal(opcoes.humano, 'https://kymera.exemplo/verificar?em=app')
   })
 })
 

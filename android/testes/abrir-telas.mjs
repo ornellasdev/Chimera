@@ -13,6 +13,7 @@ import { criarPaginas, desenharImagem, responderDaLoja } from '../../app/testes/
 import { CHAVE, criarRetro } from '../../app/testes/retro-de-mentira.mjs'
 import { criarProtecao } from '../../app/testes/protecao-de-mentira.mjs'
 import { criarServidores, reagir } from '../../app/testes/servidores-de-mentira.mjs'
+import { mostrarVerificacao, PAGINA_HUMANA } from '../../app/testes/verificacao-de-mentira.mjs'
 
 /** Tamanhos em pixels de CSS. O último valor é a altura do furo da câmera. */
 const APARELHOS = {
@@ -103,7 +104,8 @@ async function responder(url, metodo, corpo) {
     return { ok: true }
   }
   if (pathname.endsWith('/eu/perfil')) return { id: 'ana', steamId: '1', nome: 'Ana', avatar: null, administra: true, assinatura: { plano: 'pro', ate: null }, verificacao: 'staff', logins: [{ provedor: 'steam', rotulo: 'Ana' }, { provedor: 'email', rotulo: 'ana@exemplo.com' }], ...perfil }
-  if (pathname.endsWith('/entrar/opcoes')) return { provedores: ['steam', 'google', 'epic', 'email'], drive: true }
+  if (pathname.endsWith('/email')) return { ok: corpo.humano.startsWith('email-') }
+  if (pathname.endsWith('/entrar/opcoes')) return { provedores: ['steam', 'google', 'epic', 'email'], drive: true, humano: PAGINA_HUMANA }
   if (pathname.endsWith('/eu/amigos')) {
     const pessoa = (nome, i) => ({ id: String(i), nome, avatar: null })
     return {
@@ -277,6 +279,18 @@ try {
     await pagina.getByRole('button', { name: /e-mail/ }).waitFor()
     await pagina.waitForTimeout(900)
     await conferir('entrada')
+    await mostrarVerificacao(pagina, new URL(endereco).origin)
+    await pagina.getByRole('button', { name: /e-mail/ }).click()
+    await pagina.getByRole('textbox', { name: 'E-mail' }).fill('ana@exemplo.com')
+    const humano = pagina.frameLocator('iframe[title="Verificação humana"]').getByRole('button', { name: 'Sou humano' })
+    await humano.waitFor()
+    assert.equal(await pagina.getByRole('button', { name: 'Enviar código' }).isDisabled(), true)
+    await conferir('verificacao-humana')
+    // Com KYMERA_ESCALA, o clique do Playwright erra o lugar dentro do quadro.
+    await humano.dispatchEvent('click')
+    await pagina.getByRole('button', { name: 'Enviar código' }).click()
+    await pagina.getByRole('textbox', { name: 'Código', exact: true }).waitFor()
+    await pagina.getByRole('button', { name: 'Cancelar' }).click()
     await pagina.evaluate(() => window.kymera.mudarAbrindo(true))
     await pagina.getByRole('heading', { name: 'Abrindo a sua biblioteca' }).waitFor()
     await conferir('abrindo')

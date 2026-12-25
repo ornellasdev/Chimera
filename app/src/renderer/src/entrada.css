@@ -130,3 +130,22 @@
     animation: none;
   }
 }
+
+/* A verificação do Cloudflare precisa de 300 por 65 pixels, e a mensagem de erro, de um pouco mais. */
+.humano {
+  display: grid;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.humano iframe {
+  /* No celular, o diálogo tem 288, e a sobra cabe nas margens dele. */
+  justify-self: center;
+  width: max(100%, 300px);
+  height: 72px;
+  border: 0;
+}
+
+.humano [role='alert'] {
+  font-weight: 400;
+}

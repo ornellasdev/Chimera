@@ -290,6 +290,7 @@ export class Motor implements ApiDoCelular {
   private imagens: Imagens = {}
   private favoritos: string[] = []
   private provedores: Provedor[] | null = null
+  private humano: string | null = null
   /** E-mail que recebeu o último código. */
   private email: string | null = null
   private amigos: ListaDeAmigos | null = null
@@ -477,7 +478,12 @@ export class Motor implements ApiDoCelular {
     await this.pronto
     if (this.provedores) return
     try {
-      const { provedores, drive } = await this.pedir<{ provedores: string[]; drive?: boolean }>('/entrar/opcoes', null)
+      const { provedores, drive, humano } = await this.pedir<{
+        provedores: string[]
+        drive?: boolean
+        humano?: string | null
+      }>('/entrar/opcoes', null)
+      this.humano = humano ?? null
       this.saves.saberDoDrive(drive === true)
       this.provedores = PROVEDORES.filter((p) => provedores.includes(p))
       this.contaMudou.enviar(this.contaNaTela())
@@ -507,9 +513,9 @@ export class Motor implements ApiDoCelular {
     }
   }
 
-  async pedirCodigoEmail(email: string): Promise<Resultado> {
+  async pedirCodigoEmail(email: string, humano: string | null): Promise<Resultado> {
     return this.tentar(async () => {
-      await this.pedir('/email', null, comCorpo('POST', { email }))
+      await this.pedir('/email', null, comCorpo('POST', { email, humano }))
       this.email = email
     })
   }
@@ -1313,6 +1319,7 @@ export class Motor implements ApiDoCelular {
       entrando: this.entrando,
       abrindo: this.abrindo,
       provedores: this.provedores ?? ['steam'],
+      humano: this.humano,
       logins: perfil?.logins ?? [],
       semNome: perfil?.semNome ?? false,
       nome: perfil?.nome ?? null,

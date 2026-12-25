@@ -5,6 +5,7 @@ import { siEpicgames, siSteam } from 'simple-icons'
 import type { Provedor, ResultadoLogin } from '../../../compartilhado/api'
 import { NOMES_DOS_LOGINS } from '../formato'
 import { Dialogo } from './Dialogo'
+import { Humano } from './Humano'
 import { Vazio } from './Vazio'
 
 const DESENHOS = { steam: siSteam, epic: siEpicgames }
@@ -52,13 +53,15 @@ const ARTIGOS = { steam: 'a ', google: 'o ', epic: 'a ', email: '' }
 
 interface Props {
   provedores: Provedor[]
+  /** Página da verificação humana, antes do código por e-mail. */
+  humano: string | null
   /** Começo do texto de cada botão. */
   verbo: 'Entrar com' | 'Ligar'
   aoTerminar: (resultado: ResultadoLogin) => void
 }
 
 /** Um botão por forma de entrar. O e-mail abre um diálogo, e os outros abrem o navegador. */
-export function BotoesDeLogin({ provedores, verbo, aoTerminar }: Props) {
+export function BotoesDeLogin({ provedores, humano, verbo, aoTerminar }: Props) {
   const [comEmail, setComEmail] = useState(false)
   return (
     <>
@@ -81,7 +84,7 @@ export function BotoesDeLogin({ provedores, verbo, aoTerminar }: Props) {
       {comEmail &&
         // Fora daqui, para não herdar o texto centralizado de quem mostra os botões.
         createPortal(
-          <DialogoEmail aoTerminar={aoTerminar} aoFechar={() => setComEmail(false)} />,
+          <DialogoEmail humano={humano} aoTerminar={aoTerminar} aoFechar={() => setComEmail(false)} />,
           document.body
         )}
     </>
@@ -89,13 +92,18 @@ export function BotoesDeLogin({ provedores, verbo, aoTerminar }: Props) {
 }
 
 /** Primeiro o e-mail, depois o código que chega nele. */
-function DialogoEmail({ aoTerminar, aoFechar }: Pick<Props, 'aoTerminar'> & { aoFechar: () => void }) {
+function DialogoEmail({ humano, aoTerminar, aoFechar }: Pick<Props, 'humano' | 'aoTerminar'> & { aoFechar: () => void }) {
   const [email, setEmail] = useState('')
   const [numero, setNumero] = useState('')
   const [enviado, setEnviado] = useState(false)
+  const [token, setToken] = useState<string | null>(null)
+  const [tentativa, setTentativa] = useState(0)
 
   const pedir = async () => {
-    const resultado = await window.kymera.pedirCodigoEmail(email)
+    const resultado = await window.kymera.pedirCodigoEmail(email, token)
+    // Cada verificação vale uma vez, mesmo quando o envio falha.
+    setToken(null)
+    setTentativa((n) => n + 1)
     if (resultado.ok) setEnviado(true)
     return resultado
   }
@@ -113,6 +121,7 @@ function DialogoEmail({ aoTerminar, aoFechar }: Pick<Props, 'aoTerminar'> & { ao
         key="email"
         titulo="Usar o seu e-mail"
         confirmar="Enviar código"
+        ocupado={humano !== null && token === null}
         fecharAoConfirmar={false}
         aoConfirmar={pedir}
         aoFechar={aoFechar}
@@ -130,6 +139,7 @@ function DialogoEmail({ aoTerminar, aoFechar }: Pick<Props, 'aoTerminar'> & { ao
             onChange={(e) => setEmail(e.target.value)}
           />
         </label>
+        {humano && <Humano key={tentativa} pagina={humano} aoMudar={setToken} />}
       </Dialogo>
     )
   }
