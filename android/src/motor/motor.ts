@@ -29,6 +29,7 @@ import {
   type VersaoAnterior
 } from '@app/compartilhado/api'
 import { emParalelo, emPartes } from '@app/compartilhado/paralelo'
+import { conquistasNaTela, contagem, feitasNaTela } from '@app/compartilhado/progresso'
 import { Administracao } from '@app/main/administracao'
 import { Anexos } from '@app/main/anexos'
 import { Atualizacao, type Motor as MotorDeAtualizacao } from '@app/main/atualizacao'
@@ -417,7 +418,7 @@ export class Motor implements ApiDoCelular {
       pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
       achar: (id) => {
         const jogo = this.jogosNaTela().find((j) => j.id === id)
-        return jogo ? { nome: jogo.nome, appId: this.appId(id) } : null
+        return jogo ? { nome: jogo.nome, appId: jogo.origem === 'steam' ? this.appId(id) : null } : null
       },
       // As páginas da Steam abrem no aplicativo dela, se a pessoa o tiver.
       abrir: (endereco) => opcoes.celular.abrirFora({ endereco })
@@ -428,7 +429,11 @@ export class Motor implements ApiDoCelular {
       pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
       abrirGoogle: () => this.abrirNoNavegador('/drive/ligar', {}, 'drive'),
       cancelar: () => opcoes.guarda.apagar('login'),
-      aoMudar: (saves) => this.savesMudaram.enviar(saves)
+      aoMudar: (saves) => this.savesMudaram.enviar(saves),
+      aoMudarProgresso: () => {
+        this.jogosMudaram.enviar(this.jogosNaTela())
+        this.colecaoMudou.enviar(this.colecaoNaTela())
+      }
     })
     this.pronto = this.carregar().catch((erro) => console.error('Dados guardados:', erro))
   }
@@ -749,6 +754,8 @@ export class Motor implements ApiDoCelular {
   }
 
   async verConquistas(id: string): Promise<ResultadoConquistas> {
+    const doComputador = this.saves.progresso.find((p) => p.chave === id)
+    if (doComputador) return { ok: true, conquistas: conquistasNaTela(doComputador) }
     const { sessao } = this
     if (!sessao) return { ok: false, erro: 'Entre na sua conta para ver as conquistas.' }
     try {
@@ -782,6 +789,7 @@ export class Motor implements ApiDoCelular {
   private async completar(): Promise<void> {
     const { sessao } = this
     if (!sessao || this.buscandoConquistas === sessao) return
+    void this.saves.atualizarSeLigado()
     this.buscandoConquistas = sessao
     const continuar = () => this.sessao === sessao && this.visivel()
     const conquistas = async () => {
@@ -1274,7 +1282,7 @@ export class Motor implements ApiDoCelular {
 
   private jogosNaTela(): JogoNaTela[] {
     const favoritos = new Set(this.favoritos)
-    return (this.dados?.jogos ?? []).map(({ appId, nome, minutosJogados, ultimaVez }) => {
+    const daSteam = (this.dados?.jogos ?? []).map(({ appId, nome, minutosJogados, ultimaVez }): JogoNaTela => {
       const id = PREFIXO_STEAM + appId
       const contagem = this.dados?.conquistas[appId]
       return {
@@ -1292,13 +1300,32 @@ export class Motor implements ApiDoCelular {
         conquistas: contagem?.total ? { feitas: contagem.feitas, total: contagem.total } : null
       }
     })
+    // Os de fora da Steam ficam no computador. Aqui aparece o progresso que ele guardou no Drive.
+    const doComputador = this.saves.progresso.map(
+      (total): JogoNaTela => ({
+        id: total.chave,
+        origem: total.origem,
+        nome: total.nome,
+        segundosJogados: total.segundos,
+        ultimaVez: total.ultimaVez,
+        adicionadoEm: '',
+        rodando: false,
+        instalado: false,
+        capa: null,
+        arte: null,
+        favorito: favoritos.has(total.chave),
+        conquistas: contagem(total)
+      })
+    )
+    return [...daSteam, ...doComputador]
   }
 
   private colecaoNaTela(): ConquistaFeita[] {
-    return Object.entries(this.colecao).flatMap(([appId, { lista }]) =>
+    const daSteam = Object.entries(this.colecao).flatMap(([appId, { lista }]) =>
       // As versões até a 0.20.0 guardavam o endereço antigo dos ícones.
       lista.map((c) => ({ ...c, icone: c.icone && enderecoDoIcone(appId, c.icone), jogo: PREFIXO_STEAM + appId }))
     )
+    return [...daSteam, ...this.saves.progresso.flatMap((total) => feitasNaTela(total.chave, total))]
   }
 
   private maisJogados(): JogoDaConta[] {

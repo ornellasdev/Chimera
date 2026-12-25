@@ -294,6 +294,12 @@ export class Saves implements ApiDosSaves {
     return this.mudarPasta(chave, null)
   }
 
+  /** Usa o Drive para outra coisa da pessoa, na vez dela. Com ele desligado, não faz nada. */
+  async comDrive(fazer: (drive: Drive) => Promise<void>): Promise<Resultado> {
+    if (!this.perfil?.drive) return OK
+    return this.tarefa(null, null, (perfil) => fazer(this.exigirDrive(perfil)))
+  }
+
   /** O jogo fechou: guarda o save, se ele mudou. */
   async jogoFechou(id: string): Promise<void> {
     const { perfil } = this

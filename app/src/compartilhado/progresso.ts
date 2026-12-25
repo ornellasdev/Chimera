@@ -1,0 +1,187 @@
+import type { ConquistaFeita, ConquistaNaTela, Conquistas, JogoNaTela } from './api'
+
+/** Origens com as conquistas do Kymera. As da Steam e dos emuladores têm as próprias. */
+export const ORIGENS_DO_PROGRESSO = ['manual', 'recomp', 'epic', 'gog'] as const
+export type OrigemDoProgresso = (typeof ORIGENS_DO_PROGRESSO)[number]
+export const temProgresso = (origem: JogoNaTela['origem']): origem is OrigemDoProgresso =>
+  ORIGENS_DO_PROGRESSO.some((o) => o === origem)
+
+/** O que um computador sabe sobre um jogo. */
+export interface Registro {
+  /** Id na biblioteca do computador. */
+  jogo: string
+  /** Igual para o mesmo jogo em todos os computadores. */
+  chave: string
+  nome: string
+  origem: OrigemDoProgresso
+  segundos: number
+  ultimaVez: string | null
+  /** Dias em que a pessoa jogou, como AAAA-MM-DD, no fuso dela. */
+  dias: string[]
+  /** Data de cada conquista, ou `null` se o Kymera não viu a hora em que ela foi feita. */
+  feitas: Record<string, string | null>
+  /** O jogo saiu da biblioteca. O progresso fica, para o caso de ele voltar. */
+  removido?: boolean
+}
+
+export interface ProgressoDoComputador {
+  computador: string
+  jogos: Registro[]
+}
+
+/** O progresso em um jogo, somando os computadores da pessoa. */
+export type Total = Omit<Registro, 'jogo' | 'removido'>
+
+const DIAS_DE_VOLTA = 30
+/** O bastante para as conquistas, sem o arquivo crescer para sempre. */
+export const DIAS_GUARDADOS = 400
+
+interface Conquista {
+  id: string
+  nome: string
+  descricao: string
+  /** Falta na que depende da volta ao jogo. */
+  meta?: { de: 'horas' | 'dias'; valor: number }
+}
+
+const VOLTA = 'volta'
+const CONQUISTAS: Conquista[] = [
+  { id: 'horas-1', nome: 'Primeiros passos', descricao: 'Jogue por 1 hora.', meta: { de: 'horas', valor: 1 } },
+  { id: 'horas-5', nome: 'Pegando o jeito', descricao: 'Jogue por 5 horas.', meta: { de: 'horas', valor: 5 } },
+  { id: 'horas-10', nome: 'Já é de casa', descricao: 'Jogue por 10 horas.', meta: { de: 'horas', valor: 10 } },
+  { id: 'horas-25', nome: 'Dedicação', descricao: 'Jogue por 25 horas.', meta: { de: 'horas', valor: 25 } },
+  { id: 'horas-50', nome: 'Veterano', descricao: 'Jogue por 50 horas.', meta: { de: 'horas', valor: 50 } },
+  { id: 'horas-100', nome: 'Lenda', descricao: 'Jogue por 100 horas.', meta: { de: 'horas', valor: 100 } },
+  { id: 'dias-3', nome: 'Só mais uma', descricao: 'Jogue em 3 dias diferentes.', meta: { de: 'dias', valor: 3 } },
+  { id: 'dias-7', nome: 'Hábito', descricao: 'Jogue em 7 dias diferentes.', meta: { de: 'dias', valor: 7 } },
+  { id: 'dias-30', nome: 'Companheiro de jornada', descricao: 'Jogue em 30 dias diferentes.', meta: { de: 'dias', valor: 30 } },
+  { id: VOLTA, nome: 'Quanto tempo!', descricao: `Volte ao jogo depois de ${DIAS_DE_VOLTA} dias longe dele.` }
+]
+
+type Medidas = Pick<Total, 'segundos' | 'dias' | 'feitas'>
+
+/** Quanto falta para a meta, em segundos ou em dias. */
+const falta = ({ segundos, dias }: Medidas, { de, valor }: NonNullable<Conquista['meta']>) =>
+  de === 'horas' ? valor * 3600 - segundos : valor - dias.length
+
+/** Conquistas que a pessoa já merece e que ainda não foram anotadas. */
+export const porAnotar = (total: Medidas, voltou = false): Conquista[] =>
+  CONQUISTAS.filter((c) => !(c.id in total.feitas) && (c.meta ? falta(total, c.meta) <= 0 : voltou))
+
+export const ficouLonge = (antes: string | null, agora: Date): boolean =>
+  antes !== null && agora.getTime() - Date.parse(antes) >= DIAS_DE_VOLTA * 86_400_000
+
+const juntarDias = (listas: string[][]) => [...new Set(listas.flat())].sort().slice(-DIAS_GUARDADOS)
+
+/** Fica a data mais antiga. Uma conquista sem data só vale se nenhum computador tiver uma. */
+function juntarFeitas(listas: Registro['feitas'][]): Registro['feitas'] {
+  const juntas: Registro['feitas'] = {}
+  for (const [id, quando] of listas.flatMap((f) => Object.entries(f))) {
+    const outra = juntas[id]
+    juntas[id] = quando && outra ? (quando < outra ? quando : outra) : (quando ?? outra ?? null)
+  }
+  return juntas
+}
+
+const DA_LOJA = /^(epic|gog):/
+
+/** O id de um jogo adicionado é único: repetido, é um computador antes e depois de perder o próprio arquivo. */
+function somarSegundos(registros: Registro[]): number {
+  const porJogo = new Map<string, number>()
+  registros.forEach(({ jogo, segundos }, i) => {
+    const id = DA_LOJA.test(jogo) ? `${i} ${jogo}` : jogo
+    porJogo.set(id, Math.max(porJogo.get(id) ?? 0, segundos))
+  })
+  return [...porJogo.values()].reduce((soma, s) => soma + s, 0)
+}
+
+/** Soma os registros de um jogo. O nome é o de quem jogou por último. */
+export function somar(registros: Registro[]): Total | null {
+  const [recente] = [...registros].sort((a, b) => (b.ultimaVez ?? '').localeCompare(a.ultimaVez ?? ''))
+  if (!recente) return null
+  const { chave, nome, origem, ultimaVez } = recente
+  return {
+    chave,
+    nome,
+    origem,
+    ultimaVez,
+    segundos: somarSegundos(registros),
+    dias: juntarDias(registros.map((r) => r.dias)),
+    feitas: juntarFeitas(registros.map((r) => r.feitas))
+  }
+}
+
+/** Todos os jogos que continuam na biblioteca de algum computador. */
+export function somarTudo(computadores: ProgressoDoComputador[]): Total[] {
+  const porChave = new Map<string, Registro[]>()
+  for (const registro of computadores.flatMap((c) => c.jogos)) {
+    porChave.set(registro.chave, [...(porChave.get(registro.chave) ?? []), registro])
+  }
+  return [...porChave.values()].filter((rs) => rs.some((r) => !r.removido)).map((rs) => somar(rs)!)
+}
+
+/** Lê o que veio de um arquivo, que pode ter sido mexido pela pessoa ou feito por outra versão. */
+export function lerProgresso(dados: unknown): ProgressoDoComputador | null {
+  const { computador, jogos } = Object(dados) as Partial<ProgressoDoComputador>
+  if (typeof computador !== 'string' || !Array.isArray(jogos)) return null
+  return { computador, jogos: jogos.filter(ehRegistro) }
+}
+
+const ehData = (v: unknown) => v === null || (typeof v === 'string' && !Number.isNaN(Date.parse(v)))
+
+function ehRegistro(v: unknown): v is Registro {
+  const r = Object(v) as Partial<Record<keyof Registro, unknown>>
+  return (
+    typeof r.jogo === 'string' &&
+    typeof r.chave === 'string' &&
+    typeof r.nome === 'string' &&
+    ORIGENS_DO_PROGRESSO.some((o) => o === r.origem) &&
+    Number.isFinite(r.segundos) &&
+    (r.segundos as number) >= 0 &&
+    ehData(r.ultimaVez) &&
+    Array.isArray(r.dias) &&
+    r.dias.every((d) => typeof d === 'string') &&
+    typeof r.feitas === 'object' &&
+    r.feitas !== null &&
+    Object.values(r.feitas).every(ehData)
+  )
+}
+
+// Na tela
+
+const SEM_NADA: Medidas = { segundos: 0, dias: [], feitas: {} }
+
+export const contagem = (total: Medidas | null): Conquistas => ({
+  feitas: CONQUISTAS.filter((c) => c.id in (total ?? SEM_NADA).feitas).length,
+  total: CONQUISTAS.length
+})
+
+function descreverFalta(total: Medidas, meta: NonNullable<Conquista['meta']>): string {
+  const quanto = falta(total, meta)
+  if (meta.de === 'dias') return quanto === 1 ? 'Falta 1 dia' : `Faltam ${quanto} dias`
+  const minutos = Math.ceil(quanto / 60)
+  const [n, unidade] = minutos < 60 ? [minutos, 'min'] : [Math.ceil(minutos / 60), 'h']
+  return `${n === 1 ? 'Falta' : 'Faltam'} ${n} ${unidade}`
+}
+
+export const conquistasNaTela = (total: Medidas | null): ConquistaNaTela[] => {
+  const medidas = total ?? SEM_NADA
+  return CONQUISTAS.map(({ id, nome, descricao, meta }) => {
+    const feita = id in medidas.feitas
+    return {
+      nome,
+      descricao,
+      icone: null,
+      feita,
+      feitaEm: medidas.feitas[id] ?? null,
+      raridade: null,
+      fonte: 'kymera',
+      ...(!feita && meta && { falta: descreverFalta(medidas, meta) })
+    }
+  })
+}
+
+export const feitasNaTela = (jogo: string, total: Medidas | null): ConquistaFeita[] =>
+  conquistasNaTela(total)
+    .filter((c) => c.feita)
+    .map(({ nome, descricao, feitaEm }) => ({ jogo, nome: nome!, descricao, icone: null, feitaEm, raridade: null, fonte: 'kymera' }))

@@ -63,6 +63,13 @@ export async function criarDrive() {
       const [, valor] = url.searchParams.get('q').match(/key='kymera' and value='(\w+)'/)
       return json({ files: [...arquivos.values()].filter((a) => !a.trashed && a.appProperties?.kymera === valor) })
     }
+    const [, trocado] = url.pathname.match(/^\/upload\/drive\/v3\/files\/([^/]+)$/) ?? []
+    if (trocado) {
+      const arquivo = arquivos.get(trocado)
+      if (!arquivo) return json({ error: { code: 404 } }, 404)
+      arquivo.conteudo = corpo
+      return json({ id: trocado })
+    }
     const [, id, acao] = url.pathname.match(/^\/drive\/v3\/files\/([^/]+)(\/copy)?$/) ?? []
     const arquivo = arquivos.get(id)
     if (!arquivo) return json({ error: { code: 404 } }, 404)

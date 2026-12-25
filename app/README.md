@@ -28,6 +28,14 @@ Clicar na capa abre a página do jogo, onde ficam renomear, remover e ocultar. O
 
 O nível do perfil é calculado no aplicativo: 100 XP por conquista e 50 por hora jogada. A platina dá um bônus de 100 XP por conquista do jogo: com 32 conquistas, são 3.200. O nível 1 pede 100 XP, e cada nível pede 8 a mais que o anterior (`src/renderer/src/nivel.ts`). A cor e a borda mudam a cada 10 níveis, até o 1000: a dezena dá a forma, e a centena, o enfeite e o degradê (`FAIXAS`, no mesmo arquivo).
 
+## Progresso e conquistas do Kymera
+
+Os jogos de fora da Steam (adicionados, recompilações, Epic e GOG) têm 10 conquistas do próprio Kymera, iguais para todos: horas jogadas, dias diferentes e a volta depois de 30 dias. Elas contam só o tempo que o Kymera já mede. Nenhum arquivo do jogo é lido, nada muda na Steam, e os jogos de emulador ficam de fora.
+
+- `src/compartilhado/progresso.ts` tem as conquistas e as contas, que o celular também usa.
+- `src/main/progresso.ts` guarda o progresso em `progresso-<id da conta>.json`. Remover um jogo não o apaga: ele volta se o jogo for adicionado de novo com o mesmo nome. As horas de antes contam, sem data e sem aviso.
+- Com o Google Drive ligado na aba Saves, cada computador grava o próprio arquivo, `Progresso dos jogos.json`, na pasta "Saves do Kymera", e o Kymera soma os de todos. O celular lê os mesmos arquivos. Nada passa pelo servidor do Kymera.
+
 ## Página do jogo
 
 A página tem as abas Visão geral, Análises, Onde comprar, Conquistas, Mídia e Mods. A busca também mostra jogos da loja da Steam que a pessoa não tem, e eles abrem a mesma página. As partes ficam em `src/renderer/src/componentes/jogo`, e o celular usa as mesmas. Sem uma conta ligada, nada é buscado na internet.
@@ -100,7 +108,7 @@ A pessoa abre um arquivo .torrent ou cola um link magnet. O Kymera não tem busc
 - **Epic:** a lista vem dos manifestos em `%PROGRAMDATA%\Epic\EpicGamesLauncher\Data\Manifests`. Para abrir um jogo, o Kymera chama a Epic e acompanha os programas da pasta do jogo com o PowerShell, por até 10 minutos até ele abrir e depois até ele fechar.
 - **GOG:** a lista vem do registro do Windows. Os jogos abrem direto, sem o GOG Galaxy, e as horas contam enquanto o programa do jogo estiver aberto.
 
-As horas dessas lojas são só as contadas pelo Kymera. Conquistas, capas, descrições e jogos da conta que não estão instalados ficam de fora. No Linux, adicione o jogo pelo arquivo. Para testes, `KYMERA_PASTA_EPIC` e `KYMERA_REGISTRO_GOG` trocam a pasta dos manifestos e o registro por uma cópia em `.reg`.
+As horas dessas lojas são só as contadas pelo Kymera. As conquistas da própria loja, capas, descrições e jogos da conta que não estão instalados ficam de fora. No Linux, adicione o jogo pelo arquivo. Para testes, `KYMERA_PASTA_EPIC` e `KYMERA_REGISTRO_GOG` trocam a pasta dos manifestos e o registro por uma cópia em `.reg`.
 
 ## Steam
 

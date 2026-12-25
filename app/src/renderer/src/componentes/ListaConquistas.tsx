@@ -27,7 +27,8 @@ export function ListaConquistas({ jogo }: { jogo: JogoNaTela }) {
     return () => {
       atual = false
     }
-  }, [jogo.id, tentativa])
+    // Uma conquista nova pode sair com a página aberta.
+  }, [jogo.id, jogo.conquistas?.feitas, tentativa])
 
   if (erro) {
     return (
@@ -48,25 +49,32 @@ export function ListaConquistas({ jogo }: { jogo: JogoNaTela }) {
   }
   if (conquistas.length === 0) return <p className="nota">Este jogo não tem conquistas.</p>
   return (
-    <ul className="conquistas">
-      {conquistas.map((c, i) => (
-        <li key={i} className={c.feita ? undefined : 'pendente'}>
-          <Icone conquista={c} />
-          <div>
-            <strong>{c.nome ?? 'Conquista secreta'}</strong>
-            <p>{c.nome === null ? 'Continue jogando para descobrir.' : c.descricao}</p>
-          </div>
-          <Raridade valor={c.raridade} />
-          <span>
-            {c.feitaEm
-              ? `Feita em ${new Date(c.feitaEm).toLocaleDateString('pt-BR')}`
-              : c.feita
-                ? 'Feita'
-                : 'Falta fazer'}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <>
+      {conquistas[0]?.fonte === 'kymera' && (
+        <p className="nota">
+          Estas conquistas são do Kymera e contam o seu tempo neste jogo. Elas não leem os arquivos dele nem aparecem na Steam.
+        </p>
+      )}
+      <ul className="conquistas">
+        {conquistas.map((c, i) => (
+          <li key={i} className={c.feita ? undefined : 'pendente'}>
+            <Icone conquista={c} />
+            <div>
+              <strong>{c.nome ?? 'Conquista secreta'}</strong>
+              <p>{c.nome === null ? 'Continue jogando para descobrir.' : c.descricao}</p>
+            </div>
+            <Raridade valor={c.raridade} />
+            <span>
+              {c.feitaEm
+                ? `Feita em ${new Date(c.feitaEm).toLocaleDateString('pt-BR')}`
+                : c.feita
+                  ? 'Feita'
+                  : (c.falta ?? 'Falta fazer')}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 

@@ -16,7 +16,7 @@ interface Props {
   aoFalhar: (erro: string) => void
 }
 
-const O_QUE_FAZ = 'O computador guarda os saves dos jogos no seu Google Drive. Aqui, você vê e apaga as cópias.'
+const O_QUE_FAZ = 'O computador guarda os saves dos jogos no seu Google Drive. Aqui, você vê e apaga as cópias e acompanha o progresso dos jogos de fora da Steam.'
 
 /** Os backups feitos pelos computadores. Guardar e restaurar só acontecem neles. */
 export function Saves({ motor, jogos, aoVoltar, aoFalhar }: Props) {

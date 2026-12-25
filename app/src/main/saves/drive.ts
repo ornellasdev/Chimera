@@ -1,3 +1,4 @@
+import { lerProgresso, type ProgressoDoComputador } from '../../compartilhado/progresso'
 import type { Resposta } from '../conta'
 import type { Copia } from './copias'
 
@@ -85,6 +86,14 @@ function propriedades(copia: Omit<Copia, 'id' | 'quando'>): Record<string, strin
 
 const nomeDoArquivo = ({ nome, nomeDoComputador }: Omit<Copia, 'id' | 'quando'>) =>
   `${nome} - ${new Date().toISOString().slice(0, 16).replace('T', ' ').replace(':', 'h')} - ${nomeDoComputador}.zip`
+
+/** O progresso de um computador, como está no Drive. */
+export interface ProgressoGuardado {
+  id: string
+  computador: string
+  /** `null` se o arquivo não puder ser lido. */
+  progresso: ProgressoDoComputador | null
+}
 
 /** Backups no Google Drive da pessoa. O Kymera só enxerga os arquivos que ele mesmo criou. */
 export class Drive {
@@ -179,6 +188,52 @@ export class Drive {
   /** Vai para a lixeira do Drive, de onde a pessoa ainda pode tirar. */
   async apagar(id: string): Promise<void> {
     await this.mudar(id, { trashed: true })
+  }
+
+  /** O progresso que cada computador da pessoa guardou. */
+  async lerProgressos(): Promise<ProgressoGuardado[]> {
+    const parametros = new URLSearchParams({
+      q: "appProperties has { key='kymera' and value='progresso' } and trashed = false",
+      fields: 'files(id,appProperties)',
+      orderBy: 'createdTime',
+      pageSize: '100'
+    })
+    const { files } = await this.json<{ files: Arquivo[] }>(`/drive/v3/files?${parametros}`)
+    return Promise.all(
+      files.map(async ({ id, appProperties }) => {
+        const texto = new TextDecoder().decode(await this.baixar(id))
+        let progresso: ProgressoDoComputador | null = null
+        try {
+          progresso = lerProgresso(JSON.parse(texto))
+        } catch {
+          // Um envio pode ter parado no meio. O computador dono do arquivo o grava de novo.
+        }
+        return { id, computador: appProperties?.computador ?? '', progresso }
+      })
+    )
+  }
+
+  /** Troca o progresso deste computador, que é o único que mexe neste arquivo. */
+  async gravarProgresso(id: string | null, progresso: ProgressoDoComputador): Promise<void> {
+    const destino =
+      id ??
+      (
+        await this.json<{ id: string }>('/drive/v3/files?fields=id', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: 'Progresso dos jogos.json',
+            mimeType: 'application/json',
+            parents: [await this.pasta()],
+            appProperties: { kymera: 'progresso', computador: progresso.computador }
+          })
+        })
+      ).id
+    await this.pedir(`/upload/drive/v3/files/${encodeURIComponent(destino)}?uploadType=media&fields=id`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(progresso)
+    })
   }
 
   private async mudar(id: string, mudanca: object): Promise<void> {

@@ -243,6 +243,21 @@ try {
       drive.repetirEm(pc, { appProperties, conteudo: Buffer.from('zip') })
     }
 
+    const vila = {
+      jogo: 'a',
+      chave: 'nome:vila perdida',
+      nome: 'Vila Perdida',
+      origem: 'manual',
+      segundos: 11.5 * 3600,
+      ultimaVez: new Date(Date.now() - 86_400_000).toISOString(),
+      dias: ['2026-12-01', '2026-12-02'],
+      feitas: { 'horas-1': '2026-12-01T20:00:00.000Z', 'horas-5': '2026-12-02T20:00:00.000Z', 'horas-10': null }
+    }
+    drive.repetirEm('PC da sala', {
+      appProperties: { kymera: 'progresso' },
+      conteudo: Buffer.from(JSON.stringify({ computador: 'sala', jogos: [vila] }))
+    })
+
     await pagina.goto(endereco)
     await pagina.getByRole('button', { name: 'Entrar com a Steam' }).waitFor()
     await pagina.getByRole('button', { name: /e-mail/ }).waitFor()
@@ -603,6 +618,16 @@ try {
     await pagina.getByRole('dialog').waitFor({ state: 'detached' })
     assert.equal(drive.copias().length, quantas - 1)
     await pagina.getByRole('button', { name: 'Voltar' }).click()
+    // O progresso de um jogo que só existe no computador.
+    await abas.getByRole('button', { name: 'Biblioteca' }).click()
+    await pagina.getByRole('searchbox').fill('vila')
+    await pagina.getByRole('button', { name: /Vila Perdida/ }).click()
+    await pagina.getByText('Este jogo fica no seu computador.').waitFor()
+    await pagina.getByRole('button', { name: 'Conquistas', exact: true }).click()
+    await pagina.getByText('Faltam 14 h').waitFor()
+    await conferir('conquistas-do-kymera')
+    await pagina.getByRole('button', { name: 'Voltar' }).click()
+    await abas.getByRole('button', { name: 'Perfil' }).click()
     await pagina.getByRole('button', { name: 'Configurações' }).click()
     await pagina.getByRole('switch', { name: 'Fundo preto puro' }).click()
     assert.equal(await pagina.evaluate(() => document.documentElement.dataset.fundo), 'grafite')

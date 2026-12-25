@@ -1,4 +1,5 @@
 import type { ApiDosSaves, Resultado, SavesNaTela } from '@app/compartilhado/api'
+import { somarTudo, type Total } from '@app/compartilhado/progresso'
 import type { AcessoAoDrive, Resposta } from '@app/main/conta'
 import { mostrarCopias, porJogo, type Copia } from '@app/main/saves/copias'
 import { Drive, ErroDoDrive } from '@app/main/saves/drive'
@@ -21,6 +22,8 @@ interface Opcoes {
   abrirGoogle(): Promise<Resultado>
   cancelar(): Promise<void>
   aoMudar(saves: SavesNaTela): void
+  /** Chegou o progresso dos jogos de fora da Steam. */
+  aoMudarProgresso(): void
 }
 
 const SEM_CONTA = { ok: false, erro: 'Entre na sua conta primeiro.' } as const
@@ -34,6 +37,8 @@ export class Saves implements ApiDosSavesNoCelular {
   private email: string | null = null
   private livre: number | null = null
   private copias: Copia[] = []
+  /** O que a pessoa fez nos jogos de fora da Steam, somando os computadores. */
+  progresso: Total[] = []
   private erro: string | null = null
   private ligando = false
   private atualizando = false
@@ -49,7 +54,10 @@ export class Saves implements ApiDosSavesNoCelular {
     this.limpar()
     this.erro = null
     this.pronto = this.carregar(conta).catch((erro) => console.error('Saves:', erro))
-    void this.pronto.then(() => this.avisar())
+    void this.pronto.then(() => {
+      this.avisar()
+      this.opcoes.aoMudarProgresso()
+    })
   }
 
   saberDoDrive(tem: boolean): void {
@@ -96,15 +104,25 @@ export class Saves implements ApiDosSavesNoCelular {
   }
 
   async desligar(): Promise<void> {
-    if (this.conta) await this.opcoes.guarda.apagar(chaveDe(this.conta))
+    if (this.conta) {
+      await this.opcoes.guarda.apagar(chaveDe(this.conta))
+      await this.opcoes.guarda.apagar(chaveDoProgresso(this.conta))
+    }
     this.limpar()
     this.erro = null
     this.avisar()
+    this.opcoes.aoMudarProgresso()
   }
 
   atualizar(): Promise<Resultado> {
     this.pedido ??= this.atualizarAgora().finally(() => (this.pedido = null))
     return this.pedido
+  }
+
+  /** Para quem abre ou volta ao Kymera. Sem o Drive ligado, não faz nada. */
+  async atualizarSeLigado(): Promise<void> {
+    await this.pronto
+    if (this.drive) await this.atualizar()
   }
 
   private async atualizarAgora(): Promise<Resultado> {
@@ -113,11 +131,21 @@ export class Saves implements ApiDosSavesNoCelular {
       this.atualizando = true
       this.avisar()
       try {
-        const [copias, { email, livre }] = await Promise.all([drive.listar(), drive.conta()])
+        const [copias, { email, livre }, progressos] = await Promise.all([
+          drive.listar(),
+          drive.conta(),
+          // Sem ele, os saves aparecem do mesmo jeito, e fica valendo o progresso de antes.
+          drive.lerProgressos().catch((erro) => void console.error('Progresso:', erro))
+        ])
         // A pessoa pode ter trocado de conta ou desligado o Drive.
         if (drive !== this.drive) return
         if (email !== this.email) await this.guardar(conta, { ...(await this.lerPermissao(conta))!, email })
         Object.assign(this, { copias, email, livre })
+        if (progressos) {
+          this.progresso = somarTudo(progressos.flatMap((p) => p.progresso ?? []))
+          await this.opcoes.guarda.gravar(chaveDoProgresso(conta), this.progresso)
+          this.opcoes.aoMudarProgresso()
+        }
       } finally {
         this.atualizando = false
       }
@@ -153,9 +181,11 @@ export class Saves implements ApiDosSavesNoCelular {
 
   private async carregar(conta: string | null): Promise<void> {
     const permissao = conta && (await this.lerPermissao(conta))
+    const guardado = conta ? await this.opcoes.guarda.ler<Total[]>(chaveDoProgresso(conta)) : null
     if (!permissao || conta !== this.conta) return
     this.drive = this.criarDrive(permissao.renovacao)
     this.email = permissao.email
+    this.progresso = guardado ?? []
   }
 
   private lerPermissao = (conta: string) => this.opcoes.guarda.ler<Permissao>(chaveDe(conta))
@@ -167,7 +197,7 @@ export class Saves implements ApiDosSavesNoCelular {
   }
 
   private limpar(): void {
-    Object.assign(this, { drive: null, email: null, livre: null, copias: [], atualizando: false, pedido: null })
+    Object.assign(this, { drive: null, email: null, livre: null, copias: [], progresso: [], atualizando: false, pedido: null })
   }
 
   private avisar(): void {
@@ -204,3 +234,4 @@ export class Saves implements ApiDosSavesNoCelular {
 }
 
 const chaveDe = (conta: string) => `drive-${conta}`
+const chaveDoProgresso = (conta: string) => `progresso-${conta}`
