@@ -92,7 +92,7 @@ function NoComputador({ api, jogo, aoFalhar }: { api: ApiDosMods; jogo: JogoNaTe
       {!instalado && mods.length === 0 ? (
         <p className="nota">
           {jogo.origem === 'emulador'
-            ? 'Em jogos de emulador, os mods são incluídos pelo próprio emulador.'
+            ? 'Este jogo abre com outro programa. Inclua os mods por ele.'
             : 'Instale o jogo neste computador para incluir mods.'}
         </p>
       ) : mods.length === 0 ? (

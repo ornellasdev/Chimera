@@ -42,9 +42,13 @@ A biblioteca deverá reunir jogos de outros launchers e títulos adicionados loc
 
 <p align="center"><img src="conceitos/Chimera-Biblioteca.png" alt="Biblioteca universal do Kymera" width="900"></p>
 
-O jogador poderá adicionar um jogo instalado ou associar um executável externo. A ideia também contempla emuladores e recompilações que o próprio usuário configurar.
+O jogador adiciona um jogo instalado pelo executável e, se precisar, escolhe outro programa para abri-lo.
 
-O Kymera não hospeda jogos e não fornece emuladores nem ROMs.
+### Clássicos e preservação
+
+Os jogos antigos fazem parte da história dos videogames, e muitos ficaram presos a consoles que já não são fabricados. O Kymera quer ajudar as próximas gerações a conhecer essa história: a pessoa joga as próprias cópias no emulador que escolher e, com a conta do RetroAchievements, acompanha as conquistas delas.
+
+O Kymera não hospeda jogos, não fornece emuladores nem ROMs e não indica onde baixá-los. Um jogo fora de venda continua protegido por direitos autorais, então cada pessoa deve usar só as cópias que tem autorização para usar.
 
 ### Página do jogo, análises e preços
 
@@ -125,7 +129,7 @@ Valores anuais discutidos: Brasil — R$ 69 para Lite, R$ 249 para Kymera+ e R$ 
 
 - **Primeiro lançamento:** PC. Integrações com PlayStation, Xbox e Nintendo são uma visão futura, condicionada ao acesso oficial a dados e às permissões de cada conta.
 - **Biblioteca externa:** integrações com outros launchers e importação de jogos locais ainda precisam ser especificadas e implementadas.
-- **Fontes adicionadas pelo usuário:** o conceito permite registrar executáveis, emuladores, recompilações e referências fornecidas pela própria pessoa. O Kymera não hospeda nem entrega arquivos de jogos.
+- **Fontes adicionadas pelo usuário:** o conceito permite registrar executáveis e outros arquivos fornecidos pela própria pessoa. O Kymera não hospeda nem entrega arquivos de jogos.
 - **Saves:** o armazenamento é da conta Google Drive do usuário, com o consentimento dele. Para abrir a todos, o aplicativo precisa ser publicado no Google Cloud.
 - **Voz, vídeo e streaming:** os custos de servidores, largura de banda e transmissão precisam ser medidos antes de confirmar limites dos planos.
 - **Privacidade e segurança:** perfis, mensagens, servidores e integrações precisam de regras próprias de consentimento, moderação e proteção de conta.

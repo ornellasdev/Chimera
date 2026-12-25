@@ -297,14 +297,14 @@ try {
   await botao(pagina, 'Remover').click()
   await pagina.getByText('Sua biblioteca está vazia').waitFor()
 
-  // Um recomp, achado pela pasta.
-  const recomp = join(pasta, 'Maré Recomp')
-  mkdirSync(join(recomp, 'ferramentas'), { recursive: true })
-  const mare = join(recomp, windows ? 'MareRecomp.exe' : 'MareRecomp.sh')
+  // Um jogo achado pela pasta.
+  const pastaDaMare = join(pasta, 'Maré Alta')
+  mkdirSync(join(pastaDaMare, 'ferramentas'), { recursive: true })
+  const mare = join(pastaDaMare, windows ? 'MareAlta.exe' : 'MareAlta.sh')
   writeFileSync(mare, '#!/bin/sh\nsleep 1\n')
-  writeFileSync(join(recomp, 'ferramentas', 'editor.exe'), 'x')
-  await escolher(recomp)
-  await adicionarPor(pagina, 'Recompilação nativa')
+  writeFileSync(join(pastaDaMare, 'ferramentas', 'editor.exe'), 'x')
+  await escolher(pastaDaMare)
+  await adicionarPor(pagina, 'Jogo do PC')
   await botao(pagina, 'Escolher pasta').click()
   await pagina.getByText('Qual destes abre o jogo?').waitFor()
   await foto('adicionar-pasta')
@@ -316,20 +316,22 @@ try {
     await botao(pagina, 'Maré está aberto').waitFor()
   }
 
-  // Uma ROM, aberta por um emulador que anota o que recebeu.
+  // Um arquivo aberto por outro programa, que anota o que recebeu.
   const rom = join(pasta, 'Vale_Perdido.sfc')
   const emulador = join(pasta, windows ? 'emulador.exe' : 'emulador')
   const anotado = join(pasta, 'recebido.txt')
   writeFileSync(rom, 'x')
   writeFileSync(emulador, `#!/bin/sh\nprintf '%s' "$*" > '${anotado}'\nsleep 1\n`)
   chmodSync(emulador, 0o755)
-  await adicionarPor(pagina, 'Emulador')
+  await adicionarPor(pagina, 'Jogo do PC')
+  await foto('adicionar-jogo-do-pc')
+  await botao(pagina, 'Abrir com outro programa').click()
   await escolher(rom)
-  await botao(pagina, 'Escolher: ROM').click()
+  await botao(pagina, 'Escolher: Arquivo').click()
   await escolher(emulador)
   await botao(pagina, 'Escolher outro').click()
   await pagina.getByRole('option', { name: 'emulador' }).waitFor({ state: 'attached' })
-  await foto('adicionar-emulador')
+  await foto('adicionar-outro-programa')
   await botao(pagina, 'Adicionar').click()
   if (!windows) {
     await botao(pagina, 'Jogar Vale Perdido').click()
@@ -337,7 +339,7 @@ try {
     await botao(pagina, 'Jogar Vale Perdido').waitFor()
     assert.equal(readFileSync(anotado, 'utf8'), rom)
   }
-  await pagina.getByRole('button', { name: /^Emuladores/ }).click()
+  await pagina.getByRole('button', { name: /^Outro programa/ }).click()
   await pagina.getByRole('status').filter({ hasText: '1 resultado' }).waitFor()
   await pagina.getByRole('button', { name: /^Todos os jogos/ }).click()
 
@@ -1000,6 +1002,7 @@ try {
 
   // RetroAchievements: a pessoa liga a conta, e o Kymera acha o emulador aberto fora dele.
   await botao(pagina, 'Conquistas').click()
+  await botao(pagina, 'Ligar conta').waitFor()
   await foto('retro-desligado')
   await botao(pagina, 'Ligar conta').click()
   await dialogo.getByLabel('Seu nome no RetroAchievements').fill('ana')
@@ -1028,9 +1031,10 @@ try {
   await botao(pagina, 'Biblioteca').click()
   const sonic = join(pasta, 'Sonic_the_Hedgehog_(USA).md')
   writeFileSync(sonic, 'x')
-  await adicionarPor(pagina, 'Emulador')
+  await adicionarPor(pagina, 'Jogo do PC')
+  await botao(pagina, 'Abrir com outro programa').click()
   await escolher(sonic)
-  await botao(pagina, 'Escolher: ROM').click()
+  await botao(pagina, 'Escolher: Arquivo').click()
   await escolher(emulador)
   await botao(pagina, 'Escolher outro').click()
   await pagina.getByRole('option', { name: 'emulador' }).waitFor({ state: 'attached' })
