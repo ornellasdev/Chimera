@@ -15,14 +15,14 @@ it('pede ao servidor e mostra a recusa dele', async () => {
   expect(await administracao.apagarServidor('s')).toEqual(recusa)
   expect(await administracao.servidores('', true)).toEqual(recusa)
   expect(await administracao.verificar('a', 'Ana', 'criador')).toEqual(recusa)
-  expect(await administracao.oficializar('s', 'Farol', true)).toEqual(recusa)
+  expect(await administracao.selarServidor('s', 'Farol', 'oficial')).toEqual(recusa)
   expect(pedidos).toEqual([
     ['GET', '/admin/pessoas?busca=Z%C3%A9%20%26%20cia'],
     ['PUT', '/admin/pessoas/a%2Fb/assinatura', { plano: 'plus', dias: null }],
     ['DELETE', '/admin/servidores/s'],
     ['GET', '/admin/servidores?busca=&selo=1'],
     ['PUT', '/admin/pessoas/a/selo', { nome: 'Ana', verificacao: 'criador' }],
-    ['PUT', '/admin/servidores/s/selo', { nome: 'Farol', oficial: true }]
+    ['PUT', '/admin/servidores/s/selo', { nome: 'Farol', selo: 'oficial' }]
   ])
 })
 

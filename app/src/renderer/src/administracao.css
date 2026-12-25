@@ -1,4 +1,4 @@
-/* Administração da plataforma e selos do perfil, no computador e no celular. */
+/* Administração da plataforma e plano no perfil, no computador e no celular. */
 
 .selos {
   display: flex;
@@ -20,11 +20,7 @@
   font-weight: 600;
 }
 
-.selos .selo svg:not(.verificado) {
-  color: var(--destaque);
-}
-
-.selos .selo.plano svg {
+.selos .selo svg {
   color: #ffc46b;
 }
 
@@ -136,4 +132,38 @@
 
 .lista-de-escolha .foto {
   flex: none;
+}
+
+.escolher-selo {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.escolher-selo label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.escolher-selo label:has(:checked) {
+  background: var(--linha);
+}
+
+.escolher-selo input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--destaque);
+}
+
+.escolher-selo small {
+  display: block;
+  color: var(--texto-suave);
 }

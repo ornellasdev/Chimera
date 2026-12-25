@@ -9,7 +9,8 @@ import { EditarPerfil } from '@app/renderer/src/componentes/EditarPerfil'
 import { Arte } from '@app/renderer/src/componentes/Imagens'
 import { ListaAtividade } from '@app/renderer/src/componentes/ListaAtividade'
 import { MusicaDoSpotify } from '@app/renderer/src/componentes/MusicaDoSpotify'
-import { Selos } from '@app/renderer/src/componentes/Plano'
+import { SeloDoPlano } from '@app/renderer/src/componentes/Plano'
+import { TituloDoPerfil } from '@app/renderer/src/componentes/Verificado'
 import { Progresso } from '@app/renderer/src/componentes/Progresso'
 import { iniciais } from '@app/renderer/src/formato'
 import { contarConquistas, maisJogados } from '@app/renderer/src/jogos'
@@ -61,8 +62,8 @@ export function Perfil(props: Props) {
           {faixa && <BordaNivel faixa={faixa} traco={1.6} />}
           <Foto key={conta.avatar} nome={nome} endereco={conta.avatar} />
         </span>
-        <h1>{nome}</h1>
-        <Selos conta={conta} />
+        <TituloDoPerfil nome={nome} selo={conta.verificacao} />
+        <SeloDoPlano assinatura={conta.assinatura} />
         {musica && <MusicaDoSpotify musica={musica} inteira />}
         {conta.descricao && <p className="descricao">{conta.descricao}</p>}
       </header>

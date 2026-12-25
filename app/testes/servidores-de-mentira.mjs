@@ -56,7 +56,7 @@ export function criarServidores(ana, anexos, bloqueou = () => false) {
     servidores.push({
       id: 'taverna',
       nome: 'Taverna do Farol',
-      oficial: true,
+      selo: 'comunidade',
       simbolo: 'gato',
       cor: 'roxo',
       convite: 'TAVE2345',
@@ -70,10 +70,10 @@ export function criarServidores(ana, anexos, bloqueou = () => false) {
     })
     return { id: 'taverna' }
   }
-  const naLista = ({ id, nome, oficial = false, simbolo, cor, membros, canais }) => ({
+  const naLista = ({ id, nome, selo = null, simbolo, cor, membros, canais }) => ({
     id,
     nome,
-    oficial,
+    selo,
     simbolo,
     cor,
     papel: membros.find((m) => m.id === ana).papel,
@@ -110,9 +110,9 @@ export function criarServidores(ana, anexos, bloqueou = () => false) {
   const espiar = (codigo) => {
     const dentro = servidores.find((s) => s.convite === codigo || s.links.some((l) => l.codigo === codigo))
     if (!dentro && codigo !== 'TAVE2345') return SEM_CONVITE
-    const { id, nome, oficial = false, simbolo, cor, membros } = dentro ?? { id: 'taverna', nome: 'Taverna do Farol', oficial: true, simbolo: 'gato', cor: 'roxo', membros: [bia, caio] }
+    const { id, nome, selo = null, simbolo, cor, membros } = dentro ?? { id: 'taverna', nome: 'Taverna do Farol', selo: 'oficial', simbolo: 'gato', cor: 'roxo', membros: [bia, caio] }
     const venceEm = dentro?.links.find((l) => l.codigo === codigo)?.venceEm ?? null
-    return { convite: { id, nome, oficial, simbolo, cor, pessoas: membros.length, venceEm, dentro: dentro !== undefined } }
+    return { convite: { id, nome, selo, simbolo, cor, pessoas: membros.length, venceEm, dentro: dentro !== undefined } }
   }
 
   /** Devolve a resposta, ou nada se o caminho não for dos servidores. */

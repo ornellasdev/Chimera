@@ -1,6 +1,5 @@
-# 0.37.0
+# 0.38.0
 
-- Passe o mouse em cima de uma foto ou de um nome para ver o mini perfil: o jogo aberto, a música do Spotify e a descrição, juntos.
-- Ele abre na lista de amigos, nas conversas, nos servidores, nas chamadas, nas partidas, nas análises e no seu próprio nome, no alto da tela.
-- No celular, toque na foto ou no nome.
-- A música e a descrição continuam só para os amigos que você aceitou. Quem está no mesmo servidor vê só a situação e o jogo, como antes.
+- Os selos de verificação agora são redondos e têm cor. Nas contas, azul é para criadores de conteúdo e pessoas relevantes, dourado é para publishers, developers e empresas parceiras, e vermelho é a Kymera Staff.
+- Os servidores ganharam dois selos: azul para comunidades aprovadas e dourado para os oficiais de jogos e empresas.
+- No perfil, o selo fica ao lado do nome. Clique ou toque nele para ver o que ele confirma. A etiqueta de administração saiu.
