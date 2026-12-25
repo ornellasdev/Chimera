@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import {
   ACOES_DA_ADMINISTRACAO,
+  ACOES_DAS_PARTIDAS,
   ACOES_DA_PAGINA,
   ACOES_DA_TELA,
   ACOES_DA_VOZ,
@@ -10,6 +11,7 @@ import {
   ACOES_DOS_SERVIDORES,
   CANAIS,
   type ApiDaAdministracao,
+  type ApiDasPartidas,
   type ApiDaPagina,
   type ApiDaTela,
   type ApiDaVoz,
@@ -72,6 +74,10 @@ const administracao = Object.fromEntries(
   ])
 ) as unknown as ApiDaAdministracao
 
+const partidas = Object.fromEntries(
+  ACOES_DAS_PARTIDAS.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.partidas, acao, ...dados)])
+) as unknown as ApiDasPartidas
+
 const api: ApiKymera = {
   infoApp: () => ipcRenderer.invoke(CANAIS.infoApp),
   alternarTelaCheia: () => ipcRenderer.invoke(CANAIS.telaCheia),
@@ -124,6 +130,11 @@ const api: ApiKymera = {
   aoMudarServidores: (avisar) => ouvir(CANAIS.servidoresMudaram, avisar),
   pegarConvite: () => ipcRenderer.invoke(CANAIS.pegarConvite),
   aoReceberConvite: (avisar) => ouvir(CANAIS.conviteChegou, avisar),
+  partidas,
+  aoMudarPartidas: (avisar) => ouvir(CANAIS.partidasMudaram, avisar),
+  aoMudarPartida: (avisar) => ouvir(CANAIS.partidaMudou, avisar),
+  pegarPartida: () => ipcRenderer.invoke(CANAIS.pegarPartida),
+  aoReceberPartida: (avisar) => ouvir(CANAIS.partidaChegou, avisar),
   aoMudarCanal: (avisar) => ouvir(CANAIS.canalMudou, avisar),
   voz,
   tela,

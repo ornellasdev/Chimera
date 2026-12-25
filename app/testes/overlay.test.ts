@@ -248,6 +248,9 @@ describe('overlay', () => {
     pedir({ tipo: 'aviso', id: 'partida', fazer: true })
     expect(fazer).toHaveBeenCalledOnce()
     expect(ultimo().avisos).toEqual([])
+    overlay.avisar(aviso)
+    overlay.esquecerAvisos()
+    expect(ultimo().avisos).toEqual([])
   })
 
   it('para transmitir, fecha o painel e mostra o Kymera, que tem a escolha da tela', () => {

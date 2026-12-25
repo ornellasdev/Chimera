@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain, Menu, protocol, screen, session, type MediaAccessPermissionRequest } from 'electron'
 import { ACOES_DA_TELA, CANAIS, PROTOCOLO_CAPA, type InfoApp } from '../compartilhado/api'
 import { convitesNoTexto } from '../compartilhado/convite'
+import { partidasNoTexto } from '../compartilhado/partida'
 import { registrarAtualizacao } from './atualizacao-ipc'
 import { limparAmbiente } from './comando'
 import { NOMES_ANTIGOS, trazerDadosAntigos } from './dados-antigos'
@@ -13,12 +14,14 @@ import { ehProcessoDoOverlay, rodarProcessoDoOverlay } from './overlay/processo'
 import { Tela } from './tela'
 
 let janela: BrowserWindow | null = null
+/** Abre a partida de um link. Só existe depois de o aplicativo começar. */
+let abrirPartida: ((codigo: string) => void) | null = null
 /** O link de convite que abriu o Kymera. Espera a pessoa entrar na conta. */
 let convite: string | null = null
 
 /** O sistema entrega `kymera://convite/…` como um argumento do programa. */
-const lerArgumentos = (argumentos: string[]) =>
-  argumentos.filter((a) => a.toLowerCase().startsWith('kymera://')).flatMap(convitesNoTexto)[0] ?? null
+const lerArgumentos = (argumentos: string[], ler = convitesNoTexto) =>
+  argumentos.filter((a) => a.toLowerCase().startsWith('kymera://')).flatMap((a) => ler(a))[0] ?? null
 
 protocol.registerSchemesAsPrivileged([
   { scheme: PROTOCOLO_CAPA, privileges: { standard: true, secure: true, stream: true } }
@@ -99,6 +102,8 @@ if (ehProcessoDoOverlay()) {
     // Para quem prefere criar o atalho no próprio sistema.
     if (argumentos.includes('--overlay')) return alternarOverlay()
     convite = lerArgumentos(argumentos) ?? convite
+    const partida = lerArgumentos(argumentos, partidasNoTexto)
+    if (partida) abrirPartida?.(partida)
     if (!janela) return
     if (convite) janela.webContents.send(CANAIS.conviteChegou)
     if (janela.isMinimized()) janela.restore()
@@ -134,6 +139,9 @@ if (ehProcessoDoOverlay()) {
     })
     ipcMain.handle(CANAIS.telaCheia, () => janela?.setFullScreen(!janela.isFullScreen()))
     const jogos = registrarJogos()
+    abrirPartida = jogos.abrirPartida
+    const partida = lerArgumentos(process.argv, partidasNoTexto)
+    if (partida) abrirPartida(partida)
     alternarOverlay = () => jogos.overlay.alternar()
     registrarAtualizacao(jogos.algumAberto)
     app.on('window-all-closed', () => void jogos.despedir().finally(() => app.quit()))

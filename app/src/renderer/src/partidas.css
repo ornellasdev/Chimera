@@ -1,0 +1,501 @@
+/* Partidas marcadas e jogos em comum. */
+
+.arte-da-partida {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  min-height: 118px;
+  overflow: hidden;
+  background: linear-gradient(120deg, hsl(var(--matiz) 30% 14%), hsl(var(--matiz) 42% 30%));
+  color: hsl(var(--matiz) 60% 88%);
+  font-weight: 650;
+}
+
+.arte-da-partida img {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 25%;
+}
+
+.arte-da-partida .desfocada {
+  filter: blur(28px) saturate(1.2);
+  scale: 1.15;
+}
+
+.arte-da-partida > span {
+  max-width: 100%;
+  padding: 10px 18px;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.9);
+}
+
+/* A arte da loja já costuma trazer o nome do jogo no desenho, mas nem sempre. */
+.arte-da-partida:has(img) > span {
+  align-self: end;
+  justify-self: start;
+  font-size: 0.9375rem;
+  color: var(--texto);
+}
+
+.cartao-da-partida {
+  display: grid;
+  width: min(100%, 520px);
+  overflow: hidden;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--superficie);
+  color: var(--texto-suave);
+}
+
+.cartao-da-partida.esperando {
+  padding: 12px 14px;
+}
+
+.cartao-da-partida > div:last-of-type {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 16px 16px;
+}
+
+.cartao-da-partida h3 {
+  color: var(--texto);
+  font-size: 1.1875rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.cartao-da-partida .detalhes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+.cartao-da-partida .detalhes span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* Dentro das mensagens, a hora tem outro lugar e outro tamanho. */
+.cartao-da-partida .detalhes time {
+  float: none;
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+}
+
+.cartao-da-partida .detalhes svg {
+  color: var(--texto);
+}
+
+.cartao-da-partida .quem-vai {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cartao-da-partida .quem-vai p {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cartao-da-partida .fotos {
+  display: flex;
+}
+
+.cartao-da-partida .fotos .foto + .foto {
+  margin-left: -10px;
+}
+
+.cartao-da-partida .fotos .avatar {
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--superficie);
+  font-size: 0.75rem;
+}
+
+.cartao-da-partida .acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cartao-da-partida .acoes button {
+  padding: 8px 16px;
+}
+
+/* O jogo só ganha destaque quando não há nada para responder. */
+.cartao-da-partida .acoes .principal ~ .principal {
+  border: 1px solid var(--linha);
+  background: none;
+  color: var(--texto);
+}
+
+dialog .cartao-da-partida {
+  width: 100%;
+}
+
+:is(.cartao-da-partida, .pessoas-escolhidas) .foto {
+  width: auto;
+  height: auto;
+}
+
+/* Listas */
+
+:is(.lista-de-partidas, .jogos-em-comum) {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
+
+:is(.lista-de-partidas, .jogos-em-comum) > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+:is(.lista-de-partidas, .jogos-em-comum) > header > div {
+  flex: 1 1 200px;
+}
+
+:is(.lista-de-partidas, .jogos-em-comum) h1 {
+  padding: 0;
+}
+
+:is(.lista-de-partidas, .jogos-em-comum) > header p {
+  color: var(--texto-suave);
+}
+
+.lista-de-partidas ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista-de-partidas .cartao-da-partida {
+  width: 100%;
+  height: 100%;
+}
+
+/* Criar */
+
+dialog:has(.criar-partida) {
+  width: min(560px, 94vw);
+}
+
+.criar-partida {
+  display: grid;
+  gap: 14px;
+}
+
+.criar-partida .arte-da-partida {
+  border-radius: 12px;
+}
+
+.criar-partida .campo > :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+
+.lado-a-lado {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.8em), 1fr));
+  gap: 14px;
+}
+
+.vagas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 43px;
+  padding: 0 4px;
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  background: var(--fundo);
+}
+
+.vagas .icone:disabled {
+  opacity: 0.35;
+}
+
+.lembrar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.chave {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 24px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: #3a404b;
+  appearance: none;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.chave::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--texto);
+  transition: translate 0.15s;
+}
+
+.chave:checked {
+  background: var(--destaque);
+}
+
+.chave:checked::after {
+  background: var(--sobre-destaque);
+  translate: 20px;
+}
+
+.pessoas-escolhidas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pessoas-escolhidas .pessoa {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 100%;
+  padding: 4px 6px 4px 5px;
+  border: 1px solid var(--linha);
+  border-radius: 20px;
+  background: var(--elevada);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+.pessoas-escolhidas .avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 0.6875rem;
+}
+
+.mais-pessoas {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1.5px solid var(--destaque);
+  border-radius: 50%;
+  color: var(--destaque);
+}
+
+.mais-pessoas:has(:focus-visible) {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+}
+
+/* A lista do sistema abre por cima, no lugar do botão. */
+.mais-pessoas select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* Jogos em comum */
+
+.principal-em-comum .arte-da-partida {
+  min-height: 260px;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+}
+
+.principal-em-comum .arte-da-partida::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgb(12 14 19 / 0.9), rgb(12 14 19 / 0.45) 50%, transparent 85%);
+}
+
+.principal-em-comum .arte-da-partida > div {
+  display: grid;
+  gap: 12px;
+  align-self: end;
+  justify-self: start;
+  justify-items: start;
+  max-width: 100%;
+  padding: 26px;
+  color: var(--texto);
+}
+
+.principal-em-comum h2 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.principal-em-comum p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.capas-em-comum {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.capas-em-comum button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border-radius: 10px;
+}
+
+.capas-em-comum button:hover .capa {
+  filter: brightness(1.15);
+}
+
+.jogos-em-comum > .secundario {
+  justify-self: center;
+}
+
+.partilha small,
+.jogos-da-partilha small {
+  color: var(--texto-suave);
+  font-weight: 400;
+}
+
+.partilha small {
+  display: block;
+}
+
+.jogos-da-partilha {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.jogos-da-partilha legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 500;
+}
+
+.jogos-da-partilha .busca {
+  width: 100%;
+}
+
+.jogos-da-partilha ul {
+  max-height: 26vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.jogos-da-partilha li label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 2px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.jogos-da-partilha li input {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: var(--destaque);
+}
+
+/* Entradas na lista de conversas */
+
+.social nav .atalhos {
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--linha);
+}
+
+.social nav .atalhos button {
+  min-height: 42px;
+  font-weight: 550;
+}
+
+.social > .com-partidas {
+  min-width: 0;
+  padding: 18px;
+  overflow-y: auto;
+}
+
+@media (max-width: 520px) {
+  .cartao-da-partida .acoes,
+  .cartao-da-partida .acoes button {
+    flex: 1;
+  }
+
+  .criar-partida .lado-a-lado:has(select) {
+    grid-template-columns: 1fr;
+  }
+
+  .criar-partida .campo > input {
+    padding-inline: 12px;
+  }
+
+  .mais-pessoas {
+    width: 48px;
+    height: 48px;
+  }
+
+  .principal-em-comum .arte-da-partida {
+    min-height: 220px;
+  }
+
+  .principal-em-comum .arte-da-partida > div {
+    padding: 18px;
+  }
+
+  .capas-em-comum {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    gap: 10px;
+  }
+}

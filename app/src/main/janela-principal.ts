@@ -12,3 +12,10 @@ export function guardarPrincipal(janela: BrowserWindow | null): void {
 export function enviarAPrincipal(canal: string, ...dados: unknown[]): void {
   janelaPrincipal()?.webContents.send(canal, ...dados)
 }
+
+export function mostrarKymera(): void {
+  const janela = janelaPrincipal()
+  if (janela?.isMinimized()) janela.restore()
+  janela?.show()
+  janela?.focus()
+}

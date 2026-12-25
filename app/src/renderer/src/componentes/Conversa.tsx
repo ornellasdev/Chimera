@@ -3,7 +3,9 @@ import { Fragment, useCallback, useEffect, useRef, useState, type FormEvent, typ
 import { LETRAS_POR_MENSAGEM, type MensagemNaTela } from '../../../compartilhado/api'
 import { convitesNoTexto } from '../../../compartilhado/convite'
 import { formatarDia, formatarHora, receberAntigas, receberNovas, separar, type Historico, type Lugar } from '../mensagens'
+import { partidasNoTexto } from '../../../compartilhado/partida'
 import { CartaoDoConvite } from './Convites'
+import { PartidaDoLink } from './Partidas'
 import { Dialogo } from './Dialogo'
 import { Foto } from './ListaAmigos'
 
@@ -159,6 +161,12 @@ export function Conversa({ lugar, novas, aoFalhar }: Props) {
                   <li key={codigo} className={m.minha ? 'minha' : 'dele'}>
                     {autor && <span className="foto" />}
                     <CartaoDoConvite codigo={codigo} aoFalhar={aoFalhar} />
+                  </li>
+                ))}
+                {partidasNoTexto(m.texto).slice(0, CONVITES_POR_MENSAGEM).map((codigo) => (
+                  <li key={codigo} className={m.minha ? 'minha' : 'dele'}>
+                    {autor && <span className="foto" />}
+                    <PartidaDoLink codigo={codigo} aoFalhar={aoFalhar} />
                   </li>
                 ))}
               </Fragment>

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { criarAdministracao } from './administracao-de-mentira.mjs'
+import { criarPartidas } from './partidas-de-mentira.mjs'
 import { criarPaginas, responderDaLoja } from './paginas-de-mentira.mjs'
 import { criarServidores } from './servidores-de-mentira.mjs'
 
@@ -81,6 +82,11 @@ export async function criarServidor() {
   ]
   let lida = 1
   const servidores = criarServidores('ana')
+  const receber = (minha, texto) => mensagens.push({ id: mensagens.at(-1).id + 1, minha, texto, em: new Date().toISOString() })
+  const partidas = criarPartidas('ana', async (texto, { canal, convidados }) => {
+    if (convidados.includes('bia')) receber(true, texto)
+    if (canal !== null) await servidores('POST', `/canais/${canal}/mensagens`, { texto })
+  })
   /** O que o aplicativo contou sobre a pessoa, em ordem. */
   const presencas = []
   /** Mudanças do perfil que chegaram. */
@@ -189,6 +195,8 @@ export async function criarServidor() {
       pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), url.searchParams.get('busca'), corpo && JSON.parse(corpo)
     )
     if (daAdministracao) return json(daAdministracao)
+    const dasPartidas = await partidas(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo))
+    if (dasPartidas) return json(dasPartidas, dasPartidas.erro ? 404 : 200)
     const dosServidores = await servidores(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo))
     if (dosServidores) return json(dosServidores, dosServidores.erro ? 400 : 200)
     if (url.pathname === `${PREFIXO}/eu/presenca`) {
@@ -234,6 +242,9 @@ export async function criarServidor() {
     presencas,
     edicoes,
     ligarVoz: servidores.ligarVoz,
+    partilha: partidas.partilha,
+    /** A Bia manda uma mensagem. */
+    receber: (texto) => receber(false, texto),
     /** Deixa um caminho sem resposta até a função devolvida ser chamada. */
     segurar(caminho) {
       let soltar

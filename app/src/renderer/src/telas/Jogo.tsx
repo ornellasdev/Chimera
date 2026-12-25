@@ -1,4 +1,4 @@
-import { ArrowLeft, CirclePlay, CloudCheck, ExternalLink, EyeOff, Pencil, Tag, Trash2 } from 'lucide-react'
+import { ArrowLeft, CalendarPlus, CirclePlay, CloudCheck, ExternalLink, EyeOff, Pencil, Tag, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { JogoNaTela } from '../../../compartilhado/api'
 import { BotaoFavorito } from '../componentes/BotaoFavorito'
@@ -10,6 +10,7 @@ import type { JogoDeFora } from '../componentes/jogo/ForaDaBiblioteca'
 import { VerTrailer } from '../componentes/jogo/Midia'
 import { NOMES_DAS_LOJAS, formatarPreco } from '../formato'
 import { usePagina } from '../usePagina'
+import { usePartidas } from '../usePartidas'
 import { useSaves } from '../useSaves'
 import { DadosDoJogo } from './Inicio'
 
@@ -27,6 +28,7 @@ export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
   const titulo = useRef<HTMLHeadingElement>(null)
   const estado = usePagina(jogo?.id ?? null, appId)
   const { pagina } = estado
+  const { criar } = usePartidas()
   const trailer = pagina?.trailers[0]
   const nome = quem.jogo ? quem.jogo.nome : quem.deFora.nome
   const save = useSaves()?.jogos.find((s) => s.jogo === jogo?.id && s.situacao === 'em-dia')
@@ -79,6 +81,10 @@ export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
               Trailer
             </button>
           )}
+          <button type="button" className="secundario" onClick={() => criar({ jogo: nome })}>
+            <CalendarPlus aria-hidden size={18} />
+            Criar partida
+          </button>
           {jogo && <BotoesDaBiblioteca jogo={jogo} aoFalhar={aoFalhar} />}
         </div>
         {aba === 'geral'

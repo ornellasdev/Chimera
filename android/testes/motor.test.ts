@@ -33,6 +33,7 @@ function criarCelular() {
     verAvisos: async () => ({ permitidos: true }),
     pedirAvisos: vi.fn(async () => ({ permitidos: true })),
     configurarAvisos: async () => {},
+    marcarLembretes: vi.fn(async () => {}),
     baixarVersao: vi.fn(async () => {}),
     addListener: async () => ({ remove: async () => {} }),
     podeInstalar: vi.fn(async () => ({ pode: true })),
@@ -48,7 +49,7 @@ function criarCelular() {
   const paginas: URL[] = []
   const falhas: string[] = []
   const pedidos: string[] = []
-  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1', deOutraConta: false, versao: '0.17.0', semRaridade: false, sessao: 'sessao-certa', juntar: 0, driveVencido: false, drive: '', perfil: {} }
+  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1', deOutraConta: false, versao: '0.17.0', semRaridade: false, sessao: 'sessao-certa', juntar: 0, driveVencido: false, drive: '', perfil: {}, partidas: [] as unknown[] }
 
   const responder = (url: URL, opcoes?: RequestInit): unknown => {
     if (url.hostname === 'api.steampowered.com') {
@@ -104,6 +105,8 @@ function criarCelular() {
     }
     if (caminho === '/eu/celular') return { invisivel: false }
     if (caminho === '/eu/canal') return { canal: { endereco: 'wss://avisos', chave: 'x', nome: 'ana' }, firebase: { projeto: 'p', remetente: '1', app: 'a', chave: 'c' } }
+    if (caminho === '/eu/partidas') return { partidas: estado.partidas }
+    if (caminho === '/eu/partilha') return { com: null, ocultos: [] }
     if (caminho === '/eu/conversas') {
       return { conversas: [{ amigo: 'b', nome: 'Bia', novas: 1, ultima: { id: 1, minha: false, texto: 'Oi', em: '2026-12-01T00:00:00.000Z' } }] }
     }
@@ -358,10 +361,10 @@ describe('biblioteca', () => {
     aparelho.pedidos.length = 0
     await outro.aoVoltar()
     await new Promise((pronto) => setTimeout(pronto, 50))
-    expect(aparelho.pedidos.sort()).toEqual(['/api/eu/canal', '/api/eu/conversas', '/api/eu/jogos', '/api/eu/perfil', '/api/eu/servidores'])
+    expect(aparelho.pedidos.sort()).toEqual(['/api/eu/canal', '/api/eu/conversas', '/api/eu/jogos', '/api/eu/partidas', '/api/eu/perfil', '/api/eu/servidores'])
     // Logo depois, voltar ao aplicativo não gasta nenhum pedido.
     await outro.aoVoltar()
-    expect(aparelho.pedidos).toHaveLength(5)
+    expect(aparelho.pedidos).toHaveLength(6)
   })
 
   it('continua ouvindo os avisos em segundo plano durante uma chamada', async () => {
@@ -464,6 +467,21 @@ describe('saída', () => {
     await motor.mostrarJogoAberto(false)
     expect(aparelho.celular.desligarJogoAberto).toHaveBeenCalled()
     expect(aparelho.pedidos).toContain('/api/eu/celular')
+  })
+
+  it('marca no Android os lembretes das partidas da pessoa, e os tira ao sair', async () => {
+    const quando = '2030-01-01T20:30:00.000Z'
+    const partida = { codigo: 'MARE2345', nome: 'Praia', jogo: { nome: 'Maré', appId: null }, quando, vagas: 4, lembrar: true, vai: true, pessoas: [] }
+    aparelho.estado.partidas = [partida, { ...partida, codigo: 'NAOVOU22', vai: false }, { ...partida, codigo: 'SEMAVISO', lembrar: false }]
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    await vi.waitFor(() =>
+      expect(aparelho.celular.marcarLembretes).toHaveBeenLastCalledWith({
+        lembretes: [{ codigo: 'MARE2345', titulo: 'Praia', jogo: 'Maré', quando: Date.parse(quando) }]
+      })
+    )
+    await motor.sair()
+    expect(aparelho.celular.marcarLembretes).toHaveBeenLastCalledWith({ lembretes: [] })
   })
 
   it('apaga tudo do celular', async () => {

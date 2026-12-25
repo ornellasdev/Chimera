@@ -1,6 +1,9 @@
 import { House, LibraryBig, Server, UserRound, Users, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { NovidadesNaTela } from '@app/compartilhado/api'
+import { JogosEmComum } from '@app/renderer/src/componentes/JogosEmComum'
+import { ListaDePartidas, ProvedorDePartidas } from '@app/renderer/src/componentes/Partidas'
+import { useAmigos } from '@app/renderer/src/useAmigos'
 import { useColecao } from '@app/renderer/src/colecao'
 import { useAtualizacao } from '@app/renderer/src/useAtualizacao'
 import { useConta } from '@app/renderer/src/useConta'
@@ -62,10 +65,11 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
   const conta = useConta()
   const jogos = useJogos()
   const colecao = useColecao(jogos)
+  const amigos = useAmigos()
   const conversas = useConversas()
   const servidores = useServidores()
   const alertas = useAlertasDaConta(conta?.nome != null)
-  const { lugar, voltar, irPara, abrirJogo, abrirJogoDeFora, abrirConversa, abrirServidor, abrirConfiguracoes, abrirSaves, abrirAdministracao } = useNavegacao()
+  const { lugar, voltar, irPara, abrirJogo, abrirJogoDeFora, abrirConversa, abrirServidor, abrirConfiguracoes, abrirSaves, abrirAdministracao, abrirPartidas, abrirComuns } = useNavegacao()
   const [nomeAdiado, setNomeAdiado] = useState(false)
   const atualizacao = useAtualizacao()
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
@@ -182,6 +186,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
     <ContextoDosServidores value={{ servidores, abrirServidor }}>
     <ContextoDosAlertas value={alertas}>
     <ProvedorDaVoz aoFalhar={setErro} aoMudarSala={(sala) => motor.mudarSala(sala?.nome ?? null)} Transmitir={TransmitirTela} escolhas={DO_CELULAR}>
+    <ProvedorDePartidas jogos={jogos} amigos={amigos?.amigos ?? []} aoFalhar={setErro}>
     <div className="app">
       {/* A tela continua montada embaixo do jogo aberto, para voltar ao mesmo ponto da lista. */}
       <main key={tela} hidden={aberto !== null}>
@@ -189,7 +194,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
         {tela === 'biblioteca' && <Biblioteca {...comum} motor={motor} aoAbrirDaLoja={abrirDaLoja} aoAtualizar={atualizar} />}
         {tela === 'conquistas' && <Conquistas {...comum} colecao={colecao} aoVoltar={voltar} />}
         {tela === 'servidores' && <Servidores servidores={servidores} aoAbrir={abrirServidor} aoAdicionar={() => setAdicionando({ convite: null })} />}
-        {tela === 'amigos' && <Amigos conversas={conversas} aoConversar={abrirConversa} aoFalhar={setErro} />}
+        {tela === 'amigos' && <Amigos conversas={conversas} aoConversar={abrirConversa} abrirPartidas={abrirPartidas} abrirComuns={abrirComuns} aoFalhar={setErro} />}
         {tela === 'perfil' && (
           <Perfil
             {...comum}
@@ -226,6 +231,18 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
             aoVoltar={voltar}
             aoFalhar={setErro}
           />
+        </main>
+      )}
+      {aberto?.tipo === 'partidas' && (
+        <main>
+          <Cabecalho titulo="Partidas" aoVoltar={voltar} />
+          <ListaDePartidas semTitulo aoFalhar={setErro} />
+        </main>
+      )}
+      {aberto?.tipo === 'comuns' && (
+        <main>
+          <Cabecalho titulo="Jogos em comum" aoVoltar={voltar} />
+          <JogosEmComum semTitulo pessoas={amigos?.amigos ?? null} amigos={amigos?.amigos.map((a) => a.id) ?? []} />
         </main>
       )}
       {aberto?.tipo === 'saves' && (
@@ -291,6 +308,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
       )}
       {aviso}
     </div>
+    </ProvedorDePartidas>
     </ProvedorDaVoz>
     </ContextoDosAlertas>
     </ContextoDosServidores>

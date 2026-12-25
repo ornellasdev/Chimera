@@ -140,6 +140,21 @@ Qualquer serviço TURN serve. O Kymera não mede quanto ele gasta: escolha um pl
 
 Em `/saude`, `"voz":true` diz que as chamadas estão ligadas, e `"rele":true`, que os três segredos estão salvos.
 
+## Partidas
+
+Uma partida tem jogo, nome, hora, vagas, quem vai e, se for de um servidor, o canal de voz. Quem a cria pode publicá-la em um canal de texto e convidar amigos: o convite é uma mensagem comum com o link `/partida/CÓDIGO`, e o aplicativo desenha o cartão. Por isso ele acorda o celular como qualquer mensagem.
+
+- **Quem vê:** os convidados e, se ela foi publicada em um servidor, quem está nele. O código sozinho não mostra nada.
+- **Limites:** até 20 partidas marcadas por pessoa, para os próximos 90 dias, com 2 a 20 vagas.
+- **Fim:** some da lista 6 horas depois da hora marcada. É apagada quando alguém abre as partidas, a partir de 7 dias depois. Quem sai de um servidor sai das partidas dele.
+- **Lembrete:** é do aplicativo, 10 minutos antes. O servidor não agenda nada.
+
+## Jogos em comum
+
+A lista de jogos só vem para o servidor se a pessoa escolher compartilhar, com os amigos ou também com quem está nos servidores dela. `POST /eu/comuns` devolve apenas os jogos que todos têm e compartilham, e quem ficou de fora por não compartilhar. Nunca diz o que uma pessoa tem e a outra não, e só responde a quem também compartilha. Parar de compartilhar apaga a lista na hora.
+
+O nome do jogo, sem acentos nem sinais, liga o mesmo jogo em lojas diferentes. O celular só conhece os jogos da Steam, e ao mandar a lista não mexe nos outros.
+
 ## Página do jogo
 
 - `GET /eu/jogos/:jogo/analises`, `PUT /eu/jogos/:jogo/analise`, `DELETE /eu/analises/:id` e `PUT /eu/analises/:id/voto`: análises escritas no Kymera. Cada conta tem uma por jogo e um voto por análise, e não vota na própria. A administração pode apagar qualquer uma.

@@ -74,6 +74,16 @@
                 <data android:scheme="br.com.ornsoft.kymera" />
             </intent-filter>
 
+            <!-- A página de uma partida abre o aplicativo por aqui. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="partida"
+                    android:scheme="kymera" />
+            </intent-filter>
+
             <!-- A página de um convite de servidor abre o aplicativo por aqui, como no computador. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -100,6 +110,10 @@
             android:foregroundServiceType="microphone|mediaPlayback|mediaProjection" />
         <receiver
             android:name=".RecusarReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".LembreteReceiver"
             android:exported="false" />
 
         <service

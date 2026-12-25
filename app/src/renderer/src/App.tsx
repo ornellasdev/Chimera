@@ -1,6 +1,6 @@
 import { Bell, Check, ChevronDown, Monitor, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { MODOS, type AtualizacaoNaTela, type ContaNaTela, type Modo, type NovidadesNaTela } from '../../compartilhado/api'
+import { MODOS, type AtualizacaoNaTela, type ContaNaTela, type JogoNaTela, type Modo, type NovidadesNaTela } from '../../compartilhado/api'
 import { useColecao } from './colecao'
 import { PainelDeAdministracao } from './componentes/PainelDeAdministracao'
 import { Avatar } from './componentes/Avatar'
@@ -27,7 +27,8 @@ import type { JogoDeFora } from './componentes/jogo/ForaDaBiblioteca'
 import { ContextoDosAlertas, useAlertasDaConta } from './usePagina'
 import { Saves } from './telas/Saves'
 import { Servidor, type LugarNoServidor } from './telas/Servidor'
-import { Social } from './telas/Social'
+import { Social, type LugarNoSocial } from './telas/Social'
+import { ProvedorDePartidas } from './componentes/Partidas'
 import { TransmitirTela } from './componentes/TransmitirTela'
 import { ContarAoOverlay } from './overlay/ContarAoOverlay'
 import { ProvedorDaVoz } from './voz/contexto'
@@ -51,6 +52,9 @@ const ABAS = [
   { id: 'conquistas', nome: 'Conquistas' },
   { id: 'saves', nome: 'Saves' }
 ] as const
+
+/** Sempre a mesma lista, para nada ser refeito enquanto a biblioteca não chega. */
+const NENHUM_JOGO: JogoNaTela[] = []
 
 type Tela = (typeof ABAS)[number]['id'] | 'downloads' | 'servidores' | 'perfil' | 'configuracoes' | 'administracao'
 
@@ -152,6 +156,8 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   const conversas = useConversas()
   /** Amigo da conversa aberta em Social. */
   const [conversa, setConversa] = useState<string | null>(null)
+  /** O que está aberto em Social no lugar de uma conversa. */
+  const [noSocial, setNoSocial] = useState<LugarNoSocial | null>(null)
   const servidores = useServidores()
   const saves = useSavesDoComputador()
   const downloads = useDownloads()
@@ -176,6 +182,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   }
   const conversar = (amigo: string) => {
     setConversa(amigo)
+    setNoSocial(null)
     irPara('social')
   }
   const abrirServidor = (id: string) => {
@@ -251,6 +258,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
     <ContextoDosServidores value={{ servidores, abrirServidor }}>
     <ContextoDosAlertas value={alertas}>
     <ProvedorDaVoz aoFalhar={setErro} Transmitir={TransmitirTela}>
+    <ProvedorDePartidas jogos={jogos ?? NENHUM_JOGO} amigos={amigos?.amigos ?? []} aoFalhar={setErro}>
     <div className={amigosFechados ? 'app sem-amigos' : 'app'}>
       <header className="barra">
         <div className="marca">
@@ -426,7 +434,9 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
             amigos={conta.nome != null ? amigos : null}
             conversas={conversas}
             aberta={conversa}
-            aoAbrir={setConversa}
+            aoAbrir={conversar}
+            lugar={noSocial}
+            aoIrPara={setNoSocial}
             abrirPerfil={() => abrirPerfil()}
             aoFalhar={setErro}
           />
@@ -530,6 +540,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
         </div>
       )}
     </div>
+    </ProvedorDePartidas>
     </ProvedorDaVoz>
     </ContextoDosAlertas>
     </ContextoDosServidores>

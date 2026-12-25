@@ -291,6 +291,12 @@ export class Overlay implements ApiDoOverlay {
     return { config: this.config, ativo: this.janelas !== null, atalhoOcupado: this.atalhoOcupado, wayland, indisponivel, fps: this.opcoes.verFps() }
   }
 
+  /** Ao sair da conta, os avisos dela somem. */
+  esquecerAvisos(): void {
+    for (const { id } of this.avisos) this.tirarAviso(id)
+    this.atualizar()
+  }
+
   private tirarAviso(id: string): void {
     this.avisos.find((a) => a.id === id)?.relogios.forEach(clearTimeout)
     this.avisos = this.avisos.filter((a) => a.id !== id)

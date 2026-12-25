@@ -8,6 +8,7 @@ import {
   type AtualizacaoNaTela,
   type ApiKymera,
   type LoginNaTela,
+  type PartidaNaTela,
   type MudancasDoPerfil,
   type PessoaNaTela,
   type Provedor,
@@ -31,6 +32,7 @@ import { Atualizacao, type Motor as MotorDeAtualizacao } from '@app/main/atualiz
 import type { Resposta } from '@app/main/conta'
 import { Conversas } from '@app/main/conversas'
 import { enderecoDoIcone, LojaSteam } from '@app/main/loja-steam'
+import { Partidas } from '@app/main/partidas'
 import { Pagina } from '@app/main/pagina'
 import { Servidores } from '@app/main/servidores'
 import { Voz } from '@app/main/voz'
@@ -97,6 +99,11 @@ export type ApiDoCelular = Pick<
   | 'apagarMensagem'
   | 'servidores'
   | 'administracao'
+  | 'partidas'
+  | 'aoMudarPartidas'
+  | 'aoMudarPartida'
+  | 'pegarPartida'
+  | 'aoReceberPartida'
   | 'pagina'
   | 'aoMudarServidores'
   | 'pegarConvite'
@@ -251,6 +258,7 @@ export class Motor implements ApiDoCelular {
   private readonly conversas: Conversas
   readonly servidores: Servidores
   readonly administracao: Administracao
+  readonly partidas: Partidas
   readonly pagina: Pagina
   readonly saves: Saves
   readonly voz: Voz
@@ -300,6 +308,14 @@ export class Motor implements ApiDoCelular {
   private readonly savesMudaram = new Avisos<SavesNaTela>()
   readonly aoMudarSaves = this.savesMudaram.ouvir
   readonly aoMudarServidores = this.servidoresMudaram.ouvir
+  private readonly partidasMudaram = new Avisos<PartidaNaTela[]>()
+  readonly aoMudarPartidas = this.partidasMudaram.ouvir
+  private readonly partidaMudou = new Avisos<string>()
+  readonly aoMudarPartida = this.partidaMudou.ouvir
+  private readonly partidaChegou = new Avisos<void>()
+  readonly aoReceberPartida = this.partidaChegou.ouvir
+  /** A partida do link ou do lembrete que abriu o Kymera. */
+  private partida: string | null = null
   private readonly conviteChegou = new Avisos<void>()
   readonly aoReceberConvite = this.conviteChegou.ouvir
   /** O link de convite que abriu o Kymera. */
@@ -333,8 +349,12 @@ export class Motor implements ApiDoCelular {
       aoOuvir: (aviso) => {
         this.servidores.ouvir(aviso)
         this.voz.ouvirAviso(aviso)
+        this.partidas.ouvir(aviso)
       },
-      aoConectar: () => this.servidores.conectou(),
+      aoConectar: () => {
+        this.servidores.conectou()
+        this.partidas.conectou()
+      },
       abrirSoquete: opcoes.abrirSoquete
     })
     this.voz = new Voz({
@@ -351,6 +371,29 @@ export class Motor implements ApiDoCelular {
     })
     this.administracao = new Administracao({
       pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo)
+    })
+    this.partidas = new Partidas({
+      pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
+      aoMudar: (partidas) => {
+        this.partidasMudaram.enviar(partidas)
+        // O Android avisa mesmo com o Kymera fechado.
+        const lembretes = partidas
+          .filter((p) => p.lembrar && p.vai)
+          .map((p) => ({ codigo: p.codigo, titulo: p.nome, jogo: p.jogo.nome, quando: Date.parse(p.quando) }))
+        opcoes.celular.marcarLembretes({ lembretes }).catch((erro) => console.error('Lembretes:', erro))
+      },
+      aoMudarPartida: (codigo) => this.partidaMudou.enviar(codigo),
+      jogos: () => (this.dados?.jogos ?? []).map(({ nome, appId }) => ({ nome, appId })),
+      soSteam: true,
+      imagens: async (appId) => {
+        const guardada = this.imagens[appId]
+        if (guardada) return guardada
+        const item = await this.loja.item(appId).catch(() => null)
+        return {
+          capa: item?.capa ?? `${IMAGENS_STEAM}/${appId}/library_600x900.jpg`,
+          arte: item?.arte ?? `${IMAGENS_STEAM}/${appId}/library_hero.jpg`
+        }
+      }
     })
     this.pagina = new Pagina({
       loja: this.loja,
@@ -499,6 +542,18 @@ export class Motor implements ApiDoCelular {
     return convite
   }
 
+  /** Um link ou um lembrete abriu uma partida. */
+  receberPartida(codigo: string): void {
+    this.partida = codigo
+    this.partidaChegou.enviar()
+  }
+
+  async pegarPartida(): Promise<string | null> {
+    const partida = this.partida
+    this.partida = null
+    return partida
+  }
+
   /** Endereço com que o navegador devolve a pessoa ao aplicativo. */
   async receberRetorno(endereco: string): Promise<void> {
     // O Android pode entregar o mesmo endereço duas vezes.
@@ -602,6 +657,7 @@ export class Motor implements ApiDoCelular {
     if (this.emChamada) return
     this.conversas.pausar()
     this.servidores.pausar()
+    this.partidas.pausar()
   }
 
   private async atualizarAgora(): Promise<Resultado> {
@@ -1121,6 +1177,7 @@ export class Motor implements ApiDoCelular {
     this.atualizadoEm = Date.now()
     this.salvar('conta', dados)
     this.saves.usarConta(dados.perfil.id ?? null)
+    this.partidas.jogosMudaram()
     this.avisarTudo()
   }
 
@@ -1150,6 +1207,7 @@ export class Motor implements ApiDoCelular {
   private ligarAvisosNaHora(ligado: boolean): void {
     this.conversas.ligar(ligado)
     this.servidores.ligar(ligado)
+    this.partidas.ligar(ligado)
   }
 
   private avisarTudo(): void {

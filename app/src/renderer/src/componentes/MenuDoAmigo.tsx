@@ -1,6 +1,7 @@
 import { Ellipsis } from 'lucide-react'
 import { useState } from 'react'
 import type { AmigoNaTela } from '../../../compartilhado/api'
+import { usePartidas } from '../usePartidas'
 import { useMeusServidores } from '../useServidores'
 import { DialogoConvidarAmigo } from './Convites'
 import { Dialogo } from './Dialogo'
@@ -20,6 +21,9 @@ interface Props {
 export function MenuDoAmigo({ amigo, aoConversar, naLinha, semBotao }: Props) {
   const [aberto, setAberto] = useState<'perfil' | 'convidar' | 'desfazer' | null>(null)
   const { servidores } = useMeusServidores()
+  const { jogos, criar } = usePartidas()
+  // O jogo que o amigo está jogando só serve se a pessoa também o tiver.
+  const jogo = jogos.find((j) => j.nome === amigo.jogo?.nome)?.nome
   const meus = servidores.filter((s) => s.papel === 'dono')
   const fechar = () => setAberto(null)
   return (
@@ -27,6 +31,9 @@ export function MenuDoAmigo({ amigo, aoConversar, naLinha, semBotao }: Props) {
       <Menu nome={`Opções de ${amigo.nome}`} icone={<Ellipsis aria-hidden size={20} />} naLinha={naLinha} semBotao={semBotao}>
         <button type="button" onClick={() => setAberto('perfil')}>
           Ver perfil
+        </button>
+        <button type="button" onClick={() => criar({ amigos: [amigo.id], jogo })}>
+          Convidar para jogar
         </button>
         {meus.length > 0 && (
           <button type="button" onClick={() => setAberto('convidar')}>

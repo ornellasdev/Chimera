@@ -9,7 +9,7 @@
   "assets": {
     "directory": "./publico",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/convite/*"]
+    "run_worker_first": ["/api/*", "/convite/*", "/partida/*"]
   },
   // Só os erros vão para os registros. O endereço de cada pedido fica de fora, porque o do login traz a conta Steam.
   "observability": {

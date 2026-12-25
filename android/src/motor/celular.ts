@@ -16,6 +16,13 @@ export interface JogoDaPlayStore {
   icone: string
 }
 
+export interface LembreteDePartida {
+  codigo: string
+  titulo: string
+  jogo: string
+  quando: number
+}
+
 export interface QualidadeDaCaptura {
   /** O lado menor da imagem, em pontos. */
   altura: number
@@ -45,6 +52,8 @@ export interface Celular {
   /** Mostra a pergunta do Android, que para de aparecer depois de uma recusa. */
   pedirAvisos(): Promise<{ permitidos: boolean }>
   configurarAvisos(): Promise<void>
+  /** Troca os lembretes de partida, que tocam 10 minutos antes. `quando` é a hora da partida, em milissegundos. */
+  marcarLembretes(dados: { lembretes: LembreteDePartida[] }): Promise<void>
   /** Pede o microfone e segura a chamada aberta enquanto a pessoa usa outro aplicativo. */
   comecarChamada(dados: { sala: string }): Promise<void>
   terminarChamada(): Promise<void>
@@ -84,6 +93,7 @@ export const celular = registerPlugin<Celular>('Celular', {
     verAvisos: async () => ({ permitidos: true }),
     pedirAvisos: async () => ({ permitidos: true }),
     configurarAvisos: async () => {},
+    marcarLembretes: async () => {},
     comecarChamada: async () => {},
     terminarChamada: async () => {},
     capturarTela: async () => ({ aceitou: false }),

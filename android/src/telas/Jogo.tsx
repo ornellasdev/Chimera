@@ -1,4 +1,4 @@
-import { CirclePlay, ExternalLink, Tag } from 'lucide-react'
+import { CalendarPlus, CirclePlay, ExternalLink, Tag } from 'lucide-react'
 import { useState } from 'react'
 import type { JogoNaTela } from '@app/compartilhado/api'
 import { BotaoFavorito } from '@app/renderer/src/componentes/BotaoFavorito'
@@ -9,6 +9,7 @@ import { VerTrailer } from '@app/renderer/src/componentes/jogo/Midia'
 import { formatarPreco } from '@app/renderer/src/formato'
 import { DadosDoJogo } from '@app/renderer/src/telas/Inicio'
 import { usePagina } from '@app/renderer/src/usePagina'
+import { usePartidas } from '@app/renderer/src/usePartidas'
 import { Cabecalho } from '../Cabecalho'
 
 type Props = {
@@ -25,6 +26,7 @@ export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
   const [comTrailer, setComTrailer] = useState(false)
   const estado = usePagina(jogo?.id ?? null, appId)
   const { pagina } = estado
+  const { criar } = usePartidas()
   const trailer = pagina?.trailers[0]
   // Só a Steam: o preço do GG.deals precisa do crédito ao lado, e ele fica na comparação.
   const naSteam = pagina?.edicoes[0]?.preco
@@ -51,6 +53,10 @@ export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
               Trailer
             </button>
           )}
+          <button type="button" className="secundario" onClick={() => criar({ jogo: nome })}>
+            <CalendarPlus aria-hidden size={18} />
+            Criar partida
+          </button>
           {jogo && <BotaoFavorito jogo={jogo} aoFalhar={aoFalhar} />}
         </div>
         {/* A visão geral e a comparação já mostram os preços. */}

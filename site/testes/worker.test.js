@@ -73,8 +73,19 @@ test('a página do convite leva ao aplicativo, sem chamar o servidor', async () 
   assert.equal(pedidos.length, 0)
 })
 
+test('a página da partida leva ao aplicativo, sem chamar o servidor', async () => {
+  const pedidos = servidorFalso(new Response('ok'))
+  const resposta = await worker.fetch(new Request('https://kymera.ornsoft.com.br/partida/mare2345'))
+  assert.equal(resposta.status, 200)
+  assert.equal(resposta.headers.get('X-Robots-Tag'), 'noindex')
+  const pagina = await resposta.text()
+  assert.match(pagina, /href="kymera:\/\/partida\/MARE2345"/)
+  assert.doesNotMatch(pagina, /Código do convite|undefined/)
+  assert.equal(pedidos.length, 0)
+})
+
 test('só abre a página para um código de convite', async () => {
-  for (const caminho of ['/convite/', '/convite/TAVE23456', '/convite/%3Cscript%3E', '/convite/TAVE2345/mais']) {
+  for (const caminho of ['/convite/', '/convite/TAVE23456', '/convite/%3Cscript%3E', '/convite/TAVE2345/mais', '/partida/', '/partida/MARE23456', '/partida/%3Cscript%3E']) {
     const resposta = await worker.fetch(new Request(`https://kymera.ornsoft.com.br${caminho}`))
     assert.equal(resposta.status, 404, caminho)
   }

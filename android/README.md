@@ -33,6 +33,10 @@ As mensagens chegam na hora com o aplicativo aberto. Em segundo plano, ele se de
 
 Com o aplicativo fechado, quem avisa é o Firebase Cloud Messaging. O servidor só acorda o celular e diz se foi uma mensagem ou uma ligação, sem dizer de quem. `AvisosService.java` busca as conversas no servidor do Kymera, com a sessão, e `Avisos.java` mostra a notificação. O registro acontece depois do login, com os dados públicos que vêm de `GET /eu/canal`, então não há `google-services.json` no projeto. Celulares sem os serviços do Google só recebem com o Kymera aberto.
 
+## Partidas
+
+O lembrete de uma partida toca 10 minutos antes, mesmo com o Kymera fechado. `Lembretes.java` marca um alarme no Android para cada partida a que a pessoa vai, e `LembreteReceiver.java` confere no servidor se ela ainda existe antes de avisar. O alarme não é exato, para não pedir mais uma permissão, e pode atrasar alguns minutos.
+
 ## Saves
 
 "Saves na nuvem", no Perfil, mostra e apaga os backups que os computadores guardaram no Google Drive da pessoa. Guardar e restaurar só acontecem no computador, porque o Android não deixa um aplicativo mexer nos arquivos dos jogos. O Google Drive é ligado pelo navegador, com a mesma volta do login.

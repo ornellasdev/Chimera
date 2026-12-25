@@ -16,6 +16,7 @@ import type { Precos } from './precos.ts'
 import type { Provedor } from './provedores.ts'
 import type { Rele } from './rele.ts'
 import { Selo } from './selo.ts'
+import { rotasDePartidas } from './partidas.ts'
 import { rotasDeServidores } from './servidores.ts'
 import { criarVoz } from './voz.ts'
 import {
@@ -114,9 +115,13 @@ export function criarServidor({
   // A descrição de uma conexão com voz e tela pode passar de 8 KB.
   const limiteDaVoz = bodyLimit({ maxSize: 64 * 1024 })
   const limiteDoPerfil = bodyLimit({ maxSize: 128 * 1024 })
+  // Nome e número de até 3.000 jogos.
+  const limiteDosJogos = bodyLimit({ maxSize: 768 * 1024 })
   const limites: Record<string, typeof limite> = {
     [`${PREFIXO}/eu/voz/sinal`]: limiteDaVoz,
-    [`${PREFIXO}/eu/perfil`]: limiteDoPerfil
+    [`${PREFIXO}/eu/perfil`]: limiteDoPerfil,
+    [`${PREFIXO}/eu/partilha`]: limiteDosJogos,
+    [`${PREFIXO}/eu/partilha/jogos`]: limiteDosJogos
   }
   app.use((c, next) => (limites[c.req.path] ?? limite)(c, next))
   app.use(async (c, next) => {
@@ -266,6 +271,7 @@ export function criarServidor({
   app.route('/eu', rotasDeConversas(banco, segredo, campainha, despertador))
   app.route('/eu', rotasDeServidores(banco, segredo, campainha, voz))
   app.route('/eu', voz.rotas)
+  app.route('/eu', rotasDePartidas(banco, segredo, campainha, despertador))
   app.route('/eu', rotasDeAdministracao(banco, segredo, campainha, voz.faxina))
   app.route('/eu', rotasDeJogos(banco, steam, precos))
   if (drive) app.route('/eu', criarDrive({ google: drive, selo, segredo, volta: volta.href }))
