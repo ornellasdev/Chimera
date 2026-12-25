@@ -1,6 +1,6 @@
 import { closeSync, openSync, readSync } from 'node:fs'
 import { readdir, stat } from 'node:fs/promises'
-import { basename, dirname, extname, join } from 'node:path'
+import { basename, extname, join } from 'node:path'
 import type { ExecutavelEscolhido, PastaDeJogo } from '../compartilhado/api'
 import { sugerirNome } from './comando'
 import { simplificar } from './saves/lugares'
@@ -35,10 +35,8 @@ const ehPrograma = (caminho: string, plataforma: NodeJS.Platform) => {
   return PROGRAMAS_DO_LINUX.has(extensao) || (extensao === '' && ehElf(caminho))
 }
 
-/** Procura o programa do jogo em uma pasta. Também aceita um arquivo só. Nada é aberto. */
-export async function procurarProgramas(caminho: string, plataforma: NodeJS.Platform): Promise<PastaDeJogo> {
-  const ehPasta = (await stat(caminho)).isDirectory()
-  const raiz = ehPasta ? caminho : dirname(caminho)
+/** Procura o programa do jogo em uma pasta. Nada é aberto. */
+export async function procurarProgramas(raiz: string, plataforma: NodeJS.Platform): Promise<PastaDeJogo> {
   const achados: { caminho: string; nivel: number; tamanho: number }[] = []
   let vistos = 0
   const olhar = async (arquivo: string, nivel: number) => {
@@ -54,10 +52,9 @@ export async function procurarProgramas(caminho: string, plataforma: NodeJS.Plat
       else if (item.isDirectory() && nivel < NIVEIS && !item.name.startsWith('.')) await entrar(dentro, nivel + 1)
     }
   }
-  if (ehPasta) await entrar(caminho, 0)
-  else await olhar(caminho, 0)
+  await entrar(raiz, 0)
 
-  const nomeDaPasta = simplificar(basename(caminho))
+  const nomeDaPasta = simplificar(basename(raiz))
   const parece = (arquivo: string) => {
     const nome = simplificar(sugerirNome(arquivo, plataforma))
     return nome !== '' && (nomeDaPasta.includes(nome) || nome.includes(nomeDaPasta)) ? 0 : 1
@@ -69,7 +66,7 @@ export async function procurarProgramas(caminho: string, plataforma: NodeJS.Plat
       const nome = sugerirNome(c, plataforma)
       // Nomes como "game.exe" dizem menos que o da pasta.
       const generico = /^(game|start|launch(er)?|run|play|main|app|bin|jogo)$/i.test(nome)
-      return { caminho: c, nomeSugerido: generico && ehPasta ? basename(caminho) : nome }
+      return { caminho: c, nomeSugerido: generico ? basename(raiz) : nome }
     })
   }
 }

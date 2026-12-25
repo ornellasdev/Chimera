@@ -11,7 +11,6 @@ import { criarEpic, criarGog } from './lojas-de-mentira.mjs'
 import { desenharImagem } from './paginas-de-mentira.mjs'
 import { criarServidor } from './servidor-de-mentira.mjs'
 import { criarSteam } from './steam-de-mentira.mjs'
-import { criarTorrent } from './torrent-de-mentira.mjs'
 
 const [executavel, capturas] = process.argv.slice(2)
 const windows = process.platform === 'win32'
@@ -32,7 +31,6 @@ const ZIP_DO_MOD = criarZip('noite.txt', 'clara')
 const steam = criarSteam(pasta)
 const servidor = await criarServidor()
 const drive = await criarDrive()
-const torrent = await criarTorrent(pasta)
 const env = {
   ...process.env,
   KYMERA_PASTA_STEAM: join(pasta, 'sem-steam'),
@@ -40,7 +38,6 @@ const env = {
   KYMERA_REGISTRO_GOG: join(pasta, 'sem-gog.reg'),
   KYMERA_SERVIDOR: '',
   KYMERA_DRIVE: drive.endereco,
-  KYMERA_TORRENT_FECHADO: '1',
   KYMERA_ATUALIZACOES: ''
 }
 
@@ -336,47 +333,8 @@ try {
   await pagina.getByRole('status').filter({ hasText: '1 resultado' }).waitFor()
   await pagina.getByRole('button', { name: /^Todos os jogos/ }).click()
 
-  // Um torrent pelo link: a pessoa revisa, baixa, para de compartilhar e adiciona o jogo.
-  const baixados = join(pasta, 'baixados')
-  mkdirSync(baixados)
-  await adicionarPor(pagina, 'Torrent')
-  await pagina.getByLabel('Link magnet').fill('https://exemplo.com')
-  await botao(pagina, 'Ver arquivos do link').click()
-  await pagina.getByText('Isso não parece um link magnet').waitFor()
-  await pagina.getByLabel('Link magnet').fill(torrent.link)
-  await foto('torrent-link')
-  await botao(pagina, 'Ver arquivos do link').click()
-  await pagina.getByText('Revise os arquivos antes de iniciar.').waitFor()
-  await escolher(baixados)
-  await botao(pagina, 'Alterar a pasta').click()
-  await pagina.getByText(baixados).waitFor()
-  await pagina.getByLabel('Continuar compartilhando após concluir').check()
-  await foto('torrent-revisar')
-  await botao(pagina, 'Iniciar download').click()
-  await titulo(pagina, 'Downloads')
-  await pagina.getByText('· compartilhando').waitFor()
-  await foto('downloads')
-  assert.equal(readFileSync(join(baixados, 'Barco Livre', 'dados', 'mapa.bin')).length, 3_000_000)
-  await pagina.getByLabel('Compartilhar').click()
-  await pagina.getByText('· compartilhando').waitFor({ state: 'detached' })
-  await botao(pagina, 'Adicionar Barco Livre à biblioteca').click()
-  assert.equal(await pagina.getByRole('textbox', { name: 'Nome' }).inputValue(), 'barco')
-  await botao(pagina, 'Adicionar').click()
-  await pagina.getByRole('dialog').waitFor({ state: 'detached' })
-  await botao(pagina, 'Remover Barco Livre').click()
-  await botao(pagina, 'Remover').click()
-  await pagina.getByText('Nenhum download').waitFor()
-  assert.ok(readFileSync(join(baixados, 'Barco Livre', 'dados', 'mapa.bin')).length > 0, 'os arquivos continuam na pasta')
-  // O mesmo jogo pelo arquivo .torrent não pode cobrir o que já está na pasta.
-  await escolher(torrent.arquivo)
-  await botao(pagina, 'Adicionar torrent').click()
-  await botao(pagina, 'Abrir arquivo .torrent').click()
-  await botao(pagina, 'Iniciar download').click()
-  await pagina.getByText('Já existe "Barco Livre" nessa pasta').waitFor()
-  await pagina.keyboard.press('Escape')
-  await botao(pagina, 'Minha biblioteca').click()
   await foto('biblioteca-adicionados')
-  for (const nome of ['Maré', 'Vale Perdido', 'barco']) {
+  for (const nome of ['Maré', 'Vale Perdido']) {
     await abrirPagina(pagina, nome)
     await botao(pagina, `Remover ${nome}`).click()
     await botao(pagina, 'Remover').click()
@@ -1154,6 +1112,5 @@ try {
   await app.close()
   servidor.fechar()
   drive.fechar()
-  await torrent.fechar()
   rmSync(pasta, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
 }

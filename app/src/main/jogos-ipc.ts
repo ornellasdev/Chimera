@@ -22,7 +22,6 @@ import {
   ACOES_DAS_PARTIDAS,
   ACOES_DA_PAGINA,
   ACOES_DOS_ANEXOS,
-  ACOES_DOS_DOWNLOADS,
   ACOES_DOS_MODS,
   ACOES_DOS_SAVES,
   ACOES_DOS_SERVIDORES,
@@ -60,8 +59,6 @@ import { Biblioteca } from './biblioteca'
 import { Colecao } from './colecao'
 import { limparAmbiente, montarComando, sugerirNome, type Comando } from './comando'
 import { Conta, type Cofre } from './conta'
-import { Downloads } from './downloads/downloads'
-import { MotorRemoto } from './downloads/motor-remoto'
 import { comRom, descreverEmulador, procurarEmuladores } from './emuladores'
 import { descobrirSistema, ehDeWindows, montarComandoLinux, prefixoDoJogo, procurarFerramentas } from './linux'
 import { enderecoDoIcone, LojaSteam } from './loja-steam'
@@ -146,7 +143,7 @@ function abrirJogoAdicionado({ executavel, emulador, nucleo }: Jogo, mangohud: s
   )
 }
 
-/** O que vem de um torrent ou de um arquivo compactado perde a permissão de ser executado. */
+/** O que vem de um arquivo compactado pode perder a permissão de ser executado. */
 function permitirExecutar(executavel: string): void {
   if (process.platform !== 'linux' || ehDeWindows(executavel)) return
   try {
@@ -213,7 +210,6 @@ export function registrarJogos(): Jogos {
       servidores.ligar(conta.conectada)
       partidas.ligar(conta.conectada)
       void saves.usarConta().then(comecarSaves)
-      abrirDownloads()
       avisar()
     }
   })
@@ -698,18 +694,16 @@ export function registrarJogos(): Jogos {
   }
   const comNome = (caminho: string | null, nomear: (caminho: string) => string): ExecutavelEscolhido | null =>
     caminho ? { caminho, nomeSugerido: nomear(caminho) } : null
-  const procurarNaPasta = async (caminho: string): Promise<PastaDeJogo> => {
-    const achado = await procurarProgramas(caminho, process.platform)
-    for (const { caminho: programa } of achado.achados) escolhidos.add(programa)
-    return achado
-  }
 
   ipcMain.handle(CANAIS.escolherExecutavel, async () =>
     comNome(await escolherArquivo('Escolher o arquivo do jogo', FILTROS), (c) => sugerirNome(c, process.platform))
   )
   ipcMain.handle(CANAIS.escolherPastaDoJogo, async (): Promise<PastaDeJogo | null> => {
     const pasta = await escolher('Escolher a pasta do jogo', 'openDirectory')
-    return pasta ? procurarNaPasta(pasta) : null
+    if (!pasta) return null
+    const achado = await procurarProgramas(pasta, process.platform)
+    for (const { caminho } of achado.achados) escolhidos.add(caminho)
+    return achado
   })
   ipcMain.handle(CANAIS.escolherRom, async () =>
     comNome(await escolherArquivo('Escolher a ROM'), (c) => parse(c).name.replace(/_+/g, ' ').trim())
@@ -749,37 +743,6 @@ export function registrarJogos(): Jogos {
     const adicionado = eAvisar(biblioteca.adicionar(nome, executavel, como))
     if (adicionado.ok && como?.tipo !== 'emulador') permitirExecutar(executavel)
     return adicionado
-  })
-
-  const downloads = new Downloads({
-    copias: join(app.getPath('userData'), 'torrents'),
-    pastaPadrao: app.getPath('downloads'),
-    criarMotor: (aoAvisar) => new MotorRemoto(aoAvisar),
-    escolherTorrent: () => escolher('Abrir um torrent', 'openFile', [{ name: 'Torrents', extensions: ['torrent'] }]),
-    escolherPasta: () => escolher('Escolher onde salvar', 'openDirectory'),
-    mostrarNaPasta: (caminho) => shell.showItemInFolder(caminho),
-    jogarNoLixo: (caminho) => shell.trashItem(caminho),
-    procurarJogo: procurarNaPasta,
-    aoMudar: (lista) => enviar(CANAIS.downloadsMudaram, lista),
-    aoTerminar: (nome) => {
-      if (janelaPrincipal()?.isFocused() || !Notification.isSupported()) return
-      avisoDoDownload = new Notification({ title: 'Download concluído', body: nome })
-      avisoDoDownload.on('click', () => {
-        const janela = janelaPrincipal()
-        if (janela?.isMinimized()) janela.restore()
-        janela?.focus()
-      })
-      avisoDoDownload.show()
-    }
-  })
-  let avisoDoDownload: Notification | null = null
-  /** Depois de sair da conta, os downloads param, porque ninguém mais os vê na tela. */
-  const abrirDownloads = () =>
-    void downloads.usar(SERVIDOR && !conta.conectada ? null : arquivo('downloads', conta.id))
-  ipcMain.handle(CANAIS.downloads, (_, pedida: unknown, ...dados: unknown[]) => {
-    const acao = ACOES_DOS_DOWNLOADS.find((a) => a === pedida)
-    if (!acao) throw new Error('Ação desconhecida.')
-    return (downloads[acao] as (...dados: unknown[]) => unknown).apply(downloads, dados)
   })
 
   ipcMain.handle(CANAIS.renomearJogo, (_, id: unknown, nome: unknown) =>
@@ -1009,7 +972,6 @@ export function registrarJogos(): Jogos {
 
   ipcMain.handle(CANAIS.verColecao, verColecao)
   ipcMain.handle(CANAIS.verCarregamento, () => carregamento)
-  void carregada.then(abrirDownloads)
   void carregada
     .then(() => conta.atualizar())
     .then(atualizarConquistas)
