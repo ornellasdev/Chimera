@@ -944,14 +944,17 @@ try {
   await esperarPresenca({ estado: 'online', jogo: null })
 
   // A música só é lida e contada aos amigos com a opção ligada. Aqui não há um Spotify aberto.
-  const mostrarMusica = pagina.getByRole('checkbox', { name: /^Mostrar a música que estou ouvindo/ })
+  const caixaDaMusica = (checked) =>
+    pagina.getByRole('checkbox', { name: /^Mostrar a música que estou ouvindo/, checked })
   await botao(pagina, 'Configurações').click()
-  await mostrarMusica.check()
+  // A caixa só muda depois que o processo principal guarda a escolha.
+  await caixaDaMusica(false).click()
+  await caixaDaMusica(true).waitFor()
   await esperarPresenca({ estado: 'online', jogo: null, musica: null })
-  await mostrarMusica.scrollIntoViewIfNeeded()
+  await caixaDaMusica(true).scrollIntoViewIfNeeded()
   await foto('configuracoes-spotify')
-  await mostrarMusica.uncheck()
-  await pagina.waitForFunction(() => window.kymera.verAmigos().then((a) => !a.musica.mostrar))
+  await caixaDaMusica(true).click()
+  await caixaDaMusica(false).waitFor()
   await botao(pagina, 'Perfil').click()
   await botao(abas, 'Visão geral').click()
 
