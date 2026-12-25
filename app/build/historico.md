@@ -1,3 +1,7 @@
+# 0.37.1
+
+- No mini perfil, uma linha separa cada parte, com o nome dela: "Jogando agora", "Escutando no Spotify" e "Bio".
+
 # 0.37.0
 
 - Passe o mouse em cima de uma foto ou de um nome para ver o mini perfil: o jogo aberto, a música do Spotify e a descrição, juntos.
