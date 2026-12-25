@@ -886,8 +886,6 @@ export interface EdicaoNaTela {
 export interface CapturaNaTela {
   miniatura: string
   inteira: string
-  /** A Steam marca como imagem para adultos. */
-  adulta: boolean
 }
 
 export interface TrailerNaTela {

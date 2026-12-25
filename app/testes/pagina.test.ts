@@ -55,9 +55,9 @@ describe('página do jogo', () => {
       { nome: 'Farol', preco: { centavos: 14990, cheio: 14990, desconto: 0 }, ate: null },
       { nome: 'Farol Edição Completa', preco: { centavos: 19990, cheio: 24990, desconto: 20 }, ate: '2027-01-15T08:00:00.000Z' }
     ])
-    expect(pagina.capturas).toHaveLength(6)
-    expect(pagina.capturas[0]).toEqual({ miniatura: 'capa:tela0.600x338.jpg', inteira: 'capa:tela0.jpg', adulta: false })
-    expect(pagina.capturas[5]!.adulta).toBe(true)
+    expect(pagina.capturas).toHaveLength(5)
+    expect(pagina.capturas[0]).toEqual({ miniatura: 'capa:tela0.600x338.jpg', inteira: 'capa:tela0.jpg' })
+    expect(JSON.stringify(pagina.capturas)).not.toContain('adulta')
   })
 
   it('só liga um jogo de outra loja à Steam se o nome for o mesmo', async () => {

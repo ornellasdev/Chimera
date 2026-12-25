@@ -40,7 +40,7 @@ Os jogos de fora da Steam (adicionados, Epic e GOG) têm 10 conquistas do própr
 
 A página tem as abas Visão geral, Análises, Onde comprar, Conquistas, Mídia e Mods. A busca também mostra jogos da loja da Steam que a pessoa não tem, e eles abrem a mesma página. As partes ficam em `src/renderer/src/componentes/jogo`, e o celular usa as mesmas. Sem uma conta ligada, nada é buscado na internet.
 
-- **Steam** (`src/main/loja-steam.ts`): preço em reais, edições, descontos, gêneros, capturas, trailers, nota e análises em português. São consultas públicas, sem chave.
+- **Steam** (`src/main/loja-steam.ts`): preço em reais, edições, descontos, gêneros, capturas, trailers, nota e análises em português. São consultas públicas, sem chave. As capturas que a Steam marca para adultos ficam de fora.
 - **Jogos de fora da Steam** (`src/main/pagina.ts`): são procurados na loja pelo nome. A página só aparece se houver um jogo, e um só, com o mesmo nome.
 - **Outras lojas de PC:** o menor preço em lojas oficiais vem do servidor, pelo GG.deals, se ele tiver a chave. Os termos pedem crédito com link em toda tela que mostre esse preço, e que o botão leve à página do GG.deals. Xbox e PlayStation não oferecem os preços a outros aplicativos, então o botão só procura o jogo na loja. O Kymera nunca mostra um preço estimado.
 - **Alertas de preço:** ficam na conta. O preço da Steam é conferido ao abrir o Kymera e a cada 6 horas com ele aberto, e o aviso aparece no sino do computador e no início do celular.
