@@ -218,6 +218,9 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   const aoAbrirConversa = useRef(conversar)
   aoAbrirConversa.current = conversar
   useEffect(() => window.kymera.aoAbrirConversa((amigo) => aoAbrirConversa.current(amigo)), [])
+  const aoAbrirSaves = useRef(irPara)
+  aoAbrirSaves.current = irPara
+  useEffect(() => window.kymera.aoAbrirSaves(() => aoAbrirSaves.current('saves')), [])
 
   const mudarModo = async (modo: Modo) => {
     const resultado = await window.kymera.mudarModo(modo)

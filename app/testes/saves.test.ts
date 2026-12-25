@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SavesNaTela } from '../src/compartilhado/api'
 import { desempacotar, empacotar, Leitor, trocar } from '../src/main/saves/arquivos'
 import { Catalogo, type JogoInstalado, type Lugar } from '../src/main/saves/lugares'
-import { Saves } from '../src/main/saves/saves'
+import { Saves, type SaveNaoGuardado } from '../src/main/saves/saves'
 import { criarZip, lerZip } from '../src/main/saves/zip'
 import { criarDrive } from './drive-de-mentira.mjs'
 
@@ -60,7 +60,8 @@ function criarComputador(nome: string, plataforma: 'win32' | 'linux' = 'win32') 
       { id: CHAVE, origem: 'steam', nome: 'Stardew Valley', pasta: null, prefixo: plataforma === 'linux' ? prefixo : null }
     ] as JogoInstalado[],
     escolhida: null as string | null,
-    tela: null as SavesNaTela | null
+    tela: null as SavesNaTela | null,
+    avisos: [] as SaveNaoGuardado[]
   }
   const criar = () =>
     new Saves({
@@ -90,6 +91,7 @@ function criarComputador(nome: string, plataforma: 'win32' | 'linux' = 'win32') 
       buscar: fetch,
       escolherPasta: async () => estado.escolhida,
       aoMudar: (tela) => (estado.tela = tela),
+      aoNaoGuardar: (aviso) => void estado.avisos.push(aviso),
       esperar: async () => {}
     })
   const saves = criar()
@@ -300,6 +302,77 @@ it('usa a pasta que a pessoa escolheu, menos as que têm o computador inteiro', 
   expect(pc.jogo()).toMatchObject({ situacao: 'sem-copia', pasta: pc.estado.escolhida, local: { arquivos: 1 } })
   await pc.saves.esquecerPasta(CHAVE)
   expect(pc.jogo()).toMatchObject({ situacao: 'sem-save', pasta: null })
+})
+
+describe('jogo adicionado à mão', () => {
+  const adicionar = (pc: ReturnType<typeof criarComputador>, nome: string) => {
+    const prefixo = join(pc.casa, 'Games/umu/umu-default')
+    const pasta = join('/home/ana/Jogos', nome)
+    pc.estado.jogos.push({ id: nome, origem: 'manual', nome, pasta, executavel: join(pasta, 'jogo.exe'), prefixo })
+    return join(prefixo, 'drive_c/users/steamuser')
+  }
+  const ver = (pc: ReturnType<typeof criarComputador>, nome: string) => pc.saves.naTela().jogos.find((j) => j.nome === nome)
+
+  it('guarda o save de outra edição quando o jogo fecha', async () => {
+    const pc = criarComputador('pc', 'linux')
+    const usuario = adicionar(pc, 'Sea of Stars: Sunset Edition')
+    escrever(join(usuario, 'AppData/LocalLow/Sabotage Studio/Sea of Stars/um.sav'), '1')
+    await pc.ligar()
+    await pc.saves.jogoFechou('Sea of Stars: Sunset Edition')
+    expect(ver(pc, 'Sea of Stars: Sunset Edition')).toMatchObject({ situacao: 'em-dia', local: { arquivos: 1 } })
+    expect(drive.copias()).toHaveLength(1)
+    expect(pc.estado.avisos).toEqual([])
+  })
+
+  it('guarda quando o jogo adicionado à mão foi aberto pela Steam', async () => {
+    const pc = criarComputador('pc', 'linux')
+    const usuario = adicionar(pc, 'Sea of Stars')
+    escrever(join(usuario, 'AppData/LocalLow/Sabotage Studio/Sea of Stars/um.sav'), '1')
+    pc.estado.jogos = pc.estado.jogos.filter((j) => j.origem === 'manual')
+    await pc.ligar()
+    const { chave } = ver(pc, 'Sea of Stars')!
+    expect(chave).toMatch(/^steam:/)
+    await pc.saves.jogoFechou(chave)
+    expect(ver(pc, 'Sea of Stars')).toMatchObject({ situacao: 'em-dia' })
+    expect(drive.copias()).toHaveLength(1)
+    // Um jogo da Steam que não está na biblioteca não mexe em nada.
+    await pc.saves.jogoFechou('steam:570')
+    expect(drive.copias()).toHaveLength(1)
+  })
+
+  it('avisa uma vez que falta a pasta, e guarda assim que ela é escolhida', async () => {
+    const pc = criarComputador('pc', 'linux')
+    adicionar(pc, 'Um jogo meu')
+    adicionar(pc, 'Outro jogo meu')
+    await pc.ligar()
+    expect(ver(pc, 'Um jogo meu')?.faltaPasta).toBe(false)
+    await pc.saves.jogoFechou('Um jogo meu')
+    await pc.saves.jogoFechou('Um jogo meu')
+    expect(pc.estado.avisos).toEqual([{ chave: 'nome:umjogomeu', nome: 'Um jogo meu', erro: null }])
+    expect(ver(pc, 'Um jogo meu')).toMatchObject({ situacao: 'sem-save', faltaPasta: true })
+    expect(ver(pc, 'Outro jogo meu')?.faltaPasta).toBe(false)
+
+    pc.estado.escolhida = join(pc.casa, 'saves do jogo')
+    escrever(join(pc.estado.escolhida, 'um.sav'), '1')
+    expect(await pc.saves.escolherPasta('nome:umjogomeu')).toEqual({ ok: true })
+    expect(ver(pc, 'Um jogo meu')).toMatchObject({ situacao: 'em-dia', faltaPasta: false })
+    expect(ver(pc, 'Outro jogo meu')).toMatchObject({ situacao: 'sem-save', pasta: null })
+
+    escrever(join(pc.estado.escolhida, 'um.sav'), '2')
+    await pc.saves.jogoFechou('Um jogo meu')
+    expect(drive.copias()).toHaveLength(2)
+  })
+
+  it('não avisa nos jogos das lojas sem save, e avisa se o envio falhar', async () => {
+    const pc = criarComputador('pc')
+    await pc.ligar()
+    await pc.saves.jogoFechou(CHAVE)
+    expect(pc.estado.avisos).toEqual([])
+    pc.gravar('Ana/SaveGameInfo', 'dia 1')
+    for (let i = 0; i < 3; i++) drive.falhas.push({ em: '/envio/', status: 403, motivo: 'storageQuotaExceeded' })
+    await pc.saves.jogoFechou(CHAVE)
+    expect(pc.estado.avisos).toMatchObject([{ nome: 'Stardew Valley', erro: expect.any(String) }])
+  })
 })
 
 it('mostra as cópias de jogos que não estão no computador e apaga uma', async () => {

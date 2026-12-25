@@ -59,7 +59,11 @@ export class Sessoes {
     this.opcoes.aoTerminar?.(id)
   }
 
-  abrir(id: string, iniciar: () => ChildProcess): Promise<Resultado> {
+  /**
+   * `continuar` é chamado quando o processo fecha, porque ele pode só ter aberto o jogo de verdade.
+   * Responde `true` depois de esse outro programa fechar, ou `false` se não havia nenhum.
+   */
+  abrir(id: string, iniciar: () => ChildProcess, continuar?: () => Promise<boolean>): Promise<Resultado> {
     if (this.abertas.has(id)) return Promise.resolve({ ok: false, erro: 'Esse jogo já está aberto.' })
 
     // Reserva a vaga antes de iniciar, para dois cliques não abrirem o jogo duas vezes.
@@ -88,8 +92,26 @@ export class Sessoes {
         this.comecar(id)
         responder({ ok: true })
       })
-      processo.once('exit', () => this.terminar(id))
+      processo.once('exit', () => this.fechou(id, continuar))
     })
+  }
+
+  /** O programa fechou. Com `continuar`, a sessão só termina quando não houver outro no lugar dele. */
+  fechou(id: string, continuar?: () => Promise<boolean>): void {
+    if (continuar) void this.esperarOutro(id, continuar)
+    else this.terminar(id)
+  }
+
+  private async esperarOutro(id: string, continuar: () => Promise<boolean>): Promise<void> {
+    const sessao = this.abertas.get(id)
+    if (!sessao) return
+    this.contar(id)
+    const havia = await continuar()
+    // Outra conta pode ter entrado durante a espera e aberto o mesmo jogo.
+    if (this.abertas.get(id) !== sessao) return
+    // Sem outro programa, a espera não foi tempo de jogo.
+    if (!havia) sessao.contadoAte = this.relogio()
+    this.terminar(id)
   }
 
   /** Grava o tempo de todos os jogos abertos. Chamado de tempos em tempos e ao fechar o Kymera. */

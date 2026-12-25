@@ -988,6 +988,8 @@ export interface SaveNaTela {
   noRegistro: boolean
   /** Pasta que a pessoa escolheu, no lugar da que o Kymera conhece. */
   pasta: string | null
+  /** O jogo já foi jogado, e falta a pessoa dizer onde o save dele fica. */
+  faltaPasta?: boolean
 }
 
 export interface SavesNaTela {
@@ -1446,6 +1448,8 @@ export interface ApiKymera {
   aoMudarSaves(avisar: (saves: SavesNaTela) => void): () => void
   /** Só no computador: a pessoa clicou no aviso de uma mensagem. */
   aoAbrirConversa(avisar: (amigo: string) => void): () => void
+  /** A pessoa clicou no aviso de um save que não foi guardado. */
+  aoAbrirSaves(avisar: () => void): () => void
   verAtualizacao(): Promise<AtualizacaoNaTela>
   procurarAtualizacao(): Promise<Resultado>
   baixarAtualizacao(): Promise<Resultado>
@@ -1512,6 +1516,7 @@ export const CANAIS = {
   apagarMensagem: 'conversas:apagar',
   reagirNaConversa: 'conversas:reagir',
   abrirConversa: 'conversas:abrir',
+  abrirSaves: 'saves:abrir',
   anexos: 'anexos:pedir',
   anexosMudaram: 'anexos:mudaram',
   servidores: 'servidores:pedir',

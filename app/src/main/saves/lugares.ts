@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 
 /** Um jogo de `dados/lugares-dos-saves.json`, feito por `scripts/lugares-dos-saves.py`. */
@@ -24,6 +25,8 @@ export interface JogoInstalado {
   nome: string
   /** Pasta de instalação ou, nos adicionados à mão, a do executável. */
   pasta: string | null
+  /** O arquivo que abre um jogo adicionado à mão. */
+  executavel?: string
   /** Windows simulado em que o jogo roda no Linux. */
   prefixo: string | null
 }
@@ -40,7 +43,15 @@ export interface Lugar {
 
 /** Pasta que a pessoa escolheu. */
 export const RAIZ_ESCOLHIDA = 'pasta'
-const PASTAS_COMUNS = new Set(['bin', 'binaries', 'win64', 'win32', 'x64', 'x86', 'game', 'games', 'jogos'])
+/** Pastas de dentro de qualquer jogo. O nome dele pode estar logo acima. */
+const PASTAS_COMUNS = new Set(['bin', 'binaries', 'win64', 'win32', 'x64', 'x86', 'game'])
+/** Pastas em que as pessoas juntam jogos. Delas para cima, nenhum nome é o do jogo. */
+const PASTAS_DE_JOGOS = new Set([
+  'games', 'jogos', 'downloads', 'documents', 'documentos', 'desktop', 'área de trabalho',
+  'program files', 'program files (x86)', 'drive_c', 'home', 'users', 'mnt', 'media', 'opt'
+])
+/** Arquivos que abrem jogos muito diferentes. */
+const PROGRAMAS_COMUNS = new Set(['launcher', 'start', 'game', 'play', 'main', 'client', 'setup', 'run', 'app', 'application', 'jogo'])
 const LETRA_DA_LOJA = { steam: 's', gog: 'g', epic: 'e', manual: '*', emulador: '*' } as const
 
 export const simplificar = (nome: string) =>
@@ -50,11 +61,28 @@ export const simplificar = (nome: string) =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, '')
 
+const EDICAO =
+  /(?:\s*[:–—-]\s*[^:–—-]*\bedition|\s+(?:game of the year|digital deluxe|deluxe|ultimate|complete|gold|definitive|enhanced|special|premium|standard)\s+edition|\s+goty|\s+v?\d+(?:\.\d+)+)$/i
+
+/** O nome sem a edição ou a versão, como em `Sea of Stars: Sunset Edition`. */
+const semEdicao = (nome: string) => nome.trim().replace(EDICAO, '')
+
+/** O nome do jogo dentro do nome do programa, como em `Hades2-Win64-Shipping.exe`. */
+function nomeDoPrograma(executavel: string): string | null {
+  const nome = basename(executavel)
+    .replace(/\.[a-z0-9_]+$/i, '')
+    .replace(/[-_ ]?(?:win(?:64|32)|x64|x86|linux|shipping)\b.*$/i, '')
+  return PROGRAMAS_COMUNS.has(simplificar(nome)) ? null : nome
+}
+
 /** Sabe onde os jogos guardam os saves. A lista só é lida quando alguém pergunta. */
 export class Catalogo {
   private indice: Map<string, DadosDoJogo> | null = null
 
-  constructor(private readonly arquivo: string) {}
+  constructor(
+    private readonly arquivo: string,
+    private readonly casa = homedir()
+  ) {}
 
   buscar(jogo: JogoInstalado): DadosDoJogo | null {
     // O save fica com o emulador. O jogo de mesmo nome da lista é o do PC.
@@ -67,8 +95,24 @@ export class Catalogo {
     if (loja === 'steam') return null
     const peloNome = indice.get(`nome:${simplificar(jogo.nome)}`)
     if (peloNome || !jogo.pasta) return peloNome ?? null
-    for (const pasta of acima(jogo.pasta)) {
+    for (const pasta of acima(jogo.pasta, this.casa)) {
       const achado = indice.get(`nome:${simplificar(basename(pasta))}`)
+      if (achado) return achado
+    }
+    return null
+  }
+
+  /**
+   * O jogo mais provável quando `buscar` não acha nenhum. Só diz onde procurar o save: a chave das cópias não muda por
+   * causa dele, então as que já estão na nuvem continuam valendo.
+   */
+  buscarParecido(jogo: JogoInstalado): DadosDoJogo | null {
+    if (jogo.origem !== 'manual') return null
+    const indice = (this.indice ??= this.ler())
+    const nomes = [jogo.nome, ...(jogo.pasta ? acima(jogo.pasta, this.casa).map((p) => basename(p)) : [])].map(semEdicao)
+    const programa = jogo.executavel && nomeDoPrograma(jogo.executavel)
+    for (const nome of programa ? [...nomes, programa] : nomes) {
+      const achado = indice.get(`nome:${simplificar(nome)}`)
       if (achado) return achado
     }
     return null
@@ -80,6 +124,12 @@ export class Catalogo {
     const loja = origem === 'steam' || origem === 'gog' ? origem : 'manual'
     const dados = (this.indice ??= this.ler()).get(chave)
     return dados ? chaveDoJogo({ id: chave, origem: loja, nome: numero ?? chave, pasta: null, prefixo: null }, dados) : chave
+  }
+
+  /** O jogo adicionado à mão que a Steam abriu com este número. */
+  aMaoPelaSteam(appId: string, jogos: JogoInstalado[]): JogoInstalado | null {
+    const chave = this.chaveAtual(`steam:${appId}`)
+    return jogos.find((j) => j.origem === 'manual' && chaveDoJogo(j, this.buscar(j)) === chave) ?? null
   }
 
   private ler(): Map<string, DadosDoJogo> {
@@ -101,11 +151,20 @@ export class Catalogo {
   }
 }
 
-/** A pasta e as que ficam logo acima, sem as que qualquer jogo pode ter. */
-const acima = (pasta: string): string[] =>
-  [pasta, dirname(pasta), dirname(dirname(pasta)), dirname(dirname(dirname(pasta)))].filter(
-    (p) => p !== dirname(p) && !PASTAS_COMUNS.has(basename(p).toLowerCase())
-  )
+const NIVEIS_ACIMA = 4
+
+/**
+ * A pasta e as que ficam logo acima, até a pasta da pessoa ou uma em que ela junta jogos. Sem esse limite, todo jogo
+ * guardado em `/home` seria confundido com um chamado "Home".
+ */
+function acima(pasta: string, casa: string): string[] {
+  const pastas: string[] = []
+  for (let atual = pasta; pastas.length < NIVEIS_ACIMA && atual !== dirname(atual); atual = dirname(atual)) {
+    if (atual === casa || PASTAS_DE_JOGOS.has(basename(atual).toLowerCase())) break
+    pastas.push(atual)
+  }
+  return pastas.filter((p) => !PASTAS_COMUNS.has(basename(p).toLowerCase()))
+}
 
 /** O mesmo jogo tem a mesma chave em qualquer computador e loja. */
 export function chaveDoJogo(jogo: JogoInstalado, dados: DadosDoJogo | null): string {
@@ -191,7 +250,7 @@ export function lugaresDoJogo(
   if (!dados?.lugares) return []
   const windows = sistema.plataforma === 'win32'
   const comuns: Record<string, string | null> = {
-    base: pastaDeInstalacao(jogo, dados),
+    base: pastaDeInstalacao(jogo, dados, sistema.casa),
     root: jogo.origem === 'steam' ? raizDaSteam : null
   }
   const doPrefixo = !windows && jogo.prefixo ? raizesDoPrefixo(jogo.prefixo, sistema.usuario) : null
@@ -220,8 +279,8 @@ export function lugaresDoJogo(
 }
 
 /** Nos jogos adicionados à mão, o executável pode estar em uma pasta de dentro. */
-function pastaDeInstalacao({ origem, pasta }: JogoInstalado, { nome, pastas = [] }: DadosDoJogo): string | null {
+function pastaDeInstalacao({ origem, pasta }: JogoInstalado, { nome, pastas = [] }: DadosDoJogo, casa: string): string | null {
   if (origem !== 'manual' || !pasta) return pasta
   const nomes = new Set([nome, ...pastas].map(simplificar))
-  return acima(pasta).find((p) => nomes.has(simplificar(basename(p)))) ?? pasta
+  return acima(pasta, casa).find((p) => nomes.has(simplificar(basename(p)))) ?? pasta
 }

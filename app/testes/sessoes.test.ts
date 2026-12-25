@@ -74,4 +74,40 @@ describe('Sessoes', () => {
     expect(segundos()).toBe(30)
     expect(sessoes.rodando(id)).toBe(false)
   })
+
+  describe('quando o arquivo escolhido só abre outro programa', () => {
+    let decidir: (outro: boolean) => void
+    const aoTerminar = vi.fn()
+    beforeEach(async () => {
+      aoTerminar.mockClear()
+      sessoes = new Sessoes({
+        registrar: (qual, segundos, quando) => biblioteca.registrarTempo(qual, segundos, quando),
+        aoMudar: () => {},
+        aoTerminar,
+        relogio: () => agora
+      })
+      const abrindo = sessoes.abrir(id, iniciar, () => new Promise((pronto) => (decidir = pronto)))
+      processo.emit('spawn')
+      await abrindo
+      agora = 5_000
+      processo.emit('exit')
+    })
+
+    it('espera o jogo de verdade fechar', async () => {
+      expect(sessoes.rodando(id)).toBe(true)
+      expect(aoTerminar).not.toHaveBeenCalled()
+      agora = 65_000
+      decidir(true)
+      await vi.waitFor(() => expect(aoTerminar).toHaveBeenCalledExactlyOnceWith(id))
+      expect(segundos()).toBe(65)
+    })
+
+    it('não conta a espera se nada mais abriu', async () => {
+      agora = 20_000
+      decidir(false)
+      await vi.waitFor(() => expect(aoTerminar).toHaveBeenCalledExactlyOnceWith(id))
+      expect(segundos()).toBe(5)
+      expect(sessoes.rodando(id)).toBe(false)
+    })
+  })
 })

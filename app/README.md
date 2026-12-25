@@ -20,7 +20,7 @@ npm run pacote:windows  # gera o instalador e o pacote da loja; rode no Windows
 
 ## Biblioteca
 
-Cada conta tem a própria biblioteca, em `biblioteca-<id da conta>.json`, na pasta de dados do aplicativo. Ela não é apagada quando a pessoa sai. O `biblioteca.json` das versões até a 0.19.0, que não tinha dono, passa para a primeira conta que entrar. Sem ninguém na conta, só a tela de login aparece. Sem um servidor configurado, o aplicativo abre sem login e usa o `biblioteca.json`. As horas contam enquanto o processo aberto pelo Kymera está em execução e são gravadas a cada minuto. Se o arquivo escolhido só abre outro programa e fecha, ou se o Kymera for fechado antes do jogo, o restante da partida não é contado.
+Cada conta tem a própria biblioteca, em `biblioteca-<id da conta>.json`, na pasta de dados do aplicativo. Ela não é apagada quando a pessoa sai. O `biblioteca.json` das versões até a 0.19.0, que não tinha dono, passa para a primeira conta que entrar. Sem ninguém na conta, só a tela de login aparece. Sem um servidor configurado, o aplicativo abre sem login e usa o `biblioteca.json`. As horas contam enquanto o processo aberto pelo Kymera está em execução e são gravadas a cada minuto. No Windows, se o arquivo escolhido só abre outro programa da mesma pasta e fecha, o Kymera acompanha esse programa, e o save é guardado quando ele fecha. No Linux, ou se o outro programa estiver em outra pasta, o restante da partida não é contado. Com o Kymera fechado, nada é contado.
 
 Na primeira abertura, a biblioteca salva pelo aplicativo quando ele se chamava Kimera (versões 0.4.0 e 0.5.0) ou Chimera (até a 0.3.0) é copiada para a pasta nova. A antiga não é apagada.
 
@@ -30,7 +30,7 @@ O nível do perfil é calculado no aplicativo: 100 XP por conquista e 50 por hor
 
 ## Progresso e conquistas do Kymera
 
-Os jogos de fora da Steam (adicionados, Epic e GOG) têm 10 conquistas do próprio Kymera, iguais para todos: horas jogadas, dias diferentes e a volta depois de 30 dias. Elas contam só o tempo que o Kymera já mede. Nenhum arquivo do jogo é lido, nada muda na Steam, e os jogos de emulador ficam de fora.
+Os jogos de fora da Steam (adicionados, Epic e GOG) têm 10 conquistas do próprio Kymera, iguais para todos: horas jogadas, dias diferentes e a volta depois de 30 dias. Elas contam só o tempo que o Kymera já mede. Um jogo adicionado à mão também conta quando a pessoa o abre por fora: pela Steam, ele é reconhecido pelo número que ela diz estar aberto, e por um atalho ou outro programa, pelo caminho do arquivo (`por-fora.ts`). O Kymera só compara a lista de programas abertos com a biblioteca, no próprio computador, a cada 10 segundos. Nenhum arquivo do jogo é lido, nada muda na Steam, e os jogos de emulador ficam de fora.
 
 - `src/compartilhado/progresso.ts` tem as conquistas e as contas, que o celular também usa.
 - `src/main/progresso.ts` guarda o progresso em `progresso-<id da conta>.json`. Remover um jogo não o apaga: ele volta se o jogo for adicionado de novo com o mesmo nome. As horas de antes contam, sem data e sem aviso.
@@ -163,7 +163,7 @@ A aba Saves guarda os saves no Google Drive da própria pessoa, na pasta "Saves 
 
 O código fica em `src/main/saves`:
 
-- `lugares.ts` diz onde cada jogo guarda os saves no Windows, no Linux e dentro do Proton ou do Wine. A lista, `dados/lugares-dos-saves.json`, vem do [Ludusavi Manifest](https://github.com/mtkennerly/ludusavi-manifest) (MIT), feito com os dados da [PCGamingWiki](https://www.pcgamingwiki.com). `scripts/lugares-dos-saves.py` a atualiza. Para um jogo fora dela, a pessoa escolhe a pasta.
+- `lugares.ts` diz onde cada jogo guarda os saves no Windows, no Linux e dentro do Proton ou do Wine. A lista, `dados/lugares-dos-saves.json`, vem do [Ludusavi Manifest](https://github.com/mtkennerly/ludusavi-manifest) (MIT), feito com os dados da [PCGamingWiki](https://www.pcgamingwiki.com). `scripts/lugares-dos-saves.py` a atualiza. Para um jogo fora dela, a pessoa escolhe a pasta; se ela já tiver jogado, o Kymera avisa. O nome das pastas só conta até a da pessoa ou uma em que ela junta jogos.
 - `arquivos.ts` lê, empacota e troca os arquivos.
 - `copias.ts` compara o save daqui com os da nuvem, e `drive.ts` fala com o Google. Os dois servem também ao celular.
 - `saves.ts` junta tudo: guarda quando um jogo fecha, e ao abrir o Kymera termina o que ficou pendente.
