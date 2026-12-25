@@ -159,16 +159,23 @@ function Quadro({ alvo, resumo, aoEntrar, aoSair, aoFechar }: PropsDoQuadro) {
           </div>
         </header>
         {jogo && (
-          <p className="jogo-do-mini-perfil">
-            {jogo.capa ? <CapaPequena key={jogo.capa} endereco={jogo.capa} /> : <Icone noCelular={jogo.noCelular} />}
-            <span>
-              <small>Jogando{jogo.noCelular && ' no celular'}</small>
+          <Parte titulo={jogo.noCelular ? 'Jogando agora no celular' : 'Jogando agora'}>
+            <p className="jogo-do-mini-perfil">
+              {jogo.capa ? <CapaPequena key={jogo.capa} endereco={jogo.capa} /> : <Icone noCelular={jogo.noCelular} />}
               <strong>{jogo.nome}</strong>
-            </span>
-          </p>
+            </p>
+          </Parte>
         )}
-        {musica && <MusicaDoSpotify musica={musica} inteira />}
-        {descricao && <p className="descricao">{descricao}</p>}
+        {musica && (
+          <Parte titulo="Escutando no Spotify">
+            <MusicaDoSpotify musica={musica} inteira />
+          </Parte>
+        )}
+        {descricao && (
+          <Parte titulo="Bio">
+            <p className="descricao">{descricao}</p>
+          </Parte>
+        )}
         {aviso && <p className="aviso-do-mini-perfil">{aviso}</p>}
       </div>
     </ContextoDoMiniPerfil>,
@@ -176,6 +183,14 @@ function Quadro({ alvo, resumo, aoEntrar, aoSair, aoFechar }: PropsDoQuadro) {
     alvo.closest('dialog') ?? document.fullscreenElement ?? document.body
   )
 }
+
+/** Uma parte do quadro, com uma linha em cima e o nome do que ela mostra. */
+const Parte = ({ titulo, children }: { titulo: string; children: ReactNode }) => (
+  <section>
+    <h3>{titulo}</h3>
+    {children}
+  </section>
+)
 
 const Icone = ({ noCelular }: { noCelular?: boolean }) =>
   noCelular ? <Smartphone aria-hidden size={24} /> : <Gamepad2 aria-hidden size={24} />
