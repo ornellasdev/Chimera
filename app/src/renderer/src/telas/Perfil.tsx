@@ -24,7 +24,8 @@ import { Arte } from '../componentes/Imagens'
 import { ListaAtividade } from '../componentes/ListaAtividade'
 import { IconeLoja } from '../componentes/Loja'
 import { MusicaDoSpotify } from '../componentes/MusicaDoSpotify'
-import { Selos } from '../componentes/Plano'
+import { SeloDoPlano } from '../componentes/Plano'
+import { TituloDoPerfil } from '../componentes/Verificado'
 import { Progresso } from '../componentes/Progresso'
 import { ListaAmigos } from '../componentes/ListaAmigos'
 import { Vazio } from '../componentes/Vazio'
@@ -93,8 +94,8 @@ function PerfilConectado(props: Props & { nome: string }) {
           <Avatar conta={conta} />
         </span>
         <div>
-          <h1>{nome}</h1>
-          <Selos conta={conta} />
+          <TituloDoPerfil nome={nome} selo={conta.verificacao} />
+          <SeloDoPlano assinatura={conta.assinatura} />
           <Situacao jogos={jogos} />
           {amigos?.musica.tocando && <MusicaDoSpotify musica={amigos.musica.tocando} inteira />}
           {conta.descricao && <p className="descricao">{conta.descricao}</p>}

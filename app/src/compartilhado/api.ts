@@ -112,9 +112,14 @@ export interface LoginNaTela {
 export const PLANOS = ['lite', 'plus', 'pro'] as const
 export type Plano = (typeof PLANOS)[number]
 
-/** O que o selo ao lado do nome confirma. Só a administração dá. */
-export const VERIFICACOES = ['criador', 'personalidade', 'staff'] as const
-export type Verificacao = (typeof VERIFICACOES)[number]
+/** Os selos que a administração dá a uma conta. */
+export const VERIFICACOES = ['criador', 'personalidade', 'parceiro', 'staff'] as const
+/** O que o selo ao lado do nome confirma. O de identidade só aparece em quem não tem outro, e não é a administração que dá. */
+export type Verificacao = (typeof VERIFICACOES)[number] | 'identidade'
+
+/** Os selos que a administração dá a um servidor. */
+export const SELOS_DE_SERVIDOR = ['comunidade', 'oficial'] as const
+export type SeloDeServidor = (typeof SELOS_DE_SERVIDOR)[number]
 
 export interface AssinaturaNaTela {
   plano: Plano
@@ -324,7 +329,7 @@ export interface ConviteNaTela extends CaraDoServidor {
   /** Id do servidor. */
   id: string
   /** Falta nos servidores mais antigos. */
-  oficial?: boolean
+  selo?: SeloDeServidor | null
   pessoas: number
   /** Data em ISO 8601, ou `null` se o convite não tem prazo. */
   venceEm: string | null
@@ -363,7 +368,7 @@ export interface CanalNaTela {
 export interface ServidorNaTela extends CaraDoServidor {
   id: string
   /** Falta nos servidores mais antigos. */
-  oficial?: boolean
+  selo?: SeloDeServidor | null
   /** O que a própria pessoa é no servidor. */
   papel: Papel
   canais: CanalNaTela[]
@@ -801,9 +806,9 @@ export interface PessoaAdministrada extends PessoaNaTela {
 export interface ServidorAdministrado extends CaraDoServidor {
   id: string
   criadoEm: string
-  oficial: boolean
-  /** O nome confirmado antes, se o servidor mudou de nome e o selo parou de aparecer. */
-  seloPausado: string | null
+  selo: SeloDeServidor | null
+  /** O selo que parou de aparecer porque o servidor mudou de nome, e o nome confirmado antes. */
+  seloPausado: { selo: SeloDeServidor; nome: string } | null
   /** Nome do dono. */
   dono: string
   pessoas: number
@@ -824,7 +829,8 @@ export interface ApiDaAdministracao {
   apagarPessoa(pessoa: string): Promise<Resultado>
   servidores(busca: string, comSelo: boolean): Promise<ResultadoCom<{ total: number; servidores: ServidorAdministrado[] }>>
   membros(servidor: string): Promise<ResultadoCom<{ membros: MembroAdministrado[] }>>
-  oficializar(servidor: string, nome: string, oficial: boolean): Promise<Resultado>
+  /** Como `verificar`, para um servidor. */
+  selarServidor(servidor: string, nome: string, selo: SeloDeServidor | null): Promise<Resultado>
   /** O dono antigo vira moderador. */
   trocarDono(servidor: string, pessoa: string): Promise<Resultado>
   removerMembro(servidor: string, pessoa: string): Promise<Resultado>
@@ -843,7 +849,7 @@ export const ACOES_DA_ADMINISTRACAO = [
   'apagarPessoa',
   'servidores',
   'membros',
-  'oficializar',
+  'selarServidor',
   'trocarDono',
   'removerMembro',
   'apagarServidor',

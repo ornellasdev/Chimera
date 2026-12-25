@@ -3,8 +3,8 @@ import { ContextoDoMiniPerfil } from '../miniPerfil'
 import { Dialogo } from './Dialogo'
 import { descreverAmigo, Foto } from './ListaAmigos'
 import { MusicaDoSpotify } from './MusicaDoSpotify'
-import { Selos } from './Plano'
 import { OpcoesDeProtecao } from './Protecao'
+import { SeloExplicado } from './Verificado'
 
 /** O que um amigo deixa ver: foto, nome, situação, música e descrição. */
 export function PerfilDoAmigo({ amigo, aoFechar }: { amigo: AmigoNaTela; aoFechar: () => void }) {
@@ -23,7 +23,7 @@ export function PerfilDoAmigo({ amigo, aoFechar }: { amigo: AmigoNaTela; aoFecha
         </ContextoDoMiniPerfil>
         <p>{descreverAmigo(amigo)}</p>
       </div>
-      <Selos conta={amigo} />
+      <SeloExplicado selo={amigo.verificacao} />
       {amigo.musica && <MusicaDoSpotify musica={amigo.musica} inteira />}
       <p className={amigo.descricao ? 'descricao' : 'dica'}>{amigo.descricao || 'Ainda sem descrição.'}</p>
       <div className="proteger">
