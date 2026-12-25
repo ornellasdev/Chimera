@@ -595,6 +595,34 @@ describe('saves', () => {
     expect(drive.copias()).toHaveLength(0)
   })
 
+  it('mostra o progresso dos jogos do computador, e continua com ele sem internet', async () => {
+    const registro = { chave: 'nome:vila', nome: 'Vila', origem: 'manual', dias: ['2026-01-01'], ultimaVez: '2026-01-01T20:00:00.000Z' }
+    const guardar = (computador: string, jogo: object) =>
+      drive.repetirEm(computador, {
+        ...guardada,
+        conteudo: Buffer.from(JSON.stringify({ computador, jogos: [{ ...registro, ...jogo }] })),
+        appProperties: { kymera: 'progresso' }
+      })
+    guardar('PC da sala', { jogo: 'a', segundos: 7200, feitas: { 'horas-1': '2026-01-01T20:00:00.000Z' } })
+    guardar('Notebook', { jogo: 'b', segundos: 3600, feitas: {} })
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    await ligar(motor)
+    const vila = async (qual: Motor) => (await qual.listarJogos()).find((j) => j.id === 'nome:vila')
+    expect(await vila(motor)).toMatchObject({ nome: 'Vila', origem: 'manual', segundosJogados: 10_800, conquistas: { feitas: 1, total: 10 } })
+    expect(await motor.verColecao()).toContainEqual(expect.objectContaining({ jogo: 'nome:vila', nome: 'Primeiros passos' }))
+    const lista = await motor.verConquistas('nome:vila')
+    expect(lista.ok && lista.conquistas[1]).toMatchObject({ feita: false, falta: 'Faltam 2 h' })
+
+    aparelho.estado.semInternet = true
+    const outra = aparelho.abrir()
+    await outra.verConta()
+    expect(await vila(outra)).toBeDefined()
+    await outra.saves.desligar()
+    expect(await vila(outra)).toBeUndefined()
+    expect([...aparelho.disco.keys()].filter((c) => c.startsWith('progresso-'))).toEqual([])
+  })
+
   it('separa as contas, e apagar a conta esquece a permissão', async () => {
     const motor = aparelho.abrir()
     await entrar(motor)

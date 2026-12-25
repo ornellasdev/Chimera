@@ -49,11 +49,13 @@ import {
 import { resumir } from '../compartilhado/anexos'
 import { ACOES_DO_OVERLAY } from '../compartilhado/overlay'
 import { partidasNoTexto } from '../compartilhado/partida'
+import { contagem, temProgresso } from '../compartilhado/progresso'
 import { procurarProgramas } from './achados'
 import { Administracao } from './administracao'
 import { Amigos, capaDoAmigo, type JogoAberto } from './amigos'
 import { arquivoDaConta } from './arquivo-da-conta'
 import { Anexos } from './anexos'
+import { avisarConquista, fecharAvisosDeConquista } from './avisos-de-conquista'
 import { avisarPartida, avisoDoConvite, avisoDoLembrete, fecharAvisosDePartida } from './avisos-de-partida'
 import { Conversas } from './conversas'
 import { Biblioteca } from './biblioteca'
@@ -72,6 +74,7 @@ import { enderecoDaImagem, Retro, type ResumoDaPartida } from './retro'
 import { guardarRetroEm } from './retro-guardado'
 import { Saves } from './saves/saves'
 import { Partidas } from './partidas'
+import { Progresso, type JogoContado } from './progresso'
 import { Servidores } from './servidores'
 import { Voz } from './voz'
 import { enviarAPrincipal as enviar, janelaPrincipal, mostrarKymera } from './janela-principal'
@@ -217,6 +220,8 @@ export function registrarJogos(): Jogos {
       void saves.usarConta().then(comecarSaves)
       abrirRetro()
       avisar()
+      // A coleção só aparece com a conta aberta.
+      enviar(CANAIS.colecaoMudou, verColecao())
     }
   })
 
@@ -446,7 +451,44 @@ export function registrarJogos(): Jogos {
       })
       return filePaths[0] ?? null
     },
-    aoMudar: (estado) => enviar(CANAIS.savesMudaram, estado)
+    aoMudar: (estado) => {
+      enviar(CANAIS.savesMudaram, estado)
+      // Ao abrir o Kymera, ao entrar na conta e quando a pessoa liga o Drive.
+      const drive = estado.drive === 'ligado' ? conta.id : null
+      if (drive === driveDe) return
+      driveDe = drive
+      if (drive) void progresso.sincronizar()
+    }
+  })
+  /** Conta com o Drive ligado agora. */
+  let driveDe: string | null = null
+
+  const jogosContados = (): JogoContado[] => [
+    ...biblioteca.listar().flatMap(({ id, nome, tipo, segundosJogados, ultimaVez }): JogoContado[] => {
+      const origem = tipo ?? ('manual' as const)
+      return temProgresso(origem) ? [{ id, nome, origem, segundosJogados, ultimaVez }] : []
+    }),
+    ...jogosDasLojas
+      .filter((j) => lojaNaBiblioteca(j.id))
+      .map(({ id, nome, origem }) => ({
+        id,
+        nome,
+        origem,
+        segundosJogados: biblioteca.lojas.uso[id]?.segundosJogados ?? 0,
+        ultimaVez: biblioteca.lojas.uso[id]?.ultimaVez ?? null
+      }))
+  ]
+  const lojaNaBiblioteca = (id: string) => biblioteca.lojas.ativa && !biblioteca.lojas.ocultos.includes(id)
+  const progresso: Progresso = new Progresso({
+    arquivo: arquivo('progresso', null),
+    jogos: jogosContados,
+    naBiblioteca: (id) => (/^(epic|gog):/.test(id) ? lojaNaBiblioteca(id) : biblioteca.buscar(id) !== undefined),
+    comDrive: (fazer) => saves.comDrive(fazer),
+    aoMudar: () => {
+      enviar(CANAIS.jogosMudaram, listar())
+      enviar(CANAIS.colecaoMudou, verColecao())
+    },
+    aoDesbloquear: (conquista, jogo) => avisarConquista(conquista, jogo, overlay)
   })
   /** Só depois de a biblioteca da conta estar aberta, para os jogos dela já estarem na lista. */
   let savesDe: string | null = null
@@ -508,6 +550,8 @@ export function registrarJogos(): Jogos {
         icone: c.icone && `${PROTOCOLO_CAPA}://feita/${appId}/${c.icone.split('/').pop()}`
       }))
     ),
+    // Sem ninguém na conta, nada de quem saiu aparece.
+    ...(SERVIDOR && !conta.conectada ? [] : progresso.colecao()),
     ...(SERVIDOR && !conta.conectada ? [] : biblioteca.listar())
       .filter((j) => j.tipo === 'emulador')
       .flatMap((j) => retro.feitas(j.id, j.nome))
@@ -550,16 +594,28 @@ export function registrarJogos(): Jogos {
     if (SERVIDOR && !conta.conectada) return []
     const { ocultos, abertos } = biblioteca.steam
     const favoritos = new Set(biblioteca.favoritos)
-    const jogos: Omit<JogoNaTela, 'favorito'>[] = [
-      ...biblioteca.listar().map(({ executavel: _, emulador: _e, nucleo: _n, tipo, ...jogo }) => ({
+    /** O tempo soma o dos outros computadores da pessoa. */
+    const comProgresso = <J extends { id: string; segundosJogados: number; ultimaVez: string | null }>(jogo: J) => {
+      const total = progresso.total(jogo.id)
+      return {
         ...jogo,
-        origem: tipo ?? ('manual' as const),
-        rodando: sessoes.rodando(jogo.id),
-        instalado: true,
-        capa: null,
-        arte: null,
-        conquistas: tipo === 'emulador' ? retro.contagem(jogo.nome) : null
-      })),
+        segundosJogados: total?.segundos ?? jogo.segundosJogados,
+        ultimaVez: maisRecente(jogo.ultimaVez, total?.ultimaVez ?? null),
+        conquistas: contagem(total)
+      }
+    }
+    const jogos: Omit<JogoNaTela, 'favorito'>[] = [
+      ...biblioteca.listar()
+        .map(({ executavel: _, emulador: _e, nucleo: _n, tipo, ...jogo }) => ({
+          ...jogo,
+          origem: tipo ?? ('manual' as const),
+          rodando: sessoes.rodando(jogo.id),
+          instalado: true,
+          capa: null,
+          arte: null,
+          conquistas: tipo === 'emulador' ? retro.contagem(jogo.nome) : null
+        }))
+        .map((jogo) => (temProgresso(jogo.origem) ? comProgresso(jogo) : jogo)),
       ...jogosSteam()
         .filter((j) => !ocultos.includes(j.appId))
         .map((j) => ({
@@ -588,9 +644,9 @@ export function registrarJogos(): Jogos {
           rodando: sessoes.rodando(id),
           instalado: true,
           capa: null,
-          arte: null,
-          conquistas: null
+          arte: null
         }))
+        .map(comProgresso)
     ]
     return jogos.map((j) => ({ ...j, favorito: favoritos.has(j.id) }))
   }
@@ -615,6 +671,7 @@ export function registrarJogos(): Jogos {
     if (dono) sessoes.esquecer()
     dono = conta.id
     biblioteca.usar(arquivo('biblioteca', dono))
+    progresso.usar(arquivo('progresso', dono))
     if (biblioteca.steam.ativa) atualizarSteam()
     if (biblioteca.lojas.ativa) void atualizarLojas().then((mudou) => mudou && avisar())
   }
@@ -627,6 +684,7 @@ export function registrarJogos(): Jogos {
     } catch (erro) {
       console.error('Não foi possível ler os jogos da Epic e da GOG:', erro)
     }
+    progresso.conferir()
     return JSON.stringify(jogosDasLojas) !== antes
   }
 
@@ -646,6 +704,12 @@ export function registrarJogos(): Jogos {
     return eAvisar(biblioteca.registrarAberturaSteam(appId, new Date()))
   }
 
+  const registrarTempo = (id: string, segundos: number, quando: Date): Resultado => {
+    const registrado = biblioteca.registrarTempo(id, segundos, quando)
+    if (registrado.ok) progresso.registrar(id, quando)
+    return registrado
+  }
+
   const abrirEpic = async ({ id, endereco, pasta }: JogoEpic): Promise<Resultado> => {
     if (sessoes.rodando(id)) return { ok: false, erro: 'Esse jogo já está aberto.' }
     try {
@@ -658,7 +722,7 @@ export function registrarJogos(): Jogos {
       aoAbrir: () => sessoes.comecar(id),
       aoFechar: () => sessoes.terminar(id)
     })
-    return eAvisar(biblioteca.registrarTempo(id, 0, new Date()))
+    return eAvisar(registrarTempo(id, 0, new Date()))
   }
 
   // No Wayland, só o XWayland deixa uma janela ficar por cima das outras.
@@ -709,17 +773,23 @@ export function registrarJogos(): Jogos {
     partidas.jogosMudaram()
   }
   const sessoes = new Sessoes({
-    registrar: (id, segundos, quando) => biblioteca.registrarTempo(id, segundos, quando),
+    registrar: registrarTempo,
     aoMudar: () => {
       avisar()
       amigos.jogoMudou()
     },
-    aoTerminar: (id) => void saves.jogoFechou(id)
+    aoTerminar: (id) => {
+      void saves.jogoFechou(id)
+      void progresso.sincronizar()
+    }
   })
   if (biblioteca.lojas.ativa) void atualizarLojas().then((mudou) => mudou && avisar())
 
   const eAvisar = (resultado: Resultado): Resultado => {
-    if (resultado.ok) avisar()
+    if (resultado.ok) {
+      progresso.conferir()
+      avisar()
+    }
     return resultado
   }
 
@@ -864,6 +934,7 @@ export function registrarJogos(): Jogos {
   /** Ícones do último jogo aberto no perfil. A interface só conhece a posição de cada um. */
   let icones: { appId: string; enderecos: (string | null)[] } = { appId: '', enderecos: [] }
   ipcMain.handle(CANAIS.verConquistas, async (_, id: unknown): Promise<ResultadoConquistas> => {
+    if (jogosContados().some((j) => j.id === id)) return { ok: true, conquistas: progresso.conquistas(String(id)) }
     const deEmulador = biblioteca.buscar(String(id))
     if (deEmulador?.tipo === 'emulador') return retro.verPeloNome(deEmulador.nome)
     const jogo = buscarSteam(String(id))
@@ -946,6 +1017,7 @@ export function registrarJogos(): Jogos {
   const sair = () => {
     aviso?.close()
     fecharAvisosDePartida()
+    fecharAvisosDeConquista()
     overlay.esquecerAvisos()
     conta.sair()
     pararBusca()

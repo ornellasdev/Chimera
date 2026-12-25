@@ -124,7 +124,8 @@ function Lista({ saves, jogos, falar }: { saves: SavesNaTela; jogos: JogoNaTela[
         <p>
           <strong>Google Drive{email && ` de ${email}`}</strong>
           <small>
-            Na pasta Saves do Kymera{livre !== null && `, com ${formatarTamanho(livre)} livres`}
+            Na pasta Saves do Kymera, com o seu progresso nos jogos de fora da Steam
+            {livre !== null && `. ${formatarTamanho(livre)} livres`}
           </small>
         </p>
         <label className="com-som">

@@ -47,7 +47,9 @@ export function RemoverJogo({ jogo, aoFechar }: { jogo: JogoNaTela; aoFechar: ()
       <p>
         {loja
           ? `O jogo continua na ${loja}. Para mostrar os ocultos de novo, use "Adicionar jogo" e importe da loja outra vez.`
-          : 'As horas contadas pelo Kymera serão apagadas. O jogo continua instalado.'}
+          : jogo.origem === 'emulador'
+            ? 'As horas contadas pelo Kymera serão apagadas. O jogo continua instalado.'
+            : 'O jogo continua instalado. Se você o adicionar de novo com o mesmo nome, as horas e as conquistas voltam.'}
       </p>
     </Dialogo>
   )

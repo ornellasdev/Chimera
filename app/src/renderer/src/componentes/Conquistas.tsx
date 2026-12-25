@@ -69,7 +69,7 @@ export function TodasAsConquistas({ conquistas, aoAbrir }: Props) {
       <Vazio
         icone={Trophy}
         titulo="Nenhuma conquista ainda"
-        texto="As conquistas da Steam aparecem aqui aos poucos depois que você entra com a Steam ou a liga à sua conta."
+        texto="As conquistas da Steam aparecem aos poucos depois que você a liga à sua conta. Nos jogos de fora dela, jogue para ganhar as do Kymera."
       />
     )
   }

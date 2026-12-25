@@ -30,6 +30,7 @@ export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
   const trailer = pagina?.trailers[0]
   // Só a Steam: o preço do GG.deals precisa do crédito ao lado, e ele fica na comparação.
   const naSteam = pagina?.edicoes[0]?.preco
+  const noComputador = jogo !== null && jogo.origem !== 'steam'
   const abrir = async () => {
     const resultado = jogo
       ? await window.kymera.abrirJogo(jogo.id)
@@ -43,10 +44,14 @@ export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
       <div>
         {jogo ? <DadosDoJogo jogo={jogo} /> : <p className="nota">Fora da sua biblioteca</p>}
         <div className="acoes">
-          <button type="button" className="principal" onClick={abrir}>
-            <ExternalLink aria-hidden size={18} />
-            Abrir na Steam
-          </button>
+          {noComputador ? (
+            <p className="nota">Este jogo fica no seu computador.</p>
+          ) : (
+            <button type="button" className="principal" onClick={abrir}>
+              <ExternalLink aria-hidden size={18} />
+              Abrir na Steam
+            </button>
+          )}
           {trailer && (
             <button type="button" className="secundario" onClick={() => setComTrailer(true)}>
               <CirclePlay aria-hidden size={18} />

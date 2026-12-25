@@ -1177,10 +1177,30 @@ try {
   await foto('ocultar-gog')
   await botao(pagina, 'Ocultar').click()
   await pagina.getByText('2 jogos').waitFor()
+  // No Windows, a pasta de dados ainda é a do começo do teste.
+  const guardada = join(await app.evaluate(({ app }) => app.getPath('userData')), 'biblioteca.json')
   await app.close()
+  // As horas de antes das conquistas do Kymera também valem.
+  const comHoras = JSON.parse(readFileSync(guardada, 'utf8'))
+  const doVale = Object.entries(comHoras.lojas.uso).find(([id]) => id.startsWith('gog:'))[1]
+  doVale.segundosJogados = 11.5 * 3600
+  writeFileSync(guardada, JSON.stringify(comHoras))
   ;({ app, pagina } = await abrir())
   await botao(pagina, 'Biblioteca').click()
   await pagina.getByText('2 jogos').waitFor()
+  await foto('lojas-com-conquistas')
+  await abrirPagina(pagina, 'Vale É "II"')
+  await botao(pagina.getByRole('navigation', { name: 'Partes da página' }), 'Conquistas').click()
+  await pagina.getByText('Estas conquistas são do Kymera').waitFor()
+  const doKymera = pagina.locator('.conquistas li')
+  assert.equal(await doKymera.count(), 10)
+  assert.equal(await doKymera.filter({ hasText: 'Feita' }).count(), 3)
+  await doKymera.filter({ hasText: 'Dedicação' }).getByText('Faltam 14 h').waitFor()
+  await foto('conquistas-do-kymera')
+  await pagina.keyboard.press('Escape')
+  await botao(pagina, 'Conquistas').click()
+  await pagina.getByText('Já é de casa').waitFor()
+  await foto('colecao-do-kymera')
 
   assert.deepEqual(erros, [])
   console.log('Aplicativo abriu, e a biblioteca funciona do começo ao fim.')

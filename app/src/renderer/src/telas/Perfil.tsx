@@ -145,7 +145,7 @@ function PerfilConectado(props: Props & { nome: string }) {
               <p className="nota">
                 {conta.logins.some((l) => l.provedor === 'steam')
                   ? 'Suas conquistas mais raras aparecem aqui assim que a Steam responder.'
-                  : 'Ligue a Steam em Configurações para ver suas conquistas aqui.'}
+                  : 'Ligue a Steam em Configurações ou jogue algo de fora dela para ver suas conquistas aqui.'}
               </p>
             )}
           </section>

@@ -47,8 +47,10 @@ export interface ConquistaNaTela {
   feitaEm: string | null
   /** Porcentagem de jogadores que têm a conquista, ou `null` se a Steam não disser. */
   raridade: number | null
-  /** Falta nas da Steam. */
-  fonte?: 'retro'
+  /** Falta nas da Steam. As do Kymera valem para os jogos de fora dela, e as do RetroAchievements, para os de emulador. */
+  fonte?: 'kymera' | 'retro'
+  /** Quanto falta para fazer, quando dá para medir. */
+  falta?: string
 }
 
 /** Conquista que a pessoa já fez, de qualquer jogo. */
@@ -61,7 +63,7 @@ export interface ConquistaFeita {
   feitaEm: string | null
   raridade: number | null
   /** Falta nas da Steam. */
-  fonte?: 'retro'
+  fonte?: 'kymera' | 'retro'
 }
 
 /** O que a loja da Steam conta sobre um jogo. */
@@ -88,7 +90,7 @@ export interface JogoNaTela {
   /** Endereço da arte larga, quando pode haver uma. */
   arte: string | null
   favorito: boolean
-  /** Para os jogos da conta da Steam e os de emulador que estão na lista do RetroAchievements. */
+  /** As da Steam, nos jogos dela que têm conquistas; as do RetroAchievements, nos de emulador que estão na lista dele; e as do Kymera, nos outros. */
   conquistas: Conquistas | null
 }
 
