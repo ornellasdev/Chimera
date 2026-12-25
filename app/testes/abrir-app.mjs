@@ -1143,9 +1143,10 @@ try {
   await foto('ocultar-gog')
   await botao(pagina, 'Ocultar').click()
   await pagina.getByText('2 jogos').waitFor()
+  // No Windows, a pasta de dados ainda é a do começo do teste.
+  const guardada = join(await app.evaluate(({ app }) => app.getPath('userData')), 'biblioteca.json')
   await app.close()
   // As horas de antes das conquistas do Kymera também valem.
-  const guardada = join(pasta, 'dados-lojas/biblioteca.json')
   const comHoras = JSON.parse(readFileSync(guardada, 'utf8'))
   const doVale = Object.entries(comHoras.lojas.uso).find(([id]) => id.startsWith('gog:'))[1]
   doVale.segundosJogados = 11.5 * 3600
