@@ -108,7 +108,7 @@ describe('página do jogo', () => {
 
   it('só abre endereços conhecidos', async () => {
     const pagina = criar({ noProgramaDaSteam: () => true })
-    const endereco = 'https://exemplo.com.br/nuuvem'
+    const endereco = 'https://gg.deals/game/farol/'
     expect(await pagina.abrirFora({ tipo: 'oferta', endereco })).toMatchObject({ ok: false })
     await pagina.outrasLojas('100')
     await pagina.abrirFora({ tipo: 'oferta', endereco })
@@ -132,10 +132,12 @@ describe('preços', () => {
     const preco = { centavos: 15000, cheio: 15000, desconto: 0 }
     const pagina = { appId: '100', edicoes: [{ nome: 'Farol', preco, ate: null }] } as unknown as PaginaNaTela
     const oferta = (loja: string, centavos: number, moeda = 'BRL'): OfertaNaTela => ({
-      loja, centavos, cheio: centavos, desconto: 0, moeda, ativa: 'Steam', endereco: `https://${loja}`
+      loja, centavos, cheio: centavos, desconto: 0, moeda, endereco: `https://${loja}`
     })
     const lojas = compararOfertas(pagina, [oferta('Cara', 16000), oferta('Dólar', 100, 'USD'), oferta('Boa', 9000)])
     expect(lojas.map((o) => [o.loja, o.melhor])).toEqual([['Boa', true], ['Steam', false], ['Cara', false], ['Dólar', false]])
+    // O mesmo preço não faz da outra a melhor.
+    expect(compararOfertas(pagina, [oferta('Igual', 15000)])[0]).toMatchObject({ loja: 'Steam', melhor: true })
     // Sem outra em reais, não há o que comparar.
     expect(compararOfertas(pagina, [oferta('Dólar', 100, 'USD')]).some((o) => o.melhor)).toBe(false)
   })

@@ -34,7 +34,7 @@ A página tem as abas Visão geral, Análises, Onde comprar, Conquistas, Mídia 
 
 - **Steam** (`src/main/loja-steam.ts`): preço em reais, edições, descontos, gêneros, capturas, trailers, nota e análises em português. São consultas públicas, sem chave.
 - **Jogos de fora da Steam** (`src/main/pagina.ts`): são procurados na loja pelo nome. A página só aparece se houver um jogo, e um só, com o mesmo nome.
-- **Outras lojas de PC:** vêm do servidor, pelo IsThereAnyDeal, se ele tiver a chave. Xbox e PlayStation não oferecem os preços a outros aplicativos, então o botão só procura o jogo na loja. O Kymera nunca mostra um preço estimado.
+- **Outras lojas de PC:** o menor preço em lojas oficiais vem do servidor, pelo GG.deals, se ele tiver a chave. Os termos pedem crédito com link em toda tela que mostre esse preço, e que o botão leve à página do GG.deals. Xbox e PlayStation não oferecem os preços a outros aplicativos, então o botão só procura o jogo na loja. O Kymera nunca mostra um preço estimado.
 - **Alertas de preço:** ficam na conta. O preço da Steam é conferido ao abrir o Kymera e a cada 6 horas com ele aberto, e o aviso aparece no sino do computador e no início do celular.
 - **Mods** (`src/main/mods`): a pessoa escolhe um .zip ou uma pasta, confere o que vai mudar e confirma. Os arquivos trocados ficam guardados em `mods`, na pasta de dados, e voltam quando o mod é desligado ou removido. Um arquivo que a loja atualizou depois fica como está. Nada é gravado fora da pasta do jogo, e dois mods ligados não podem trocar o mesmo arquivo. No celular, a aba só mostra os mods da Oficina da Steam.
 

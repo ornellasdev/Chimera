@@ -13,15 +13,16 @@ export interface Oferta {
 /** A Steam junto das outras lojas, da mais barata para a mais cara. As de outra moeda ficam no fim. */
 export function compararOfertas(pagina: PaginaNaTela, outras: OfertaNaTela[]): Oferta[] {
   const { appId, edicoes } = pagina
-  const ofertas: Omit<Oferta, 'melhor'>[] = outras.map(({ loja, moeda, ativa, endereco, ...preco }) => ({
+  const ofertas: Omit<Oferta, 'melhor'>[] = outras.map(({ loja, moeda, endereco, ...preco }) => ({
     loja,
-    plataforma: ativa && ativa !== loja ? `PC (chave ${ativa})` : 'PC',
+    plataforma: 'Menor preço em lojas oficiais',
     preco,
     moeda,
     lugar: { tipo: 'oferta', endereco }
   }))
   if (edicoes[0]) {
-    ofertas.push({ loja: 'Steam', plataforma: 'PC', preco: edicoes[0].preco, moeda: 'BRL', lugar: { tipo: 'steam', appId } })
+    // Vem antes, para ficar na frente quando o menor preço é o dela mesma.
+    ofertas.unshift({ loja: 'Steam', plataforma: 'PC', preco: edicoes[0].preco, moeda: 'BRL', lugar: { tipo: 'steam', appId } })
   }
   ofertas.sort(
     (a, b) => Number(a.moeda !== 'BRL') - Number(b.moeda !== 'BRL') || a.preco.centavos - b.preco.centavos

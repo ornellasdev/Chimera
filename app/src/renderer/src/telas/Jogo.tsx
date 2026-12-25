@@ -9,7 +9,6 @@ import { AbasDoJogo, type AbaDoJogo } from '../componentes/jogo/AbasDoJogo'
 import type { JogoDeFora } from '../componentes/jogo/ForaDaBiblioteca'
 import { VerTrailer } from '../componentes/jogo/Midia'
 import { NOMES_DAS_LOJAS, formatarPreco } from '../formato'
-import { compararOfertas } from '../ofertas'
 import { usePagina } from '../usePagina'
 import { useSaves } from '../useSaves'
 import { DadosDoJogo } from './Inicio'
@@ -31,7 +30,8 @@ export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
   const trailer = pagina?.trailers[0]
   const nome = quem.jogo ? quem.jogo.nome : quem.deFora.nome
   const save = useSaves()?.jogos.find((s) => s.jogo === jogo?.id && s.situacao === 'em-dia')
-  const [maisBarata] = pagina ? compararOfertas(pagina, estado.ofertas ?? []) : []
+  // Só a Steam: o preço do GG.deals precisa do crédito ao lado, e ele fica na comparação.
+  const naSteam = pagina?.edicoes[0]?.preco
 
   useEffect(() => titulo.current?.focus(), [])
   useEffect(() => {
@@ -88,10 +88,10 @@ export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
                 Save guardado
               </p>
             )
-          : maisBarata &&
+          : naSteam &&
             aba !== 'comprar' && (
               <button type="button" className="selo-do-jogo" onClick={() => setAba('comprar')}>
-                <Tag aria-hidden size={18} />A partir de {formatarPreco(maisBarata.preco.centavos, maisBarata.moeda)}
+                <Tag aria-hidden size={18} />Na Steam: {formatarPreco(naSteam.centavos)}
               </button>
             )}
       </section>

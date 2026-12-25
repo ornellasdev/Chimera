@@ -275,7 +275,7 @@ try {
     await pagina.getByRole('searchbox').fill('ancora')
     await pagina.getByRole('button', { name: /Âncora/ }).click()
     await pagina.getByText('Um farol, uma ilha').waitFor()
-    await pagina.getByRole('button', { name: /^Nuuvem.*Melhor preço/ }).waitFor()
+    await pagina.getByRole('button', { name: /^GG\.deals.*Melhor preço/ }).waitFor()
     await pagina.getByText('67% recomendam').waitFor()
     await conferir('jogo')
     const partes = pagina.getByRole('navigation', { name: 'Partes da página' })

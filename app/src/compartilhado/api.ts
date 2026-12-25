@@ -797,13 +797,11 @@ export interface JogoDaLoja {
   gratis: boolean
 }
 
-/** Preço de uma loja que não é a Steam. */
+/** O menor preço entre várias lojas, com o nome de quem o informa em `loja`. */
 export interface OfertaNaTela extends PrecoNaTela {
   loja: string
-  /** Código da moeda. Nem toda loja vende em reais. */
+  /** Código da moeda. */
   moeda: string
-  /** Onde a chave é ativada, quando a loja diz. */
-  ativa: string | null
   endereco: string
 }
 
@@ -874,7 +872,7 @@ export type LugarFora =
   /** Só vale um endereço que `outrasLojas` tenha devolvido. */
   | { tipo: 'oferta'; endereco: string }
   | { tipo: 'xbox' | 'playstation'; nome: string }
-  | { tipo: 'nexus' | 'isthereanydeal' }
+  | { tipo: 'nexus' | 'ggdeals' }
 
 /** A página de um jogo. O computador e o celular usam a mesma implementação. */
 export interface ApiDaPagina {
