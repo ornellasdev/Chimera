@@ -56,6 +56,7 @@ export function Entrada({ conta, erro = null }: Props) {
             <div className="formas" hidden={conta.abrindo}>
               <h1>Seus jogos e seus amigos, juntos.</h1>
               <p>Entre para abrir a sua biblioteca. Na primeira vez, a conta é criada na hora.</p>
+              <p>Ao entrar, você confirma que tem 18 anos ou mais.</p>
               <BotoesDeLogin
                 provedores={conta.provedores}
                 verbo="Entrar com"
