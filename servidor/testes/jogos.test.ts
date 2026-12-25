@@ -196,13 +196,14 @@ describe('jogos', () => {
       if (fora) return fora()
       return Response.json({ success: true, data: { 100: jogo('139.90'), 200: jogo(null), 201: null } })
     }) as typeof fetch
-    const comChave = criarServidor({ ...configuracao, precos: criarPrecos('chave-secreta', ggDeals) })
+    const comChave = criarServidor({ ...configuracao, precos: criarPrecos(' chave-secreta\n', ggDeals) })
     const precos = (id: number) => pedir(ana.token, 'GET', `/eu/jogos/${id}/precos`, undefined, comChave)
     assert.deepEqual((await precos(100)).corpo, {
       ofertas: [{
         loja: 'GG.deals', centavos: 13990, cheio: 13990, desconto: 0, moeda: 'BRL', endereco: 'https://gg.deals/game/farol/'
       }]
     })
+    assert.equal(pedidos[0]!.searchParams.get('key'), 'chave-secreta')
     assert.equal(pedidos[0]!.searchParams.get('region'), 'br')
     assert.equal(pedidos[0]!.searchParams.get('ids'), '100')
     for (const id of [200, 201]) assert.deepEqual((await precos(id)).corpo, { ofertas: [] })
@@ -211,10 +212,11 @@ describe('jogos', () => {
     const registro = mock.method(console, 'error', () => {})
     fora = () => { throw new TypeError(`falhou: ${pedidos.at(-1)}`) }
     assert.equal((await precos(300)).status, 502)
-    fora = () => Response.json({ success: false, data: { status: 429 } }, { status: 429 })
+    fora = () => Response.json({ success: false, data: { message: 'Limite da chave-secreta' } }, { status: 429 })
     assert.equal((await precos(300)).status, 502)
     assert.equal(registro.mock.callCount(), 2)
     assert.ok(registro.mock.calls.every((c) => !c.arguments.map(String).join().includes('chave-secreta')))
+    assert.match(String(registro.mock.calls[1]!.arguments[1]), /resposta 429: Limite da \[chave\]/)
     registro.mock.restore()
     // A resposta de antes continua valendo.
     assert.equal((await precos(100)).status, 200)
