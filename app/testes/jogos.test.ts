@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { JogoNaTela } from '../src/compartilhado/api'
-import { escolherJogos, jogadosRecentemente, maisJogados, pertoDeCompletar } from '../src/renderer/src/jogos'
+import { contarConquistas, escolherJogos, jogadosRecentemente, maisJogados, pertoDeCompletar } from '../src/renderer/src/jogos'
 import { atividades, maisRaras, vitrine, type ConquistaComJogo } from '../src/renderer/src/colecao'
 import { calcularNivel, faixaDoNivel, FAIXAS, type Faixa } from '../src/renderer/src/nivel'
 
@@ -49,15 +49,27 @@ it('separa os jogos do início e do perfil', () => {
 })
 
 it('calcula o nível pelas conquistas, pelos jogos completos e pelas horas', () => {
-  expect(calcularNivel([])).toEqual({ numero: 1, feito: 0, meta: 100 })
+  expect(calcularNivel([], [])).toEqual({ numero: 1, feito: 0, meta: 100 })
   // 32 conquistas, a platina delas e 2 horas dão 3.200 + 3.200 + 100 XP.
   const completo = [jogo('A', { segundosJogados: 2 * 3600, conquistas: { feitas: 32, total: 32 } })]
-  expect(calcularNivel(completo)).toEqual({ numero: 31, feito: 20, meta: 340 })
+  expect(calcularNivel(completo, [])).toEqual({ numero: 31, feito: 20, meta: 340 })
   // Sem a última conquista não há bônus: 3.100 XP.
   const quase = [jogo('B', { conquistas: { feitas: 31, total: 32 } })]
-  expect(calcularNivel(quase)).toEqual({ numero: 19, feito: 76, meta: 244 })
+  expect(calcularNivel(quase, [])).toEqual({ numero: 19, feito: 76, meta: 244 })
   // 4.087.950 XP.
-  expect(calcularNivel([jogo('C', { segundosJogados: 81_759 * 3600 })])).toEqual({ numero: 1000, feito: 42, meta: 8092 })
+  expect(calcularNivel([jogo('C', { segundosJogados: 81_759 * 3600 })], [])).toEqual({ numero: 1000, feito: 42, meta: 8092 })
+})
+
+it('soma o RetroAchievements sem contar duas vezes o jogo de emulador da biblioteca', () => {
+  const doSite = (id: number, feitas: number, total: number) => ({ id, nome: `Jogo ${id}`, console: 'NES', icone: null, feitas, total, ultima: null })
+  const jogos = [
+    jogo('A', { conquistas: { feitas: 10, total: 20 } }),
+    jogo('B', { origem: 'emulador', segundosJogados: 2 * 3600, conquistas: { feitas: 5, total: 5 } })
+  ]
+  const retro = [doSite(1, 5, 5), doSite(2, 7, 9)]
+  expect(contarConquistas(jogos, retro)).toEqual({ feitas: 22, platinas: 1, comPlatina: 5 })
+  // 22 conquistas, a platina de 5 e 2 horas dão 2.800 XP, os mesmos de 28 conquistas.
+  expect(calcularNivel(jogos, retro)).toEqual(calcularNivel([jogo('C', { conquistas: { feitas: 28, total: 40 } })], []))
 })
 
 it('muda a cor e a borda a cada 10 níveis', () => {

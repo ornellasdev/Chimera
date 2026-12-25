@@ -10,7 +10,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
-import type { AmigosNaTela, ContaNaTela, ConversaNaTela, JogoNaTela } from '../../../compartilhado/api'
+import type { AmigosNaTela, ContaNaTela, ConversaNaTela, JogoDoRetro, JogoNaTela } from '../../../compartilhado/api'
 import { vitrine, type ConquistaComJogo } from '../colecao'
 import { AdicionarAmigo } from '../componentes/AdicionarAmigo'
 import { Avatar } from '../componentes/Avatar'
@@ -29,13 +29,15 @@ import { Progresso } from '../componentes/Progresso'
 import { ListaAmigos } from '../componentes/ListaAmigos'
 import { Vazio } from '../componentes/Vazio'
 import { NOMES_DAS_LOJAS } from '../formato'
-import { estaCompleto, jogadosRecentemente, maisJogados } from '../jogos'
+import { contarConquistas, jogadosRecentemente, maisJogados } from '../jogos'
 import { calcularNivel, coresDaFaixa, faixaDoNivel, raioInterno, REGRA_DO_NIVEL, type Nivel } from '../nivel'
 import { daConta, useGuardado } from '../useGuardado'
 
 interface Props {
   conta: ContaNaTela
   jogos: JogoNaTela[]
+  /** `null` até a primeira leitura terminar. */
+  retro: JogoDoRetro[] | null
   colecao: ConquistaComJogo[]
   amigos: AmigosNaTela | null
   conversas: ConversaNaTela[]
@@ -70,7 +72,7 @@ const ABAS = [
 export type AbaDoPerfil = (typeof ABAS)[number]['id']
 
 function PerfilConectado(props: Props & { nome: string }) {
-  const { conta, nome, jogos, colecao, amigos, conversas, aoConversar, aba, aoMudarAba: setAba, aoAbrir, aoFalhar } = props
+  const { conta, nome, jogos, retro, colecao, amigos, conversas, aoConversar, aba, aoMudarAba: setAba, aoAbrir, aoFalhar } = props
   const [adicionando, setAdicionando] = useState(false)
   const [editando, setEditando] = useState(false)
   // Até a 0.20.0, a arte escolhida ficava só neste aparelho. Ela vai para a conta quando a pessoa salvar o perfil.
@@ -78,7 +80,7 @@ function PerfilConectado(props: Props & { nome: string }) {
   const fundo = conta.fundo ?? antigo
   const jogados = maisJogados(jogos)
   const capa = jogos.find((j) => j.id === fundo) ?? jogados[0]
-  const nivel = conta.nivelPronto ? calcularNivel(jogos) : null
+  const nivel = conta.nivelPronto && retro ? calcularNivel(jogos, retro) : null
   const faixa = nivel && faixaDoNivel(nivel.numero)
   const comum = { aoAbrir, aoFalhar }
 
@@ -103,7 +105,7 @@ function PerfilConectado(props: Props & { nome: string }) {
           Editar perfil
         </button>
       </header>
-      <Numeros jogos={jogos} nivel={nivel} />
+      <Numeros jogos={jogos} retro={retro ?? []} nivel={nivel} />
       {conta.jogosPrivados && (
         <p className="nota">
           A Steam não mostrou os jogos da sua conta. Na Steam, abra Editar perfil, Privacidade, e
@@ -216,10 +218,11 @@ function Lojas({ jogos }: { jogos: JogoNaTela[] }) {
 }
 
 /** Sem o nível, as conquistas ainda estão sendo contadas. */
-function Numeros({ jogos, nivel }: { jogos: JogoNaTela[]; nivel: Nivel | null }) {
+function Numeros({ jogos, retro, nivel }: { jogos: JogoNaTela[]; retro: JogoDoRetro[]; nivel: Nivel | null }) {
   const horas = Math.floor(jogos.reduce((soma, j) => soma + j.segundosJogados, 0) / 3600)
-  const conquistas = nivel && jogos.reduce((soma, j) => soma + (j.conquistas?.feitas ?? 0), 0)
-  const platinas = nivel && jogos.filter(estaCompleto).length
+  const contagem = contarConquistas(jogos, retro)
+  const conquistas = nivel && contagem.feitas
+  const platinas = nivel && contagem.platinas
   const numeros: [string, LucideIcon, number | null, string][] = [
     ['horas', Clock, horas, horas === 1 ? 'Hora jogada' : 'Horas jogadas'],
     ['jogos', Gamepad2, jogos.length, jogos.length === 1 ? 'Jogo' : 'Jogos'],

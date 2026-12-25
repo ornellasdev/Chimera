@@ -2,10 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ConquistaFeita, JogoNaTela } from '../../compartilhado/api'
 
 export interface ConquistaComJogo extends Omit<ConquistaFeita, 'jogo'> {
-  jogo: JogoNaTela
+  jogo: JogoDaConquista
 }
 
-/** Conquistas feitas nos jogos que estão na biblioteca. */
+/** Um jogo da biblioteca ou, no RetroAchievements, um que só está no site. */
+export type JogoDaConquista = Pick<JogoNaTela, 'id' | 'nome' | 'capa'>
+
+/** Conquistas feitas nos jogos da biblioteca e em todos os do RetroAchievements. */
 export function useColecao(jogos: JogoNaTela[] | null): ConquistaComJogo[] {
   const [colecao, setColecao] = useState<ConquistaFeita[]>([])
   useEffect(() => {
@@ -16,13 +19,13 @@ export function useColecao(jogos: JogoNaTela[] | null): ConquistaComJogo[] {
   return useMemo(() => {
     const porId = new Map(jogos?.map((j) => [j.id, j]))
     return colecao.flatMap((c) => {
-      const jogo = porId.get(c.jogo)
+      const jogo = porId.get(c.jogo) ?? (c.deFora && { id: c.jogo, ...c.deFora })
       return jogo ? [{ ...c, jogo }] : []
     })
   }, [colecao, jogos])
 }
 
-/** As que a Steam não diz a raridade ficam no fim. */
+/** As que ainda não têm a raridade ficam no fim. */
 export const maisRaras = (colecao: ConquistaComJogo[]) =>
   [...colecao].sort((a, b) => (a.raridade ?? 101) - (b.raridade ?? 101))
 
@@ -38,7 +41,7 @@ export function vitrine(colecao: ConquistaComJogo[]): ConquistaComJogo[] {
 export interface Atividade {
   /** Dia no fuso da pessoa, como AAAA-MM-DD. */
   dia: string
-  jogo: JogoNaTela
+  jogo: JogoDaConquista
   conquistas: ConquistaComJogo[]
 }
 
@@ -47,7 +50,7 @@ const diaLocal = (iso: string) => new Date(iso).toLocaleDateString('sv-SE')
 /** O que aconteceu em cada dia: conquistas feitas e a última vez em cada jogo. */
 export function atividades(jogos: JogoNaTela[], colecao: ConquistaComJogo[]): Atividade[] {
   const grupos = new Map<string, Atividade>()
-  const grupo = (iso: string, jogo: JogoNaTela) => {
+  const grupo = (iso: string, jogo: JogoDaConquista) => {
     const dia = diaLocal(iso)
     const chave = `${dia} ${jogo.id}`
     const atual = grupos.get(chave) ?? { dia, jogo, conquistas: [] }

@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
-import type { JogoNaTela } from '../../compartilhado/api'
-import { estaCompleto } from './jogos'
+import type { JogoDoRetro, JogoNaTela } from '../../compartilhado/api'
+import { contarConquistas } from './jogos'
 
 const XP_POR_CONQUISTA = 100
 const XP_POR_HORA = 50
@@ -8,7 +8,7 @@ const XP_DO_PRIMEIRO_NIVEL = 100
 const AUMENTO_POR_NIVEL = 8
 
 export const REGRA_DO_NIVEL =
-  `Cada conquista vale ${XP_POR_CONQUISTA} XP, e cada hora jogada, ${XP_POR_HORA} XP. ` +
+  `Cada conquista da Steam, do RetroAchievements ou do Kymera vale ${XP_POR_CONQUISTA} XP, e cada hora jogada, ${XP_POR_HORA} XP. ` +
   `A platina dá mais ${XP_POR_CONQUISTA} XP por conquista do jogo. ` +
   `Cada nível pede ${AUMENTO_POR_NIVEL} XP a mais que o anterior. A cor e a borda mudam a cada 10 níveis.`
 
@@ -20,14 +20,11 @@ export interface Nivel {
 }
 
 /** O nível 1 pede 100 XP, o 2 pede 108 e assim por diante. Chegar ao 1000 pede 4,1 milhões. */
-export function calcularNivel(jogos: JogoNaTela[]): Nivel {
+export function calcularNivel(jogos: JogoNaTela[], retro: JogoDoRetro[]): Nivel {
   const segundos = jogos.reduce((soma, j) => soma + j.segundosJogados, 0)
-  let resto = Math.floor(segundos / 3600) * XP_POR_HORA
-  for (const jogo of jogos) {
-    const xp = (jogo.conquistas?.feitas ?? 0) * XP_POR_CONQUISTA
-    // A platina repete o XP das conquistas: um jogo com 32 dá 3.200 de bônus.
-    resto += estaCompleto(jogo) ? xp * 2 : xp
-  }
+  const { feitas, comPlatina } = contarConquistas(jogos, retro)
+  // A platina repete o XP das conquistas: um jogo com 32 dá 3.200 de bônus.
+  let resto = Math.floor(segundos / 3600) * XP_POR_HORA + (feitas + comPlatina) * XP_POR_CONQUISTA
   let numero = 1
   let meta = XP_DO_PRIMEIRO_NIVEL
   while (resto >= meta) {

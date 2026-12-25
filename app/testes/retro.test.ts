@@ -181,8 +181,42 @@ describe('jogos da biblioteca', () => {
 
   it('leva as conquistas feitas à coleção', async () => {
     const { retro } = await ligado()
-    expect(retro.feitas('x', 'Sonic the Hedgehog').map((c) => c.nome)).toEqual(['Isso foi fácil', 'Todos os anéis'])
-    expect(retro.feitas('x', 'Tetris')).toEqual([])
+    expect(retro.colecao([{ id: 'x', nome: 'Sonic the Hedgehog' }, { id: 'y', nome: 'Tetris' }])).toMatchObject([
+      { jogo: 'x', nome: 'Isso foi fácil', raridade: 50 },
+      { jogo: 'x', nome: 'Todos os anéis', raridade: 40 }
+    ])
+  })
+
+  it('leva também as de jogos que não estão nela', async () => {
+    const { retro } = await ligado()
+    expect(retro.colecao()[0]).toMatchObject({
+      jogo: 'retro:1',
+      deFora: { nome: 'Sonic the Hedgehog', capa: 'https://media.retroachievements.org/Images/067895.png' }
+    })
+  })
+
+  it('lê todas, desde a primeira, e depois só as novas', async () => {
+    site.antigas = Array.from({ length: 1200 }, (_, i) => ({
+      Date: new Date(Date.UTC(2020, 0, 1) + i * 60_000).toISOString().slice(0, 19).replace('T', ' '),
+      AchievementID: 1000 + i,
+      Title: `Antiga ${i}`,
+      GameID: 355
+    }))
+    const { retro, guarda } = await ligado()
+    expect(retro.colecao()).toHaveLength(1202)
+    const vezes = (metodo: string) => site.pedidos.filter((p) => p === metodo).length
+    expect(vezes('GetAchievementsEarnedBetween')).toBe(3)
+    expect(guarda.dados?.recentes).toHaveLength(1202)
+
+    site.pedidos.length = 0
+    await retro.atualizar()
+    expect(vezes('GetAchievementsEarnedBetween')).toBe(1)
+    expect(vezes('GetGameInfoAndUserProgress')).toBe(0)
+    site.feitas = 3
+    site.ultima = new Date('2026-12-02T12:00:00Z')
+    await retro.atualizar()
+    expect(retro.colecao()).toHaveLength(1203)
+    expect(vezes('GetGameInfoAndUserProgress')).toBe(1)
   })
 })
 

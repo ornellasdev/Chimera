@@ -1,6 +1,5 @@
-# 0.36.0
+# 0.36.1
 
-- Agora dá para mostrar aos amigos a música que toca no seu Spotify, no computador e no celular. Ela aparece na lista de amigos e no perfil, e um clique abre a música no Spotify.
-- A opção começa desligada e fica em Configurações. Você não precisa entrar na sua conta do Spotify, e só os amigos que você aceitou veem.
-- No celular, é preciso ligar também a opção "Device Broadcast Status" dentro do Spotify. O Kymera explica como.
-- Fechar o Kymera no computador não esconde mais o jogo que você abre no celular.
+- As conquistas do RetroAchievements agora contam no seu perfil e no seu nível, no computador e no celular. Cada uma vale 100 XP, e completar um jogo dá a platina, como na Steam.
+- Elas também aparecem na vitrine, na lista de conquistas e na atividade do perfil, desde a primeira que você fez e com a raridade.
+- Os jogos não precisam estar na sua biblioteca. Clique em uma conquista para ver todas as daquele jogo.

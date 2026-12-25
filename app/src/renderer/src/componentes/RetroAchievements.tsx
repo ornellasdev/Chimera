@@ -14,6 +14,26 @@ interface Props {
   aoFalhar: (erro: string) => void
 }
 
+async function abrirNoSite(lugar: LugarDoRetro, aoFalhar: Props['aoFalhar']) {
+  const resultado = await window.kymera.retro.abrirFora(lugar)
+  if (!resultado.ok) aoFalhar(resultado.erro)
+}
+
+/** As conquistas de um jogo do site, que pode não estar na biblioteca. */
+export function DialogoDoJogo({ jogo, aoFalhar, aoFechar }: Props & { jogo: JogoDoRetro; aoFechar: () => void }) {
+  return (
+    <Dialogo titulo={jogo.nome} subtitulo={jogo.console} confirmar={null} comX aoFechar={aoFechar}>
+      <div className="conquistas-do-retro">
+        <ListaDeConquistas chave={`retro ${jogo.id}`} buscar={() => window.kymera.retro.verJogo(jogo.id)} />
+      </div>
+      <button type="button" className="secundario" onClick={() => void abrirNoSite(jogo.id, aoFalhar)}>
+        <ExternalLink aria-hidden size={18} />
+        Ver no site
+      </button>
+    </Dialogo>
+  )
+}
+
 /** Conquistas dos jogos de emulador, iguais no computador e no celular. */
 export function RetroAchievements({ aoFalhar }: Props) {
   const retro = useRetro()
@@ -22,10 +42,7 @@ export function RetroAchievements({ aoFalhar }: Props) {
   if (!retro) return null
   const { conta, jogos, atualizando } = retro
   const fechar = () => setAberto(null)
-  const abrirFora = async (lugar: LugarDoRetro) => {
-    const resultado = await window.kymera.retro.abrirFora(lugar)
-    if (!resultado.ok) aoFalhar(resultado.erro)
-  }
+  const abrirFora = (lugar: LugarDoRetro) => abrirNoSite(lugar, aoFalhar)
   const atualizar = async () => {
     const resultado = await window.kymera.retro.atualizar()
     if (!resultado.ok) aoFalhar(resultado.erro)
@@ -123,15 +140,7 @@ export function RetroAchievements({ aoFalhar }: Props) {
         </Dialogo>
       )}
       {aberto && typeof aberto === 'object' && (
-        <Dialogo titulo={aberto.nome} subtitulo={aberto.console} confirmar={null} comX aoFechar={fechar}>
-          <div className="conquistas-do-retro">
-            <ListaDeConquistas chave={`retro ${aberto.id}`} buscar={() => window.kymera.retro.verJogo(aberto.id)} />
-          </div>
-          <button type="button" className="secundario" onClick={() => void abrirFora(aberto.id)}>
-            <ExternalLink aria-hidden size={18} />
-            Ver no site
-          </button>
-        </Dialogo>
+        <DialogoDoJogo jogo={aberto} aoFalhar={aoFalhar} aoFechar={fechar} />
       )}
     </section>
   )

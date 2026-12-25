@@ -1,13 +1,14 @@
-import type {
-  ConquistaFeita,
-  ConquistaNaTela,
-  Conquistas,
-  EmuladorAberto,
-  JogoDoRetro,
-  LugarDoRetro,
-  Resultado,
-  ResultadoConquistas,
-  RetroNaTela
+import {
+  PREFIXO_RETRO,
+  type ConquistaFeita,
+  type ConquistaNaTela,
+  type Conquistas,
+  type EmuladorAberto,
+  type JogoDoRetro,
+  type LugarDoRetro,
+  type Resultado,
+  type ResultadoConquistas,
+  type RetroNaTela
 } from '../compartilhado/api'
 
 const SITE = 'https://retroachievements.org'
@@ -21,19 +22,23 @@ const VALIDADE_MS = 10 * 60_000
 const JOGANDO_MS = 5 * 60_000
 const JOGOS_POR_PEDIDO = 500
 const MAIOR_LISTA = 5000
-const MINUTOS_DAS_RECENTES = 30 * 24 * 60
+/** O site manda no máximo 500 conquistas por pedido, das mais antigas para as mais novas. */
+const CONQUISTAS_POR_PEDIDO = 500
+const MAIS_PEDIDOS_DE_CONQUISTAS = 20
 const IMAGEM = /^\/(Images|Badge|UserPic)\/[\w.-]+\.(png|jpg|webp)$/
 
 const OK: Resultado = { ok: true }
 const SEM_CONTA = { ok: false, erro: 'Ligue a sua conta do RetroAchievements primeiro.' } as const
 
-interface Recente {
+interface Feita {
   id: number
   jogo: number
   nome: string
   descricao: string | null
   icone: string | null
   feitaEm: string
+  /** Falta enquanto o Kymera não perguntou ao site. */
+  raridade?: number | null
 }
 
 /** O que fica neste aparelho. A chave só lê: com ela, ninguém desbloqueia conquistas nem entra na conta. */
@@ -46,7 +51,8 @@ export interface DadosDoRetro {
   pontos: number
   pontosCasuais: number
   jogos: JogoDoRetro[]
-  recentes: Recente[]
+  /** Todas as feitas. Até a 0.36.0, só as do último mês. */
+  recentes: Feita[]
 }
 
 export interface GuardaDoRetro {
@@ -81,6 +87,12 @@ function lerData(texto: unknown): string | null {
   if (typeof texto !== 'string' || !texto) return null
   const data = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(texto) ? texto : `${texto.replace(' ', 'T')}Z`)
   return Number.isNaN(data.getTime()) ? null : data.toISOString()
+}
+
+/** Quantos por cento dos jogadores têm a conquista. */
+function lerRaridade(jogo: any, conquista: any): number | null {
+  const jogadores = numero(jogo?.NumDistinctPlayers)
+  return jogadores > 0 ? (numero(conquista.NumAwarded) / jogadores) * 100 : null
 }
 
 const numero = (valor: unknown) => Number(valor) || 0
@@ -125,6 +137,8 @@ export class Retro {
   private erro: string | null = null
   private pedido: Promise<Resultado> | null = null
   private atualizadoEm = 0
+  /** Depois de ler todas as conquistas uma vez, o Kymera só pede as novas. */
+  private leuTodas = false
   private emulador: EmuladorAberto | null = null
   private abertoEm = 0
   private jogando: { jogo: number; nome: string; console: string } | null = null
@@ -198,7 +212,7 @@ export class Retro {
     this.avisar()
   }
 
-  /** Lê de novo o perfil, a lista de jogos e as conquistas recentes. */
+  /** Lê de novo o perfil, a lista de jogos e as conquistas feitas. */
   async atualizar(): Promise<Resultado> {
     await this.pronto
     if (!this.dados) return SEM_CONTA
@@ -226,8 +240,7 @@ export class Retro {
     const { dados } = this
     if (!dados) return SEM_CONTA
     try {
-      const jogo = await this.pedir('GetGameInfoAndUserProgress', { u: dados.ulid, g: String(Number(id)) }, dados.chave)
-      const jogadores = numero(jogo?.NumDistinctPlayers)
+      const jogo = await this.lerJogo(dados, Number(id))
       const conquistas = Object.values((jogo?.Achievements ?? {}) as Record<string, any>)
         .sort((a, b) => numero(a.DisplayOrder) - numero(b.DisplayOrder))
         .map((c): ConquistaNaTela => {
@@ -238,7 +251,7 @@ export class Retro {
             icone: this.imagem(`/Badge/${c.BadgeName}${feitaEm ? '' : '_lock'}.png`),
             feita: feitaEm !== null,
             feitaEm,
-            raridade: jogadores > 0 ? (numero(c.NumAwarded) / jogadores) * 100 : null,
+            raridade: lerRaridade(jogo, c),
             fonte: 'retro'
           }
         })
@@ -288,21 +301,26 @@ export class Retro {
     return jogo ? this.verJogo(jogo.id) : { ok: false, erro: 'O RetroAchievements não tem mais esse jogo na sua lista.' }
   }
 
-  /** As conquistas do último mês em um jogo da biblioteca. */
-  feitas(id: string, nome: string): ConquistaFeita[] {
-    const jogo = this.doNome(nome)
-    if (!jogo) return []
-    return this.dados!.recentes
-      .filter((c) => c.jogo === jogo.id)
-      .map(({ nome, descricao, icone, feitaEm }) => ({
-        jogo: id,
+  /** Todas as conquistas feitas. As de um jogo que está em `daBiblioteca` levam o id dele. */
+  colecao(daBiblioteca: { id: string; nome: string }[] = []): ConquistaFeita[] {
+    if (!this.dados) return []
+    const ids = new Map(daBiblioteca.map(({ id, nome }) => [this.doNome(nome)?.id, id]))
+    const jogos = new Map(this.dados.jogos.map((j) => [j.id, j]))
+    return this.dados.recentes.flatMap(({ jogo: numero, nome, descricao, icone, feitaEm, raridade }) => {
+      const id = ids.get(numero)
+      const jogo = jogos.get(numero)
+      if (!jogo) return []
+      return {
+        jogo: id ?? PREFIXO_RETRO + numero,
+        ...(id === undefined && { deFora: { nome: jogo.nome, capa: jogo.icone && this.imagem(jogo.icone) } }),
         nome,
         descricao,
         icone: icone && this.imagem(icone),
         feitaEm,
-        raridade: null,
-        fonte: 'retro'
-      }))
+        raridade: raridade ?? null,
+        fonte: 'retro' as const
+      }
+    })
   }
 
   private doNome(nome: string): JogoDoRetro | null {
@@ -339,6 +357,7 @@ export class Retro {
     this.erro = null
     this.pedido = null
     this.atualizadoEm = 0
+    this.leuTodas = false
     this.jogando = null
     this.vista = ''
     // Quem olha os programas abertos conta de novo.
@@ -405,13 +424,17 @@ export class Retro {
       const [perfil, jogos, recentes] = await Promise.all([
         this.pedir('GetUserProfile', { u: dados.ulid }, dados.chave),
         this.listarJogos(dados),
-        this.pedir('GetUserRecentAchievements', { u: dados.ulid, m: String(MINUTOS_DAS_RECENTES) }, dados.chave)
+        this.listarFeitas(dados)
       ])
       if (this.vez !== vez) return OK
-      this.dados = { ...dados, ...this.lerPerfil(perfil), jogos, recentes: this.lerRecentes(recentes) }
+      this.dados = { ...dados, ...this.lerPerfil(perfil), jogos, recentes }
+      this.leuTodas = true
       this.erro = null
       this.atualizadoEm = Date.now()
       await this.guardar()
+      // As conquistas aparecem sem esperar a raridade, que pede um jogo de cada vez.
+      this.avisar()
+      await this.buscarRaridades(this.dados)
       return OK
     } catch (erro) {
       const explicado = this.explicar(erro)
@@ -443,23 +466,63 @@ export class Retro {
     return jogos.sort((a, b) => (b.ultima ?? '').localeCompare(a.ultima ?? ''))
   }
 
-  /** Quem repete uma conquista no modo hardcore aparece duas vezes. */
-  private lerRecentes(resposta: unknown): Recente[] {
-    const porId = new Map<number, Recente>()
-    for (const c of lista(resposta)) {
-      const feitaEm = lerData(c.Date)
-      const id = numero(c.AchievementID)
-      if (!feitaEm || (porId.get(id)?.feitaEm ?? '') >= feitaEm) continue
-      porId.set(id, {
-        id,
-        jogo: numero(c.GameID),
-        nome: String(c.Title),
-        descricao: c.Description || null,
-        icone: c.BadgeURL || null,
-        feitaEm
-      })
+  private lerJogo({ ulid, chave }: DadosDoRetro, id: number): Promise<any> {
+    return this.pedir('GetGameInfoAndUserProgress', { u: ulid, g: String(id) }, chave)
+  }
+
+  /** Na primeira vez, lê desde o começo. Depois, a partir da última. */
+  private async listarFeitas({ ulid, chave, recentes }: DadosDoRetro): Promise<Feita[]> {
+    const antigas = new Map(recentes.map((c) => [c.id, c]))
+    const porId = new Map(this.leuTodas ? antigas : [])
+    const segundos = (iso: string) => Math.floor(Date.parse(iso) / 1000)
+    let desde = Math.max(0, ...[...porId.values()].map((c) => segundos(c.feitaEm)))
+    // Um relógio atrasado não pode esconder a última conquista.
+    const ate = Math.floor(Date.now() / 1000) + 24 * 3600
+    for (let i = 0; i < MAIS_PEDIDOS_DE_CONQUISTAS; i++) {
+      const parametros = { u: ulid, f: String(desde), t: String(ate) }
+      const parte = lista(await this.pedir('GetAchievementsEarnedBetween', parametros, chave))
+      let ultima = desde
+      for (const c of parte) {
+        const feitaEm = lerData(c.Date)
+        if (!feitaEm) continue
+        const id = numero(c.AchievementID)
+        ultima = Math.max(ultima, segundos(feitaEm))
+        // Quem repete uma conquista no modo hardcore pode aparecer duas vezes.
+        if ((porId.get(id)?.feitaEm ?? '') >= feitaEm) continue
+        porId.set(id, {
+          id,
+          jogo: numero(c.GameID),
+          nome: String(c.Title),
+          descricao: c.Description || null,
+          icone: c.BadgeURL || null,
+          feitaEm,
+          raridade: antigas.get(id)?.raridade
+        })
+      }
+      if (parte.length < CONQUISTAS_POR_PEDIDO || ultima === desde) break
+      desde = ultima
     }
     return [...porId.values()]
+  }
+
+  /** Pergunta a raridade das conquistas que ainda não a têm. O que falhar fica para a próxima vez. */
+  private async buscarRaridades(dados: DadosDoRetro): Promise<void> {
+    const jogos = new Set(dados.recentes.filter((c) => c.raridade === undefined).map((c) => c.jogo))
+    if (jogos.size === 0) return
+    try {
+      for (const id of jogos) {
+        const jogo = await this.lerJogo(dados, id)
+        if (this.dados !== dados) return
+        for (const feita of dados.recentes) {
+          if (feita.jogo !== id) continue
+          const conquista = jogo?.Achievements?.[feita.id]
+          feita.raridade = conquista ? lerRaridade(jogo, conquista) : null
+        }
+      }
+    } catch (erro) {
+      console.error('RetroAchievements:', erro instanceof ErroDoRetro ? erro.message : 'sem resposta')
+    }
+    if (this.dados === dados) await this.guardar()
   }
 
   private lerPerfil(perfil: any): Pick<DadosDoRetro, 'ulid' | 'nome' | 'foto' | 'pontos' | 'pontosCasuais'> {
