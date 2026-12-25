@@ -250,7 +250,7 @@ export class Saves implements ApiDosSaves {
           'Este backup guarda os saves em um lugar que não existe aqui. Abra o jogo uma vez ou escolha a pasta do save.'
         )
       }
-      if (await this.opcoes.rodando(local.jogo.id)) throw new ErroDeSave('Feche o jogo antes de restaurar.')
+      if (await this.rodando(chave, local)) throw new ErroDeSave('Feche o jogo antes de restaurar.')
       const drive = this.exigirDrive(perfil)
       const pacote = await desempacotar(await drive.baixar(id), copia.resumo)
 
@@ -258,7 +258,7 @@ export class Saves implements ApiDosSaves {
       if (local.save && !this.copias(perfil, chave).some((c) => c.resumo === local.save!.resumo)) {
         await this.enviar(perfil, chave, 'antes')
       }
-      if (await this.opcoes.rodando(local.jogo.id)) throw new ErroDeSave('Feche o jogo antes de restaurar.')
+      if (await this.rodando(chave, local)) throw new ErroDeSave('Feche o jogo antes de restaurar.')
       const { save } = local
       const agora = await this.lerLocal(perfil, chave)
       if (agora.save?.resumo !== save?.resumo) throw new ErroDeSave('O save mudou agora há pouco. Tente de novo.')
@@ -320,7 +320,13 @@ export class Saves implements ApiDosSaves {
   async jogoFechou(id: string): Promise<void> {
     const { perfil } = this
     if (!perfil?.drive || !perfil.dados.automatico) return
-    const chave = this.chaves().get(id)
+    const chaves = this.chaves()
+    let chave = chaves.get(id)
+    if (!chave) {
+      // A Steam também abre jogos que a pessoa adicionou à mão, e aí o id não é o da biblioteca.
+      const daLista = this.opcoes.catalogo.chaveAtual(id)
+      chave = [...chaves.values()].find((c) => c === daLista)
+    }
     if (!chave) return
     perfil.dados.jogos[chave] = { ...perfil.dados.jogos[chave], pendente: true }
     this.gravar(perfil)
@@ -497,6 +503,11 @@ export class Saves implements ApiDosSaves {
   }
 
   private copias = (perfil: Perfil, chave: string) => perfil.copias.filter((c) => c.jogo === chave)
+
+  /** O jogo adicionado à mão pode estar aberto pela Steam, com o número dela. */
+  private async rodando(chave: string, { jogo }: Local): Promise<boolean> {
+    return (await this.opcoes.rodando(jogo.id)) || (chave !== jogo.id && (await this.opcoes.rodando(chave)))
+  }
 
   private serve(lugares: Lugar[], copia: Copia): boolean {
     return copia.raizes.length > 0 && copia.raizes.every((raiz) => lugares.some((l) => l.raiz === raiz))

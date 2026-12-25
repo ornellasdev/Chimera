@@ -324,6 +324,22 @@ describe('jogo adicionado à mão', () => {
     expect(pc.estado.avisos).toEqual([])
   })
 
+  it('guarda quando o jogo adicionado à mão foi aberto pela Steam', async () => {
+    const pc = criarComputador('pc', 'linux')
+    const usuario = adicionar(pc, 'Sea of Stars')
+    escrever(join(usuario, 'AppData/LocalLow/Sabotage Studio/Sea of Stars/um.sav'), '1')
+    pc.estado.jogos = pc.estado.jogos.filter((j) => j.origem === 'manual')
+    await pc.ligar()
+    const { chave } = ver(pc, 'Sea of Stars')!
+    expect(chave).toMatch(/^steam:/)
+    await pc.saves.jogoFechou(chave)
+    expect(ver(pc, 'Sea of Stars')).toMatchObject({ situacao: 'em-dia' })
+    expect(drive.copias()).toHaveLength(1)
+    // Um jogo da Steam que não está na biblioteca não mexe em nada.
+    await pc.saves.jogoFechou('steam:570')
+    expect(drive.copias()).toHaveLength(1)
+  })
+
   it('avisa uma vez que falta a pasta, e guarda assim que ela é escolhida', async () => {
     const pc = criarComputador('pc', 'linux')
     adicionar(pc, 'Um jogo meu')

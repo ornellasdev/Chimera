@@ -1240,7 +1240,9 @@ export function registrarJogos(): Jogos {
   app.on('before-quit', () => sessoes.contarTodas())
 
   const verSteam = async () => {
-    const appId = biblioteca.steam.ativa ? await lerJogoAbertoNaSteam() : null
+    // Um jogo adicionado à mão também pode ser aberto pela Steam, e o save dele precisa ser guardado.
+    const olhar = biblioteca.steam.ativa || biblioteca.listar().some((j) => j.tipo !== 'emulador')
+    const appId = olhar ? await lerJogoAbertoNaSteam() : null
     if (appId === abertoNaSteam) return
     if (abertoNaSteam) void saves.jogoFechou(PREFIXO_STEAM + abertoNaSteam)
     abertoNaSteam = appId
