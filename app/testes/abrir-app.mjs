@@ -15,6 +15,7 @@ import { CHAVE, criarRetro } from './retro-de-mentira.mjs'
 import { criarServidor } from './servidor-de-mentira.mjs'
 import { criarSteam } from './steam-de-mentira.mjs'
 import { mostrarVerificacao } from './verificacao-de-mentira.mjs'
+import { escutar } from './porta-livre.mjs'
 
 const [executavel, capturas] = process.argv.slice(2)
 const windows = process.platform === 'win32'
@@ -40,7 +41,7 @@ const siteDoRetro = createServer((pedido, resposta) => {
   const { status, corpo } = retro.responder(`http://127.0.0.1${pedido.url}`)
   resposta.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(corpo))
 })
-await new Promise((pronto) => siteDoRetro.listen(0, '127.0.0.1', pronto))
+await escutar(siteDoRetro)
 const env = {
   ...process.env,
   KYMERA_PASTA_STEAM: join(pasta, 'sem-steam'),

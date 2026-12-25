@@ -526,8 +526,10 @@ export class Conta {
         signal: AbortSignal.timeout(ESPERA_SERVIDOR_MS)
       })
       corpo = await resposta.json()
-    } catch {
-      throw new ErroConta('O servidor do Kymera não respondeu. Tente de novo em alguns minutos.')
+    } catch (erro) {
+      const semResposta = new ErroConta('O servidor do Kymera não respondeu. Tente de novo em alguns minutos.')
+      semResposta.cause = erro
+      throw semResposta
     }
     if (resposta.ok) return corpo as T
     const { erro, juntar } = (corpo ?? {}) as { erro?: unknown; juntar?: unknown }

@@ -7,6 +7,7 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { _electron } from 'playwright-core'
+import { escutar } from './porta-livre.mjs'
 
 const [executavel, capturas] = process.argv.slice(2)
 const pasta = mkdtempSync(join(tmpdir(), 'kymera-atualizar-'))
@@ -40,7 +41,7 @@ const servidor = createServer((req, res) => {
   else if (caminho === `/${nome}`) res.end(pacote)
   else res.writeHead(404).end()
 })
-await new Promise((pronto) => servidor.listen(0, '127.0.0.1', pronto))
+await escutar(servidor)
 
 // Quem já usava o Kymera tem este arquivo, então vê as novidades.
 writeFileSync(join(dados, 'janela.json'), '{}')

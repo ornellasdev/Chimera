@@ -7,6 +7,7 @@ import { criarPaginas, responderDaLoja } from './paginas-de-mentira.mjs'
 import { criarProtecao } from './protecao-de-mentira.mjs'
 import { criarServidores, reagir } from './servidores-de-mentira.mjs'
 import { PAGINA_HUMANA } from './verificacao-de-mentira.mjs'
+import { escutar } from './porta-livre.mjs'
 
 const STEAM_ID = '76561197972611406'
 const JOGOS = [
@@ -267,7 +268,7 @@ export async function criarServidor() {
     if (servidorFalso.steamFora) return json({ erro: 'A Steam não respondeu. Tente de novo em alguns minutos.' }, 502)
     json({ jogos: temSteam() ? JOGOS : [] })
   })
-  await new Promise((pronto) => servidor.listen(0, '127.0.0.1', pronto))
+  await escutar(servidor)
   return Object.assign(servidorFalso, {
     endereco: `http://127.0.0.1:${servidor.address().port}${PREFIXO}`,
     consultas,
