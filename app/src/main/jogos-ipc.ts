@@ -98,7 +98,7 @@ import {
 } from './steam'
 import { Spotify } from './spotify'
 import { lerJogoAbertoNaSteam } from './steam-aberto'
-import { vigiarPasta } from './vigia'
+import { continuaNaPasta, vigiarPasta } from './vigia'
 import lugaresDosSaves from '../../dados/lugares-dos-saves.json?asset'
 import { t } from '../compartilhado/idioma'
 import { traduzirMensagem } from '../compartilhado/mensagens'
@@ -927,7 +927,15 @@ export function registrarJogos(): Jogos {
     if (daLoja) return sessoes.abrir(id, () => iniciarProcesso(daLoja.comando))
     const jogo = biblioteca.buscar(id)
     if (!jogo) return { ok: false, erro: 'Esse jogo não está mais na biblioteca.' }
-    return sessoes.abrir(id, () => abrirJogoAdicionado(jogo, overlay.contaFps(id) ? prepararMangohud() : null))
+    const desde = Date.now()
+    return sessoes.abrir(
+      id,
+      () => abrirJogoAdicionado(jogo, overlay.contaFps(id) ? prepararMangohud() : null),
+      // A pasta de um emulador vale para todos os jogos dele.
+      jogo.tipo === 'emulador' || process.platform !== 'win32'
+        ? undefined
+        : () => continuaNaPasta(dirname(jogo.executavel), desde)
+    )
   })
 
   atender(CANAIS.importarJogos, async (): Promise<Resultado> => {

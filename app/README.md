@@ -20,7 +20,7 @@ npm run pacote:windows  # gera o instalador e o pacote da loja; rode no Windows
 
 ## Biblioteca
 
-Cada conta tem a própria biblioteca, em `biblioteca-<id da conta>.json`, na pasta de dados do aplicativo. Ela não é apagada quando a pessoa sai. O `biblioteca.json` das versões até a 0.19.0, que não tinha dono, passa para a primeira conta que entrar. Sem ninguém na conta, só a tela de login aparece. Sem um servidor configurado, o aplicativo abre sem login e usa o `biblioteca.json`. As horas contam enquanto o processo aberto pelo Kymera está em execução e são gravadas a cada minuto. Se o arquivo escolhido só abre outro programa e fecha, ou se o Kymera for fechado antes do jogo, o restante da partida não é contado.
+Cada conta tem a própria biblioteca, em `biblioteca-<id da conta>.json`, na pasta de dados do aplicativo. Ela não é apagada quando a pessoa sai. O `biblioteca.json` das versões até a 0.19.0, que não tinha dono, passa para a primeira conta que entrar. Sem ninguém na conta, só a tela de login aparece. Sem um servidor configurado, o aplicativo abre sem login e usa o `biblioteca.json`. As horas contam enquanto o processo aberto pelo Kymera está em execução e são gravadas a cada minuto. No Windows, se o arquivo escolhido só abre outro programa da mesma pasta e fecha, o Kymera acompanha esse programa, e o save é guardado quando ele fecha. No Linux, ou se o outro programa estiver em outra pasta, ou se o Kymera for fechado antes do jogo, o restante da partida não é contado.
 
 Na primeira abertura, a biblioteca salva pelo aplicativo quando ele se chamava Kimera (versões 0.4.0 e 0.5.0) ou Chimera (até a 0.3.0) é copiada para a pasta nova. A antiga não é apagada.
 
