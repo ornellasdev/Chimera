@@ -40,6 +40,8 @@ import { tocarPedido } from './voz/sons'
 import { ChamadaRecebida, PainelDeVoz } from './componentes/Voz'
 import { DialogoDoJogo } from './componentes/RetroAchievements'
 import { Perfil, type AbaDoPerfil } from './telas/Perfil'
+import { PerfilDoAmigo } from './telas/PerfilDoAmigo'
+import { ContextoDoPerfilDoAmigo, usePublicarPerfil } from './perfilDoAmigo'
 import { useAmigos } from './useAmigos'
 import { ProvedorDaAtualizacao, useJanelaDaAtualizacao, type JanelaDaAtualizacao } from './atualizar'
 import { useAtualizacao } from './useAtualizacao'
@@ -140,8 +142,8 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   const { etapa, abrir: abrirAtualizacao } = janela
   const [tela, setTela] = useState<Tela>('inicio')
   const [abaDoPerfil, setAbaDoPerfil] = useState<AbaDoPerfil>('geral')
-  /** Jogo com a página aberta por cima da tela atual. */
-  const [aberto, setAberto] = useState<string | JogoDeFora | null>(null)
+  /** Jogo ou amigo com a página aberta por cima da tela atual. */
+  const [aberto, setAberto] = useState<string | JogoDeFora | { amigo: string } | null>(null)
   const [vista, setVista] = useState<Vista>({ busca: '', filtro: 'todos', ordem: 'recentes' })
   const busca = useRef<HTMLInputElement>(null)
   /** Botão que abriu o jogo, para o foco voltar a ele. */
@@ -159,6 +161,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   const faixa = conta.nome && conta.nivelPronto && jogos && retro ? faixaDoNivel(calcularNivel(jogos, retro).numero) : null
   const amigos = useAmigos()
   const conversas = useConversas()
+  usePublicarPerfil({ conta, jogos, retro, colecao })
   /** Amigo da conversa aberta em Social. */
   const [conversa, setConversa] = useState<string | null>(null)
   /** O que está aberto em Social no lugar de uma conversa. */
@@ -244,14 +247,25 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
     if (!jogos?.some((j) => j.id === id)) setAberto({ appId, nome })
   }
   const voltar = useCallback(() => setAberto(null), [])
+  const abrirPerfilDoAmigo = useCallback((amigo: string) => {
+    setErro(null)
+    origem.current = document.activeElement as HTMLElement | null
+    setAberto({ amigo })
+  }, [])
 
   // Um jogo removido ou oculto fecha a própria página.
   const jogo = jogos?.find((j) => j.id === aberto)
-  const deFora = typeof aberto === 'object' ? aberto : null
-  const comPagina = jogo !== undefined || deFora !== null
+  const deFora = aberto !== null && typeof aberto === 'object' && 'appId' in aberto ? aberto : null
+  const vendo = aberto !== null && typeof aberto === 'object' && 'amigo' in aberto ? aberto.amigo : null
+  // Quem deixou de ser amigo, ou foi bloqueado, também fecha a própria página.
+  const amigoAberto = conta.nome != null ? amigos?.amigos.find((a) => a.id === vendo) : undefined
+  const comPagina = jogo !== undefined || deFora !== null || amigoAberto !== undefined
   useEffect(() => {
     if (typeof aberto === 'string' && jogos && !jogo) setAberto(null)
   }, [aberto, jogos, jogo])
+  useEffect(() => {
+    if (vendo !== null && !amigoAberto) setAberto(null)
+  }, [vendo, amigoAberto])
   useLayoutEffect(() => {
     if (!comPagina) origem.current?.focus({ preventScroll: true })
   }, [comPagina])
@@ -269,6 +283,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   return (
     <ContextoDosSaves value={saves}>
     <ContextoDosServidores value={{ servidores, abrirServidor }}>
+    <ContextoDoPerfilDoAmigo value={abrirPerfilDoAmigo}>
     <ContextoDaPessoa value={pessoaDaConta(conta)}>
     <ContextoDosAlertas value={alertas}>
     <ProvedorDoMiniPerfil conta={conta} jogos={jogos ?? NENHUM_JOGO} amigos={amigos}>
@@ -510,6 +525,11 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
           <Jogo jogo={null} deFora={deFora} aoVoltar={voltar} aoFalhar={setErro} />
         </main>
       )}
+      {amigoAberto && (
+        <main key={amigoAberto.id}>
+          <PerfilDoAmigo amigo={amigoAberto} aoConversar={() => conversar(amigoAberto.id)} aoVoltar={voltar} />
+        </main>
+      )}
       <PainelAmigos
         amigos={conta.nome != null ? amigos : null}
         conversas={conversas}
@@ -567,6 +587,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
     </ProvedorDoMiniPerfil>
     </ContextoDosAlertas>
     </ContextoDaPessoa>
+    </ContextoDoPerfilDoAmigo>
     </ContextoDosServidores>
     </ContextoDosSaves>
   )

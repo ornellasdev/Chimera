@@ -11,6 +11,7 @@ import { VerTrailer } from '../componentes/jogo/Midia'
 import { NOMES_DAS_LOJAS, formatarPreco } from '../formato'
 import { usePagina } from '../usePagina'
 import { usePartidas } from '../usePartidas'
+import { useVoltar } from '../useVoltar'
 import { useSaves } from '../useSaves'
 import { DadosDoJogo } from './Inicio'
 import { t } from '../../../compartilhado/idioma'
@@ -37,19 +38,7 @@ export function Jogo({ aoVoltar, aoFalhar, ...quem }: Props) {
   const naSteam = pagina?.edicoes[0]?.preco
 
   useEffect(() => titulo.current?.focus(), [])
-  useEffect(() => {
-    const tecla = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) aoVoltar()
-    }
-    // O botão lateral do mouse também volta.
-    const mouse = (e: MouseEvent) => e.button === 3 && aoVoltar()
-    window.addEventListener('keydown', tecla)
-    window.addEventListener('mouseup', mouse)
-    return () => {
-      window.removeEventListener('keydown', tecla)
-      window.removeEventListener('mouseup', mouse)
-    }
-  }, [aoVoltar])
+  useVoltar(aoVoltar)
 
   const verNaSteam = async () => {
     const resultado = await window.kymera.pagina.abrirFora({ tipo: 'steam', appId: appId! })

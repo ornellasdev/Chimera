@@ -101,25 +101,70 @@ dialog:has(.editar-foto) .escolha {
   accent-color: var(--destaque);
 }
 
-.perfil-do-amigo {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-
-.perfil-do-amigo .foto,
-.perfil-do-amigo .avatar {
-  width: 88px;
-  height: 88px;
-  font-size: 1.75rem;
-}
-
-.perfil-do-amigo .estado {
+/* O perfil de um amigo, com o mesmo desenho do da própria pessoa. */
+.foto-perfil .estado {
+  right: 6px;
+  bottom: 6px;
   width: 20px;
   height: 20px;
 }
 
-/* Jogo e música, no perfil da própria pessoa. Um bloco sozinho ocupa a linha toda. */
+.situacao-do-amigo {
+  color: var(--texto-suave);
+}
+
+.jogos-do-amigo {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.jogos-do-amigo :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jogos-do-amigo strong {
+  margin-top: 8px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.jogos-do-amigo small {
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+}
+
+.conquista-do-amigo {
+  flex: 1;
+  min-width: 0;
+}
+
+.conquista-do-amigo > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conquista-do-amigo > strong {
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
+.conquista-do-amigo > span {
+  color: var(--texto-suave);
+}
+
+.do-amigo > .proteger {
+  margin-top: 28px;
+}
+
+/* Jogo e música, no perfil. Um bloco sozinho ocupa a linha toda. */
 .blocos-do-perfil {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));

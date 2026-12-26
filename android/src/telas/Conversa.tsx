@@ -1,15 +1,15 @@
 import { ArrowLeft } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useContext, useEffect } from 'react'
 import type { ConversaNaTela } from '@app/compartilhado/api'
 import { Conversa as Mensagens } from '@app/renderer/src/componentes/Conversa'
 import { descreverAmigo, Foto } from '@app/renderer/src/componentes/ListaAmigos'
 import { NomeDaPessoa } from '@app/renderer/src/componentes/Verificado'
 import { MenuDoAmigo } from '@app/renderer/src/componentes/MenuDoAmigo'
 import { BotaoCriarPartida } from '@app/renderer/src/componentes/Partidas'
-import { PerfilDoAmigo } from '@app/renderer/src/componentes/PerfilDoAmigo'
 import { Sala } from '@app/renderer/src/componentes/Sala'
 import { BotaoLigar } from '@app/renderer/src/componentes/Voz'
 import { conversaCom } from '@app/renderer/src/mensagens'
+import { ContextoDoPerfilDoAmigo } from '@app/renderer/src/perfilDoAmigo'
 import { useAmigos } from '@app/renderer/src/useAmigos'
 import { useVoz } from '@app/renderer/src/voz/contexto'
 import type { Motor } from '../motor/motor'
@@ -26,7 +26,7 @@ interface Props {
 export function Conversa({ motor, id, conversas, aoVoltar, aoFalhar }: Props) {
   const amigos = useAmigos()
   const amigo = amigos?.amigos.find((a) => a.id === id)
-  const [vendo, setVendo] = useState(false)
+  const abrirPerfil = useContext(ContextoDoPerfilDoAmigo)
   const sumiu = amigos?.situacao === 'pronta' && !amigo
   useEffect(() => {
     if (sumiu) aoVoltar()
@@ -68,7 +68,7 @@ export function Conversa({ motor, id, conversas, aoVoltar, aoFalhar }: Props) {
     <>
       <header>
         {botaoVoltar}
-        <button type="button" className="abrir-perfil" title={t('Ver perfil')} onClick={() => setVendo(true)}>
+        <button type="button" className="abrir-perfil" title={t('Ver perfil')} onClick={() => abrirPerfil?.(amigo.id)}>
           <Foto key={amigo.avatar} pessoa={amigo} estado={amigo.estado} />
           <div>
             <h1>
@@ -81,7 +81,6 @@ export function Conversa({ motor, id, conversas, aoVoltar, aoFalhar }: Props) {
         {menu}
       </header>
       {mensagens}
-      {vendo && <PerfilDoAmigo amigo={amigo} aoFechar={() => setVendo(false)} />}
     </>
   )
 }

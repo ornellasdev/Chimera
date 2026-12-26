@@ -9,6 +9,7 @@ import {
   ACOES_DO_RETRO,
   ACOES_DOS_ANEXOS,
   ACOES_DOS_MODS,
+  ACOES_DOS_PERFIS,
   ACOES_DOS_SAVES,
   ACOES_DOS_SERVIDORES,
   CANAIS,
@@ -21,6 +22,7 @@ import {
   type ApiDoRetro,
   type ApiDosAnexos,
   type ApiDosMods,
+  type ApiDosPerfis,
   type ApiDosSaves,
   type ApiDosServidores,
   type ApiKymera
@@ -83,6 +85,10 @@ const administracao = Object.fromEntries(
 const protecao = Object.fromEntries(
   ACOES_DA_PROTECAO.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.protecao, acao, ...dados)])
 ) as unknown as ApiDaProtecao
+
+const perfis = Object.fromEntries(
+  ACOES_DOS_PERFIS.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.perfis, acao, ...dados)])
+) as unknown as ApiDosPerfis
 
 const partidas = Object.fromEntries(
   ACOES_DAS_PARTIDAS.map((acao) => [acao, (...dados: unknown[]) => ipcRenderer.invoke(CANAIS.partidas, acao, ...dados)])
@@ -166,6 +172,7 @@ const api: ApiKymera = {
   copiarTexto: (texto) => ipcRenderer.invoke(CANAIS.copiarTexto, texto),
   administracao,
   protecao,
+  perfis,
   pagina,
   mods,
   retro,

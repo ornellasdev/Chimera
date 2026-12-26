@@ -1370,6 +1370,29 @@ dialog .acoes {
   background: rgb(12 14 19 / 0.8);
 }
 
+.perfil:not(:has(+ .numeros)) {
+  border-bottom: 1px solid var(--linha);
+  border-radius: 14px;
+}
+
+.capa-do-perfil .voltar {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 8px;
+  background: rgb(12 14 19 / 0.8);
+  color: var(--texto);
+}
+
+.acoes-do-amigo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
 .foto-perfil {
   position: relative;
   align-self: start;
@@ -1563,6 +1586,11 @@ dialog .acoes {
 
 .geral .fileira {
   margin-top: 22px;
+}
+
+/* Sem a vitrine ao lado, as seis capas cabem em uma linha. */
+.geral > :only-child > .jogos-do-amigo {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 .geral .fileira + .fileira {

@@ -4,6 +4,7 @@ import { criarAdministracao } from './administracao-de-mentira.mjs'
 import { buscarNoKlipy, criarAnexos } from './anexos-de-mentira.mjs'
 import { criarPartidas } from './partidas-de-mentira.mjs'
 import { criarPaginas, responderDaLoja } from './paginas-de-mentira.mjs'
+import { criarPerfis } from './perfis-de-mentira.mjs'
 import { criarProtecao } from './protecao-de-mentira.mjs'
 import { criarServidores, reagir } from './servidores-de-mentira.mjs'
 import { PAGINA_HUMANA } from './verificacao-de-mentira.mjs'
@@ -91,6 +92,7 @@ export async function criarServidor() {
   let lida = 1
   const anexos = criarAnexos()
   const protecao = criarProtecao()
+  const perfis = criarPerfis('bia')
   const servidores = criarServidores('ana', anexos, protecao.bloqueou)
   const receber = (minha, texto) => mensagens.push({ id: mensagens.at(-1).id + 1, minha, texto, em: new Date().toISOString() })
   const partidas = criarPartidas('ana', async (texto, { canal, convidados }) => {
@@ -232,6 +234,8 @@ export async function criarServidor() {
     if (daAdministracao) return json(daAdministracao)
     const daProtecao = protecao(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo))
     if (daProtecao) return json(daProtecao)
+    const dosPerfis = perfis(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo))
+    if (dosPerfis) return json(dosPerfis, dosPerfis.erro ? 500 : 200)
     const dasPartidas = await partidas(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo))
     if (dasPartidas) return json(dasPartidas, dasPartidas.erro ? 404 : 200)
     const dosServidores = await servidores(pedido.method, url.pathname.slice(`${PREFIXO}/eu`.length), corpo && JSON.parse(corpo), url.searchParams.get('texto'))
@@ -283,6 +287,7 @@ export async function criarServidor() {
     edicoes,
     anexos,
     denuncias: protecao.recebidas,
+    perfis,
     ligarVoz: servidores.ligarVoz,
     mudarTela: servidores.mudarTela,
     partilha: partidas.partilha,

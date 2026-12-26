@@ -14,7 +14,7 @@ interface Props {
 export function SeusDados() {
   return (
     <p className="nota">
-      {t('O servidor do Kymera guarda seu perfil (nome, foto, descrição e arte), suas formas de entrar, sua lista de amigos, se você está online, o jogo aberto e, se você ligar a opção, a música do Spotify. Só amigos que você aceitou veem sua descrição, sua situação, o jogo e a música, e ninguém vê suas formas de entrar.')}
+      {t('O servidor do Kymera guarda seu perfil (nome, foto, descrição e arte), suas formas de entrar, sua lista de amigos, se você está online, o jogo aberto e, se você ligar a opção, a música do Spotify. Guarda também um resumo dos seus jogos: nível, horas, quantidade, os seis mais jogados, conquistas e as três mais raras. Só amigos que você aceitou veem isso, menos as suas formas de entrar, que ninguém vê.')}
     </p>
   )
 }

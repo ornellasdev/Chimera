@@ -33,6 +33,7 @@ import {
 import { emParalelo, emPartes } from '@app/compartilhado/paralelo'
 import { conquistasNaTela, contagem, feitasNaTela } from '@app/compartilhado/progresso'
 import { Administracao } from '@app/main/administracao'
+import { enderecoDoIconeDoPerfil, PerfisDosAmigos } from '@app/main/perfis'
 import { Protecao } from '@app/main/protecao'
 import { Anexos } from '@app/main/anexos'
 import { Atualizacao, type Motor as MotorDeAtualizacao } from '@app/main/atualizacao'
@@ -116,6 +117,7 @@ export type ApiDoCelular = Pick<
   | 'servidores'
   | 'administracao'
   | 'protecao'
+  | 'perfis'
   | 'partidas'
   | 'aoMudarPartidas'
   | 'aoMudarPartida'
@@ -285,6 +287,7 @@ export class Motor implements ApiDoCelular {
   readonly servidores: Servidores
   readonly administracao: Administracao
   readonly protecao: Protecao
+  readonly perfis: PerfisDosAmigos
   readonly partidas: Partidas
   readonly pagina: Pagina
   readonly retro: Retro
@@ -427,6 +430,12 @@ export class Motor implements ApiDoCelular {
     this.administracao = new Administracao({
       pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo)
     })
+    this.perfis = new PerfisDosAmigos({
+      pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
+      imagens: (appId) => this.imagensDoJogo(appId),
+      icone: enderecoDoIconeDoPerfil,
+      celular: true
+    })
     this.protecao = new Protecao({
       pedir: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
       aoMudarBloqueios: () => {
@@ -448,15 +457,7 @@ export class Motor implements ApiDoCelular {
       aoMudarPartida: (codigo) => this.partidaMudou.enviar(codigo),
       jogos: () => (this.dados?.jogos ?? []).map(({ nome, appId }) => ({ nome, appId })),
       soSteam: true,
-      imagens: async (appId) => {
-        const guardada = this.imagens[appId]
-        if (guardada) return guardada
-        const item = await this.loja.item(appId).catch(() => null)
-        return {
-          capa: item?.capa ?? `${IMAGENS_STEAM}/${appId}/library_600x900.jpg`,
-          arte: item?.arte ?? `${IMAGENS_STEAM}/${appId}/library_hero.jpg`
-        }
-      }
+      imagens: (appId) => this.imagensDoJogo(appId)
     })
     this.pagina = new Pagina({
       loja: this.loja,
@@ -1080,6 +1081,17 @@ export class Motor implements ApiDoCelular {
     clearTimeout(this.esperaDosAmigos)
     if (this.amigosMudaram.alguemOuve) {
       this.esperaDosAmigos = setTimeout(() => void this.atualizarAmigos(), INTERVALO_DOS_AMIGOS_MS)
+    }
+  }
+
+  /** De um jogo que pode não estar na conta da pessoa. */
+  private async imagensDoJogo(appId: string): Promise<{ capa: string; arte: string }> {
+    const guardada = this.imagens[appId]
+    if (guardada) return guardada
+    const item = await this.loja.item(appId).catch(() => null)
+    return {
+      capa: item?.capa ?? capaNaSteam(appId),
+      arte: item?.arte ?? `${IMAGENS_STEAM}/${appId}/library_hero.jpg`
     }
   }
 

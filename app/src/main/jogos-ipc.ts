@@ -24,6 +24,7 @@ import {
   ACOES_DO_RETRO,
   ACOES_DOS_ANEXOS,
   ACOES_DOS_MODS,
+  ACOES_DOS_PERFIS,
   ACOES_DOS_SAVES,
   ACOES_DOS_SERVIDORES,
   CANAIS,
@@ -53,6 +54,7 @@ import { partidasNoTexto } from '../compartilhado/partida'
 import { contagem, ID_DE_LOJA, temProgresso } from '../compartilhado/progresso'
 import { procurarProgramas } from './achados'
 import { Administracao } from './administracao'
+import { enderecoDoIconeDoPerfil, PerfisDosAmigos } from './perfis'
 import { Protecao } from './protecao'
 import { Amigos, capaDoAmigo, type JogoAberto } from './amigos'
 import { arquivoDaConta } from './arquivo-da-conta'
@@ -345,18 +347,19 @@ export function registrarJogos(): Jogos {
     capa: capaDoAmigo
   })
 
-  /** Os jogos das partidas e dos jogos em comum podem não estar na biblioteca da pessoa. */
+  /** Os jogos das partidas, dos jogos em comum e do perfil dos amigos podem não estar na biblioteca da pessoa. */
   const jogosDePartidas = new Set<string>()
+  const imagensDeFora = (appId: string) => {
+    jogosDePartidas.add(appId)
+    return { capa: `${PROTOCOLO_CAPA}://capa-de-partida/${appId}`, arte: `${PROTOCOLO_CAPA}://arte-de-partida/${appId}` }
+  }
   const partidas = new Partidas({
     pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
     aoMudar: (lista) => enviar(CANAIS.partidasMudaram, lista),
     aoMudarPartida: (codigo) => enviar(CANAIS.partidaMudou, codigo),
     jogos: () =>
       listar().map(({ id, origem, nome }) => ({ nome, appId: origem === 'steam' ? id.slice(PREFIXO_STEAM.length) : null })),
-    imagens: (appId) => {
-      jogosDePartidas.add(appId)
-      return { capa: `${PROTOCOLO_CAPA}://capa-de-partida/${appId}`, arte: `${PROTOCOLO_CAPA}://arte-de-partida/${appId}` }
-    },
+    imagens: imagensDeFora,
     foto,
     aoLembrar: (partida: PartidaNaTela) =>
       avisarPartida({ ...avisoDoLembrete(partida), aoAbrir: () => abrirPartida(partida.codigo) }, overlay)
@@ -375,6 +378,13 @@ export function registrarJogos(): Jogos {
   const administracao = new Administracao({
     pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
     foto
+  })
+
+  const perfis = new PerfisDosAmigos({
+    pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
+    imagens: imagensDeFora,
+    icone: (caminho) => `${PROTOCOLO_CAPA}://icone-de-amigo/${caminho}`,
+    celular: false
   })
 
   const protecao = new Protecao({
@@ -1214,6 +1224,11 @@ export function registrarJogos(): Jogos {
     if (!acao) throw new Error('Ação desconhecida.')
     return (protecao[acao] as (...dados: unknown[]) => unknown).apply(protecao, dados)
   })
+  atender(CANAIS.perfis, (_, pedida: unknown, ...dados: unknown[]) => {
+    const acao = ACOES_DOS_PERFIS.find((a) => a === pedida)
+    if (!acao) throw new Error('Ação desconhecida.')
+    return (perfis[acao] as (...dados: unknown[]) => unknown).apply(perfis, dados)
+  })
   atender(CANAIS.partidas, (_, pedida: unknown, ...dados: unknown[]) => {
     const acao = ACOES_DAS_PARTIDAS.find((a) => a === pedida)
     if (!acao) throw new Error('Ação desconhecida.')
@@ -1306,6 +1321,10 @@ export function registrarJogos(): Jogos {
     if (hostname === 'retro') {
       const imagem = retro.ligada ? enderecoDaImagem(pathname) : null
       return imagem ? net.fetch(imagem).catch(() => ausente) : ausente
+    }
+    if (hostname === 'icone-de-amigo' && conta.conectada) {
+      const icone = enderecoDoIconeDoPerfil(pathname.slice(1))
+      return icone ? net.fetch(icone).catch(() => ausente) : ausente
     }
     if (hostname === 'conquista') {
       const [appId = '', posicao] = pathname.slice(1).split('/')

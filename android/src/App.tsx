@@ -5,6 +5,7 @@ import { JogosEmComum } from '@app/renderer/src/componentes/JogosEmComum'
 import { ListaDePartidas, ProvedorDePartidas } from '@app/renderer/src/componentes/Partidas'
 import { ProvedorDoMiniPerfil } from '@app/renderer/src/componentes/MiniPerfil'
 import { ProvedorDeProtecao } from '@app/renderer/src/componentes/Protecao'
+import { ContextoDoPerfilDoAmigo, usePublicarPerfil } from '@app/renderer/src/perfilDoAmigo'
 import { useAmigos } from '@app/renderer/src/useAmigos'
 import { useColecao } from '@app/renderer/src/colecao'
 import { ProvedorDaAtualizacao, useJanelaDaAtualizacao } from '@app/renderer/src/atualizar'
@@ -42,6 +43,7 @@ import { Conversa } from './telas/Conversa'
 import { Inicio } from './telas/Inicio'
 import { Jogo } from './telas/Jogo'
 import { Perfil } from './telas/Perfil'
+import { PerfilDoAmigo } from './telas/PerfilDoAmigo'
 import { Saves } from './telas/Saves'
 import { Janelinha, janelinhaDoAndroid } from './Janelinha'
 import { useTelaInteira } from './telaInteira'
@@ -81,9 +83,10 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa, aoOu
   const jogoDoRetro = retro?.find((j) => PREFIXO_RETRO + j.id === noRetro)
   const amigos = useAmigos()
   const conversas = useConversas()
+  usePublicarPerfil({ conta, jogos, retro, colecao })
   const servidores = useServidores()
   const alertas = useAlertasDaConta(conta?.nome != null)
-  const { lugar, voltar, irPara, abrirJogo, abrirJogoDeFora, abrirConversa, abrirServidor, abrirConfiguracoes, abrirSaves, abrirAdministracao, abrirPartidas, abrirComuns } = useNavegacao()
+  const { lugar, voltar, irPara, abrirJogo, abrirJogoDeFora, abrirConversa, abrirPerfilDoAmigo, abrirServidor, abrirConfiguracoes, abrirSaves, abrirAdministracao, abrirPartidas, abrirComuns } = useNavegacao()
   const [nomeAdiado, setNomeAdiado] = useState(false)
   const atualizacao = useAtualizacao()
   const janela = useJanelaDaAtualizacao(atualizacao)
@@ -213,6 +216,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa, aoOu
 
   return (
     <ContextoDosServidores value={{ servidores, abrirServidor }}>
+    <ContextoDoPerfilDoAmigo value={abrirPerfilDoAmigo}>
     <ContextoDaPessoa value={pessoaDaConta(conta)}>
     <ContextoDosAlertas value={alertas}>
     <ProvedorDoMiniPerfil conta={conta} jogos={jogos} amigos={amigos}>
@@ -260,6 +264,11 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa, aoOu
       {aberto?.tipo === 'conversa' && (
         <main className="com-conversa">
           <Conversa motor={motor} id={aberto.amigo} conversas={conversas} aoVoltar={voltar} aoFalhar={setErro} />
+        </main>
+      )}
+      {aberto?.tipo === 'perfil-do-amigo' && (
+        <main key={`perfil ${aberto.amigo}`}>
+          <PerfilDoAmigo id={aberto.amigo} aoConversar={() => abrirConversa(aberto.amigo)} aoVoltar={voltar} />
         </main>
       )}
       {aberto?.tipo === 'servidor' && (
@@ -374,6 +383,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa, aoOu
     </ProvedorDoMiniPerfil>
     </ContextoDosAlertas>
     </ContextoDaPessoa>
+    </ContextoDoPerfilDoAmigo>
     </ContextoDosServidores>
   )
 }

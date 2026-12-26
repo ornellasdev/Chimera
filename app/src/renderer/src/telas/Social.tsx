@@ -1,5 +1,5 @@
 import { CalendarDays, Gamepad2, LogIn, MessagesSquare, Users } from 'lucide-react'
-import { useState } from 'react'
+import { useContext } from 'react'
 import { resumir } from '../../../compartilhado/anexos'
 import type { AmigosNaTela, ConversaNaTela } from '../../../compartilhado/api'
 import { Conversa } from '../componentes/Conversa'
@@ -7,8 +7,8 @@ import { descreverAmigo, Foto, Novas } from '../componentes/ListaAmigos'
 import { JogosEmComum } from '../componentes/JogosEmComum'
 import { MenuDoAmigo } from '../componentes/MenuDoAmigo'
 import { BotaoCriarPartida, ListaDePartidas } from '../componentes/Partidas'
-import { PerfilDoAmigo } from '../componentes/PerfilDoAmigo'
 import { conversaCom } from '../mensagens'
+import { ContextoDoPerfilDoAmigo } from '../perfilDoAmigo'
 import { Vazio } from '../componentes/Vazio'
 import { NomeDaPessoa } from '../componentes/Verificado'
 import { BotaoLigar } from '../componentes/Voz'
@@ -38,7 +38,7 @@ const ATALHOS = [
 ] as const
 
 export function Social({ amigos, conversas, aberta, aoAbrir, lugar, aoIrPara, abrirPerfil, aoFalhar }: Props) {
-  const [vendo, setVendo] = useState(false)
+  const abrirPerfilDoAmigo = useContext(ContextoDoPerfilDoAmigo)
   const { chamada, chamadas } = useVoz()
   if (!amigos) {
     return (
@@ -138,7 +138,7 @@ export function Social({ amigos, conversas, aberta, aoAbrir, lugar, aoIrPara, ab
         ) : (
           <section aria-label={amigo.nome}>
             <header>
-              <button type="button" className="abrir-perfil" title={t('Ver perfil')} onClick={() => setVendo(true)}>
+              <button type="button" className="abrir-perfil" title={t('Ver perfil')} onClick={() => abrirPerfilDoAmigo?.(amigo.id)}>
                 <Foto key={amigo.avatar} pessoa={amigo} estado={amigo.estado} />
                 <div>
                   <h2>
@@ -151,7 +151,6 @@ export function Social({ amigos, conversas, aberta, aoAbrir, lugar, aoIrPara, ab
               <MenuDoAmigo key={amigo.id} amigo={amigo} aoConversar={() => {}} />
             </header>
             {conversa}
-            {vendo && <PerfilDoAmigo amigo={amigo} aoFechar={() => setVendo(false)} />}
           </section>
         )
       ) : (

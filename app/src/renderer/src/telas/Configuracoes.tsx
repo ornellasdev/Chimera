@@ -1,6 +1,6 @@
 import { Activity, Info, Languages, Layers, Mic, Monitor, Search, ShieldCheck, UserRound, UserRoundX } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import type { AtualizacaoNaTela, ContaNaTela, InfoApp, JogoNaTela } from '../../../compartilhado/api'
+import { PARTES_DO_PERFIL, type AtualizacaoNaTela, type ContaNaTela, type InfoApp, type JogoNaTela } from '../../../compartilhado/api'
 import { procurarCategorias, type Categoria, type GrupoDeCategorias } from '../categorias'
 import { SOBRE_O_ALPHA } from '../componentes/Alpha'
 import { Aparelhos } from '../componentes/Aparelhos'
@@ -11,6 +11,7 @@ import { EscolherIdioma } from '../componentes/EscolherIdioma'
 import { FormasDeEntrar, SeusDados } from '../componentes/MinhaConta'
 import { AjustesDeProtecao } from '../componentes/Protecao'
 import { AjustarSons } from '../componentes/Sons'
+import { EXPLICACAO_DAS_PARTES, NOMES_DAS_PARTES, TITULO_DAS_PARTES, usePartesEscondidas } from '../perfilDoAmigo'
 import { useAmigos } from '../useAmigos'
 import { EXPLICACAO_DO_IP, useIpOculto } from '../voz/ip'
 import { AjustesDoOverlay } from './AjustesDoOverlay'
@@ -34,7 +35,7 @@ type ContaAberta = ContaNaTela & { nome: string }
 
 const DA_CONTA: Categoria<Id>[] = [
   { id: 'conta', nome: t('Conta'), icone: UserRound, partes: [t('Informações da conta'), t('Formas de entrar'), t('Apagar a conta')], palavras: t('nome login e-mail steam google epic') },
-  { id: 'privacidade', nome: t('Dados e privacidade'), icone: ShieldCheck, partes: [t('Privacidade nas chamadas'), t('Seus dados')], palavras: t('ocultar ip') },
+  { id: 'privacidade', nome: t('Dados e privacidade'), icone: ShieldCheck, partes: [t('Privacidade nas chamadas'), TITULO_DAS_PARTES, t('Seus dados')], palavras: t('ocultar ip esconder perfil') },
   { id: 'bloqueios', nome: t('Bloqueios e denúncias'), icone: UserRoundX, partes: [], palavras: t('pessoas bloqueadas desbloquear denunciar') },
   { id: 'atividade', nome: t('Atividade'), icone: Activity, partes: ['Spotify'], palavras: t('música amigos') }
 ]
@@ -136,7 +137,7 @@ export function Configuracoes(props: Props) {
           <div className="categoria">
             <h1>{grupos.flatMap((g) => g.categorias).find((c) => c.id === aberta)?.nome}</h1>
             {conta && aberta === 'conta' && <Conta conta={conta} aoFalhar={aoFalhar} />}
-            {conta && aberta === 'privacidade' && <Privacidade />}
+            {conta && aberta === 'privacidade' && <Privacidade aoFalhar={aoFalhar} />}
             {conta && aberta === 'bloqueios' && <AjustesDeProtecao />}
             {conta && aberta === 'atividade' && <Atividade aoFalhar={aoFalhar} />}
             {conta && aberta === 'voz' && (
@@ -254,17 +255,46 @@ function Conta({ conta, aoFalhar }: { conta: ContaAberta; aoFalhar: (erro: strin
   )
 }
 
-function Privacidade() {
+function Privacidade({ aoFalhar }: { aoFalhar: (erro: string) => void }) {
   const [ocultar, setOcultar] = useIpOculto()
   return (
     <>
       <Parte titulo={t('Privacidade nas chamadas')}>
         <LinhaComChave titulo={t('Ocultar meu IP')} detalhe={EXPLICACAO_DO_IP} ligada={ocultar} aoMudar={setOcultar} />
       </Parte>
+      <OQueOsAmigosVeem aoFalhar={aoFalhar} />
       <Parte titulo={t('Seus dados')}>
         <SeusDados />
       </Parte>
     </>
+  )
+}
+
+/** Uma chave para cada parte do perfil. */
+function OQueOsAmigosVeem({ aoFalhar }: { aoFalhar: (erro: string) => void }) {
+  const { escondidas, erro, salvando, buscar, mostrar } = usePartesEscondidas(aoFalhar)
+  return (
+    <Parte titulo={TITULO_DAS_PARTES}>
+      <p className="nota">{EXPLICACAO_DAS_PARTES}</p>
+      {erro ? (
+        <Linha titulo={erro}>
+          <button type="button" className="secundario" onClick={() => void buscar()}>
+            {t('Tentar de novo')}
+          </button>
+        </Linha>
+      ) : (
+        PARTES_DO_PERFIL.map((parte) => (
+          <LinhaComChave
+            key={parte}
+            titulo={NOMES_DAS_PARTES[parte].nome}
+            detalhe={NOMES_DAS_PARTES[parte].detalhe}
+            ligada={escondidas !== null && !escondidas.includes(parte)}
+            desligada={escondidas === null || salvando}
+            aoMudar={(aparece) => void mostrar(parte, aparece)}
+          />
+        ))
+      )}
+    </Parte>
   )
 }
 
