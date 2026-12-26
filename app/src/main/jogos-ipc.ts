@@ -57,6 +57,7 @@ import { Protecao } from './protecao'
 import { Amigos, capaDoAmigo, type JogoAberto } from './amigos'
 import { arquivoDaConta } from './arquivo-da-conta'
 import { Anexos } from './anexos'
+import { avisarPedido, fecharAvisosDeAmizade } from './avisos-de-amizade'
 import { avisarConquista, fecharAvisosDeConquista } from './avisos-de-conquista'
 import { avisarPartida, avisoDoConvite, avisoDoLembrete, fecharAvisosDePartida } from './avisos-de-partida'
 import { atender } from './canais'
@@ -255,7 +256,11 @@ export function registrarJogos(): Jogos {
     spotify,
     longe: () => powerMonitor.getSystemIdleTime() >= AUSENTE_SEGUNDOS,
     emUso: () => janelaPrincipal()?.isFocused() ?? false,
-    aoMudar: () => enviar(CANAIS.amigosMudaram, amigos.naTela())
+    aoMudar: () => enviar(CANAIS.amigosMudaram, amigos.naTela()),
+    aoReceberPedido: (pessoa) => {
+      enviar(CANAIS.pedidoChegou, pessoa.nome)
+      avisarPedido(pessoa, overlay, () => enviar(CANAIS.abrirAmigos))
+    }
   })
 
   /** Sem guardar o aviso, o Electron pode descartá-lo antes do clique. */
@@ -268,11 +273,17 @@ export function registrarJogos(): Jogos {
   const conversas = new Conversas({
     pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
     aoOuvir: (aviso) => {
+      if (aviso.tipo === 'amigos') {
+        amigos.buscarDeNovo()
+        // Sem a amizade, a conversa some.
+        return void conversas.buscar()
+      }
       servidores.ouvir(aviso)
       voz.ouvirAviso(aviso)
       partidas.ouvir(aviso)
     },
     aoConectar: () => {
+      amigos.buscarDeNovo()
       servidores.conectou()
       partidas.conectou()
     },
@@ -469,7 +480,7 @@ export function registrarJogos(): Jogos {
     rodando: (id) => rodandoAgora(id),
     conta,
     enderecoDoDrive: process.env.KYMERA_DRIVE || undefined,
-    buscar: (url, opcoes) => fetch(url, opcoes),
+    buscar: (url, opcoes) => net.fetch(url, opcoes),
     escolherPasta: async () => {
       const janela = janelaPrincipal()
       if (!janela) return null
@@ -1127,6 +1138,7 @@ export function registrarJogos(): Jogos {
   atender(CANAIS.cancelarEntrada, () => conta.cancelar())
   const sair = () => {
     aviso?.close()
+    fecharAvisosDeAmizade()
     fecharAvisosDePartida()
     fecharAvisosDeConquista()
     overlay.esquecerAvisos()

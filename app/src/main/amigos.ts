@@ -10,6 +10,7 @@ import {
 } from '../compartilhado/api'
 import type { Musica } from '../compartilhado/musica'
 import type { Resposta } from './conta'
+import { PedidosNovos } from './pedidos-novos'
 
 /** Intervalo entre os avisos ao servidor. Ele dá alguém por offline depois de 7 minutos sem aviso. */
 const INTERVALO_EM_USO_MS = 60_000
@@ -52,6 +53,8 @@ interface Opcoes {
   longe(): boolean
   emUso(): boolean
   aoMudar(): void
+  /** Alguém pediu amizade enquanto o Kymera estava aberto. */
+  aoReceberPedido(pessoa: { id: string; nome: string }): void
 }
 
 const VAZIA: Lista = { codigo: '', amigos: [], recebidos: [], enviados: [] }
@@ -61,6 +64,7 @@ export class Amigos {
   private modo: Modo
   private mostraMusica: boolean
   private lista: Lista | null = null
+  private readonly pedidos = new PedidosNovos()
   private falhou = false
   private ligado = false
   private espera: NodeJS.Timeout | undefined
@@ -124,6 +128,7 @@ export class Amigos {
     this.ligado = ligado
     clearTimeout(this.espera)
     this.lista = null
+    this.pedidos.esquecer()
     this.falhou = false
     this.ultimoContado = undefined
     // As escolhas são de cada conta.
@@ -283,6 +288,7 @@ export class Amigos {
       if (apagando) this.apagarMusica = false
     }
     this.opcoes.aoMudar()
+    if (resposta.ok) for (const { id, nome } of this.pedidos.receber(resposta.dados.recebidos)) this.opcoes.aoReceberPedido({ id, nome })
   }
 
   private lerEscolhas(): { modo: Modo; musica: boolean } {

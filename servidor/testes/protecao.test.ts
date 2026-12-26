@@ -125,6 +125,7 @@ describe('bloqueios', () => {
     }
     assert.equal((await pg.query('select from public.na_voz')).rows.length, 0)
     // Os dois aplicativos buscam de novo, com um aviso que não diz o que houve.
+    assert.equal(toques.filter((t) => t.dados.tipo === 'amigos').length, 2)
     const daBia = toques.filter((t) => t.dados.tipo === 'conversas').map((t) => t.canal)
     assert.deepEqual(new Set(daBia), new Set([canalDaPessoa(SEGREDO, bia.id), canalDaPessoa(SEGREDO, caio.id)]))
   })

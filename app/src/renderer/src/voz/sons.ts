@@ -1,16 +1,18 @@
 import { useSyncExternalStore } from 'react'
+import doPedido from '../../../../../Sons/OGG/chat.ogg'
 import { usarSaida } from './aparelhos'
 
 export type Aviso = 'entrou' | 'saiu' | 'caiu' | 'voltou'
 
-/** De 0 a 1: os avisos da chamada e os efeitos que as pessoas tocam. Vale só neste aparelho. */
+/** De 0 a 1: os avisos da chamada, os efeitos que as pessoas tocam e os pedidos de amizade. Vale só neste aparelho. */
 export interface VolumesDosSons {
   avisos: number
   efeitos: number
+  pedidos: number
 }
 
 const CHAVE = 'sons-da-chamada'
-const PADRAO: VolumesDosSons = { avisos: 1, efeitos: 0.7 }
+const PADRAO: VolumesDosSons = { avisos: 1, efeitos: 0.7, pedidos: 1 }
 const AVISOS = import.meta.glob<string>('../../../../../Sons/OGG/chamada/*.ogg', { eager: true, query: '?url&no-inline', import: 'default' })
 
 /** O endereço de cada som, pelo nome do arquivo. */
@@ -28,7 +30,7 @@ function ler(): VolumesDosSons {
       const valor = salvos[qual]
       return typeof valor === 'number' && valor >= 0 && valor <= 1 ? valor : PADRAO[qual]
     }
-    return { avisos: entre('avisos'), efeitos: entre('efeitos') }
+    return { avisos: entre('avisos'), efeitos: entre('efeitos'), pedidos: entre('pedidos') }
   } catch {
     return PADRAO
   }
@@ -63,3 +65,4 @@ export async function tocar(url: string, volume: number): Promise<void> {
 }
 
 export const tocarAviso = (aviso: Aviso) => void tocar(DOS_AVISOS[aviso]!, guardados.avisos)
+export const tocarPedido = () => void tocar(doPedido, guardados.pedidos)

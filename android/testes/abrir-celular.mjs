@@ -164,13 +164,15 @@ try {
   avisar(5)
   await ate('a notificação da Bia', () => mensagem())
   await ate('a ligação da Bia', () => notificacoes().includes('Bia ligando'))
+  await ate('o pedido de amizade', () => notificacoes().includes('Pedido de amizade'))
   // Abrir o Kymera tira a notificação, e a mesma mensagem não volta.
   abrir(PACOTE, '.MainActivity')
-  await ate('o fim da notificação', () => !notificacoes().includes('Bia'))
+  await ate('o fim da notificação', () => !/Bia|Pedido de amizade/.test(notificacoes()))
   adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
   avisar(5)
   await dormir(2_000)
   assert.ok(!mensagem(), 'repetiu uma mensagem já mostrada')
+  assert.ok(!notificacoes().includes('Pedido de amizade'), 'repetiu um pedido já mostrado')
   // Evita iniciar o processo do app a frio dentro da instrumentação, cujo prazo é curto.
   abrir(PACOTE, '.MainActivity')
   await ate('a tela de entrada', () => naTela(`return document.body.innerText.includes('Entrar com a Steam')`))

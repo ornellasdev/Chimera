@@ -38,7 +38,7 @@ const GRUPOS: GrupoDeCategorias<CategoriaDoCelular>[] = [
     categorias: [
       { id: 'notificacoes', nome: t('Notificações'), icone: Bell, partes: [t('Mensagens novas')], palavras: t('avisos') },
       { id: 'aparencia', nome: t('Aparência'), icone: Palette, partes: [t('Fundo preto puro')], palavras: t('tema amoled bateria') },
-      { id: 'voz', nome: t('Voz e vídeo'), icone: Mic, partes: [t('Microfone, som e câmera'), t('Sons da chamada')], palavras: t('volume efeitos avisos') },
+      { id: 'voz', nome: t('Voz e vídeo'), icone: Mic, partes: [t('Microfone, som e câmera'), t('Sons do Kymera')], palavras: t('volume efeitos avisos chamada amizade') },
       { id: 'idioma', nome: t('Idioma'), icone: Languages, partes: [IDIOMAS[idioma()]], palavras: 'idioma língua português inglês language english portuguese' }
     ]
   }
@@ -109,8 +109,8 @@ export function Configuracoes(props: Props) {
               <h2>{t('Microfone, som e câmera')}</h2>
               <Aparelhos />
             </section>
-            <section className="opcao grupo" aria-label={t('Sons da chamada')}>
-              <h2>{t('Sons da chamada')}</h2>
+            <section className="opcao grupo" aria-label={t('Sons do Kymera')}>
+              <h2>{t('Sons do Kymera')}</h2>
               <AjustarSons />
             </section>
           </>

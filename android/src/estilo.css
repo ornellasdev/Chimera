@@ -284,6 +284,17 @@ input::placeholder {
   flex: 1;
 }
 
+.aviso.pedido-novo {
+  background: var(--elevada);
+}
+
+.aviso.pedido-novo button {
+  min-height: 48px;
+  padding-inline: 16px;
+  color: var(--destaque);
+  font-weight: 600;
+}
+
 .app > .carregando {
   inset: auto calc(16px + var(--direita)) calc(84px + var(--base)) calc(16px + var(--esquerda));
   width: auto;

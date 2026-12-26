@@ -17,6 +17,7 @@ let pasta: string
 let jogo: JogoAberto | null
 let longe: boolean
 let emUso: boolean
+let pediram: string[]
 const spotify = { tocando: null as Musica | null, ligar: vi.fn() }
 let resposta: unknown
 const pedir = vi.fn(async (_metodo: string, _caminho: string, _corpo?: unknown): Promise<any> => resposta)
@@ -27,6 +28,7 @@ beforeEach(() => {
   jogo = null
   longe = false
   emUso = true
+  pediram = []
   spotify.tocando = null
   spotify.ligar.mockClear()
   resposta = { ok: true, dados: LISTA }
@@ -46,7 +48,8 @@ const criar = () =>
     spotify,
     longe: () => longe,
     emUso: () => emUso,
-    aoMudar: () => {}
+    aoMudar: () => {},
+    aoReceberPedido: ({ nome }) => pediram.push(nome)
   })
 const ultimo = () => pedir.mock.lastCall?.[2]
 
@@ -206,4 +209,34 @@ it('ao fechar, só diz que está invisível quem escolheu isso', async () => {
   await amigos.mudarModo('invisivel')
   await amigos.despedir()
   expect(ultimo()).toEqual({ estado: 'invisivel', jogo: null })
+})
+
+it('conta um pedido novo uma vez, e não os que já estavam lá', async () => {
+  const pessoa = (nome: string) => ({ id: nome, nome, avatar: null })
+  const receber = async (...nomes: string[]) => {
+    resposta = { ok: true, dados: { ...LISTA, recebidos: nomes.map(pessoa) } }
+    amigos.buscarDeNovo()
+    await vi.advanceTimersByTimeAsync(0)
+    return pediram.splice(0)
+  }
+  const amigos = criar()
+  resposta = { ok: true, dados: { ...LISTA, recebidos: [pessoa('Caio')] } }
+  amigos.ligar(true)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(pediram).toEqual([])
+
+  expect(await receber('Caio', 'Eva')).toEqual(['Eva'])
+  expect(await receber('Caio', 'Eva')).toEqual([])
+  // Cancelar e pedir de novo não toca sem parar.
+  expect(await receber('Caio')).toEqual([])
+  expect(await receber('Caio', 'Eva')).toEqual([])
+  await receber('Caio')
+  await vi.advanceTimersByTimeAsync(10 * 60_000)
+  expect(await receber('Caio', 'Eva')).toEqual(['Eva'])
+
+  // Sem internet, a lista não some, e o pedido não volta a ser novo.
+  resposta = { ok: false, erro: 'Sem internet.' }
+  amigos.buscarDeNovo()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(await receber('Caio', 'Eva')).toEqual([])
 })

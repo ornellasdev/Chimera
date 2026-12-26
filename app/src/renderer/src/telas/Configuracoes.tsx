@@ -38,7 +38,7 @@ const DA_CONTA: Categoria<Id>[] = [
   { id: 'bloqueios', nome: t('Bloqueios e denúncias'), icone: UserRoundX, partes: [], palavras: t('pessoas bloqueadas desbloquear denunciar') },
   { id: 'atividade', nome: t('Atividade'), icone: Activity, partes: ['Spotify'], palavras: t('música amigos') }
 ]
-const VOZ: Categoria<Id> = { id: 'voz', nome: t('Voz e vídeo'), icone: Mic, partes: [t('Microfone, som e câmera'), t('Sons da chamada')], palavras: t('volume efeitos avisos') }
+const VOZ: Categoria<Id> = { id: 'voz', nome: t('Voz e vídeo'), icone: Mic, partes: [t('Microfone, som e câmera'), t('Sons do Kymera')], palavras: t('volume efeitos avisos chamada amizade') }
 const OVERLAY: Categoria<Id> = { id: 'overlay', nome: 'Overlay', icone: Layers, partes: [], palavras: t('fps mangohud atalho opacidade jogo') }
 /** Quem não entende o idioma em uso procura pelo nome do seu. */
 const IDIOMA: Categoria<Id> = { id: 'idioma', nome: t('Idioma'), icone: Languages, partes: [], palavras: 'idioma língua português inglês language english portuguese' }
@@ -144,7 +144,7 @@ export function Configuracoes(props: Props) {
                 <Parte titulo={t('Microfone, som e câmera')}>
                   <Aparelhos />
                 </Parte>
-                <Parte titulo={t('Sons da chamada')}>
+                <Parte titulo={t('Sons do Kymera')}>
                   <AjustarSons />
                 </Parte>
               </>

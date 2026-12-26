@@ -1409,6 +1409,8 @@ export interface ApiKymera {
   aoMudarConta(avisar: (conta: ContaNaTela) => void): () => void
   verAmigos(): Promise<AmigosNaTela>
   aoMudarAmigos(avisar: (amigos: AmigosNaTela) => void): () => void
+  /** Chegou um pedido de amizade, com o nome de quem pediu. */
+  aoReceberPedido(avisar: (nome: string) => void): () => void
   adicionarAmigo(codigo: string): Promise<Resultado>
   aceitarAmigo(id: string): Promise<Resultado>
   /** Recusa ou cancela um pedido, ou desfaz a amizade. */
@@ -1476,6 +1478,8 @@ export interface ApiKymera {
   aoMudarSaves(avisar: (saves: SavesNaTela) => void): () => void
   /** Só no computador: a pessoa clicou no aviso de uma mensagem. */
   aoAbrirConversa(avisar: (amigo: string) => void): () => void
+  /** Só no computador: a pessoa clicou no aviso de um pedido de amizade. */
+  aoAbrirAmigos(avisar: () => void): () => void
   /** A pessoa clicou no aviso de um save que não foi guardado. */
   aoAbrirSaves(avisar: () => void): () => void
   verAtualizacao(): Promise<AtualizacaoNaTela>
@@ -1527,6 +1531,8 @@ export const CANAIS = {
   contaMudou: 'conta:mudou',
   verAmigos: 'amigos:ver',
   amigosMudaram: 'amigos:mudaram',
+  pedidoChegou: 'amigos:pedido',
+  abrirAmigos: 'amigos:abrir',
   adicionarAmigo: 'amigos:adicionar',
   aceitarAmigo: 'amigos:aceitar',
   desfazerAmigo: 'amigos:desfazer',

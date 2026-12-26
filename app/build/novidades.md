@@ -1,4 +1,6 @@
-# 0.41.2
+# 0.42.0
 
-- A página e as conquistas da Steam agora aparecem também quando o nome do jogo no Kymera está em inglês e o da Steam em português, ou o contrário. Um exemplo é The Plucky Squire, que na Steam se chama "O Escudeiro Valente".
-- No computador, o Kymera também reconhece mais jogos de fora da Steam pela pasta em que eles estão e por outras edições, como "Deluxe Edition".
+- Os pedidos de amizade agora aparecem em poucos segundos, no computador e no celular. Antes, demoravam até 3 minutos.
+- Quando alguém pede para ser seu amigo, o Kymera toca um som e mostra uma notificação. No celular, ela aparece também com o Kymera fechado. O volume fica em Configurações, Voz e vídeo.
+- Quem enviou o pedido também vê na hora quando ele é aceito.
+- No computador, a conexão dos saves com o Google Drive ficou mais estável em redes com proxy.

@@ -20,6 +20,8 @@ let toques: string[][] = []
 let realtimeFora = false
 /** Celulares acordados, em ordem. */
 let acordados: string[] = []
+let motivos: string[] = []
+let tipos: unknown[] = []
 const app = criarServidor({
   chaveSteam: 'x',
   segredo: SEGREDO,
@@ -32,13 +34,15 @@ const app = criarServidor({
     async tocar(avisos) {
       if (realtimeFora) throw new Error('fora do ar')
       toques.push(avisos.map((a) => a.canal))
+      tipos.push(...avisos.map((a) => a.dados.tipo))
     }
   },
   despertador: {
     aplicativo: { projeto: 'p', remetente: '1', app: 'a', chave: 'c' },
-    async acordar(fid) {
+    async acordar(fid, tipo) {
       if (fid.includes('quebrado')) throw new Error('fora do ar')
       acordados.push(fid)
+      motivos.push(tipo)
       return !fid.includes('antigo')
     }
   }
@@ -207,6 +211,42 @@ describe('conversas', () => {
     assert.deepEqual(acordados, [])
     for (let i = 0; i < 12; i++) await registrar(bia, `fid-numero-${i}`)
     assert.equal((await banco('listar_aparelhos', { p_pessoa: idBia })).length, 10)
+  })
+
+  it('avisa na hora sobre um pedido de amizade, uma vez só, e sobre o que acontece com ele', async () => {
+    await caio.pedir('PUT', '/aparelho', { fid: 'fid-do-caio' })
+    const codigo = (await caio.ver()).codigo
+    const [idCaio, dosDois] = [await caio.id(), [await ana.canal(), await caio.canal()]]
+    const esperar = async (fazer: () => Promise<unknown>, canais: string[][]) => {
+      toques = []
+      tipos = []
+      await fazer()
+      assert.deepEqual(toques, canais)
+      assert.ok(tipos.every((t) => t === 'amigos'))
+    }
+    acordados = []
+    motivos = []
+    const pedir = () => ana.pedir('POST', '/amigos', { codigo })
+    await esperar(pedir, [dosDois])
+    assert.deepEqual([acordados, motivos], [['fid-do-caio'], ['amizade']])
+    await esperar(pedir, [])
+    await esperar(() => ana.pedir('POST', '/amigos', { codigo: 'ZZZZZZZZ' }), [])
+    await esperar(() => caio.pedir('PUT', `/amigos/${idAna}`), [[...dosDois].reverse()])
+    await esperar(() => ana.pedir('DELETE', `/amigos/${idCaio}`), [dosDois])
+    // Sem amizade nem pedido, ninguém consegue chamar o aplicativo de outra pessoa.
+    await esperar(() => ana.pedir('DELETE', `/amigos/${idCaio}`), [])
+    await esperar(() => ana.pedir('PUT', `/amigos/${idCaio}`), [])
+
+    // Os dois pedem: o segundo pedido aceita o primeiro, e nenhum celular toca de novo.
+    await pedir()
+    acordados = []
+    const { codigo: daAna } = await ana.ver()
+    await esperar(() => caio.pedir('POST', '/amigos', { codigo: daAna }), [[...dosDois].reverse()])
+    assert.deepEqual(acordados, [])
+
+    await caio.pedir('DELETE', `/amigos/${idAna}`)
+    realtimeFora = true
+    assert.deepEqual((await pedir()).corpo, { resultado: 'enviado' })
   })
 
   it('juntar contas traz as conversas, e apagar a conta apaga as mensagens', async () => {
