@@ -6,7 +6,7 @@ const ESPERA_MS = 5_000
 const PACOTE = 'br.com.ornsoft.kymera'
 const ESCOPO = 'https://www.googleapis.com/auth/firebase.messaging'
 /** Uma mensagem de ontem ainda interessa, mas uma chamada só enquanto toca. */
-const VALIDADES = { mensagem: '86400s', chamada: '45s' }
+const VALIDADES = { mensagem: '86400s', chamada: '45s', amizade: '86400s' }
 
 export type MotivoDeAcordar = keyof typeof VALIDADES
 
@@ -18,7 +18,7 @@ export interface AplicativoFirebase {
   chave: string
 }
 
-/** Acorda o aplicativo no celular, sem dizer de quem é a mensagem ou a chamada. O conteúdo ele busca aqui, com a sessão. */
+/** Acorda o aplicativo no celular, sem dizer de quem é a mensagem, a chamada ou o pedido de amizade. O conteúdo ele busca aqui, com a sessão. */
 export interface Despertador {
   aplicativo: AplicativoFirebase
   /** Falso se o aplicativo não existe mais nesse celular. */

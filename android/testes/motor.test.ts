@@ -54,7 +54,7 @@ function criarCelular() {
   const paginas: URL[] = []
   const falhas: string[] = []
   const pedidos: string[] = []
-  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1', deOutraConta: false, versao: '0.17.0', semRaridade: false, steamFora: false, sessao: 'sessao-certa', juntar: 0, driveVencido: false, drive: '', perfil: {}, partidas: [] as unknown[] }
+  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1', deOutraConta: false, versao: '0.17.0', semRaridade: false, steamFora: false, sessao: 'sessao-certa', juntar: 0, driveVencido: false, drive: '', perfil: {}, partidas: [] as unknown[], recebidos: [] as unknown[] }
 
   const responder = (url: URL, opcoes?: RequestInit): unknown => {
     if (url.hostname === 'api.steampowered.com') {
@@ -106,7 +106,7 @@ function criarCelular() {
     if (caminho.startsWith('/eu/amigos')) {
       if (opcoes?.method === 'POST') return null
       const bia = { id: 'b', nome: 'Bia', avatar: null }
-      return { codigo: 'ABCD2345', amigos: [{ ...bia, estado: 'online', jogo: { nome: 'Farol', appId: '10' } }], recebidos: [], enviados: [] }
+      return { codigo: 'ABCD2345', amigos: [{ ...bia, estado: 'online', jogo: { nome: 'Farol', appId: '10' } }], recebidos: estado.recebidos, enviados: [] }
     }
     if (caminho === '/eu/musica') return { invisivel: false }
     if (caminho === '/eu/celular') return { invisivel: false }
@@ -282,6 +282,40 @@ describe('perfil', () => {
 })
 
 describe('amigos', () => {
+  it('um pedido de amizade aparece na hora, e o que chegou em segundo plano fica com o Android', async () => {
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    const nomes: string[] = []
+    motor.aoReceberPedido((nome) => nomes.push(nome))
+    const soquete = await vi.waitFor(() => {
+      const ultimo = aparelho.soquetes.at(-1) as any
+      expect(ultimo?.onmessage).toBeTypeOf('function')
+      return ultimo
+    })
+    const receber = (event: string, payload: unknown) => soquete.onmessage({ data: JSON.stringify({ topic: 'realtime:ana', event, payload }) })
+    const buscas = () => aparelho.pedidos.filter((p) => p === '/api/eu/amigos').length
+    soquete.onopen()
+    receber('phx_reply', { status: 'ok' })
+    await vi.waitFor(async () => expect((await motor.verAmigos()).situacao).toBe('pronta'))
+
+    aparelho.estado.recebidos = [{ id: 'e', nome: 'Eva', avatar: null }]
+    receber('broadcast', { payload: { tipo: 'amigos' } })
+    await vi.waitFor(() => expect(nomes).toEqual(['Eva']))
+    expect((await motor.verAmigos()).recebidos).toMatchObject([{ nome: 'Eva' }])
+
+    aparelho.estado.visivel = false
+    motor.aoEsconder()
+    aparelho.estado.recebidos.push({ id: 'f', nome: 'Fabi', avatar: null })
+    const antes = buscas()
+    await new Promise((pronto) => setTimeout(pronto, 20))
+    aparelho.estado.visivel = true
+    await motor.aoVoltar()
+    await motor.verAmigos()
+    await vi.waitFor(async () => expect((await motor.verAmigos()).recebidos).toHaveLength(2))
+    expect(buscas()).toBeGreaterThan(antes)
+    expect(nomes).toEqual(['Eva'])
+  })
+
   it('lê a lista sem dizer aos amigos que a pessoa está online', async () => {
     const motor = aparelho.abrir()
     await entrar(motor)

@@ -34,7 +34,9 @@ export function rotasDeProtecao(banco: Banco, segredo: string, campainha: Campai
     await Promise.all([
       // Uma ligação entre os dois acaba agora.
       faxina(),
-      campainha?.tocar(canais.map((canal) => ({ canal, dados: { tipo: 'conversas' } }))).catch((erro) => console.error('Campainha:', erro))
+      campainha
+        ?.tocar(canais.flatMap((canal) => ['conversas', 'amigos'].map((tipo) => ({ canal, dados: { tipo } }))))
+        .catch((erro) => console.error('Campainha:', erro))
     ])
     return c.json({ ok: true })
   })

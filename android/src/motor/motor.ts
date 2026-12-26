@@ -38,6 +38,7 @@ import { Anexos } from '@app/main/anexos'
 import { Atualizacao, type Motor as MotorDeAtualizacao } from '@app/main/atualizacao'
 import type { Resposta } from '@app/main/conta'
 import { Conversas } from '@app/main/conversas'
+import { PedidosNovos } from '@app/main/pedidos-novos'
 import { enderecoDoIcone, LojaSteam } from '@app/main/loja-steam'
 import { Partidas } from '@app/main/partidas'
 import { Pagina } from '@app/main/pagina'
@@ -98,6 +99,7 @@ export type ApiDoCelular = Pick<
   | 'apagarDadosDeAmigos'
   | 'verAmigos'
   | 'aoMudarAmigos'
+  | 'aoReceberPedido'
   | 'adicionarAmigo'
   | 'aceitarAmigo'
   | 'desfazerAmigo'
@@ -328,6 +330,9 @@ export class Motor implements ApiDoCelular {
   private readonly carregamentoMudou = new Avisos<Carregamento | null>()
   private readonly atualizacaoMudou = new Avisos<AtualizacaoNaTela>()
   private readonly amigosMudaram = new Avisos<AmigosNaTela>()
+  private readonly pedidosNovos = new PedidosNovos()
+  private readonly pedidoChegou = new Avisos<string>()
+  readonly aoReceberPedido = this.pedidoChegou.ouvir
   private readonly anexosMudaram = new Avisos<AnexosNaTela>()
   private readonly conversasMudaram = new Avisos<ConversaNaTela[]>()
   private readonly servidoresMudaram = new Avisos<ServidorNaTela[]>()
@@ -391,11 +396,17 @@ export class Motor implements ApiDoCelular {
           .catch((erro) => console.error('Avisos:', erro))
       },
       aoOuvir: (aviso) => {
+        if (aviso.tipo === 'amigos') {
+          void this.atualizarAmigos()
+          // Sem a amizade, a conversa some.
+          return void this.conversas.buscar()
+        }
         this.servidores.ouvir(aviso)
         this.voz.ouvirAviso(aviso)
         this.partidas.ouvir(aviso)
       },
       aoConectar: () => {
+        void this.atualizarAmigos()
         this.servidores.conectou()
         this.partidas.conectou()
       },
@@ -742,6 +753,8 @@ export class Motor implements ApiDoCelular {
 
   /** Em segundo plano, nada fica ligado à internet. */
   aoEsconder(): void {
+    // Os que chegarem agora aparecem na notificação do Android.
+    this.pedidosNovos.esquecer()
     if (this.emChamada) return
     this.conversas.pausar()
     this.servidores.pausar()
@@ -1060,6 +1073,8 @@ export class Motor implements ApiDoCelular {
       this.amigosFalharam = true
     }
     this.amigosMudaram.enviar(this.amigosNaTela())
+    // Uma resposta que chega depois de o Kymera ir para segundo plano não vale como a primeira lista.
+    if (!this.amigosFalharam && this.visivel()) for (const { nome } of this.pedidosNovos.receber(this.amigos?.recebidos ?? [])) this.pedidoChegou.enviar(nome)
     clearTimeout(this.esperaDosAmigos)
     if (this.amigosMudaram.alguemOuve) {
       this.esperaDosAmigos = setTimeout(() => void this.atualizarAmigos(), INTERVALO_DOS_AMIGOS_MS)
@@ -1347,6 +1362,7 @@ export class Motor implements ApiDoCelular {
     this.imagens = {}
     this.favoritos = []
     this.amigos = null
+    this.pedidosNovos.esquecer()
     this.musica = null
     this.amigosFalharam = false
     this.atualizadoEm = 0

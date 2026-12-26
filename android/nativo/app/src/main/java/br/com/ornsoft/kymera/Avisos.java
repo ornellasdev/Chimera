@@ -21,20 +21,26 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Notificação de mensagem nova com o Kymera fechado. O Firebase só acorda o aplicativo. O texto vem
+ * Notificação de mensagem nova, ligação ou pedido de amizade com o Kymera fechado. O Firebase só acorda o aplicativo. O texto vem
  * do servidor do Kymera, com a sessão, e não passa pelo Google.
  */
 final class Avisos {
 
     static final String CANAL = "mensagens";
     static final String CANAL_DAS_LIGACOES = "ligacoes";
+    static final String CANAL_DOS_PEDIDOS = "pedidos";
 
     private static final String SERVIDOR = "servidor";
     private static final String[] FIREBASE = { "projeto", "remetente", "app", "chave" };
     /** Antes do número da última mensagem já mostrada de cada conversa. */
     private static final String MOSTRADA = "mostrada:";
+    /** Antes da hora do último aviso de cada pessoa que pediu amizade. */
+    private static final String PEDIDO = "pedido:";
+    /** Um pedido sem resposta não toca de novo no mesmo dia, nem se a pessoa cancelar e pedir outra vez. */
+    private static final long DESCANSO_MS = 24 * 60 * 60_000;
     private static final int NOTIFICACAO = 2;
     private static final int LIGACAO = 4;
+    private static final int AMIZADE = 7;
     /** Quem liga desiste depois de 45 segundos. */
     private static final long TOQUE_MS = 40_000;
 
@@ -98,7 +104,7 @@ final class Avisos {
         NotificationManager notificacoes = contexto.getSystemService(NotificationManager.class);
         for (var notificacao : notificacoes.getActiveNotifications()) {
             int id = notificacao.getId();
-            if (id == NOTIFICACAO || id == LIGACAO) notificacoes.cancel(notificacao.getTag(), id);
+            if (id == NOTIFICACAO || id == LIGACAO || id == AMIZADE) notificacoes.cancel(notificacao.getTag(), id);
         }
     }
 
@@ -129,6 +135,17 @@ final class Avisos {
             if (resposta != null) tocar(resposta.getString("eu"), resposta.getJSONArray("chamadas"));
         } catch (IOException | JSONException erro) {
             Log.w("Kymera", "Ligação", erro);
+        }
+    }
+
+    /** Alguém pediu amizade. */
+    void buscarPedidos() {
+        try {
+            JSONObject resposta = pedir("GET", "/eu/amigos", null);
+            if (resposta != null) mostrarPedidos(resposta.getJSONArray("recebidos"));
+        } catch (IOException | JSONException erro) {
+            // O pedido continua no servidor e aparece quando a pessoa abrir o Kymera.
+            Log.w("Kymera", "Pedido de amizade", erro);
         }
     }
 
@@ -246,6 +263,45 @@ final class Avisos {
             notificacoes.notify(amigo, NOTIFICACAO, notificacao(conversa, amigo, resumir(contexto, ultima)));
         }
         mostradas.apply();
+    }
+
+    void mostrarPedidos(JSONArray recebidos) throws JSONException {
+        if (!NotificationManagerCompat.from(contexto).areNotificationsEnabled()) return;
+        NotificationManager notificacoes = contexto.getSystemService(NotificationManager.class);
+        notificacoes.createNotificationChannel(
+            new NotificationChannel(
+                CANAL_DOS_PEDIDOS,
+                Idioma.texto(contexto, R.string.canal_dos_pedidos),
+                NotificationManager.IMPORTANCE_HIGH
+            )
+        );
+        long agora = System.currentTimeMillis();
+        SharedPreferences.Editor mostrados = preferencias.edit();
+        for (int i = 0; i < recebidos.length(); i++) {
+            JSONObject pessoa = recebidos.getJSONObject(i);
+            String id = pessoa.getString("id");
+            boolean naTela = false;
+            for (var aberta : notificacoes.getActiveNotifications()) {
+                if (aberta.getId() == AMIZADE && id.equals(aberta.getTag())) naTela = true;
+            }
+            if (naTela || agora - preferencias.getLong(PEDIDO + id, 0) < DESCANSO_MS) continue;
+            mostrados.putLong(PEDIDO + id, agora);
+            notificacoes.notify(id, AMIZADE, pedido(pessoa.getString("nome")));
+        }
+        mostrados.apply();
+    }
+
+    private android.app.Notification pedido(String nome) {
+        Intent amigos = new Intent(Intent.ACTION_VIEW, Uri.parse("br.com.ornsoft.kymera:/amigos"), contexto, MainActivity.class);
+        return new NotificationCompat.Builder(contexto, CANAL_DOS_PEDIDOS)
+            .setSmallIcon(R.drawable.logo)
+            .setContentTitle(Idioma.texto(contexto, R.string.pedido_de_amizade))
+            .setContentText(Idioma.texto(contexto, R.string.quer_ser_amigo, nome))
+            .setCategory(NotificationCompat.CATEGORY_SOCIAL)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(PendingIntent.getActivity(contexto, 0, amigos, PendingIntent.FLAG_IMMUTABLE))
+            .setAutoCancel(true)
+            .build();
     }
 
     /** Uma mensagem pode ter só uma imagem ou um GIF. */

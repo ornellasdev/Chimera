@@ -35,6 +35,7 @@ import { TransmitirTela } from './componentes/TransmitirTela'
 import { ContarAoOverlay } from './overlay/ContarAoOverlay'
 import { ProvedorDaVoz } from './voz/contexto'
 import type { SalaAberta } from './voz/chamada'
+import { tocarPedido } from './voz/sons'
 import { ChamadaRecebida, PainelDeVoz } from './componentes/Voz'
 import { DialogoDoJogo } from './componentes/RetroAchievements'
 import { Perfil, type AbaDoPerfil } from './telas/Perfil'
@@ -221,6 +222,11 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
   const aoAbrirSaves = useRef(irPara)
   aoAbrirSaves.current = irPara
   useEffect(() => window.kymera.aoAbrirSaves(() => aoAbrirSaves.current('saves')), [])
+
+  const aoAbrirAmigos = useRef(abrirPerfil)
+  aoAbrirAmigos.current = abrirPerfil
+  useEffect(() => window.kymera.aoAbrirAmigos(() => aoAbrirAmigos.current('amigos')), [])
+  useEffect(() => window.kymera.aoReceberPedido(tocarPedido), [])
 
   const mudarModo = async (modo: Modo) => {
     const resultado = await window.kymera.mudarModo(modo)

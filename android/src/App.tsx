@@ -17,6 +17,7 @@ import { useRetro } from '@app/renderer/src/useRetro'
 import { DialogoDoJogo } from '@app/renderer/src/componentes/RetroAchievements'
 import { ContextoDosServidores, useServidores } from '@app/renderer/src/useServidores'
 import { DO_CELULAR } from '@app/renderer/src/voz/qualidade'
+import { tocarPedido } from '@app/renderer/src/voz/sons'
 import { ProvedorDaVoz, useVoz } from '@app/renderer/src/voz/contexto'
 import type { SalaAberta } from '@app/renderer/src/voz/chamada'
 import { PainelDeAdministracao } from '@app/renderer/src/componentes/PainelDeAdministracao'
@@ -65,9 +66,11 @@ interface Props {
   aoOuvirJuntar: (ouvir: () => void) => void
   /** A pessoa tocou na notificação de uma mensagem ou de uma ligação. */
   aoOuvirConversa: (ouvir: (amigo: string, atender: boolean) => void) => void
+  /** A pessoa tocou na notificação de um pedido de amizade. */
+  aoOuvirAmigos: (ouvir: () => void) => void
 }
 
-export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Props) {
+export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa, aoOuvirAmigos }: Props) {
   const conta = useConta()
   const jogos = useJogos()
   const colecao = useColecao(jogos)
@@ -87,6 +90,8 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
   const [adiado, setAdiado] = useState<string | null>(null)
   const [juntando, setJuntando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  /** Nome de quem acabou de pedir amizade. */
+  const [pedido, setPedido] = useState<string | null>(null)
   /** O convite é o do link que abriu o Kymera, se houve um. Ele espera a pessoa entrar na conta. */
   const [adicionando, setAdicionando] = useState<{ convite: string | null } | null>(null)
   /** Amigo que ligou, até a chamada dele chegar do servidor. */
@@ -101,6 +106,20 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
       }),
     [aoOuvirConversa, abrirConversa]
   )
+  useEffect(() => aoOuvirAmigos(() => irPara('amigos')), [aoOuvirAmigos])
+  useEffect(
+    () =>
+      motor.aoReceberPedido((nome) => {
+        setPedido(nome)
+        tocarPedido()
+      }),
+    [motor]
+  )
+  useEffect(() => {
+    if (pedido === null) return
+    const prazo = setTimeout(() => setPedido(null), AVISO_MS)
+    return () => clearTimeout(prazo)
+  }, [pedido])
   useEffect(() => aoOuvirJuntar(() => setJuntando(true)), [aoOuvirJuntar])
   useEffect(() => {
     const pegar = () => void motor.pegarConvite().then((convite) => convite && setAdicionando({ convite }))
@@ -113,6 +132,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
     if (!fora) return
     irPara('inicio')
     setAtendendo(null)
+    setPedido(null)
     setNomeAdiado(false)
     setJuntando(false)
   }, [fora])
@@ -309,7 +329,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
           >
             <span>
               <Icone aria-hidden size={24} strokeWidth={aba === id ? 2.4 : 1.9} />
-              <Novas quantas={novas[id] ?? 0} />
+              <Novas quantas={novas[id] ?? 0} pedidos={id === 'amigos' ? amigos?.recebidos.length : 0} />
             </span>
             {nome}
           </button>
@@ -330,6 +350,20 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa }: Pr
         <DialogoNome atual={conta.nome} aoFechar={() => setNomeAdiado(true)} />
       ) : (
         versoes
+      )}
+      {pedido !== null && !aviso && (
+        <div className="aviso pedido-novo" role="status">
+          <p>{t('{nome} quer ser seu amigo', { nome: pedido })}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setPedido(null)
+              irPara('amigos')
+            }}
+          >
+            {t('Ver pedido')}
+          </button>
+        </div>
       )}
       {aviso}
       <Janelinha />

@@ -16,4 +16,7 @@
     <string name="canal_das_partidas">Lembretes de partidas</string>
     <string name="partida_comeca">%1$s começa às %2$s</string>
     <string name="imagem">Imagem</string>
+    <string name="canal_dos_pedidos">Pedidos de amizade</string>
+    <string name="pedido_de_amizade">Pedido de amizade</string>
+    <string name="quer_ser_amigo">%1$s quer ser seu amigo</string>
 </resources>

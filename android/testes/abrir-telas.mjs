@@ -50,6 +50,8 @@ let mensagens = []
 const MENSAGENS = ['Você viu o final do farol?', 'Vi! Chorei um pouco, mas valeu cada hora.', 'Hoje tem mais?', 'Entro às 21h. Leva o mapa que a gente achou na ilha, senão vamos dar volta de novo.']
 
 /** O que a pessoa mudou no próprio perfil. */
+/** Gil pediu amizade. */
+let pediram = false
 let perfil = {}
 
 let servidores
@@ -119,7 +121,7 @@ async function responder(url, metodo, corpo) {
         jogo: i === 0 ? { nome: 'Farol', appId: null, noCelular: true } : null,
         musica: i < 2 ? { nome: 'Maré alta', artista: 'Os Faróis', faixa: null } : null
       })),
-      recebidos: [pessoa('Edu', 8)],
+      recebidos: [pessoa('Edu', 8), ...(pediram ? [pessoa('Gil', 10)] : [])],
       enviados: [pessoa('Fabi', 9)]
     }
   }
@@ -562,6 +564,25 @@ try {
     await abas.getByRole('button', { name: 'Amigos' }).click()
     await pagina.getByText('Bia').waitFor()
     await conferir('amigos')
+    // Um pedido novo aparece com um toque, por cima de qualquer tela, e entra na conta da aba.
+    pediram = true
+    await abas.getByRole('button', { name: 'Biblioteca' }).click()
+    await pagina.evaluate(() => {
+      const tocar = HTMLMediaElement.prototype.play
+      HTMLMediaElement.prototype.play = function () {
+        window.tocou = this.src
+        return tocar.call(this)
+      }
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    const pedidoNovo = pagina.getByRole('status').filter({ hasText: 'Gil quer ser seu amigo' })
+    await pedidoNovo.waitFor()
+    await pagina.waitForFunction(() => /chat/.test(window.tocou ?? ''))
+    await conferir('pedido-de-amizade')
+    await pedidoNovo.getByRole('button', { name: 'Ver pedido' }).click()
+    await pedidoNovo.waitFor({ state: 'detached' })
+    await pagina.getByText('Gil').waitFor()
+    pediram = false
     const linhaDaBia = pagina.locator('.lista-amigos li').filter({ hasText: 'Bia' })
     await apontar(nome === 'dex' ? linhaDaBia.locator('.abrir-conversa') : linhaDaBia.locator('.foto'))
     await mini('Bia').getByText('Chame depois das 21h.').waitFor()
@@ -807,7 +828,7 @@ try {
     // O inglês passa pelas mesmas medidas, porque os textos têm outros tamanhos.
     await trocarCategoria('Idioma')
     await pagina.getByRole('radio', { name: 'English' }).click()
-    const aba = (rotulo) => pagina.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: new RegExp(`^${rotulo}`) })
+    const aba = (rotulo) => pagina.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: new RegExp(`${rotulo}$`) })
     await aba('Library').waitFor()
     assert.equal(await pagina.locator('html').getAttribute('lang'), 'en-US')
     const conferirIngles = async (tela) => {

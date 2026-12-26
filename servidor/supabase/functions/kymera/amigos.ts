@@ -1,6 +1,8 @@
 import { Hono } from 'hono'
 import type { Banco } from './banco.ts'
 import { limpar, sortearCodigo, UUID, type Variaveis } from './contas.ts'
+import { canalDaPessoa, type Campainha } from './conversas.ts'
+import { acordarPessoa, type Despertador } from './despertador.ts'
 import type { PerfilSteam } from './steam.ts'
 
 const ESTADOS = ['online', 'ausente', 'invisivel']
@@ -34,8 +36,20 @@ function lerMusica(musica: any): { p_musica: string | null; p_artista: string | 
 }
 
 /** Rotas dos amigos. Todas valem para quem está na sessão. */
-export function rotasDeAmigos(banco: Banco, perfil: (steamId: string) => Promise<PerfilSteam>) {
+export function rotasDeAmigos({ banco, perfil, segredo, campainha, despertador }: {
+  banco: Banco
+  perfil: (steamId: string) => Promise<PerfilSteam>
+  segredo: string
+  campainha: Campainha | null
+  despertador: Despertador | null
+}) {
   const app = new Hono<{ Variables: Variaveis }>()
+
+  /** Os aplicativos abertos dos dois buscam a lista agora. Sem o aviso, ela muda na próxima busca. */
+  const avisar = (...pessoas: string[]) =>
+    campainha
+      ?.tocar(pessoas.map((p) => ({ canal: canalDaPessoa(segredo, p.toLowerCase()), dados: { tipo: 'amigos' } })))
+      .catch((erro) => console.error('Campainha:', erro))
 
   /** O aplicativo chama de tempos em tempos: diz como a pessoa está e recebe os amigos dela. */
   app.post('/presenca', async (c) => {
@@ -99,21 +113,32 @@ export function rotasDeAmigos(banco: Banco, perfil: (steamId: string) => Promise
   app.post('/amigos', async (c) => {
     const corpo: any = await c.req.json().catch(() => null)
     const codigo = String(corpo?.codigo ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
-    const resultado = await banco('pedir_amizade', { p_eu: (await c.get('conta')()).id, p_codigo: codigo })
+    const eu = (await c.get('conta')()).id
+    const { resultado, pessoa } = await banco('convidar_amigo', { p_eu: eu, p_codigo: codigo })
+    if (pessoa) {
+      await Promise.all([
+        avisar(eu, pessoa),
+        resultado === 'enviado' && acordarPessoa(banco, despertador, pessoa, 'amizade')
+      ])
+    }
     const recusa = RECUSAS[resultado]
     return recusa ? c.json({ erro: recusa }, 400) : c.json({ resultado })
   })
 
   app.put('/amigos/:id', async (c) => {
     const id = c.req.param('id')
-    const aceito = UUID.test(id) && (await banco('aceitar_amizade', { p_eu: (await c.get('conta')()).id, p_id: id }))
-    return aceito ? c.json({ ok: true }) : c.json({ erro: 'Esse pedido não existe mais.' }, 404)
+    const eu = (await c.get('conta')()).id
+    const aceito = UUID.test(id) && (await banco('aceitar_amizade', { p_eu: eu, p_id: id }))
+    if (!aceito) return c.json({ erro: 'Esse pedido não existe mais.' }, 404)
+    await avisar(eu, id)
+    return c.json({ ok: true })
   })
 
-  /** Recusa ou cancela um pedido, ou desfaz a amizade. A outra pessoa não é avisada. */
+  /** Recusa ou cancela um pedido, ou desfaz a amizade. A outra pessoa só vê a lista mudar. */
   app.delete('/amigos/:id', async (c) => {
     const id = c.req.param('id')
-    if (UUID.test(id)) await banco('desfazer_amizade', { p_eu: (await c.get('conta')()).id, p_id: id })
+    const eu = (await c.get('conta')()).id
+    if (UUID.test(id) && (await banco('encerrar_amizade', { p_eu: eu, p_id: id }))) await avisar(eu, id)
     return c.json({ ok: true })
   })
 

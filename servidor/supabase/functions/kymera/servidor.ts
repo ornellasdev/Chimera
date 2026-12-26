@@ -315,7 +315,7 @@ export function criarServidor({
     await album.faxina()
   })
   app.route('/eu', contas.rotas())
-  app.route('/eu', rotasDeAmigos(banco, perfil))
+  app.route('/eu', rotasDeAmigos({ banco, perfil, segredo, campainha, despertador }))
   app.route('/eu', rotasDeConversas({ banco, segredo, campainha, despertador, album, gifs }))
   app.route('/eu', album.rotas)
   app.route('/eu', rotasDeServidores({ banco, segredo, campainha, voz, album }))

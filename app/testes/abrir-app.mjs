@@ -979,10 +979,35 @@ try {
   await botao(dialogo, 'Enviar pedido').click()
   await botao(coluna, 'Cancelar pedido para Fabi').click()
   await coluna.getByText('Fabi').waitFor({ state: 'hidden' })
+  // Um pedido de amizade novo toca e mostra um aviso do sistema, que abre os amigos.
+  await app.evaluate(({ Notification }) => {
+    globalThis.avisosDoSistema = []
+    // O Linux dos testes não tem quem mostre avisos.
+    Notification.isSupported = () => true
+    Notification.prototype.show = function () {
+      globalThis.avisosDoSistema.push(this)
+    }
+  })
+  await pagina.evaluate(() => {
+    const tocar = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      window.tocou = this.src
+      return tocar.call(this)
+    }
+  })
+  servidor.pedirAmizade('Gil')
+  await botao(pagina, 'Biblioteca').click()
   await botao(coluna, 'Opções de Bia').click()
   await botao(coluna, 'Desfazer amizade').click()
   await botao(dialogo, 'Desfazer').click()
   await coluna.getByText('Bia', { exact: true }).waitFor({ state: 'hidden' })
+  await pagina.waitForFunction(() => /chat/.test(window.tocou ?? ''))
+  assert.deepEqual(
+    await app.evaluate(() => globalThis.avisosDoSistema.map(({ title, body, silent }) => ({ title, body, silent }))),
+    [{ title: 'Pedido de amizade', body: 'Gil quer ser seu amigo', silent: true }]
+  )
+  await app.evaluate(() => void globalThis.avisosDoSistema[0].emit('click'))
+  await botao(pagina.locator('main:not([hidden])'), 'Aceitar Gil').waitFor()
   await botao(pagina, 'Menu da conta').click()
   await foto('modos')
   await botao(pagina, 'Ficar invisível').click()
@@ -1000,7 +1025,7 @@ try {
   const categorias = pagina.getByRole('navigation', { name: 'Categorias das configurações' })
   await categorias.getByRole('searchbox').fill('camera')
   await botao(categorias, 'Conta').waitFor({ state: 'detached' })
-  await botao(categorias, 'Sons da chamada').click()
+  await botao(categorias, 'Sons do Kymera').click()
   await titulo(pagina, 'Voz e vídeo')
   await foto('configuracoes-busca')
   await categorias.getByRole('searchbox').fill('')

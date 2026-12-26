@@ -185,13 +185,15 @@ function Pedido({ pessoa, texto, children }: { pessoa: PessoaNaTela; texto: stri
   )
 }
 
-/** Quantas mensagens a pessoa ainda não leu. */
-export function Novas({ quantas }: { quantas: number }) {
-  if (quantas === 0) return null
+/** Quantas mensagens a pessoa ainda não leu, junto com os pedidos de amizade que esperam por ela. */
+export function Novas({ quantas, pedidos = 0 }: { quantas: number; pedidos?: number }) {
+  const total = quantas + pedidos
+  if (total === 0) return null
   return (
     <span className="novas">
-      <span aria-hidden>{quantas > 99 ? '99+' : quantas}</span>
-      <span className="so-leitor">{contar(quantas, t('mensagem nova'), t('mensagens novas'))}</span>
+      <span aria-hidden>{total > 99 ? '99+' : total}</span>
+      {quantas > 0 && <span className="so-leitor">{contar(quantas, t('mensagem nova'), t('mensagens novas'))}</span>}
+      {pedidos > 0 && <span className="so-leitor"> {contar(pedidos, t('pedido de amizade'), t('pedidos de amizade'))}</span>}
     </span>
   )
 }

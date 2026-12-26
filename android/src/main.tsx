@@ -45,6 +45,7 @@ aplicarFundo()
 let falhar: (erro: string) => void = () => {}
 let pedirParaJuntar: () => void = () => {}
 let abrirConversa: (amigo: string, atender: boolean) => void = () => {}
+let abrirAmigos: () => void = () => {}
 const motor = traduzirRespostas(new Motor({
   servidor: 'https://kymera.ornsoft.com.br/api',
   guarda: criarGuarda(),
@@ -70,6 +71,7 @@ const receberEndereco = (url: string) => {
   if (convite) return motor.receberConvite(convite)
   const [partida] = partidasNoTexto(url)
   if (partida) return motor.receberPartida(partida)
+  if (url === 'br.com.ornsoft.kymera:/amigos') return abrirAmigos()
   const dados = url.startsWith('br.com.ornsoft.kymera:/conversa?') ? new URL(url).searchParams : null
   const amigo = dados?.get('amigo')
   if (amigo) abrirConversa(amigo, dados?.get('atender') === '1')
@@ -92,6 +94,7 @@ createRoot(document.getElementById('raiz')!).render(
       motor={motor}
       aoOuvirFalhas={(ouvir) => (falhar = ouvir)}
       aoOuvirConversa={(ouvir) => (abrirConversa = ouvir)}
+      aoOuvirAmigos={(ouvir) => (abrirAmigos = ouvir)}
       aoOuvirJuntar={(ouvir) => (pedirParaJuntar = ouvir)}
     />
   </StrictMode>

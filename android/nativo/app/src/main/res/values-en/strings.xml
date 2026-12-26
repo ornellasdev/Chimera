@@ -16,4 +16,7 @@
     <string name="canal_das_partidas">Match reminders</string>
     <string name="partida_comeca">%1$s starts at %2$s</string>
     <string name="imagem">Image</string>
+    <string name="canal_dos_pedidos">Friend requests</string>
+    <string name="pedido_de_amizade">Friend request</string>
+    <string name="quer_ser_amigo">%1$s wants to be your friend</string>
 </resources>

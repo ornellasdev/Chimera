@@ -273,6 +273,8 @@ export async function criarServidor() {
     endereco: `http://127.0.0.1:${servidor.address().port}${PREFIXO}`,
     consultas,
     presencas,
+    /** Alguém pede amizade, e o aplicativo descobre na próxima lista. */
+    pedirAmizade: (nome) => void lista.recebidos.push(pessoa(nome.toLowerCase(), nome)),
     edicoes,
     anexos,
     denuncias: protecao.recebidas,

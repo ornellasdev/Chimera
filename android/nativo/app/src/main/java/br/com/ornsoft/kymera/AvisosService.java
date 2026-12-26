@@ -22,6 +22,10 @@ public class AvisosService extends FirebaseMessagingService {
             new Avisos(this).buscarChamadas();
             return;
         }
+        if ("amizade".equals(aviso.getData().get("tipo"))) {
+            new Avisos(this).buscarPedidos();
+            return;
+        }
         SystemClock.sleep(CORTESIA_MS);
         new Avisos(this).buscar();
     }
