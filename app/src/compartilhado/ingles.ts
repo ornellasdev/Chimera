@@ -1066,6 +1066,8 @@ export const INGLES = {
   'Volume dos efeitos para você': 'Effects volume for you',
   'Você não ouve os efeitos porque desligou o som da chamada.': 'You can\'t hear the effects because you turned off the call sound.',
   'Efeitos sonoros tocados agora': 'Sound effects played just now',
+  'Toque da chamada': 'Ringtone',
+  'Toca quando um amigo liga para você. No zero, você só vê o aviso na tela.': 'Plays when a friend calls you. At zero, you only see the alert on screen.',
   'Avisos da chamada': 'Call alerts',
   'Tocam quando alguém entra, sai, cai ou volta. No zero, ficam desligados.': 'They play when someone joins, leaves, drops or comes back. At zero, they are off.',
   'Os sons que as pessoas tocam na sala. No zero, você não ouve nenhum.': 'The sounds people play in the room. At zero, you don\'t hear any.',

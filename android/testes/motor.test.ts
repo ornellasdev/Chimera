@@ -44,6 +44,7 @@ function criarCelular() {
     pedirParaInstalar: vi.fn(async () => {}),
     comecarChamada: vi.fn(async () => {}),
     terminarChamada: vi.fn(async () => {}),
+    verSilencioso: async () => ({ silencioso: false }),
     capturarTela: vi.fn(async () => ({ aceitou: false })),
     mudarTela: async () => {},
     pararTela: vi.fn(async () => {}),

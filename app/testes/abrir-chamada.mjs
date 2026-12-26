@@ -61,6 +61,7 @@ try {
     HTMLMediaElement.prototype.play = function () {
       const [, nome] = /([a-z-]+?)-[^/]*\.ogg$/.exec(this.src) ?? []
       if (nome) globalThis.tocados.push(nome)
+      if (nome === 'toque') globalThis.toque = this
       return play.call(this)
     }
   })
@@ -123,11 +124,13 @@ try {
   await espelho.scrollIntoViewIfNeeded()
   await foto('aparelhos')
   await botao(pagina, 'Ouvir: Avisos da chamada').scrollIntoViewIfNeeded()
+  await pagina.getByRole('slider', { name: 'Toque da chamada' }).fill('50')
   await foto('sons-da-chamada')
   await tocados()
+  await botao(pagina, 'Ouvir: Toque da chamada').click()
   await botao(pagina, 'Ouvir: Avisos da chamada').click()
   await botao(pagina, 'Ouvir: Efeitos sonoros').click()
-  await ouvir('entrou', 'vitoria')
+  await ouvir('toque', 'entrou', 'vitoria')
   assert.equal(await pagina.getByRole('alert').count(), 0)
   await botao(lateral, 'Taverna do Farol').click()
   await botao(canais, 'Sala da galera').click()
@@ -352,10 +355,15 @@ try {
         janela.webContents.send('voz:mudou', { disponivel: true, chamadas: [{ amigo: 'bia', pessoas: [bia] }] })
       }
     }, entrou)
+  await tocados()
   await biaNaSala(1)
   await pagina.getByRole('alertdialog', { name: 'Bia está ligando' }).waitFor()
+  await ouvir('toque')
+  const toque = () => pagina.evaluate(() => ({ volume: toque.volume, repete: toque.loop, parado: toque.paused }))
+  assert.deepEqual(await toque(), { volume: 0.5, repete: true, parado: false })
   await foto('chamada-recebida')
   await botao(pagina, 'Atender').click()
+  await esperar('o toque parar', async () => (await toque()).parado)
   // A ligação com um amigo tem as mesmas três telas.
   const comBia = pagina.getByRole('region', { name: 'Bia', exact: true })
   const chatDaBia = comBia.getByRole('complementary', { name: 'Chat da sala' })

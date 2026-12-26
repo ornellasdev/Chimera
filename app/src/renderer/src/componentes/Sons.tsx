@@ -1,6 +1,6 @@
 import { EFEITOS, tocarEfeito } from '../voz/efeitos'
 import { useVoz } from '../voz/contexto'
-import { mudarSons, tocarAviso, tocarPedido, useSons } from '../voz/sons'
+import { mudarSons, ouvirToque, tocarAviso, tocarPedido, useSons } from '../voz/sons'
 import { Volume } from './Volume'
 import { t } from '../../../compartilhado/idioma'
 
@@ -51,9 +51,16 @@ const DE_EXEMPLO = EFEITOS.find((e) => e.id === 'vitoria')!
 
 /** O volume dos sons do próprio Kymera. */
 export function AjustarSons() {
-  const { avisos, efeitos, pedidos } = useSons()
+  const { toque, avisos, efeitos, pedidos } = useSons()
   return (
     <div className="aparelhos">
+      <Ajuste
+        rotulo={t('Toque da chamada')}
+        explicacao={t('Toca quando um amigo liga para você. No zero, você só vê o aviso na tela.')}
+        valor={toque}
+        aoMudar={(v) => mudarSons({ toque: v })}
+        ouvir={ouvirToque}
+      />
       <Ajuste
         rotulo={t('Avisos da chamada')}
         explicacao={t('Tocam quando alguém entra, sai, cai ou volta. No zero, ficam desligados.')}

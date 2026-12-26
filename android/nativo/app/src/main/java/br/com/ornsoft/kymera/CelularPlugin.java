@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.app.PictureInPictureParams;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.media.AudioManager;
 import android.media.projection.MediaProjectionManager;
 import android.net.Uri;
 import android.os.Build;
@@ -110,6 +111,13 @@ public class CelularPlugin extends Plugin {
     public void terminarChamada(PluginCall chamada) {
         ChamadaService.terminar(getContext());
         chamada.resolve();
+    }
+
+    /** O volume de mídia, que as telas usam, não muda com o modo silencioso. */
+    @PluginMethod
+    public void verSilencioso(PluginCall chamada) {
+        int modo = getContext().getSystemService(AudioManager.class).getRingerMode();
+        chamada.resolve(new JSObject().put("silencioso", modo != AudioManager.RINGER_MODE_NORMAL));
     }
 
     @PluginMethod

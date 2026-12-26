@@ -1,4 +1,5 @@
-# 0.42.2
+# 0.42.3
 
-- Battle.net games now show up in your library, on Windows and Linux. Call of Duty: Warzone appears as "Call of Duty". To bring them in, use Add game, Import from another launcher.
-- Your friends can also see what you are playing when you open the game directly from Battle.net, Epic or GOG. Hours count the same way.
+- The ringtone for incoming calls is new and much louder, so you can hear it over a game or music.
+- The alerts for people joining, leaving, dropping or returning to a call are louder too.
+- In Settings, Voice and video, there is a new control just for the ringtone, with a button to listen to it. On the phone, with Kymera open, the ringtone respects silent mode.

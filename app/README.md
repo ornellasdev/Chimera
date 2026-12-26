@@ -196,7 +196,7 @@ Ficam de fora os saves no registro do Windows, as pastas com mais de 200 MB ou 5
 
 A câmera e a tela têm caminhos próprios na conexão, então vão ao mesmo tempo. As versões até a 0.28.0 não conhecem o da câmera: com elas, a voz e a tela funcionam, e a câmera não aparece. `src/renderer/src/voz/aparelhos.ts` guarda o microfone, a saída de som e a câmera escolhidos em cada aparelho. No Android, o navegador interno só deixa escolher o microfone, e o som sai pelo mesmo lugar.
 
-Os sons da chamada ficam em `Sons/OGG/chamada`, e `avisos.ts` escolhe qual tocar a cada mudança. Quem sai também derruba a conexão, então o som de queda espera um pouco para saber se foi isso. Os efeitos sonoros (`efeitos.ts`, `Sons/OGG/efeitos`) vão de um aparelho para o outro só pelo nome, no mesmo canal que combina as imagens: cada Kymera toca o próprio arquivo, e uma versão que não conhece o nome não toca nada.
+O toque de quem recebe uma ligação é `Sons/OGG/toque.ogg`, com volume próprio nas Configurações. Os sons da chamada ficam em `Sons/OGG/chamada`, e `avisos.ts` escolhe qual tocar a cada mudança. Quem sai também derruba a conexão, então o som de queda espera um pouco para saber se foi isso. Os efeitos sonoros (`efeitos.ts`, `Sons/OGG/efeitos`) vão de um aparelho para o outro só pelo nome, no mesmo canal que combina as imagens: cada Kymera toca o próprio arquivo, e uma versão que não conhece o nome não toca nada.
 
 A sala tem três modos, em `vistas.ts`: a Sala mostra as pessoas, o Destaque, uma transmissão grande, e o Multiview, todas. Só chega o que está na tela, e no Multiview as transmissões pequenas vêm com menos pontos. Só uma toca o som por vez, até a pessoa ligar o de outra. O volume da voz e da transmissão de cada pessoa fica guardado no aparelho.
 

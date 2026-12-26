@@ -314,7 +314,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa, aoOu
         </main>
       )}
       <VozNoCelular atendendo={atendendo} aoTerminar={() => setAtendendo(null)} aoAbrir={abrirSala} aoFalhar={setErro} />
-      <ChamadaRecebida aoAtender={abrirConversa} />
+      <ChamadaRecebida aoAtender={abrirConversa} silencioso={async () => (await celular.verSilencioso()).silencioso} />
       {/* Nas conversas, o aviso cobriria o campo de escrever. */}
       {!lendo && <Carregando />}
       <nav className="abas-do-app" aria-label={t('Principal')} hidden={lendo}>

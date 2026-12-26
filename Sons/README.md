@@ -15,7 +15,8 @@ O código Python em [src/compose.py](src/compose.py) recria os WAV em 48 kHz e r
 
 [src/chamada.py](src/chamada.py) cria os sons abaixo, já em OGG, sem nenhuma gravação. Requer NumPy e ffmpeg. Para trocar um deles, basta substituir o arquivo, com o mesmo nome.
 
-| Pasta | Sons |
+| Lugar | Sons |
 |---|---|
+| `OGG/toque.ogg` | O toque de quem recebe uma ligação. Tem 3 segundos, com o silêncio do fim, e se repete até a pessoa responder |
 | `OGG/chamada` | `entrou`, `saiu`, `caiu` (a conexão caiu) e `voltou` (a conexão ou a pessoa voltou), no mesmo tom de `geral` |
 | `OGG/efeitos` | Os 12 efeitos que as pessoas tocam na sala de voz |

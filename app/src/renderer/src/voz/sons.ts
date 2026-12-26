@@ -1,18 +1,20 @@
 import { useSyncExternalStore } from 'react'
+import daLigacao from '../../../../../Sons/OGG/toque.ogg'
 import doPedido from '../../../../../Sons/OGG/chat.ogg'
 import { usarSaida } from './aparelhos'
 
 export type Aviso = 'entrou' | 'saiu' | 'caiu' | 'voltou'
 
-/** De 0 a 1: os avisos da chamada, os efeitos que as pessoas tocam e os pedidos de amizade. Vale só neste aparelho. */
+/** De 0 a 1: o toque de quem recebe uma ligação, os avisos da chamada, os efeitos que as pessoas tocam e os pedidos de amizade. Vale só neste aparelho. */
 export interface VolumesDosSons {
+  toque: number
   avisos: number
   efeitos: number
   pedidos: number
 }
 
 const CHAVE = 'sons-da-chamada'
-const PADRAO: VolumesDosSons = { avisos: 1, efeitos: 0.7, pedidos: 1 }
+const PADRAO: VolumesDosSons = { toque: 1, avisos: 1, efeitos: 0.7, pedidos: 1 }
 const AVISOS = import.meta.glob<string>('../../../../../Sons/OGG/chamada/*.ogg', { eager: true, query: '?url&no-inline', import: 'default' })
 
 /** O endereço de cada som, pelo nome do arquivo. */
@@ -30,7 +32,7 @@ function ler(): VolumesDosSons {
       const valor = salvos[qual]
       return typeof valor === 'number' && valor >= 0 && valor <= 1 ? valor : PADRAO[qual]
     }
-    return { avisos: entre('avisos'), efeitos: entre('efeitos'), pedidos: entre('pedidos') }
+    return { toque: entre('toque'), avisos: entre('avisos'), efeitos: entre('efeitos'), pedidos: entre('pedidos') }
   } catch {
     return PADRAO
   }
@@ -65,4 +67,24 @@ export async function tocar(url: string, volume: number): Promise<void> {
 }
 
 export const tocarAviso = (aviso: Aviso) => void tocar(DOS_AVISOS[aviso]!, guardados.avisos)
+/** Uma vez só, para ouvir nas Configurações. */
+export const ouvirToque = () => void tocar(daLigacao, guardados.toque)
+
+/** Toca sem parar até a pessoa responder. Devolve como parar. */
+export function tocarLigacao(): () => void {
+  if (guardados.toque === 0) return () => {}
+  const som = new Audio(daLigacao)
+  som.volume = guardados.toque
+  // O arquivo já termina em silêncio. Um relógio atrasaria com a janela escondida atrás do jogo.
+  som.loop = true
+  let parou = false
+  void usarSaida(som)
+    .catch((erro) => console.error('Saída de som:', erro))
+    .then(() => (parou ? undefined : som.play()))
+    .catch((erro) => !parou && console.error('Tocar a ligação:', erro))
+  return () => {
+    parou = true
+    som.pause()
+  }
+}
 export const tocarPedido = () => void tocar(doPedido, guardados.pedidos)
