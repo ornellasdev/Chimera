@@ -41,7 +41,8 @@ export function useNavegacao() {
     if (document.querySelector('.mini-perfil')) return void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     const dialogo = [...document.querySelectorAll('dialog[open]')].at(-1)
     if (dialogo) return void dialogo.dispatchEvent(new Event('cancel', { cancelable: true }))
-    const painel = document.querySelector<HTMLElement>('[data-volta]')
+    // O chat da sala vem depois do botão do modo teatro e fecha antes dele.
+    const painel = [...document.querySelectorAll<HTMLElement>('[data-volta]')].at(-1)
     if (painel) return painel.click()
     setLugar((atual) => {
       if (atual.aberto?.tipo === 'servidor' && atual.aberto.canal !== undefined) {

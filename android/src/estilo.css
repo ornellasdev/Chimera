@@ -2115,3 +2115,49 @@ input[type='range']::-webkit-slider-thumb {
   min-height: 48px;
   margin-inline: auto;
 }
+
+/* Modo teatro com o celular deitado: a imagem na tela toda, e os botões por cima dela até a pessoa parar de tocar. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .app > .com-conversa:has(> .em-teatro) {
+    padding: 0;
+    background: #000;
+  }
+
+  .em-teatro > .palco {
+    grid-row: 1 / -1;
+  }
+
+  .em-teatro > header,
+  .em-teatro > .controles {
+    z-index: 2;
+    transition: opacity 0.2s;
+  }
+
+  .em-teatro > header {
+    grid-row: 1;
+    padding: calc(6px + var(--topo)) calc(10px + var(--direita)) 6px calc(10px + var(--esquerda));
+    background: linear-gradient(rgb(0 0 0 / 0.72), transparent);
+  }
+
+  .em-teatro > .controles {
+    grid-row: 3;
+    margin-bottom: calc(8px + var(--base));
+  }
+
+  .em-teatro .transmissao > figcaption {
+    display: none;
+  }
+
+  .em-teatro .pe-do-video {
+    padding: 14px calc(16px + var(--direita)) calc(76px + var(--base)) calc(16px + var(--esquerda));
+  }
+
+  .em-teatro:has(.transmissao.parado) > :is(header, .controles):not(:has([aria-expanded='true'], :focus-visible)) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .em-teatro .transmissao.parado > .pe-do-video:not(:has([aria-expanded='true'], :focus-visible)) {
+    pointer-events: none;
+  }
+}

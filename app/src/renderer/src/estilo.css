@@ -2395,3 +2395,34 @@ button.selo-do-jogo:hover {
   color: var(--texto-suave);
   font-size: 0.875rem;
 }
+
+/* Modo teatro: some tudo o que fica em volta da sala. */
+.app:has(main:not([hidden]) .em-teatro) {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.app:has(main:not([hidden]) .em-teatro) > :is(.barra, .lateral, .amigos, .voz-solta),
+.social:has(> .em-teatro) > nav {
+  display: none;
+}
+
+.app:has(main:not([hidden]) .em-teatro) > main {
+  grid-area: 1 / 1;
+  padding: 0;
+}
+
+.social:has(> .em-teatro),
+.no-servidor:has(> .em-teatro) {
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.social > .em-teatro {
+  border: 0;
+  border-radius: 0;
+}
+
+.social > .em-teatro > header {
+  min-height: 56px;
+  padding-block: 6px;
+}

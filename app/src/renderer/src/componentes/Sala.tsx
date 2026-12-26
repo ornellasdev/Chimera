@@ -15,7 +15,9 @@ import {
   PictureInPicture2,
   Pin,
   PinOff,
+  RectangleHorizontal,
   Settings,
+  Shrink,
   SlidersHorizontal,
   Star,
   Users,
@@ -27,7 +29,7 @@ import {
   createLucideIcon,
   type LucideIcon
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import type { PessoaNaVoz } from '../../../compartilhado/api'
 import { contar } from '../formato'
 import { escolheSaida } from '../voz/aparelhos'
@@ -66,6 +68,15 @@ const MODOS: { id: Modo; nome: string; icone: LucideIcon }[] = [
   { id: 'multiview', nome: 'Multiview', icone: Grid2x2 }
 ]
 
+interface Teatro {
+  aberto: boolean
+  /** Abre a transmissão de alguém em toda a janela. */
+  ver(pessoa: string): void
+  alternar(): void
+}
+
+const ContextoDoTeatro = createContext<Teatro>({ aberto: false, ver() {}, alternar() {} })
+
 interface Props {
   sala: SalaAberta
   /** Quem o servidor diz que está na sala. Dentro dela, vale o que a chamada sabe. */
@@ -84,7 +95,7 @@ interface Props {
 
 /** Uma sala por dentro: as pessoas, o que elas transmitem, os controles da chamada e o chat. */
 export function Sala({ sala, pessoas, jogoDe, antes, opcoes, chat, novas }: Props) {
-  const { chamada, estado } = useVoz()
+  const { chamada, estado, mudouTeatro } = useVoz()
   const dentro = chamada.estaEm(sala.onde)
   const presentes = dentro && estado.pessoas.length > 0 ? estado.pessoas : pessoas
   const modo = dentro ? estado.modo : 'sala'
@@ -93,14 +104,57 @@ export function Sala({ sala, pessoas, jogoDe, antes, opcoes, chat, novas }: Prop
   const [naSala, setNaSala] = useState(cabeOChat)
   /** Com uma transmissão na tela, o chat começa fechado, para ela ficar grande. */
   const [noVideo, setNoVideo] = useState(false)
+  /** De onde a pessoa abriu o modo teatro, para sair dele voltar ao mesmo lugar. */
+  const [veioDe, setVeioDe] = useState<'sala' | 'destaque' | null>(null)
+  const emTeatro = veioDe !== null && modo === 'destaque'
   const [comChat, setComChat] = modo === 'sala' ? [naSala, setNaSala] : [noVideo, setNoVideo]
 
   useEffect(() => (dentro ? chamada.olhar() : undefined), [chamada, dentro])
   // Em uma janela que encolheu, o chat cobriria os controles.
   useEffect(() => setNaSala(cabeOChat), [cabeOChat])
+  // Quem saiu do Destaque, ou ficou sem o que ver, começa de novo na próxima vez.
+  useEffect(() => {
+    if (modo !== 'destaque') setVeioDe(null)
+  }, [modo])
+  useEffect(() => {
+    if (!emTeatro) return
+    mudouTeatro?.(true)
+    return () => mudouTeatro?.(false)
+  }, [emTeatro, mudouTeatro])
+
+  const teatro: Teatro = {
+    aberto: emTeatro,
+    ver(pessoa) {
+      setVeioDe('sala')
+      chamada.verComo('destaque', pessoa)
+    },
+    alternar() {
+      setVeioDe(emTeatro ? null : 'destaque')
+      if (veioDe === 'sala') chamada.verComo('sala')
+    }
+  }
+  const mostrar = (id: Modo) => {
+    setVeioDe(null)
+    chamada.verComo(id)
+  }
+  const noEsc = useRef(() => {})
+  noEsc.current = () => (comChat && !cabeOChat ? setComChat(false) : teatro.alternar())
+  useEffect(() => {
+    if (!emTeatro) return
+    const tecla = (e: KeyboardEvent) => {
+      // Um menu, um diálogo ou a tela cheia por cima fecham primeiro.
+      const porCima = document.fullscreenElement ?? document.querySelector('dialog[open], .mini-perfil, .menu > [aria-expanded="true"]')
+      if (e.key !== 'Escape' || porCima) return
+      e.stopImmediatePropagation()
+      noEsc.current()
+    }
+    window.addEventListener('keydown', tecla, true)
+    return () => window.removeEventListener('keydown', tecla, true)
+  }, [emTeatro])
 
   return (
-    <section className={`sala-aberta modo-${modo}`} aria-label={sala.nome}>
+    <ContextoDoTeatro value={teatro}>
+    <section className={`sala-aberta modo-${modo}${emTeatro ? ' em-teatro' : ''}`} aria-label={sala.nome}>
       <header>
         {antes ?? <Volume2 aria-hidden size={26} />}
         <h2>{sala.nome}</h2>
@@ -114,7 +168,7 @@ export function Sala({ sala, pessoas, jogoDe, antes, opcoes, chat, novas }: Prop
         {dentro && (
           <div className="modos-da-sala" role="group" aria-label={t('O que mostrar')}>
             {MODOS.map(({ id, nome, icone: Icone }) => (
-              <button key={id} type="button" aria-pressed={modo === id} onClick={() => chamada.verComo(id)}>
+              <button key={id} type="button" aria-pressed={modo === id && !emTeatro} onClick={() => mostrar(id)}>
                 <Icone aria-hidden size={18} />
                 {nome}
               </button>
@@ -151,6 +205,7 @@ export function Sala({ sala, pessoas, jogoDe, antes, opcoes, chat, novas }: Prop
         </aside>
       )}
     </section>
+    </ContextoDoTeatro>
   )
 }
 
@@ -204,15 +259,15 @@ function Quadros({ sala, pessoas, dentro }: { sala: SalaAberta; pessoas: PessoaN
         </ul>
       )}
       {dentro && 'amigo' in sala.onde && !pessoas.some((p) => !p.eu) && <p role="status">{t('Esperando {nome}…', { nome: sala.nome })}</p>}
-      {dentro && transmitindo.length > 0 && (
+      {dentro && transmitindo.length > 1 && (
         <Menu
-          nome={transmitindo.length === 1 ? t('Ver a transmissão') : t('Ver {quantos} transmissões', { quantos: transmitindo.length })}
+          nome={t('Ver {quantos} transmissões', { quantos: transmitindo.length })}
           classe="ver-transmissoes"
           paraCima
           icone={
             <>
               <MonitorPlay aria-hidden size={22} />
-              {transmitindo.length === 1 ? t('Ver a transmissão') : t('Ver {quantos} transmissões', { quantos: transmitindo.length })}
+              {t('Ver {quantos} transmissões', { quantos: transmitindo.length })}
               <ChevronDown aria-hidden size={18} />
             </>
           }
@@ -222,22 +277,22 @@ function Quadros({ sala, pessoas, dentro }: { sala: SalaAberta; pessoas: PessoaN
               {p.eu ? t('A sua') : p.nome}
             </button>
           ))}
-          {transmitindo.length > 1 && (
-            <button type="button" onClick={() => chamada.verComo('multiview')}>
-              {t('Todas no Multiview')}
-            </button>
-          )}
+          <button type="button" onClick={() => chamada.verComo('multiview')}>
+            {t('Todas no Multiview')}
+          </button>
         </Menu>
       )}
     </>
   )
 }
 
-/** Uma pessoa: a câmera dela, ou a foto. */
+/** Uma pessoa: a câmera dela, ou a foto. De quem transmite, também o botão para assistir. */
 function Quadro({ pessoa, dentro }: { pessoa: PessoaNaVoz; dentro: boolean }) {
   const { chamada, estado } = useVoz()
   const { id, eu, nome, mudo, surdo, tela } = pessoa
+  const { ver } = useContext(ContextoDoTeatro)
   const minha = dentro && eu
+  const paraVer = dentro && tela && !eu
   const camera = minha ? estado.minhaCamera : dentro ? estado.cameras.get(id) : undefined
   /** Sem a câmera, a própria pessoa vê ali o que está transmitindo. */
   const previa = minha && !camera ? estado.minhaTela : null
@@ -253,8 +308,14 @@ function Quadro({ pessoa, dentro }: { pessoa: PessoaNaVoz; dentro: boolean }) {
       ) : (
         <>
           {pessoa.avatar && <img className="fundo" src={pessoa.avatar} alt="" />}
-          <Foto key={pessoa.avatar} pessoa={pessoa} />
+          {!paraVer && <Foto key={pessoa.avatar} pessoa={pessoa} />}
         </>
+      )}
+      {paraVer && (
+        <button type="button" className="principal ver-tela" aria-label={t('Ver tela de {nome}', { nome })} onClick={() => ver(id)}>
+          <MonitorPlay aria-hidden size={20} />
+          {t('Ver tela')}
+        </button>
       )}
       <p>
         <Icone role="img" aria-label={surdo ? t('Sem ouvir') : mudo ? t('Microfone desligado') : t('Microfone ligado')} size={18} />
@@ -277,7 +338,7 @@ function Quadro({ pessoa, dentro }: { pessoa: PessoaNaVoz; dentro: boolean }) {
           {efeito.emoji}
         </span>
       )}
-      {tela && <AoVivo nome={eu ? t('você') : nome} aoVer={dentro ? () => chamada.verComo('destaque', id) : undefined} />}
+      {tela && <AoVivo nome={eu ? t('você') : nome} aoVer={minha ? () => chamada.verComo('destaque', id) : undefined} />}
     </li>
   )
 }
@@ -329,6 +390,7 @@ interface PropsTransmissao {
 /** Uma transmissão, com os controles por cima dela. */
 function Transmissao({ pessoa, jogo, todas, tamanho }: PropsTransmissao) {
   const { chamada, estado, janelinha, alternarJanelinha } = useVoz()
+  const teatro = useContext(ContextoDoTeatro)
   const { id, eu, nome } = pessoa
   const quadro = useRef<HTMLElement>(null)
   const parado = useParado(quadro)
@@ -396,6 +458,18 @@ function Transmissao({ pessoa, jogo, todas, tamanho }: PropsTransmissao) {
             onClick={() => alternarJanelinha(id)}
           >
             <PictureInPicture2 aria-hidden size={22} />
+          </button>
+        )}
+        {tamanho === 'destaque' && (
+          <button
+            type="button"
+            className="icone"
+            data-volta={teatro.aberto || undefined}
+            aria-label={teatro.aberto ? t('Sair do modo teatro') : t('Modo teatro')}
+            title={teatro.aberto ? t('Sair do modo teatro (Esc)') : t('Modo teatro')}
+            onClick={teatro.alternar}
+          >
+            {teatro.aberto ? <Shrink aria-hidden size={22} /> : <RectangleHorizontal aria-hidden size={22} />}
           </button>
         )}
         {tamanho === 'destaque' && <BotaoTelaCheia alvo={quadro} nome={t('{dono} em tela cheia', { dono })} />}
@@ -636,7 +710,7 @@ function useLargura(pedida: string): boolean {
   return useSyncExternalStore(ouvir, ver)
 }
 
-/** Em tela cheia, os controles somem quando a pessoa para de se mexer. */
+/** Em tela cheia e no modo teatro, os controles somem quando a pessoa para de se mexer. */
 function useParado(quadro: RefObject<HTMLElement | null>): boolean {
   const [parado, setParado] = useState(false)
   useEffect(() => {
@@ -646,9 +720,11 @@ function useParado(quadro: RefObject<HTMLElement | null>): boolean {
       clearTimeout(prazo)
       prazo = setTimeout(() => setParado(true), PARADO_MS)
     }
-    const alvo = quadro.current!
+    // No celular deitado, os botões da sala somem junto, e usá-los também conta.
+    const alvo = quadro.current!.closest<HTMLElement>('.sala-aberta')!
     const eventos = ['pointermove', 'pointerdown', 'keydown', 'fullscreenchange'] as const
     for (const evento of eventos) alvo.addEventListener(evento, mexeu)
+    mexeu()
     return () => {
       clearTimeout(prazo)
       for (const evento of eventos) alvo.removeEventListener(evento, mexeu)

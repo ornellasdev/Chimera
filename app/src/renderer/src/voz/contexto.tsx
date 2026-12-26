@@ -18,6 +18,8 @@ interface Voz extends EstadoDaVoz {
   janelinha: string | null
   /** Abre a janelinha, ou a fecha. Falta onde o sistema não tem uma. */
   alternarJanelinha?: (pessoa: string) => void
+  /** O modo teatro abriu ou fechou. Só o celular precisa saber. */
+  mudouTeatro?: (aberto: boolean) => void
   atender(amigo: string, nome: string): void
   recusar(amigo: string): void
 }
@@ -30,11 +32,12 @@ interface Props {
   /** Escolhe a tela e começa a transmitir, do jeito de cada aparelho. */
   Transmitir: ComponentType<{ aoFechar: () => void; aoFalhar: (erro: string) => void }>
   janelinhaDoSistema?: JanelinhaDoSistema
+  mudouTeatro?: (aberto: boolean) => void
   children: ReactNode
 }
 
 /** Guarda a chamada enquanto o aplicativo está aberto, para ela continuar ao trocar de tela. */
-export function ProvedorDaVoz({ aoFalhar, aoMudarSala, Transmitir, janelinhaDoSistema, children }: Props) {
+export function ProvedorDaVoz({ aoFalhar, aoMudarSala, Transmitir, janelinhaDoSistema, mudouTeatro, children }: Props) {
   const avisos = useRef({ aoFalhar, aoMudarSala })
   avisos.current = { aoFalhar, aoMudarSala }
   const chamada = useMemo(
@@ -101,6 +104,7 @@ export function ProvedorDaVoz({ aoFalhar, aoMudarSala, Transmitir, janelinhaDoSi
     ligando: ligando !== null && chamada.estaEm({ amigo: ligando }) ? null : ligando,
     escolherTela: () => setEscolhendo(true),
     ...janela,
+    mudouTeatro,
     atender: (amigo, nome) => void chamada.entrar({ onde: { amigo }, nome }),
     recusar: (amigo) => {
       silenciar(amigo)

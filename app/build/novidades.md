@@ -1,5 +1,5 @@
-# 0.43.0
+# 0.44.0
 
-- Quando há uma versão nova, um botão "Atualizar" aparece no topo, ao lado do sino. Um clique baixa, mostra o progresso e instala. No celular, ele fica no alto das telas principais.
-- Com um jogo ou uma chamada abertos, o Kymera baixa e espera você confirmar a instalação.
-- O Kymera procura versões novas a cada 15 minutos e quando você volta para ele, em vez de a cada 6 horas.
+- Quando alguém transmite a tela, o quadro da pessoa na sala mostra um botão "Ver tela". A imagem só é baixada depois do clique.
+- A transmissão abre no novo modo teatro: ela ocupa a janela toda, sem as colunas do lado, e os controles da chamada e o chat continuam à mão. Esc volta para a sala.
+- No celular, virar o aparelho no modo teatro deixa a imagem na tela toda. Um toque mostra os botões de novo.

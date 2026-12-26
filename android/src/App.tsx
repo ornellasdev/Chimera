@@ -44,6 +44,7 @@ import { Jogo } from './telas/Jogo'
 import { Perfil } from './telas/Perfil'
 import { Saves } from './telas/Saves'
 import { Janelinha, janelinhaDoAndroid } from './Janelinha'
+import { useTelaInteira } from './telaInteira'
 import { TransmitirTela } from './TransmitirTela'
 import { Servidor, Servidores } from './telas/Servidores'
 import { t } from '@app/compartilhado/idioma'
@@ -87,6 +88,8 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa, aoOu
   const atualizacao = useAtualizacao()
   const janela = useJanelaDaAtualizacao(atualizacao)
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
+  const [emTeatro, setEmTeatro] = useState(false)
+  useTelaInteira(emTeatro)
   const [juntando, setJuntando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   /** Nome de quem acabou de pedir amizade. */
@@ -219,6 +222,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa, aoOu
       aoMudarSala={(sala) => motor.mudarSala(sala?.nome ?? null)}
       Transmitir={TransmitirTela}
       janelinhaDoSistema={janelinhaDoAndroid}
+      mudouTeatro={setEmTeatro}
     >
     <ProvedorDaAtualizacao atualizacao={atualizacao} janela={janela} jogoAberto={false} aoFalhar={setErro}>
     <ProvedorDePartidas jogos={jogos} amigos={amigos?.amigos ?? []} aoFalhar={setErro}>
