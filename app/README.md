@@ -70,7 +70,7 @@ O Kymera fala português e inglês. O texto em português é a chave: `t('Olá, 
 
 ## Atualizações
 
-O Kymera procura uma versão nova 5 segundos depois de abrir e a cada 6 horas, na página de [versões do GitHub](https://github.com/ornellasdev/KymeraLauncher/releases). Ele mostra as novidades, baixa quando a pessoa aceita e confere o arquivo antes de instalar:
+O Kymera procura uma versão nova 5 segundos depois de abrir e a cada 15 minutos, e também quando a pessoa volta para a janela, com pelo menos 5 minutos entre uma procura e outra. Ele olha a página de [versões do GitHub](https://github.com/ornellasdev/KymeraLauncher/releases). A versão achada ao abrir aparece em uma janela com as novidades. A achada depois só mostra o botão "Atualizar" ao lado do sino, que baixa e instala com um clique. Com um jogo ou uma chamada abertos, ele baixa e espera a pessoa confirmar. O arquivo é conferido antes de instalar:
 
 - **AppImage:** troca o próprio arquivo.
 - **Pacote do Arch:** instala com o `pacman`, e o sistema pede a senha.

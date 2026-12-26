@@ -7,6 +7,7 @@ import { ProvedorDoMiniPerfil } from '@app/renderer/src/componentes/MiniPerfil'
 import { ProvedorDeProtecao } from '@app/renderer/src/componentes/Protecao'
 import { useAmigos } from '@app/renderer/src/useAmigos'
 import { useColecao } from '@app/renderer/src/colecao'
+import { ProvedorDaAtualizacao, useJanelaDaAtualizacao } from '@app/renderer/src/atualizar'
 import { useAtualizacao } from '@app/renderer/src/useAtualizacao'
 import { ContextoDaPessoa, pessoaDaConta, useConta } from '@app/renderer/src/useConta'
 import { useConversas } from '@app/renderer/src/useConversas'
@@ -84,9 +85,8 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa, aoOu
   const { lugar, voltar, irPara, abrirJogo, abrirJogoDeFora, abrirConversa, abrirServidor, abrirConfiguracoes, abrirSaves, abrirAdministracao, abrirPartidas, abrirComuns } = useNavegacao()
   const [nomeAdiado, setNomeAdiado] = useState(false)
   const atualizacao = useAtualizacao()
+  const janela = useJanelaDaAtualizacao(atualizacao)
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
-  /** Aviso de versão que a pessoa deixou para depois. Quando o download termina, há um aviso novo. */
-  const [adiado, setAdiado] = useState<string | null>(null)
   const [juntando, setJuntando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   /** Nome de quem acabou de pedir amizade. */
@@ -146,9 +146,6 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa, aoOu
     void motor.verNovidades().then((n) => n.mostrar && setNovidades(n))
   }, [motor])
 
-  const pronta = atualizacao?.estado === 'pronta' || atualizacao?.estado === 'instalando'
-  const temVersao = pronta || atualizacao?.estado === 'disponivel' || atualizacao?.estado === 'baixando'
-  const avisoDeVersao = temVersao ? `${pronta ? 'instalar' : 'baixar'} ${atualizacao.versao}` : null
   const versoes = novidades ? (
     <DialogoNovidades
       novidades={novidades}
@@ -159,9 +156,8 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa, aoOu
     />
   ) : (
     atualizacao &&
-    avisoDeVersao &&
-    avisoDeVersao !== adiado && (
-      <DialogoAtualizacao noCelular atualizacao={atualizacao} aoFechar={() => setAdiado(avisoDeVersao)} />
+    janela.aberta && (
+      <DialogoAtualizacao noCelular atualizacao={atualizacao} aoFechar={janela.fechar} />
     )
   )
 
@@ -224,6 +220,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa, aoOu
       Transmitir={TransmitirTela}
       janelinhaDoSistema={janelinhaDoAndroid}
     >
+    <ProvedorDaAtualizacao atualizacao={atualizacao} janela={janela} jogoAberto={false} aoFalhar={setErro}>
     <ProvedorDePartidas jogos={jogos} amigos={amigos?.amigos ?? []} aoFalhar={setErro}>
     <div className="app">
       {/* A tela continua montada embaixo do jogo aberto, para voltar ao mesmo ponto da lista. */}
@@ -304,7 +301,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa, aoOu
             motor={motor}
             conta={{ ...conta, nome: conta.nome }}
             atualizacao={atualizacao}
-            abrirAtualizacao={() => setAdiado(null)}
+            abrirAtualizacao={janela.abrir}
             abrirNovidades={() => void motor.verNovidades().then(setNovidades)}
             abrirAdministracao={abrirAdministracao}
             aoVoltar={voltar}
@@ -367,6 +364,7 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa, aoOu
       <Janelinha />
     </div>
     </ProvedorDePartidas>
+    </ProvedorDaAtualizacao>
     </ProvedorDaVoz>
     </ProvedorDeProtecao>
     </ProvedorDoMiniPerfil>

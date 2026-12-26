@@ -1,5 +1,5 @@
-import { expect, it, vi } from 'vitest'
-import { Atualizacao, ErroAtualizacao, type Motor } from '../src/main/atualizacao'
+import { afterEach, expect, it, vi } from 'vitest'
+import { Atualizacao, ErroAtualizacao, INTERVALO_PROCURA_MS, type Motor, type VersaoNova } from '../src/main/atualizacao'
 
 function preparar(trocas: Partial<Motor> = {}, jogoAberto = false) {
   const motor: Motor = {
@@ -33,6 +33,60 @@ it('procura, baixa e instala', async () => {
     'pronta',
     'instalando'
   ])
+})
+
+afterEach(() => vi.useRealTimers())
+
+it('verifica de novo só depois da espera, e nunca antes da busca da abertura', async () => {
+  vi.useFakeTimers()
+  const procurar = vi.fn(async () => null)
+  const { atualizacao } = preparar({ procurar })
+  await atualizacao.procurarDeNovo()
+  expect(procurar).not.toHaveBeenCalled()
+  await atualizacao.procurar()
+  vi.advanceTimersByTime(4 * 60_000)
+  await atualizacao.procurarDeNovo()
+  expect(procurar).toHaveBeenCalledTimes(1)
+  vi.advanceTimersByTime(60_000)
+  await atualizacao.procurarDeNovo()
+  expect(procurar).toHaveBeenCalledTimes(2)
+})
+
+it('só avisa com a janela na busca da abertura ou na que a pessoa pede', async () => {
+  vi.useFakeTimers()
+  let nova: VersaoNova | null = null
+  const { atualizacao, estados } = preparar({ procurar: async () => nova })
+  const rotina = async () => {
+    vi.advanceTimersByTime(INTERVALO_PROCURA_MS)
+    await atualizacao.procurarDeNovo()
+  }
+  await atualizacao.procurar()
+  nova = { versao: '9.0.0', notas: '' }
+  await rotina()
+  expect(atualizacao.naTela()).toMatchObject({ estado: 'disponivel', versao: '9.0.0', avisar: false })
+
+  // O botão da versão continua na tela durante as próximas buscas.
+  estados.length = 0
+  await rotina()
+  expect(estados).toEqual(['disponivel'])
+  await atualizacao.procurar()
+  expect(atualizacao.naTela().avisar).toBe(true)
+  await rotina()
+  expect(atualizacao.naTela().avisar).toBe(true)
+  nova = { versao: '9.0.1', notas: '' }
+  await rotina()
+  expect(atualizacao.naTela()).toMatchObject({ versao: '9.0.1', avisar: false })
+})
+
+it('não desfaz um download que começou no meio de uma busca de rotina', async () => {
+  vi.useFakeTimers()
+  const { atualizacao } = preparar()
+  await atualizacao.procurar()
+  vi.advanceTimersByTime(INTERVALO_PROCURA_MS)
+  const busca = atualizacao.procurarDeNovo()
+  await atualizacao.baixar()
+  await busca
+  expect(atualizacao.naTela().estado).toBe('pronta')
 })
 
 it('não faz nada em uma cópia que não se atualiza', async () => {

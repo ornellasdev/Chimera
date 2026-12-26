@@ -4,6 +4,7 @@ import '@app/renderer/src/conversas.css'
 import '@app/renderer/src/sala.css'
 import './estilo.css'
 import '@app/renderer/src/entrada.css'
+import '@app/renderer/src/atualizar.css'
 import '@app/renderer/src/perfil.css'
 import '@app/renderer/src/carregando.css'
 import './saves.css'
@@ -32,6 +33,7 @@ import { partidasNoTexto } from '@app/compartilhado/partida'
 import { lerItens, lerVersoes } from '@app/compartilhado/novidades'
 import { traduzirMensagem } from '@app/compartilhado/mensagens'
 import { App } from './App'
+import { INTERVALO_PROCURA_MS } from '@app/main/atualizacao'
 import { criarMotorDeAtualizacao } from './motor/atualizacao'
 import { celular } from './motor/celular'
 import { criarGuarda } from './motor/guarda'
@@ -87,6 +89,9 @@ document.addEventListener('visibilitychange', () => {
   else motor.aoEsconder()
 })
 void motor.aoVoltar()
+setInterval(() => {
+  if (document.visibilityState === 'visible') void motor.procurarAtualizacaoDeNovo()
+}, INTERVALO_PROCURA_MS)
 
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>

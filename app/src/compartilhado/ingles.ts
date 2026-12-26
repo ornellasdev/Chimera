@@ -494,6 +494,10 @@ export const INGLES = {
   'Kymera {versao} disponível': 'Kymera {versao} is available',
   'Baixando… {progresso}%': 'Downloading… {progresso}%',
   'Baixar atualização': 'Download update',
+  'Atualizar o Kymera para {versao}': 'Update Kymera to {versao}',
+  'Instalar o Kymera {versao}': 'Install Kymera {versao}',
+  'Há um jogo aberto. Feche o jogo antes de instalar, para o Kymera não perder a conta das horas.': 'A game is open. Close it before installing, so Kymera doesn\'t lose track of your hours.',
+  'Você está em uma chamada. Ao instalar, você sai dela.': 'You are in a call. Installing takes you out of it.',
   'Baixar em segundo plano': 'Download in the background',
   'Download da atualização': 'Update download',
   'Não deu para abrir essa imagem. Escolha uma em JPG, PNG ou WebP.': 'Could not open that image. Choose a JPG, PNG or WebP.',
@@ -1634,6 +1638,7 @@ export const INGLES = {
   'Identidade verificada': 'Verified identity',
   'Comunidade verificada': 'Verified community',
   'Entrar|servidor': 'Join',
+  'Atualizar|versão': 'Update',
   'Sair|servidor': 'Leave',
   'Desligar|conta': 'Disconnect',
   'Procurar|busca': 'Search'

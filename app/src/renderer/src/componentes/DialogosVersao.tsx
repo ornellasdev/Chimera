@@ -1,5 +1,6 @@
 import { ChevronDown } from 'lucide-react'
 import type { AtualizacaoNaTela, NovidadesNaTela } from '../../../compartilhado/api'
+import { useAtualizar } from '../atualizar'
 import { Dialogo } from './Dialogo'
 import { t } from '../../../compartilhado/idioma'
 
@@ -56,6 +57,7 @@ export function DialogoAtualizacao({
   noCelular?: boolean
   aoFechar: () => void
 }) {
+  const interrompe = useAtualizar()?.interrompe
   if (estado === 'pronta' || estado === 'instalando') {
     return (
       <Dialogo
@@ -72,6 +74,8 @@ export function DialogoAtualizacao({
             : t('O Kymera fecha e abre de novo na versão nova.')}
           {pedeSenha && t(' O sistema vai pedir a sua senha.')}
         </p>
+        {interrompe === 'jogo' && <p>{t('Há um jogo aberto. Feche o jogo antes de instalar, para o Kymera não perder a conta das horas.')}</p>}
+        {interrompe === 'chamada' && <p>{t('Você está em uma chamada. Ao instalar, você sai dela.')}</p>}
       </Dialogo>
     )
   }
