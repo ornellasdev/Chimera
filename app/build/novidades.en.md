@@ -1,4 +1,5 @@
-# 0.44.1
+# 0.45.0
 
-- Connecting RetroAchievements on one device now works on all of them: sign in with the same Kymera account, on PC or phone, and it is already connected. Disconnecting on one disconnects everywhere.
-- If you had already connected it, there is nothing to do. For this, the RetroAchievements key, which only reads your achievements, is now stored encrypted in your Kymera account.
+- Your profile has been rearranged: the cover stays clean at the top, and your name, plan and description sit below it, easy to read with any image.
+- The game and your Spotify music each get their own block. Anything you don't use doesn't appear and leaves no empty space.
+- Your level and numbers take up a shorter strip. On the phone, the layout is the same, in one column, and now shows the game too.

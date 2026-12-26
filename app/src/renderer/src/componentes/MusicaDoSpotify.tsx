@@ -7,27 +7,32 @@ import { t } from '../../../compartilhado/idioma'
  * porque o verde só pode ir sobre preto ou branco, e nunca com menos de 21 pixels:
  * https://developer.spotify.com/documentation/design
  */
-export function MusicaDoSpotify({ musica, inteira = false }: { musica: Musica; inteira?: boolean }) {
+export function MusicaDoSpotify({ musica, forma = 'linha' }: { musica: Musica; forma?: 'linha' | 'inteira' | 'bloco' }) {
+  const lado = forma === 'linha' ? 21 : 24
   const texto = `${musica.nome} — ${musica.artista}`
+  const marca = (
+    <svg aria-hidden width={lado} height={lado} viewBox="0 0 24 24" fill="currentColor">
+      <path d={siSpotify.path} />
+    </svg>
+  )
   return (
     <button
       type="button"
-      className={inteira ? 'musica inteira' : 'musica'}
+      className={{ linha: 'musica', inteira: 'musica inteira', bloco: 'bloco-do-perfil' }[forma]}
       title={t('{texto}\nOuvir no Spotify', { texto })}
       aria-label={t('Ouvir no Spotify: {nome}, de {artista}', { nome: musica.nome, artista: musica.artista })}
       onClick={() => void window.kymera.ouvirMusica(musica)}
     >
-      <svg aria-hidden width={inteira ? 24 : 21} height={inteira ? 24 : 21} viewBox="0 0 24 24" fill="currentColor">
-        <path d={siSpotify.path} />
-      </svg>
-      {inteira ? (
+      {forma === 'bloco' ? <span className="figura">{marca}</span> : marca}
+      {forma === 'linha' ? (
+        <span>{texto}</span>
+      ) : (
         <span>
+          {forma === 'bloco' && <small>{t('Escutando no Spotify')}</small>}
           <strong>{musica.nome}</strong>
           <span>{musica.artista}</span>
-          <small>{t('Ouvir no Spotify')}</small>
+          {forma === 'inteira' && <small>{t('Ouvir no Spotify')}</small>}
         </span>
-      ) : (
-        <span>{texto}</span>
       )}
     </button>
   )

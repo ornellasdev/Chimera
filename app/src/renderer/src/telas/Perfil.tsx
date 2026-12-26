@@ -14,6 +14,7 @@ import type { AmigosNaTela, ContaNaTela, ConversaNaTela, JogoDoRetro, JogoNaTela
 import { vitrine, type ConquistaComJogo } from '../colecao'
 import { AdicionarAmigo } from '../componentes/AdicionarAmigo'
 import { Avatar } from '../componentes/Avatar'
+import { BlocosDoPerfil } from '../componentes/BlocosDoPerfil'
 import { BordaNivel } from '../componentes/BordaNivel'
 import { NivelCarregando } from '../componentes/Carregando'
 import { CartaoJogo } from '../componentes/CartaoJogo'
@@ -23,14 +24,13 @@ import { Fileira } from '../componentes/Fileira'
 import { Arte } from '../componentes/Imagens'
 import { ListaAtividade } from '../componentes/ListaAtividade'
 import { IconeLoja } from '../componentes/Loja'
-import { MusicaDoSpotify } from '../componentes/MusicaDoSpotify'
 import { SeloDoPlano } from '../componentes/Plano'
 import { TituloDoPerfil } from '../componentes/Verificado'
 import { Progresso } from '../componentes/Progresso'
 import { ListaAmigos } from '../componentes/ListaAmigos'
 import { Vazio } from '../componentes/Vazio'
 import { NOMES_DAS_LOJAS } from '../formato'
-import { contarConquistas, jogadosRecentemente, maisJogados } from '../jogos'
+import { contarConquistas, maisJogados } from '../jogos'
 import { calcularNivel, coresDaFaixa, faixaDoNivel, raioInterno, REGRA_DO_NIVEL, type Nivel } from '../nivel'
 import { daConta, useGuardado } from '../useGuardado'
 import { localidade, t } from '../../../compartilhado/idioma'
@@ -88,26 +88,29 @@ function PerfilConectado(props: Props & { nome: string }) {
 
   return (
     <>
-      <header className="destaque perfil" style={faixa ? coresDaFaixa(faixa) : undefined}>
-        {capa && <Arte key={capa.id} jogo={capa} />}
+      <header className="perfil" style={faixa ? coresDaFaixa(faixa) : undefined}>
+        <div className="capa-do-perfil">
+          {capa && <Arte key={capa.id} jogo={capa} />}
+          <button type="button" className="secundario" onClick={() => setEditando(true)}>
+            <Pencil aria-hidden size={18} />
+            {t('Editar perfil')}
+          </button>
+        </div>
         <span className="foto-perfil" style={{ '--folga': faixa && 1 / raioInterno(faixa) } as CSSProperties}>
           {faixa && <BordaNivel faixa={faixa} traco={1.6} />}
           <Avatar conta={conta} />
         </span>
-        <div>
-          <TituloDoPerfil nome={nome} selo={conta.verificacao} />
-          <SeloDoPlano assinatura={conta.assinatura} />
-          <Situacao jogos={jogos} />
-          {amigos?.musica.tocando && <MusicaDoSpotify musica={amigos.musica.tocando} inteira />}
+        <div className="dados-do-perfil">
+          <div className="nome-e-plano">
+            <TituloDoPerfil nome={nome} selo={conta.verificacao} />
+            <SeloDoPlano assinatura={conta.assinatura} />
+            <Lojas jogos={jogos} />
+          </div>
           {conta.descricao && <p className="descricao">{conta.descricao}</p>}
-          <Lojas jogos={jogos} />
         </div>
-        <button type="button" className="secundario" onClick={() => setEditando(true)}>
-          <Pencil aria-hidden size={18} />
-          {t('Editar perfil')}
-        </button>
       </header>
       <Numeros jogos={jogos} retro={retro ?? []} nivel={nivel} />
+      <BlocosDoPerfil jogos={jogos} musica={amigos?.musica.tocando} />
       {conta.jogosPrivados && (
         <p className="nota">
           {t('A Steam não mostrou os jogos da sua conta. Na Steam, abra Editar perfil, Privacidade, e deixe “Detalhes dos jogos” como Público. Depois, use “Importar jogos” na biblioteca.')}
@@ -190,27 +193,14 @@ function PerfilConectado(props: Props & { nome: string }) {
   )
 }
 
-/** Jogo aberto agora ou, sem um, o último. */
-function Situacao({ jogos }: { jogos: JogoNaTela[] }) {
-  const aberto = jogos.find((j) => j.rodando)
-  const [ultimo] = jogadosRecentemente(jogos)
-  const jogo = aberto ?? ultimo
-  if (!jogo) return null
-  return (
-    <p className={aberto ? 'situacao jogando' : 'situacao'}>
-      <Gamepad2 aria-hidden size={22} />
-      {aberto ? t('Jogando') : t('Jogou por último')} {jogo.nome}
-    </p>
-  )
-}
-
 function Lojas({ jogos }: { jogos: JogoNaTela[] }) {
   const lojas = (['steam', 'epic', 'gog', 'battlenet'] as const).filter((o) => jogos.some((j) => j.origem === o))
+  if (lojas.length === 0) return null
   return (
     <ul className="lojas">
       {lojas.map((origem) => (
         <li key={origem} title={NOMES_DAS_LOJAS[origem]}>
-          <IconeLoja origem={origem} size={24} />
+          <IconeLoja origem={origem} size={20} />
           <span className="so-leitor">{NOMES_DAS_LOJAS[origem]}</span>
         </li>
       ))}
@@ -235,7 +225,7 @@ function Numeros({ jogos, retro, nivel }: { jogos: JogoNaTela[]; retro: JogoDoRe
       {nivel ? <CartaoNivel nivel={nivel} /> : <NivelCarregando />}
       {numeros.map(([id, Icone, valor, texto]) => (
         <li key={id} className={id} title={id === 'platinas' ? t('Jogos com todas as conquistas') : undefined}>
-          <Icone aria-hidden size={34} strokeWidth={1.75} />
+          <Icone aria-hidden size={22} strokeWidth={1.75} />
           <span>
             <strong>{valor?.toLocaleString(localidade()) ?? '…'}</strong> {texto}
           </span>

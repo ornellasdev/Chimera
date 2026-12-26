@@ -2,13 +2,13 @@ import { ChevronRight, Clock, CloudUpload, Gamepad2, Gem, Pencil, Settings, Trop
 import { useState, type CSSProperties } from 'react'
 import type { ContaNaTela, JogoDoRetro, JogoNaTela } from '@app/compartilhado/api'
 import { vitrine, type ConquistaComJogo } from '@app/renderer/src/colecao'
+import { BlocosDoPerfil } from '@app/renderer/src/componentes/BlocosDoPerfil'
 import { BordaNivel } from '@app/renderer/src/componentes/BordaNivel'
 import { NivelCarregando } from '@app/renderer/src/componentes/Carregando'
 import { ListaVitrine } from '@app/renderer/src/componentes/Conquistas'
 import { EditarPerfil } from '@app/renderer/src/componentes/EditarPerfil'
 import { Arte } from '@app/renderer/src/componentes/Imagens'
 import { ListaAtividade } from '@app/renderer/src/componentes/ListaAtividade'
-import { MusicaDoSpotify } from '@app/renderer/src/componentes/MusicaDoSpotify'
 import { SeloDoPlano } from '@app/renderer/src/componentes/Plano'
 import { TituloDoPerfil } from '@app/renderer/src/componentes/Verificado'
 import { Progresso } from '@app/renderer/src/componentes/Progresso'
@@ -63,11 +63,13 @@ export function Perfil(props: Props) {
           {faixa && <BordaNivel faixa={faixa} traco={1.6} />}
           <Foto key={conta.avatar} nome={nome} endereco={conta.avatar} />
         </span>
-        <TituloDoPerfil nome={nome} selo={conta.verificacao} />
-        <SeloDoPlano assinatura={conta.assinatura} />
-        {musica && <MusicaDoSpotify musica={musica} inteira />}
+        <div className="nome-e-plano">
+          <TituloDoPerfil nome={nome} selo={conta.verificacao} />
+          <SeloDoPlano assinatura={conta.assinatura} />
+        </div>
         {conta.descricao && <p className="descricao">{conta.descricao}</p>}
       </header>
+      <BlocosDoPerfil jogos={jogos} musica={musica} />
       <Numeros jogos={jogos} retro={retro ?? []} nivel={nivel} />
       <button type="button" className="ir-para-saves" onClick={abrirSaves}>
         <CloudUpload aria-hidden size={22} strokeWidth={1.75} />

@@ -545,7 +545,7 @@ try {
   await pagina.getByLabel('Ordenar conquistas por').selectOption('novas')
   await pagina.getByText('Primeira noite').waitFor()
   await botao(abas, 'Atividade').click()
-  await pagina.getByText('01/02/2026').waitFor()
+  await pagina.getByText('01/02/2026', { exact: true }).waitFor()
   await botao(abas, 'Visão geral').click()
   await botao(pagina, 'Editar perfil').click()
   const editar = pagina.getByRole('dialog')
@@ -616,10 +616,47 @@ try {
   await mini('Ana Luz').getByRole('heading', { name: 'Escutando no Spotify' }).waitFor()
   await mini('Ana Luz').getByRole('heading', { name: 'Bio' }).waitFor()
   await foto('mini-perfil-proprio')
-  await contar('jogos:mudaram', jogosDeAntes)
-  await contar('amigos:mudaram', amigosDeAntes)
   await pagina.keyboard.press('Escape')
   await mini('Ana Luz').waitFor({ state: 'detached' })
+
+  // O perfil com textos compridos, na janela normal e na menor: nada passa da largura nem fica por cima da capa.
+  const blocos = pagina.locator('.bloco-do-perfil')
+  const tamanho = pagina.viewportSize()
+  assert.equal(await blocos.count(), 2)
+  await blocos.getByText('Jogando agora').waitFor()
+  const curtos = await pagina.evaluate(() =>
+    ['.perfil h1', '.perfil .descricao', '.bloco-do-perfil strong', 'button.bloco-do-perfil strong'].map((onde) => {
+      const parte = document.querySelector(onde)
+      const antes = parte.textContent
+      parte.firstChild.data = onde.includes('descricao') ? 'Uma descrição comprida, com tudo. '.repeat(6).slice(0, 190) : 'Umnomesemespaços'.repeat(onde.includes('h1') ? 2 : 6)
+      return [onde, antes]
+    })
+  )
+  for (const [nome, medidas] of [['normal', tamanho], ['pequena', { width: 960, height: 600 }]]) {
+    await pagina.setViewportSize(medidas)
+    await foto(`perfil-comprido-${nome}`)
+    const medida = await pagina.evaluate(() => {
+      const caixa = (onde) => document.querySelector(onde).getBoundingClientRect()
+      const perfil = document.querySelector('.perfil')
+      const main = perfil.closest('main')
+      return {
+        sobra: Math.max(main.scrollWidth - main.clientWidth, perfil.scrollWidth - perfil.clientWidth),
+        distancia: caixa('.dados-do-perfil').top - caixa('.capa-do-perfil').bottom,
+        foraDoBloco: [...document.querySelectorAll('.bloco-do-perfil')].some((b) => b.scrollWidth > b.clientWidth)
+      }
+    })
+    assert.ok(medida.sobra <= 0 && medida.distancia >= 0 && !medida.foraDoBloco, `${nome}: ${JSON.stringify(medida)}`)
+  }
+  await pagina.setViewportSize(tamanho)
+  await pagina.evaluate((curtos) => curtos.forEach(([onde, antes]) => (document.querySelector(onde).firstChild.data = antes)), curtos)
+  // Sem jogo e sem música, os blocos não deixam um buraco.
+  await contar('amigos:mudaram', amigosDeAntes)
+  await blocos.nth(1).waitFor({ state: 'detached' })
+  await foto('perfil-so-com-o-jogo')
+  await contar('jogos:mudaram', [])
+  await pagina.locator('.blocos-do-perfil').waitFor({ state: 'detached' })
+  await foto('perfil-vazio')
+  await contar('jogos:mudaram', jogosDeAntes)
 
   // Conversa: chega uma mensagem nova, a pessoa lê, responde e apaga.
   await pagina.getByRole('button', { name: /Conversas.*1 mensagem nova/ }).waitFor({ timeout: 65_000 })
