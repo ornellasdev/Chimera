@@ -1,3 +1,7 @@
+# 0.41.1
+
+- Encerrar uma chamada com um amigo não mostra mais que ele está ligando para você. Se ele ligar de novo, o aviso toca normalmente, no computador e no celular.
+
 # 0.41.0
 
 - Em Stardew Valley, o Kymera agora libera sozinho as conquistas da Steam, mesmo que o jogo não venha dela. Ele lê o seu save com o jogo aberto, avisa poucos segundos depois de o jogo salvar e soma o XP. Outros jogos vêm depois.

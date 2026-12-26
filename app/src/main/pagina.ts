@@ -260,9 +260,10 @@ export class Pagina implements ApiDaPagina {
     const procurado = simples(nome)
     let achado = this.achados.get(procurado)
     if (!achado) {
-      achado = this.opcoes.loja.procurar(nome).then((jogos) => {
-        const iguais = jogos.filter((j) => simples(j.nome) === procurado)
-        return iguais.length === 1 ? iguais[0]!.appId : null
+      // O nome do jogo aqui pode estar em inglês, e o da loja, traduzido, ou o contrário.
+      achado = Promise.all((['pt', 'en'] as const).map((qual) => this.opcoes.loja.procurar(nome, qual))).then((buscas) => {
+        const iguais = new Set(buscas.flat().filter((j) => simples(j.nome) === procurado).map((j) => j.appId))
+        return iguais.size === 1 ? [...iguais][0]! : null
       })
       this.achados.set(procurado, achado)
       achado.catch(() => this.achados.delete(procurado))
