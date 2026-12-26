@@ -1221,6 +1221,7 @@ try {
   await foto('retro-ligar')
   await botao(dialogo, 'Ligar').click()
   await pagina.getByText('1.245 pontos no hardcore').waitFor()
+  assert.deepEqual(servidor.retro, { usuario: '00ANA', chave: CHAVE })
   await pagina.getByRole('button', { name: /^Sonic the Hedgehog/ }).click()
   await dialogo.getByText('Isso foi fácil').waitFor()
   await foto('retro-jogo')

@@ -1,6 +1,6 @@
-import { Buffer } from 'node:buffer'
-import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { Hono } from 'hono'
+import { criarCifra } from './cifra.ts'
 import type { Variaveis } from './contas.ts'
 import { montarEndereco, type Chaves } from './provedores.ts'
 import type { Selo } from './selo.ts'
@@ -68,25 +68,7 @@ interface Opcoes {
  * o aplicativo guarda a renovação cifrada, que só este servidor abre e só para a mesma conta.
  */
 export function criarDrive({ google, selo, segredo, volta }: Opcoes) {
-  const chave = createHmac('sha256', segredo).update('drive').digest()
-
-  const fechar = (renovacao: string, pessoa: string): string => {
-    const inicio = randomBytes(12)
-    const cifra = createCipheriv('aes-256-gcm', chave, inicio).setAAD(Buffer.from(pessoa))
-    const dados = Buffer.concat([cifra.update(renovacao, 'utf8'), cifra.final()])
-    return Buffer.concat([inicio, cifra.getAuthTag(), dados]).toString('base64url')
-  }
-  const abrir = (texto: string, pessoa: string): string | null => {
-    try {
-      const bytes = Buffer.from(texto, 'base64url')
-      const cifra = createDecipheriv('aes-256-gcm', chave, bytes.subarray(0, 12), { authTagLength: 16 })
-      cifra.setAAD(Buffer.from(pessoa)).setAuthTag(bytes.subarray(12, 28))
-      return Buffer.concat([cifra.update(bytes.subarray(28)), cifra.final()]).toString('utf8')
-    } catch {
-      return null
-    }
-  }
-
+  const { fechar, abrir } = criarCifra(segredo, 'drive')
   const app = new Hono<{ Variables: Variaveis }>()
   const falhou = (erro: unknown) => {
     console.error(erro)

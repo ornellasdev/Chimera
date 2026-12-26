@@ -413,6 +413,7 @@ export function registrarJogos(): Jogos {
     abrir: (endereco) => shell.openExternal(endereco),
     imagem: (caminho) => `${PROTOCOLO_CAPA}://retro${caminho}`,
     endereco: process.env.KYMERA_RETRO || undefined,
+    ...(SERVIDOR && { conta: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo) }),
     aoMudar: (estado) => {
       enviar(CANAIS.retroMudou, estado)
       // Os jogos de emulador da biblioteca mostram estas conquistas.
@@ -1243,7 +1244,7 @@ export function registrarJogos(): Jogos {
     const apagado = await amigos.apagar()
     if (apagado.ok) {
       await saves.desligar()
-      await retro.desligar()
+      await retro.esquecer()
       sair()
     }
     return apagado

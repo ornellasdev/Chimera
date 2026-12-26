@@ -10,6 +10,7 @@ import {
   type ResultadoConquistas,
   type RetroNaTela
 } from '../compartilhado/api'
+import type { Resposta } from './conta'
 
 const SITE = 'https://retroachievements.org'
 const IMAGENS = 'https://media.retroachievements.org'
@@ -25,6 +26,8 @@ const MAIOR_LISTA = 5000
 /** O site manda no máximo 500 conquistas por pedido, das mais antigas para as mais novas. */
 const CONQUISTAS_POR_PEDIDO = 500
 const MAIS_PEDIDOS_DE_CONQUISTAS = 20
+/** O intervalo entre as perguntas ao Kymera sobre a ligação. */
+const INTERVALO_DA_CONTA_MS = 60_000
 const IMAGEM = /^\/(Images|Badge|UserPic)\/[\w.-]+\.(png|jpg|webp)$/
 
 const OK: Resultado = { ok: true }
@@ -53,6 +56,8 @@ export interface DadosDoRetro {
   jogos: JogoDoRetro[]
   /** Todas as feitas. Até a 0.36.0, só as do último mês. */
   recentes: Feita[]
+  /** A conta do Kymera já tem esta ligação. `false` enquanto falta mandar, e ausente até a 0.44.0. */
+  naConta?: boolean
 }
 
 export interface GuardaDoRetro {
@@ -78,6 +83,13 @@ interface Opcoes {
   aoMudar(estado: RetroNaTela): void
   aoTerminarPartida?(resumo: ResumoDaPartida): void
   endereco?: string
+  /** Pedido ao servidor do Kymera, que leva a ligação aos outros aparelhos da pessoa. */
+  conta?<T>(metodo: string, caminho: string, corpo?: unknown): Promise<Resposta<T>>
+}
+
+interface Ligacao {
+  usuario: string
+  chave: string
 }
 
 class ErroDoRetro extends Error {}
@@ -139,6 +151,7 @@ export class Retro {
   private atualizadoEm = 0
   /** Depois de ler todas as conquistas uma vez, o Kymera só pede as novas. */
   private leuTodas = false
+  private sincronizadoEm = 0
   private emulador: EmuladorAberto | null = null
   private abertoEm = 0
   private jogando: { jogo: number; nome: string; console: string } | null = null
@@ -154,6 +167,7 @@ export class Retro {
     this.dono = dono
     this.guarda = guarda
     this.limpar()
+    this.sincronizadoEm = 0
     const { vez } = this
     this.pronto = (guarda?.ler() ?? Promise.resolve(null))
       .catch((erro) => {
@@ -165,6 +179,7 @@ export class Retro {
         this.dados = dados
         this.avisar()
         this.acompanhar()
+        void this.sincronizar()
       })
     return this.pronto
   }
@@ -180,33 +195,32 @@ export class Retro {
 
   async ver(): Promise<RetroNaTela> {
     await this.pronto
+    void this.sincronizar()
     return this.naTela()
   }
 
   async ligar(nome: string, chave: string): Promise<Resultado> {
     await this.pronto
-    const { vez, guarda } = this
-    if (!guarda) return { ok: false, erro: 'Entre na sua conta do Kymera primeiro.' }
+    if (!this.guarda) return { ok: false, erro: 'Entre na sua conta do Kymera primeiro.' }
     const pessoa = String(nome).trim()
     const segredo = String(chave).trim()
     if (!pessoa || !segredo) return { ok: false, erro: 'Preencha o nome e a chave.' }
-    try {
-      const perfil = await this.pedir('GetUserProfile', { u: pessoa }, segredo)
-      if (!perfil?.User) throw new ErroDoRetro('O RetroAchievements não tem ninguém com esse nome.')
-      if (this.vez !== vez) return OK
-      this.dados = { chave: segredo, jogos: [], recentes: [], ...this.lerPerfil(perfil) }
-      this.erro = null
-      await this.guardar()
-      this.avisar()
-      this.acompanhar()
-      void this.atualizar()
-      return OK
-    } catch (erro) {
-      return this.explicar(erro)
-    }
+    const resultado = await this.abrir(pessoa, segredo, false)
+    if (resultado.ok) await this.mandar()
+    return resultado
   }
 
-  async desligar(): Promise<void> {
+  /** Desliga em todos os aparelhos. Sem o servidor, a ligação voltaria sozinha, então nada muda. */
+  async desligar(): Promise<Resultado> {
+    await this.pronto
+    const resposta = await this.opcoes.conta?.('DELETE', '/retro')
+    if (resposta && !resposta.ok) return { ok: false, erro: resposta.erro }
+    await this.esquecer()
+    return OK
+  }
+
+  /** Apaga só o que está neste aparelho. */
+  async esquecer(): Promise<void> {
     this.limpar()
     await this.guarda?.apagar()
     this.avisar()
@@ -231,6 +245,7 @@ export class Retro {
 
   async atualizarSeVelho(): Promise<void> {
     await this.pronto
+    await this.sincronizar()
     if (this.dados && Date.now() - this.atualizadoEm > VALIDADE_MS) await this.atualizar()
   }
 
@@ -330,6 +345,62 @@ export class Retro {
 
   // Por dentro
 
+  private async abrir(usuario: string, chave: string, naConta: boolean): Promise<Resultado> {
+    const { vez } = this
+    try {
+      const perfil = await this.pedir('GetUserProfile', { u: usuario }, chave)
+      if (!perfil?.User) throw new ErroDoRetro('O RetroAchievements não tem ninguém com esse nome.')
+      if (this.vez !== vez) return OK
+      // O que ainda estiver chegando da ligação anterior não vale para esta.
+      this.limpar()
+      this.dados = { chave, jogos: [], recentes: [], naConta, ...this.lerPerfil(perfil) }
+      await this.guardar()
+      this.avisar()
+      this.acompanhar()
+      void this.atualizar()
+      return OK
+    } catch (erro) {
+      return this.explicar(erro)
+    }
+  }
+
+  /** Deixa este aparelho com a ligação que está na conta do Kymera, que pode ter mudado em outro. */
+  private async sincronizar(): Promise<void> {
+    const { vez, dados, opcoes } = this
+    if (!opcoes.conta || !this.guarda || Date.now() - this.sincronizadoEm < INTERVALO_DA_CONTA_MS) return
+    this.sincronizadoEm = Date.now()
+    // A pessoa ligou aqui por último, sem o servidor responder.
+    if (dados?.naConta === false) return this.mandar()
+    const resposta = await opcoes.conta<{ ligacao: Ligacao | null }>('GET', '/retro')
+    if (this.vez !== vez) return
+    if (!resposta.ok) {
+      // O servidor não consegue mais abrir a que guardou.
+      if (resposta.status === 409) await this.mandar()
+      else this.sincronizadoEm = 0
+      return
+    }
+    const { ligacao } = resposta.dados
+    if (!ligacao) {
+      if (dados?.naConta) await this.esquecer()
+      else await this.mandar()
+    } else if (dados?.ulid !== ligacao.usuario || dados.chave !== ligacao.chave) {
+      await this.abrir(ligacao.usuario, ligacao.chave, true)
+    } else if (!dados.naConta) {
+      this.dados!.naConta = true
+      await this.guardar()
+    }
+  }
+
+  private async mandar(): Promise<void> {
+    const { vez, dados, opcoes } = this
+    if (!dados || !opcoes.conta) return
+    const ligacao: Ligacao = { usuario: dados.ulid, chave: dados.chave }
+    const resposta = await opcoes.conta('PUT', '/retro', ligacao)
+    if (!resposta.ok || this.vez !== vez) return
+    this.dados!.naConta = true
+    await this.guardar()
+  }
+
   private naTela(): RetroNaTela {
     const { dados, jogando } = this
     return {
@@ -427,7 +498,8 @@ export class Retro {
         this.listarFeitas(dados)
       ])
       if (this.vez !== vez) return OK
-      this.dados = { ...dados, ...this.lerPerfil(perfil), jogos, recentes }
+      // A ligação pode ter ido para a conta enquanto o site respondia.
+      this.dados = { ...this.dados!, ...this.lerPerfil(perfil), jogos, recentes }
       this.leuTodas = true
       this.erro = null
       this.atualizadoEm = Date.now()

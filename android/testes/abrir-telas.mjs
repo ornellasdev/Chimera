@@ -63,6 +63,9 @@ let anexos
 /** Enquanto não termina, as contagens de conquistas ficam sem resposta. */
 let contagens
 
+/** A conta do RetroAchievements que o servidor guarda. */
+let ligacaoDoRetro = null
+
 async function responder(url, metodo, corpo) {
   const { pathname, searchParams } = url
   const daPagina = paginas(metodo, pathname.split('/eu')[1] ?? '', searchParams, corpo)
@@ -75,6 +78,10 @@ async function responder(url, metodo, corpo) {
   if (dasPartidas) return dasPartidas
   const dosServidores = await servidores(metodo, pathname.split('/eu')[1] ?? '', corpo, searchParams.get('texto'))
   if (dosServidores) return dosServidores
+  if (pathname.endsWith('/eu/retro')) {
+    if (metodo !== 'GET') ligacaoDoRetro = metodo === 'PUT' ? corpo : null
+    return { ligacao: ligacaoDoRetro }
+  }
   if (pathname.endsWith('/eu/canal')) return { canal: null, firebase: { projeto: 'p', remetente: '1', app: 'a', chave: 'c' }, imagens: true, gifs: 'chave-do-klipy' }
   if (pathname.endsWith('/eu/imagens')) return anexos.guardar(corpo)
   if (pathname.endsWith('/eu/conversas')) {
@@ -245,6 +252,7 @@ try {
     }, '0')
     paginas = criarPaginas()
     const retro = criarRetro()
+    ligacaoDoRetro = null
     const outroLado = await contexto.newPage()
     const estudio = await criarEstudio((codigo) => outroLado.evaluate(codigo))
     servidores.ligarVoz(estudio, (aviso) => pagina.evaluate((a) => window.kymera.vozAvisou.enviar(a), aviso))
@@ -748,6 +756,7 @@ try {
     await conferir('retro-ligar')
     await dialogo.getByRole('button', { name: 'Ligar', exact: true }).click()
     await pagina.getByText('1.245 pontos no hardcore').waitFor()
+    assert.deepEqual(ligacaoDoRetro, { usuario: '00ANA', chave: CHAVE })
     await pagina.getByRole('button', { name: /^Sonic the Hedgehog/ }).scrollIntoViewIfNeeded()
     await conferir('retro')
     await pagina.getByRole('button', { name: /^Sonic the Hedgehog/ }).click()

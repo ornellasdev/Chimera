@@ -27,8 +27,11 @@ const naMemoria = (): GuardaDoRetro & { dados: DadosDoRetro | null } => ({
   }
 })
 
-const criar = () =>
+type Conta = NonNullable<ConstructorParameters<typeof Retro>[0]['conta']>
+
+const criar = (conta?: Conta) =>
   new Retro({
+    conta,
     versao: '1.2.3',
     buscar: async (url) => {
       enderecos.push(url)
@@ -115,6 +118,87 @@ it('lista cada conquista com a raridade', async () => {
   expect(resultado.conquistas.map((c) => c.feita)).toEqual([true, true, false, false])
   expect(resultado.conquistas[0]).toMatchObject({ feitaEm: '2026-11-30T10:00:00.000Z', raridade: 50, fonte: 'retro' })
   expect(resultado.conquistas[3]!.icone).toBe('https://media.retroachievements.org/Badge/4_lock.png')
+})
+
+describe('em mais de um aparelho', () => {
+  const NA_CONTA = { usuario: '00ANA', chave: CHAVE }
+  let servidor: { ligacao: { usuario: string; chave: string } | null; status: number }
+  const conta: Conta = async (metodo, _, corpo) => {
+    if (servidor.status !== 200) return { ok: false, erro: 'O servidor do Kymera falhou.', status: servidor.status }
+    if (metodo !== 'GET') servidor.ligacao = (corpo as typeof NA_CONTA | undefined) ?? null
+    return { ok: true, dados: { ligacao: servidor.ligacao } as never }
+  }
+  const aparelho = async (guarda = naMemoria()) => {
+    const retro = criar(conta)
+    await retro.usar('ana', guarda)
+    await vi.advanceTimersByTimeAsync(0)
+    return { retro, guarda, ligada: async () => (await retro.ver()).conta !== null }
+  }
+  /** A pessoa volta ao Kymera um tempo depois. */
+  const voltar = async ({ retro }: { retro: Retro }) => {
+    await vi.advanceTimersByTimeAsync(61_000)
+    await retro.atualizarSeVelho()
+  }
+  beforeEach(() => {
+    servidor = { ligacao: null, status: 200 }
+  })
+
+  it('ligar em um liga no outro, e desligar também', async () => {
+    const pc = await aparelho()
+    const celular = await aparelho()
+    expect(await pc.retro.ligar('ana', CHAVE)).toEqual({ ok: true })
+    expect(servidor.ligacao).toEqual(NA_CONTA)
+    await voltar(celular)
+    expect(await celular.ligada()).toBe(true)
+    // Um aparelho novo já abre com ela.
+    expect(await (await aparelho()).ligada()).toBe(true)
+
+    expect(await celular.retro.desligar()).toEqual({ ok: true })
+    await voltar(pc)
+    expect(await pc.ligada()).toBe(false)
+    expect(pc.guarda.dados).toBeNull()
+    expect(servidor.ligacao).toBeNull()
+  })
+
+  it('leva à conta a ligação de uma versão antiga, sem trocar a que já está lá', async () => {
+    const { guarda } = await ligado()
+    delete guarda.dados!.naConta
+    await aparelho(guarda)
+    expect(servidor.ligacao).toEqual(NA_CONTA)
+
+    const antiga = await ligado()
+    antiga.guarda.dados = { ...antiga.guarda.dados!, naConta: undefined, chave: 'antiga' }
+    await aparelho(antiga.guarda)
+    expect(antiga.guarda.dados.chave).toBe(CHAVE)
+  })
+
+  it('sem o servidor, liga só aqui, manda depois e não desliga', async () => {
+    servidor.status = 500
+    const pc = await aparelho()
+    expect(await pc.retro.ligar('ana', CHAVE)).toEqual({ ok: true })
+    await voltar(pc)
+    expect(await pc.ligada()).toBe(true)
+    expect((await pc.retro.desligar()).ok).toBe(false)
+    expect(await pc.ligada()).toBe(true)
+    servidor.status = 200
+    await voltar(pc)
+    expect(servidor.ligacao).toEqual(NA_CONTA)
+  })
+
+  it('manda de novo quando o servidor não consegue abrir a dele', async () => {
+    const { retro, guarda } = await aparelho()
+    await retro.ligar('ana', CHAVE)
+    servidor.ligacao = null
+    const pedidos: string[] = []
+    const outro = criar(async (metodo) => {
+      pedidos.push(metodo)
+      return metodo === 'GET' ? { ok: false, erro: '', status: 409 } : { ok: true, dados: {} as never }
+    })
+    await outro.usar('ana', guarda)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(pedidos).toEqual(['GET', 'PUT'])
+    expect((await outro.ver()).conta?.nome).toBe('ana')
+  })
 })
 
 describe('com um emulador aberto', () => {

@@ -129,13 +129,10 @@ export function RetroAchievements({ aoFalhar }: Props) {
           titulo={t('Desligar o RetroAchievements?')}
           confirmar={t('Desligar|conta')}
           perigo
-          aoConfirmar={async () => {
-            await window.kymera.retro.desligar()
-            return { ok: true }
-          }}
+          aoConfirmar={() => window.kymera.retro.desligar()}
           aoFechar={fechar}
         >
-          <p>{t('A chave sai deste aparelho, e as conquistas somem do Kymera. No site, tudo continua como está.')}</p>
+          <p>{t('A conta é desligada em todos os seus aparelhos, e as conquistas somem do Kymera. No site, tudo continua como está.')}</p>
         </Dialogo>
       )}
       {aberto && typeof aberto === 'object' && (
@@ -192,7 +189,7 @@ function Ligar({ abrirFora, aoFechar }: { abrirFora: (lugar: LugarDoRetro) => vo
         {t('Pegar a chave no site')}
       </button>
       <p className="nota">
-        {t('No site, entre na sua conta e copie a "Web API Key", na parte "Keys". O Kymera nunca pede a sua senha. A chave só lê as suas conquistas e fica guardada só neste aparelho.')}
+        {t('No site, entre na sua conta e copie a "Web API Key", na parte "Keys". O Kymera nunca pede a sua senha. A chave só lê as suas conquistas. Ela fica cifrada na sua conta do Kymera, para valer em todos os seus aparelhos.')}
       </p>
     </Dialogo>
   )

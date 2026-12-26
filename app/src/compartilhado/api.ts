@@ -1340,9 +1340,9 @@ export type LugarDoRetro = 'inicio' | 'chave' | 'emuladores' | number
 /** O Kymera só lê: quem desbloqueia as conquistas é o emulador. */
 export interface ApiDoRetro {
   ver(): Promise<RetroNaTela>
-  /** A chave é a "Web API Key" do site, e fica só neste aparelho. */
+  /** A chave é a "Web API Key" do site. A ligação vale em todos os aparelhos da conta do Kymera. */
   ligar(nome: string, chave: string): Promise<Resultado>
-  desligar(): Promise<void>
+  desligar(): Promise<Resultado>
   atualizar(): Promise<Resultado>
   verJogo(id: number): Promise<ResultadoConquistas>
   abrirFora(lugar: LugarDoRetro): Promise<Resultado>
