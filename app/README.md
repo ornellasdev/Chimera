@@ -199,7 +199,7 @@ Os sons da chamada ficam em `Sons/OGG/chamada`, e `avisos.ts` escolhe qual tocar
 
 A sala tem três modos, em `vistas.ts`: a Sala mostra as pessoas, o Destaque, uma transmissão grande, e o Multiview, todas. Só chega o que está na tela, e no Multiview as transmissões pequenas vêm com menos pontos. Só uma toca o som por vez, até a pessoa ligar o de outra. O volume da voz e da transmissão de cada pessoa fica guardado no aparelho.
 
-A qualidade da tela tem dois limites, e vale o menor: o de quem transmite, guardado no aparelho, e o que cada pessoa que assiste pede. O pedido vai pela própria conexão, e as versões até a 0.22.0 o ignoram. Cada pessoa recebe uma cópia da imagem, e todas juntas usam até 12 Mbps. `qualidade.ts` faz essas contas e mede, a cada segundo, o que está passando.
+A tela é transmitida em uma das qualidades de `LIBERADAS`, em `qualidade.ts`. Hoje só há 720p a 60 FPS, para segurar o custo. A tela mostra a qualidade escolhida, e não a de cada instante. Quem assiste pode pedir menos, e vale o menor dos dois. O pedido vai pela própria conexão, e as versões até a 0.22.0 o ignoram. Cada pessoa recebe uma cópia da imagem, e todas juntas usam até 12 Mbps. `qualidade.ts` faz essas contas. Com outra opção liberada, quem transmite precisa passar a contar a sua a quem assiste, para o selo dos dois lados ser o mesmo.
 
 Os links `kymera://convite/CÓDIGO` abrem o Kymera na confirmação de um convite. No Windows, o próprio aplicativo os registra, e no Linux, o pacote instalado.
 

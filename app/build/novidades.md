@@ -1,6 +1,4 @@
-# 0.42.0
+# 0.42.1
 
-- Os pedidos de amizade agora aparecem em poucos segundos, no computador e no celular. Antes, demoravam até 3 minutos.
-- Quando alguém pede para ser seu amigo, o Kymera toca um som e mostra uma notificação. No celular, ela aparece também com o Kymera fechado. O volume fica em Configurações, Voz e vídeo.
-- Quem enviou o pedido também vê na hora quando ele é aceito.
-- No computador, a conexão dos saves com o Google Drive ficou mais estável em redes com proxy.
+- A transmissão de tela agora é sempre em 720p a 60 FPS, no computador e no celular.
+- O contador que mudava durante a transmissão saiu. A tela mostra só a qualidade escolhida, para quem transmite e para quem assiste.

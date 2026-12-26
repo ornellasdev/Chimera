@@ -34,11 +34,11 @@ import { escolheSaida } from '../voz/aparelhos'
 import type { SalaAberta } from '../voz/chamada'
 import { useVoz } from '../voz/contexto'
 import { ipOculto } from '../voz/ip'
-import { ALTURAS_DE_QUEM_VE, descreverMedida, SEM_LIMITE, type Medida } from '../voz/qualidade'
+import { ALTURAS_DE_QUEM_VE, ateOLiberado, nomeDaQualidade, SEM_LIMITE, type QualidadeFixa } from '../voz/qualidade'
 import { quemTransmite, type Modo } from '../voz/vistas'
 import { VOLUME_CHEIO } from '../voz/volumes'
 import { Escolha } from './Aparelhos'
-import { EscolherQualidade } from './EscolherQualidade'
+import { EscolherQualidade, QualidadeDaTela } from './EscolherQualidade'
 import { Foto, Novas } from './ListaAmigos'
 import { Menu } from './Menu'
 import { ComMiniPerfil } from './MiniPerfil'
@@ -333,7 +333,7 @@ function Transmissao({ pessoa, jogo, todas, tamanho }: PropsTransmissao) {
   const quadro = useRef<HTMLElement>(null)
   const parado = useParado(quadro)
   const imagem = eu ? estado.minhaTela : estado.telas.get(id)
-  const medida = eu ? melhorMedida(estado.enviando) : estado.recebendo.get(id)
+  const qualidade = eu ? estado.qualidade : ateOLiberado(estado.pedidas.get(id) ?? SEM_LIMITE)
   const pequena = tamanho === 'pequena'
   const outras = todas.filter((p) => p.id !== id)
   const dono = eu ? t('Sua transmissão') : nome
@@ -372,14 +372,14 @@ function Transmissao({ pessoa, jogo, todas, tamanho }: PropsTransmissao) {
           </Menu>
         )}
         <span className="folga" />
-        {tamanho === 'destaque' && <SeloDaQualidade medida={medida} />}
+        {tamanho === 'destaque' && <SeloDaQualidade qualidade={qualidade} />}
         {tamanho !== 'destaque' && todas.length > 1 && fixar}
         {tamanho !== 'destaque' && <BotaoTelaCheia alvo={quadro} nome={t('{dono} em tela cheia', { dono })} />}
       </figcaption>
       <div className="pe-do-video">
         {eu ? <QuemEstaVendo pessoas={estado.pessoas} /> : <VolumeDaTransmissao pessoa={pessoa} soBotao={pequena} comNumero={tamanho === 'grande'} />}
         <span className="folga" />
-        {tamanho === 'grande' && <SeloDaQualidade medida={medida} />}
+        {tamanho === 'grande' && <SeloDaQualidade qualidade={qualidade} />}
         {!pequena && (
           <Menu nome={t('Qualidade')} paraCima icone={<Settings aria-hidden size={22} />}>
             <QualidadeDaTransmissao pessoa={pessoa} />
@@ -404,18 +404,10 @@ function Transmissao({ pessoa, jogo, todas, tamanho }: PropsTransmissao) {
   )
 }
 
-/** Quem transmite manda uma cópia para cada pessoa. A melhor delas mostra o que está saindo. */
-const melhorMedida = (medidas: ReadonlyMap<string, Medida | null>) =>
-  [...medidas.values()].reduce<Medida | null>((melhor, m) => (m && (!melhor || m.altura > melhor.altura) ? m : melhor), null)
-
-function SeloDaQualidade({ medida }: { medida: Medida | null | undefined }) {
-  if (!medida) return null
-  return (
-    <span className="selo-da-qualidade" title={descreverMedida(medida)}>
-      {t('{altura}p {quadros} FPS', { altura: medida.altura, quadros: medida.quadros })}
-    </span>
-  )
-}
+/** A qualidade escolhida, e não a de cada instante: o número fica parado durante a transmissão. */
+const SeloDaQualidade = ({ qualidade }: { qualidade: QualidadeFixa }) => (
+  <span className="selo-da-qualidade">{nomeDaQualidade(qualidade)}</span>
+)
 
 const LIMITES = {
   internet: t('A internet está segurando a qualidade.'),
@@ -425,7 +417,7 @@ const LIMITES = {
 /** Para quem a própria tela vai. */
 function QuemEstaVendo({ pessoas }: { pessoas: PessoaNaVoz[] }) {
   const { estado } = useVoz()
-  const limite = [...estado.enviando.values()].find((m) => m?.limite)?.limite
+  const limite = [...estado.enviando.values()].find((l) => l !== null)
   const nomes = [...estado.enviando.keys()].map((id) => pessoas.find((p) => p.id === id)?.nome ?? t('Alguém'))
   return (
     <p className="quem-ve">
@@ -435,44 +427,21 @@ function QuemEstaVendo({ pessoas }: { pessoas: PessoaNaVoz[] }) {
   )
 }
 
-/** A qualidade e os quadros, para mandar ou para receber, com a medida de agora. */
+/** A qualidade para mandar ou para receber. */
 function QualidadeDaTransmissao({ pessoa: { id, eu, nome } }: { pessoa: PessoaNaVoz }) {
-  const { chamada, estado, escolhas } = useVoz()
-  const { qualidade, enviando, pessoas, pedidas, recebendo } = estado
-  if (!eu) {
-    const medida = recebendo.get(id)
-    return (
-      <div className="ajuste-da-qualidade">
-        <p>{medida ? t('Chegando agora: {medida}', { medida: descreverMedida(medida) }) : t('Esperando a imagem…')}</p>
-        <EscolherQualidade
-          de={t('do vídeo de {nome}', { nome })}
-          valor={pedidas.get(id) ?? SEM_LIMITE}
-          alturas={ALTURAS_DE_QUEM_VE}
-          semLimite={t('Automática')}
-          aoMudar={(q) => chamada.pedirQualidade(id, q)}
-        />
-      </div>
-    )
-  }
+  const { chamada, estado } = useVoz()
   return (
     <div className="ajuste-da-qualidade">
-      {enviando.size > 0 && (
-        <ul aria-label={t('Quem está vendo')}>
-          {[...enviando].map(([quem, medida]) => (
-            <li key={quem}>
-              <span>{pessoas.find((p) => p.id === quem)?.nome ?? t('Alguém')}</span>
-              {medida ? descreverMedida(medida) : t('Começando…')}
-            </li>
-          ))}
-        </ul>
+      {eu ? (
+        <QualidadeDaTela />
+      ) : (
+        <EscolherQualidade
+          de={t('do vídeo de {nome}', { nome })}
+          valor={estado.pedidas.get(id) ?? SEM_LIMITE}
+          alturas={ALTURAS_DE_QUEM_VE}
+          aoMudar={(q) => chamada.pedirQualidade(id, q)}
+        />
       )}
-      <EscolherQualidade
-        de={t('da sua tela')}
-        valor={qualidade}
-        alturas={escolhas.alturas}
-        semLimite={escolhas.semLimite}
-        aoMudar={(q) => void chamada.mudarQualidade(q)}
-      />
     </div>
   )
 }

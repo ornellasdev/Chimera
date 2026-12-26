@@ -50,7 +50,7 @@ O lembrete de uma partida toca 10 minutos antes, mesmo com o Kymera fechado. `Le
 A chamada é a mesma do computador, dentro das telas do Kymera. O que é do Android fica na parte nativa:
 
 - `ChamadaService.java` segura a chamada com outro aplicativo na frente e mostra a notificação com o botão de sair.
-- `TelaCapturada.java` captura a tela em H.264, porque o navegador interno do Android não faz isso. `src/tela.ts` recebe as imagens e as transmite. O som dos jogos do celular não vai junto. A transmissão começa em 720p a 30 quadros por segundo e, durante ela, a pessoa escolhe até 1080p a 60, o que vale também para as próximas. Se o celular não comprimir essa qualidade, a captura volta para 720p a 30.
+- `TelaCapturada.java` captura a tela em H.264, porque o navegador interno do Android não faz isso. `src/tela.ts` recebe as imagens e as transmite. O som dos jogos do celular não vai junto. A transmissão vai em 720p a 60 quadros por segundo, como no computador. Se o celular não comprimir essa qualidade, a captura volta para 720p a 30.
 - `TelaCheia.java` deixa uma transmissão ocupar a tela toda, e `CelularPlugin.abrirJanelinha` encolhe o Kymera para uma janela por cima dos outros aplicativos, só com a transmissão.
 - `Avisos.java` toca quando um amigo liga com o Kymera fechado, com os botões de atender e recusar. Também mostra as mensagens e os pedidos de amizade.
 

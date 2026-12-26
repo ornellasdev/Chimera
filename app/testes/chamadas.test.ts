@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { AvisoDaVoz, EstadoDaVoz } from '../src/compartilhado/api'
 import { ligacoesQueFaltam, SAIDA, type ObjetoDoPipeWire } from '../src/main/pipewire'
 import { Voz } from '../src/main/voz'
 import { Campainha } from '../src/renderer/src/voz/campainha'
-import { descreverMedida, lerQualidade, limitesDoEnvio, medir, SEM_LIMITE, taxaDaImagem } from '../src/renderer/src/voz/qualidade'
+import { ALTURAS_DE_QUEM_VE, ateOLiberado, guardarQualidade, lerQualidade, limitesDoEnvio, qualidadeEscolhida, SEM_LIMITE, taxaDaImagem } from '../src/renderer/src/voz/qualidade'
 import { ajustarOpus, ocultarIp } from '../src/renderer/src/voz/sdp'
 import { mudarVista, quemTransmite, SEM_VISTA, type Vista } from '../src/renderer/src/voz/vistas'
 
@@ -156,15 +156,27 @@ describe('qualidade da tela', () => {
     for (const lixo of [null, 'x', { altura: '720', quadros: NaN }]) expect(lerQualidade(lixo)).toEqual(SEM_LIMITE)
   })
 
-  it('mede o que passou entre duas leituras', () => {
-    const antes = { largura: 1920, altura: 1080, quadros: 30, bytes: 0, quando: 1000 }
-    const agora = { ...antes, bytes: 525_000, quando: 2000, limite: 'bandwidth' }
-    expect(medir(null, agora)).toBeNull()
-    expect(medir(antes, { ...agora, altura: 0 })).toBeNull()
-    const medida = medir(antes, agora)!
-    expect(medida).toEqual({ altura: 1080, quadros: 30, taxa: 4_200_000, limite: 'internet' })
-    expect(descreverMedida(medida)).toBe('1080p, 30 FPS, 4,2 Mbps')
-    expect(descreverMedida({ ...medida, taxa: 640_400 })).toBe('1080p, 30 FPS, 640 kbps')
+  it('só transmite em 720p a 60 FPS, mesmo que a escolha antiga ou o pedido sejam maiores', () => {
+    const guardado = new Map<string, string>()
+    vi.stubGlobal('localStorage', { getItem: (c: string) => guardado.get(c) ?? null, setItem: (c: string, v: string) => guardado.set(c, v) })
+    const liberada = { altura: 720, quadros: 60 }
+    expect(qualidadeEscolhida()).toEqual(liberada)
+    for (const antiga of [SEM_LIMITE, { altura: 1080, quadros: 30 }, { altura: 480, quadros: 15 }]) {
+      guardarQualidade(antiga)
+      expect(qualidadeEscolhida()).toEqual(liberada)
+    }
+    vi.unstubAllGlobals()
+
+    // Quem assiste também segura as versões antigas, que ainda escolhem 1080p ou mais.
+    expect(ateOLiberado(SEM_LIMITE)).toEqual(liberada)
+    expect(ateOLiberado({ altura: 1080, quadros: null })).toEqual(liberada)
+    expect(ateOLiberado({ altura: 480, quadros: 15 })).toEqual({ altura: 480, quadros: 15 })
+    expect(Math.max(...ALTURAS_DE_QUEM_VE)).toBe(720)
+    expect(limitesDoEnvio({ minha: liberada, pedida: SEM_LIMITE, fonte: 1440, quantosVeem: 1 })).toEqual({
+      maxBitrate: 4_500_000,
+      maxFramerate: 60,
+      scaleResolutionDownBy: 2
+    })
   })
 })
 

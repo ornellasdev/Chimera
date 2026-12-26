@@ -1,6 +1,6 @@
 import type { Rele, Sinal } from '../../../compartilhado/api'
 import { usarSaida } from './aparelhos'
-import { DA_CAMERA, lerQualidade, limitesDoEnvio, medir, SEM_LIMITE, type Leitura, type Medida, type Qualidade } from './qualidade'
+import { DA_CAMERA, lerQualidade, limitesDoEnvio, SEM_LIMITE, type Limite, type Qualidade } from './qualidade'
 import { ajustarOpus, ocultarIp, OPUS_DA_VOZ, OPUS_DO_SOM, TAXAS } from './sdp'
 import type { Volumes } from './volumes'
 import { t } from '../../../compartilhado/idioma'
@@ -77,7 +77,6 @@ export class Ligacao {
   private saida: Envio = { tela: null, camera: null, minha: SEM_LIMITE, quantosVeem: { tela: 1, camera: 1 } }
   /** O lado menor do que é capturado aqui. Muda quando a janela ou o celular mudam de forma. */
   private fonte: number | null = null
-  private leituras: { envio: Leitura | null; chegada: Leitura | null } = { envio: null, chegada: null }
   private envio: Promise<void> = Promise.resolve()
   private tentativas = 0
   private avisou = false
@@ -156,32 +155,23 @@ export class Ligacao {
     return this.conexao?.faixas[VOZ]?.receiver.getSynchronizationSources()[0]?.audioLevel ?? 0
   }
 
-  /** A tela que sai daqui e a que chega, com a qualidade de agora, e o tempo de ida e volta em milissegundos. */
-  async medir(): Promise<{ envio: Medida | null; chegada: Medida | null; atraso: number | null }> {
-    const { conexao, leituras } = this
-    const nada = { envio: null, chegada: null, atraso: null }
+  /** O que segura a qualidade da tela que sai daqui, e o tempo de ida e volta em milissegundos. */
+  async medir(): Promise<{ limite: Limite | null; atraso: number | null }> {
+    const { conexao } = this
+    const nada = { limite: null, atraso: null }
     if (!conexao || !this.ligada) return nada
     const { mid, sender } = conexao.faixas[TELA]!
-    const agora: typeof leituras = { envio: null, chegada: null }
+    let limite: Limite | null = null
     let atraso: number | null = null
     const dados = await conexao.pc.getStats()
     for (const d of dados.values()) {
       if (d.type === 'candidate-pair' && d.nominated && d.currentRoundTripTime !== undefined) atraso = Math.round(d.currentRoundTripTime * 1000)
-      if (d.mid !== mid) continue
-      if (d.type === 'inbound-rtp' && this.meuPedido.tela) agora.chegada = ler(d, d.bytesReceived)
-      if (d.type === 'outbound-rtp' && sender.track) {
-        agora.envio = ler(d, d.bytesSent)
-        const { width, height } = dados.get(d.mediaSourceId) ?? {}
-        if (width) this.mudarFonte(Math.min(width, height))
-      }
+      if (d.mid !== mid || d.type !== 'outbound-rtp' || !sender.track) continue
+      limite = MOTIVOS[d.qualityLimitationReason] ?? null
+      const { width, height } = dados.get(d.mediaSourceId) ?? {}
+      if (width) this.mudarFonte(Math.min(width, height))
     }
-    if (conexao !== this.conexao) return nada
-    this.leituras = agora
-    return {
-      envio: agora.envio && medir(leituras.envio, agora.envio),
-      chegada: agora.chegada && medir(leituras.chegada, agora.chegada),
-      atraso
-    }
+    return conexao === this.conexao ? { limite, atraso } : nada
   }
 
   private mudarFonte(fonte: number): void {
@@ -255,7 +245,6 @@ export class Ligacao {
     this.telaComSom = true
     this.somContado = null
     this.fonte = null
-    this.leituras = { envio: null, chegada: null }
     for (const som of this.sons) {
       som.pause()
       som.srcObject = null
@@ -406,21 +395,15 @@ function ladoMenor(trilha: MediaStreamTrack): number | null {
   return width && height ? Math.min(width, height) : null
 }
 
-const ler = (dados: Record<string, any>, bytes: number): Leitura => ({
-  largura: dados.frameWidth ?? 0,
-  altura: dados.frameHeight ?? 0,
-  quadros: dados.framesPerSecond ?? 0,
-  bytes,
-  quando: dados.timestamp,
-  limite: dados.qualityLimitationReason
-})
+/** Os nomes que o WebRTC dá. */
+const MOTIVOS: Record<string, Limite | undefined> = { bandwidth: 'internet', cpu: 'aparelho' }
 
-type Limite = Pick<RTCRtpEncodingParameters, 'maxBitrate' | 'maxFramerate' | 'scaleResolutionDownBy'>
+type Cota = Pick<RTCRtpEncodingParameters, 'maxBitrate' | 'maxFramerate' | 'scaleResolutionDownBy'>
 
-async function limitar(envio: RTCRtpSender, limite: Limite): Promise<void> {
+async function limitar(envio: RTCRtpSender, limite: Cota): Promise<void> {
   const parametros = envio.getParameters()
   const [cota] = parametros.encodings
-  if (!cota || Object.entries(limite).every(([nome, valor]) => cota[nome as keyof Limite] === valor)) return
+  if (!cota || Object.entries(limite).every(([nome, valor]) => cota[nome as keyof Cota] === valor)) return
   Object.assign(cota, limite)
   await envio.setParameters(parametros).catch((erro) => console.error('Limite de envio:', erro))
 }
