@@ -69,6 +69,10 @@ describe('Catalogo', () => {
     ]
     expect(iguais.map((j) => catalogo.naSteam(jogo(j)))).toEqual(iguais.map(() => '1627570'))
     expect(catalogo.naSteam(jogo({ nome: 'Um jogo que não existe' }))).toBeNull()
+    // O Call of Duty do Battle.net, com o Warzone, não é o de 2003, que tem o mesmo nome.
+    const cod = jogo({ id: 'battlenet:auks', origem: 'battlenet', nome: 'Call of Duty' })
+    expect(catalogo.naSteam(cod)).toBe('1938090')
+    expect(catalogo.buscar(cod)).toBeNull()
     expect(catalogo.naSteam(jogo({ origem: 'emulador', nome: 'The Plucky Squire' }))).toBeNull()
   })
 

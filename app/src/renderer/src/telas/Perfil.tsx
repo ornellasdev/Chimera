@@ -205,7 +205,7 @@ function Situacao({ jogos }: { jogos: JogoNaTela[] }) {
 }
 
 function Lojas({ jogos }: { jogos: JogoNaTela[] }) {
-  const lojas = (['steam', 'epic', 'gog'] as const).filter((o) => jogos.some((j) => j.origem === o))
+  const lojas = (['steam', 'epic', 'gog', 'battlenet'] as const).filter((o) => jogos.some((j) => j.origem === o))
   return (
     <ul className="lojas">
       {lojas.map((origem) => (

@@ -22,7 +22,7 @@ export interface DadosDoJogo {
 /** Jogo instalado neste computador, com o que ajuda a achar os saves. */
 export interface JogoInstalado {
   id: string
-  origem: 'manual' | 'emulador' | 'steam' | 'epic' | 'gog'
+  origem: 'manual' | 'emulador' | 'steam' | 'epic' | 'gog' | 'battlenet'
   nome: string
   /** Pasta de instalação ou, nos adicionados à mão, a do executável. */
   pasta: string | null
@@ -53,7 +53,13 @@ const PASTAS_DE_JOGOS = new Set([
 ])
 /** Arquivos que abrem jogos muito diferentes. */
 const PROGRAMAS_COMUNS = new Set(['launcher', 'start', 'game', 'play', 'main', 'client', 'setup', 'run', 'app', 'application', 'jogo'])
-const LETRA_DA_LOJA = { steam: 's', gog: 'g', epic: 'e', manual: '*', emulador: '*' } as const
+const LETRA_DA_LOJA = { steam: 's', gog: 'g', epic: 'e', battlenet: '*', manual: '*', emulador: '*' } as const
+
+/**
+ * O Warzone e os Call of Duty novos vêm em um programa só, com o mesmo nome do jogo de 2003. Pelo nome, ele teria a
+ * página e os saves do antigo.
+ */
+const NA_STEAM: Record<string, string | undefined> = { 'battlenet:auks': '1938090' }
 
 export const simplificar = (nome: string) =>
   nome
@@ -87,7 +93,7 @@ export class Catalogo {
 
   buscar(jogo: JogoInstalado): DadosDoJogo | null {
     // O save fica com o emulador. O jogo de mesmo nome da lista é o do PC.
-    if (jogo.origem === 'emulador') return null
+    if (jogo.origem === 'emulador' || NA_STEAM[jogo.id]) return null
     const indice = (this.indice ??= this.ler())
     const [loja, numero] = jogo.id.split(':')
     const daLoja = (loja === 'steam' || loja === 'gog') && indice.get(`${loja}:${numero}`)
@@ -121,6 +127,8 @@ export class Catalogo {
 
   /** Número na Steam de um jogo que não veio dela, para a página e o save serem do mesmo jogo. */
   naSteam(jogo: JogoInstalado): string | null {
+    const certo = NA_STEAM[jogo.id]
+    if (certo) return certo
     const numero = (this.buscar(jogo) ?? this.buscarParecido(jogo))?.steam?.[0]
     return numero === undefined ? null : String(numero)
   }

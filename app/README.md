@@ -30,7 +30,7 @@ O nível do perfil é calculado no aplicativo: 100 XP por conquista e 50 por hor
 
 ## Progresso e conquistas do Kymera
 
-Os jogos de fora da Steam (adicionados, Epic e GOG) têm 10 conquistas do próprio Kymera, iguais para todos: horas jogadas, dias diferentes e a volta depois de 30 dias. Elas contam só o tempo que o Kymera já mede. Um jogo adicionado à mão também conta quando a pessoa o abre por fora: pela Steam, ele é reconhecido pelo número que ela diz estar aberto, e por um atalho ou outro programa, pelo caminho do arquivo (`por-fora.ts`). O Kymera só compara a lista de programas abertos com a biblioteca, no próprio computador, a cada 10 segundos. Nada muda na Steam, e os jogos de emulador ficam de fora.
+Os jogos de fora da Steam (adicionados, Epic, GOG e Battle.net) têm 10 conquistas do próprio Kymera, iguais para todos: horas jogadas, dias diferentes e a volta depois de 30 dias. Elas contam só o tempo que o Kymera já mede. Um jogo adicionado à mão também conta quando a pessoa o abre por fora: pela Steam, ele é reconhecido pelo número que ela diz estar aberto, e por um atalho ou outro programa, pelo caminho do arquivo (`por-fora.ts`). Os da Epic, da GOG e do Battle.net são reconhecidos pela pasta em que estão instalados e, se um sistema antitrapaça esconder o caminho, pelo nome do programa. No Windows, a lista é pedida ao próprio sistema, sem abrir o jogo para leitura. O Kymera só compara a lista de programas abertos com a biblioteca, no próprio computador, a cada 10 segundos. Nada muda na Steam, e os jogos de emulador ficam de fora.
 
 - `src/compartilhado/progresso.ts` tem as conquistas e as contas, que o celular também usa.
 - `src/main/progresso.ts` guarda o progresso em `progresso-<id da conta>.json`. Remover um jogo não o apaga: ele volta se o jogo for adicionado de novo com o mesmo nome. As horas de antes contam, sem data e sem aviso.
@@ -113,14 +113,15 @@ A interface só consegue adicionar arquivos que passaram por uma janela do siste
 
 ## Importar jogos
 
-"Importar de outro launcher" traz de uma vez os jogos instalados da Steam e, no Windows, também os da Epic e da GOG. As listas são lidas de novo quando o aplicativo abre e quando a janela volta a ter foco. Ocultar um jogo não o desinstala, e importar outra vez mostra os ocultos.
+"Importar de outro launcher" traz de uma vez os jogos instalados da Steam e do Battle.net e, no Windows, também os da Epic e da GOG. As listas são lidas de novo quando o aplicativo abre e quando a janela volta a ter foco. Ocultar um jogo não o desinstala, e importar outra vez mostra os ocultos.
 
-### Epic e GOG
+### Epic, GOG e Battle.net
 
-- **Epic:** a lista vem dos manifestos em `%PROGRAMDATA%\Epic\EpicGamesLauncher\Data\Manifests`. Para abrir um jogo, o Kymera chama a Epic e acompanha os programas da pasta do jogo com o PowerShell, por até 10 minutos até ele abrir e depois até ele fechar.
+- **Epic:** a lista vem dos manifestos em `%PROGRAMDATA%\Epic\EpicGamesLauncher\Data\Manifests`. Para abrir um jogo, o Kymera chama a Epic, e as horas contam quando ele aparece entre os programas abertos.
 - **GOG:** a lista vem do registro do Windows. Os jogos abrem direto, sem o GOG Galaxy, e as horas contam enquanto o programa do jogo estiver aberto.
+- **Battle.net:** a lista vem dos programas instalados no registro do Windows. No Linux, vem do registro de cada Windows simulado (Wine, Lutris, Bottles, Heroic, Faugus, umu e Proton da Steam) em que houver o Battle.net. No Windows, o Kymera pede ao Battle.net para abrir o jogo. No Linux, a pessoa abre pelo Battle.net, porque usar outro Wine poderia estragar a instalação. O Warzone aparece como "Call of Duty", o programa em que ele vem.
 
-As horas dessas lojas são só as contadas pelo Kymera. As conquistas da própria loja, capas, descrições e jogos da conta que não estão instalados ficam de fora. No Linux, adicione o jogo pelo arquivo. Para testes, `KYMERA_PASTA_EPIC` e `KYMERA_REGISTRO_GOG` trocam a pasta dos manifestos e o registro por uma cópia em `.reg`.
+As horas dessas lojas são só as contadas pelo Kymera. As conquistas da própria loja, capas, descrições e jogos da conta que não estão instalados ficam de fora. No Linux, adicione os da Epic e da GOG pelo arquivo. Para testes, `KYMERA_PASTA_EPIC` troca a pasta dos manifestos, e `KYMERA_REGISTRO_GOG` e `KYMERA_REGISTRO_BATTLENET` trocam o registro por uma cópia em `.reg`.
 
 ## Steam
 

@@ -9,7 +9,7 @@ import { crc32 } from 'node:zlib'
 import { _electron } from 'playwright-core'
 import { desenharGif, fazerPng, GIF_PEQUENO } from './anexos-de-mentira.mjs'
 import { criarDrive } from './drive-de-mentira.mjs'
-import { criarEpic, criarGog } from './lojas-de-mentira.mjs'
+import { criarBattleNet, criarEpic, criarGog } from './lojas-de-mentira.mjs'
 import { desenharImagem } from './paginas-de-mentira.mjs'
 import { CHAVE, criarRetro } from './retro-de-mentira.mjs'
 import { criarServidor } from './servidor-de-mentira.mjs'
@@ -47,6 +47,7 @@ const env = {
   KYMERA_PASTA_STEAM: join(pasta, 'sem-steam'),
   KYMERA_PASTA_EPIC: join(pasta, 'sem-epic'),
   KYMERA_REGISTRO_GOG: join(pasta, 'sem-gog.reg'),
+  KYMERA_REGISTRO_BATTLENET: join(pasta, 'sem-battlenet.reg'),
   KYMERA_SERVIDOR: '',
   KYMERA_DRIVE: drive.endereco,
   KYMERA_RETRO: `http://127.0.0.1:${siteDoRetro.address().port}`,
@@ -361,7 +362,7 @@ try {
 
   await adicionarPor(pagina, 'Importar de outro launcher')
   await pagina
-    .getByText(windows ? 'Nenhum jogo da Steam, da Epic ou da GOG' : 'A Steam não foi encontrada')
+    .getByText(windows ? 'Nenhum jogo da Steam, da Epic, da GOG ou do Battle.net' : 'A Steam não foi encontrada')
     .waitFor()
   await pagina.keyboard.press('Escape')
 
@@ -1335,22 +1336,33 @@ try {
     }
   }
 
-  // Epic e GOG, em uma biblioteca nova.
+  // Epic, GOG e Battle.net, em uma biblioteca nova.
   await app.close()
+  const battlenet = criarBattleNet(pasta)
   const epic = criarEpic(pasta)
   args.unshift(`--user-data-dir=${join(pasta, 'dados-lojas')}`)
   Object.assign(env, {
     KYMERA_PASTA_STEAM: join(pasta, 'sem-steam'),
     KYMERA_PASTA_EPIC: epic.manifestos,
     KYMERA_REGISTRO_GOG: criarGog(pasta, windows ? process.execPath : undefined),
+    KYMERA_REGISTRO_BATTLENET: battlenet.registro,
     KYMERA_SERVIDOR: ''
   })
   ;({ app, pagina } = await abrir())
   await botao(pagina, 'Biblioteca').click()
   await adicionarPor(pagina, 'Importar de outro launcher')
   await botao(pagina, 'Concluir').click()
-  await pagina.getByText('3 jogos', { exact: true }).waitFor()
+  await pagina.getByText('5 jogos', { exact: true }).waitFor()
   await foto('lojas')
+
+  // Aberto pelo Battle.net, sem passar pelo Kymera.
+  const cod = join(battlenet.jogo, 'cod.exe')
+  copyFileSync(process.execPath, cod)
+  const porFora = spawn(cod, ['-e', 'setTimeout(() => {}, 120000)'], { stdio: 'ignore' })
+  await botao(pagina, 'Call of Duty está aberto').waitFor({ timeout: 30_000 })
+  await foto('battlenet-aberto')
+  porFora.kill()
+  await botao(pagina, 'Jogar Call of Duty').waitFor({ timeout: 40_000 })
 
   const vale = pagina.getByRole('listitem').filter({ hasText: 'Vale É "II"' })
   await botao(pagina, 'Jogar Vale É "II"').click()
@@ -1358,7 +1370,7 @@ try {
   await vale.getByText('Jogado hoje').waitFor()
   await botao(pagina, 'Jogar Vale É "II"').waitFor()
 
-  // No lugar da Epic, abre um programa que fica na pasta do jogo por 20 segundos.
+  // No lugar da Epic, abre um programa que fica na pasta do jogo por 30 segundos.
   const aurora = join(epic.jogo, 'Aurora.exe')
   if (windows) copyFileSync(process.execPath, aurora)
   await app.evaluate(({ shell }, programa) => {
@@ -1366,7 +1378,7 @@ try {
       globalThis.enderecoAberto = endereco
       if (!programa) return
       const { spawn } = process.getBuiltinModule('node:child_process')
-      spawn(programa, ['-e', 'setTimeout(() => {}, 20000)'], { stdio: 'ignore' })
+      spawn(programa, ['-e', 'setTimeout(() => {}, 30000)'], { stdio: 'ignore' })
     }
   }, windows ? aurora : null)
   await botao(pagina, 'Jogar Aurora Ação').click()
@@ -1382,14 +1394,14 @@ try {
     const [jogado] = await pagina.evaluate(async () =>
       (await window.kymera.listarJogos()).filter((j) => j.origem === 'epic')
     )
-    assert.ok(jogado.segundosJogados >= 10 && jogado.segundosJogados <= 40, `${jogado.segundosJogados} s`)
+    assert.ok(jogado.segundosJogados >= 10 && jogado.segundosJogados <= 45, `${jogado.segundosJogados} s`)
   }
 
   await abrirPagina(pagina, 'Antigo')
   await botao(pagina, 'Ocultar Antigo').click()
   await foto('ocultar-gog')
   await botao(pagina, 'Ocultar').click()
-  await pagina.getByText('2 jogos').waitFor()
+  await pagina.getByText('4 jogos').waitFor()
   // No Windows, a pasta de dados ainda é a do começo do teste.
   const guardada = join(await app.evaluate(({ app }) => app.getPath('userData')), 'biblioteca.json')
   await app.close()
@@ -1400,7 +1412,7 @@ try {
   writeFileSync(guardada, JSON.stringify(comHoras))
   ;({ app, pagina } = await abrir())
   await botao(pagina, 'Biblioteca').click()
-  await pagina.getByText('2 jogos').waitFor()
+  await pagina.getByText('4 jogos').waitFor()
   await foto('lojas-com-conquistas')
   await abrirPagina(pagina, 'Vale É "II"')
   await botao(pagina.getByRole('navigation', { name: 'Partes da página' }), 'Conquistas').click()

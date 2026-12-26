@@ -1,8 +1,11 @@
 import type { ConquistaFeita, ConquistaNaTela, ConquistaPublicada, Conquistas, JogoNaTela } from './api'
 import { t } from './idioma'
 
+/** O id dos jogos lidos das lojas. O dos adicionados à mão não tem prefixo. */
+export const ID_DE_LOJA = /^(epic|gog|battlenet):/
+
 /** Origens com as conquistas do Kymera. As da Steam e dos emuladores têm as próprias. */
-export const ORIGENS_DO_PROGRESSO = ['manual', 'epic', 'gog'] as const
+export const ORIGENS_DO_PROGRESSO = ['manual', 'epic', 'gog', 'battlenet'] as const
 export type OrigemDoProgresso = (typeof ORIGENS_DO_PROGRESSO)[number]
 export const temProgresso = (origem: JogoNaTela['origem']): origem is OrigemDoProgresso =>
   ORIGENS_DO_PROGRESSO.some((o) => o === origem)
@@ -114,13 +117,11 @@ function juntarDoSave(listas: (DoSave | undefined)[]): DoSave | undefined {
   return juntas
 }
 
-const DA_LOJA = /^(epic|gog):/
-
 /** O id de um jogo adicionado é único: repetido, é um computador antes e depois de perder o próprio arquivo. */
 function somarSegundos(registros: Registro[]): number {
   const porJogo = new Map<string, number>()
   registros.forEach(({ jogo, segundos }, i) => {
-    const id = DA_LOJA.test(jogo) ? `${i} ${jogo}` : jogo
+    const id = ID_DE_LOJA.test(jogo) ? `${i} ${jogo}` : jogo
     porJogo.set(id, Math.max(porJogo.get(id) ?? 0, segundos))
   })
   return [...porJogo.values()].reduce((soma, s) => soma + s, 0)

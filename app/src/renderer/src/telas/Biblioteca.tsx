@@ -31,6 +31,7 @@ const ORIGENS: { id: JogoNaTela['origem']; nome: string }[] = [
   { id: 'steam', nome: 'Steam' },
   { id: 'epic', nome: 'Epic' },
   { id: 'gog', nome: 'GOG' },
+  { id: 'battlenet', nome: 'Battle.net' },
   { id: 'manual', nome: t('Jogos do PC') },
   { id: 'emulador', nome: t('Outro programa') }
 ]

@@ -3,13 +3,13 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { acompanharAbertos, estaAberto, lerAbertosNoLinux, PorFora } from '../src/main/por-fora'
+import { abertosNasPastas, acompanharAbertos, estaAberto, lerAbertosNoLinux, PorFora } from '../src/main/por-fora'
 
 let pasta: string
 beforeEach(() => void (pasta = mkdtempSync(join(tmpdir(), 'fora-'))))
 afterEach(() => rmSync(pasta, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }))
 
-it('conta o jogo aberto por fora e termina quando ele fecha', () => {
+it('conta o jogo aberto por fora e termina quando ele fecha', async () => {
   const rodando = new Set<string>()
   const comecar = vi.fn((id: string) => void rodando.add(id))
   const terminar = vi.fn((id: string) => void rodando.delete(id))
@@ -17,15 +17,67 @@ it('conta o jogo aberto por fora e termina quando ele fecha', () => {
     { id: 'a', executavel: '/jogos/a' },
     { id: 'b', executavel: '/jogos/b' }
   ]
-  const fora = new PorFora({ jogos: () => jogos, rodando: (id) => rodando.has(id), comecar, terminar })
+  const fora = new PorFora({ jogos: () => jogos, dasLojas: () => [], rodando: (id) => rodando.has(id), comecar, terminar })
   // O Kymera abriu este, e quem termina a sessão dele é o próprio processo.
   rodando.add('b')
-  fora.receber(['/jogos/a', '/jogos/b', '/usr/bin/outro'])
-  fora.receber(['/jogos/a', '/jogos/b'])
+  await fora.receber(['/jogos/a', '/jogos/b', '/usr/bin/outro'])
+  await fora.receber(['/jogos/a', '/jogos/b'])
   expect(comecar.mock.calls).toEqual([['a']])
-  fora.receber([])
-  fora.receber([])
+  await fora.receber([])
+  await fora.receber([])
   expect(terminar.mock.calls).toEqual([['a']])
+})
+
+it('conta o jogo da loja aberto por fora, sem repetir o que já foi adicionado à mão', async () => {
+  const rodando = new Set<string>()
+  const fora = new PorFora({
+    jogos: () => [{ id: 'mao', executavel: join(pasta, 'Dois', 'dois') }],
+    dasLojas: () => [
+      { id: 'epic:Um', pasta: join(pasta, 'Um') },
+      { id: 'gog:2', pasta: join(pasta, 'Dois') }
+    ],
+    rodando: (id) => rodando.has(id),
+    comecar: (id) => void rodando.add(id),
+    terminar: (id) => void rodando.delete(id)
+  })
+  await fora.receber([join(pasta, 'Um', 'bin', 'um'), join(pasta, 'Dois', 'dois')])
+  expect([...rodando].sort()).toEqual(['epic:Um', 'mao'])
+  await fora.receber([join(pasta, 'Um', 'CrashReporter')])
+  expect([...rodando]).toEqual([])
+})
+
+it('reconhece o jogo da loja pela pasta e, se o antitrapaça esconder o caminho, pelo nome', async () => {
+  const cod = join(pasta, 'Call of Duty')
+  const outro = join(pasta, 'Outro')
+  for (const arquivo of ['_retail_/cod.exe', 'codCrashHandler.exe', 'Launcher.exe']) {
+    mkdirSync(join(cod, arquivo, '..'), { recursive: true })
+    writeFileSync(join(cod, arquivo), '')
+  }
+  mkdirSync(outro)
+  writeFileSync(join(outro, 'Launcher.exe'), '')
+  const jogos = [
+    { id: 'battlenet:auks', pasta: cod },
+    { id: 'epic:Outro', pasta: outro }
+  ]
+  const ver = async (...abertos: string[]) => [...(await abertosNasPastas(jogos, abertos))]
+  expect(await ver('System', 'cod')).toEqual(['battlenet:auks'])
+  expect(await ver('codCrashHandler', 'Battle.net')).toEqual([])
+  // Os dois jogos têm um programa com este nome.
+  expect(await ver('Launcher')).toEqual([])
+  expect(await ver(join(outro, 'Launcher.exe'))).toEqual(['epic:Outro'])
+
+  const doWindows = [
+    { id: 'fora', pasta: 'D:\\Jogos' },
+    { id: 'dentro', pasta: 'D:\\Jogos\\WoW' }
+  ]
+  const noWindows = async (aberto: string) => [...(await abertosNasPastas(doWindows, [aberto], 'win32'))]
+  expect(await noWindows('d:\\jogos\\wow\\Wow.exe')).toEqual(['dentro'])
+  expect(await noWindows('D:\\Jogos2\\Wow.exe')).toEqual([])
+
+  const doWine = [{ id: 'battlenet:fenris', pasta: '/casa/Games/battlenet/drive_c/Program Files (x86)/Diablo IV' }]
+  const noLinux = async (aberto: string) => [...(await abertosNasPastas(doWine, [aberto], 'linux'))]
+  expect(await noLinux('/drive_c/Program Files (x86)/Diablo IV/Diablo IV.exe')).toEqual(['battlenet:fenris'])
+  expect(await noLinux('/drive_c/Program Files (x86)/Battle.net/Battle.net.exe')).toEqual([])
 })
 
 it('compara os caminhos do Windows sem maiúsculas, e pelo nome se o caminho estiver escondido', () => {

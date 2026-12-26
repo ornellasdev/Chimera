@@ -12,7 +12,8 @@ export const NOMES_DOS_LOGINS: Record<Provedor, string> = {
 export const NOMES_DAS_LOJAS: Partial<Record<JogoNaTela['origem'], string>> = {
   steam: 'Steam',
   epic: 'Epic',
-  gog: 'GOG'
+  gog: 'GOG',
+  battlenet: 'Battle.net'
 }
 
 export const NOMES_DOS_MODOS: Record<Modo, string> = {

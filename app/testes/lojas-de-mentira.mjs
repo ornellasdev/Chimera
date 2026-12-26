@@ -33,6 +33,44 @@ export function criarEpic(pasta) {
   return { manifestos, jogo }
 }
 
+const INICIO_DO_REGISTRO = '\ufeffWindows Registry Editor Version 5.00\r\n\r\n'
+const chaveDoRegistro = (nome, valores) =>
+  `[HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\${nome}]\r\n` +
+  Object.entries(valores)
+    .map(([n, v]) => `"${n}"="${v.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"\r\n`)
+    .join('') +
+  '\r\n'
+
+/** Cria em `pasta` os jogos do Battle.net e a cópia da lista de programas do Windows. */
+export function criarBattleNet(pasta) {
+  const jogos = join(pasta, 'Jogos do Battle.net')
+  const jogo = join(jogos, 'Call of Duty')
+  const programa = join(jogos, 'Battle.net', 'Battle.net.exe')
+  escrever(programa, '')
+  mkdirSync(jogo, { recursive: true })
+  mkdirSync(join(jogos, 'Novo'), { recursive: true })
+  const chave = (nome, uid, instalado) =>
+    chaveDoRegistro(`Microsoft\\Windows\\CurrentVersion\\Uninstall\\${nome}`, {
+      DisplayName: nome,
+      InstallLocation: instalado,
+      UninstallString: uid
+        ? `"C:\\ProgramData\\Battle.net\\Agent\\Blizzard Uninstaller.exe" --lang=ptBR --uid=${uid} --displayname="${nome}"`
+        : '"C:\\Outro\\unins000.exe"'
+    })
+  const registro = join(pasta, 'programas.reg')
+  escrever(
+    registro,
+    INICIO_DO_REGISTRO +
+      chave('Battle.net', 'battle.net', dirname(programa)) +
+      chave('Call of Duty', 'auks', jogo) +
+      chave('Jogo Novo', 'novo_beta', join(jogos, 'Novo')) +
+      chave('Apagado', 'zeus', join(jogos, 'nada')) +
+      chave('Outro Programa', null, jogo),
+    'utf16le'
+  )
+  return { registro, jogo, programa }
+}
+
 /** Cria em `pasta` os jogos da GOG e a cópia do registro do Windows. `executavel` é copiado para o jogo. */
 export function criarGog(pasta, executavel) {
   const jogos = join(pasta, 'Jogos da GOG')
@@ -54,17 +92,12 @@ export function criarGog(pasta, executavel) {
   const antigo = join(jogos, 'Antigo')
   escrever(join(antigo, 'antigo.exe'), '')
 
-  const chave = (id, valores) =>
-    `[HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\GOG.com\\Games\\${id}]\r\n` +
-    Object.entries(valores)
-      .map(([n, v]) => `"${n}"="${v.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"\r\n`)
-      .join('') +
-    '\r\n'
   const registro = join(pasta, 'gog.reg')
+  const chave = (id, valores) => chaveDoRegistro(`GOG.com\\Games\\${id}`, valores)
   escrever(
     registro,
-    '\ufeffWindows Registry Editor Version 5.00\r\n\r\n' +
-      '[HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\GOG.com\\Games]\r\n\r\n' +
+    INICIO_DO_REGISTRO +
+      chaveDoRegistro('GOG.com\\Games', {}) +
       chave('111', { gameName: 'Vale É "II"', path: vale, dependsOn: '' }) +
       chave('112', { gameName: 'Trilha do Vale', path: vale, dependsOn: '111' }) +
       chave('222', { gameName: 'Antigo', path: antigo, exe: join(antigo, 'antigo.exe') }) +

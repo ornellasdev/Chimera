@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { dirname, join, normalize, sep } from 'node:path'
 import { promisify } from 'node:util'
 import type { Comando } from './comando'
@@ -22,10 +22,33 @@ export interface JogoGog {
   comando: Comando
 }
 
-export type JogoLoja = JogoEpic | JogoGog
+export interface JogoBattleNet {
+  id: `battlenet:${string}`
+  origem: 'battlenet'
+  nome: string
+  pasta: string
+  /** O programa do Battle.net, que abre o jogo com estes argumentos. Só no Windows. */
+  programa: string | null
+  argumentos: string[]
+  /** Windows simulado em que o jogo está no Linux. */
+  prefixo: string | null
+}
+
+export type JogoLoja = JogoEpic | JogoGog | JogoBattleNet
 
 const executar = promisify(execFile)
 const REGISTRO_GOG = 'HKLM\\SOFTWARE\\WOW6432Node\\GOG.com\\Games'
+/** Lista de programas instalados do Windows, em que o Battle.net anota cada jogo dele. */
+const REGISTROS_DOS_PROGRAMAS = ['HKLM\\SOFTWARE\\WOW6432Node', 'HKLM\\SOFTWARE'].map(
+  (raiz) => `${raiz}\\Microsoft\\Windows\\CurrentVersion\\Uninstall`
+)
+/** O nome que o Battle.net usa para abrir cada jogo não é o mesmo com que ele o instala. */
+const CODIGOS_DO_BATTLENET: Record<string, string | undefined> = {
+  anbs: 'ANBS', aqua: 'AQUA', aris: 'ARIS', arkansas: 'ARK', auks: 'AUKS', d1: 'D1', diablo3: 'D3', fen: 'Fen', fenris: 'Fen',
+  fore: 'FORE', gryphon: 'GRY', heroes: 'Hero', hs_beta: 'WTCG', lazarus: 'LAZR', libra: 'LBRA', odin: 'ODIN',
+  osi: 'OSI', pinta: 'PNTA', prometheus: 'Pro', rtro: 'RTRO', s1: 'S1', s2: 'S2', scorpio: 'SCOR', viper: 'VIPR',
+  w1: 'W1', w1r: 'W1R', w2: 'W2', w2r: 'W2R', w3: 'W3', wlby: 'WLBY', wow: 'WoW', zeus: 'ZEUS'
+}
 
 const texto = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
 const limparNome = (nome: string) => nome.replace(/[™®©]/g, '').trim()
@@ -79,15 +102,15 @@ export function lerJogosEpic(manifestos: string): JogoEpic[] {
   return [...jogos.values()]
 }
 
-/** Lê os textos de um arquivo `.reg`: nome de cada chave e os valores dela. */
+/** Lê os textos de um arquivo `.reg`: nome de cada chave e os valores dela. O do Wine tem a data ao lado da chave. */
 function lerRegistro(conteudo: string): Map<string, Record<string, string>> {
   const chaves = new Map<string, Record<string, string>>()
   let valores: Record<string, string> = {}
   for (const linha of conteudo.split(/\r?\n/)) {
-    const chave = /^\[(.+)\]$/.exec(linha)?.[1]
+    const chave = /^\[(.+)\](?: \d+)?$/.exec(linha)?.[1]
     if (chave) chaves.set(chave, (valores = {}))
     const [, nome, valor] = /^"((?:[^"\\]|\\.)*)"="((?:[^"\\]|\\.)*)"$/.exec(linha) ?? []
-    if (nome && valor !== undefined) valores[nome.toLowerCase()] = valor.replace(/\\(.)/g, '$1')
+    if (nome && valor !== undefined) valores[nome.toLowerCase()] = valor.replace(/\\(?:x([\da-f]{1,4})|(.))/gi, (_, letra, outra) => (letra ? String.fromCharCode(parseInt(letra, 16)) : outra))
   }
   return chaves
 }
@@ -113,11 +136,10 @@ function comandoGog(id: string, valores: Record<string, string>): Comando | unde
   }
 }
 
-/** Lê os jogos da GOG de uma cópia do registro do Windows (`.reg`, em UTF-16). */
+/** Lê os jogos da GOG do registro do Windows, no formato `.reg`. */
 export function lerJogosGog(registro: string): JogoGog[] {
-  if (!existsSync(registro)) return []
   const jogos: JogoGog[] = []
-  for (const [chave, valores] of lerRegistro(readFileSync(registro, 'utf16le'))) {
+  for (const [chave, valores] of lerRegistro(registro)) {
     const id = /\\Games\\(\d+)$/i.exec(chave)?.[1]
     const nome = limparNome(valores.gamename ?? '')
     if (!id || !nome || valores.dependson || !valores.path || !existsSync(valores.path)) continue
@@ -127,34 +149,112 @@ export function lerJogosGog(registro: string): JogoGog[] {
   return jogos
 }
 
+/** Lê os jogos do Battle.net da lista de programas instalados do Windows, ou de um Windows simulado do Linux. */
+export function lerJogosBattleNet(registros: string[], prefixo: string | null = null): JogoBattleNet[] {
+  const jogos = new Map<string, { nome: string; pasta: string }>()
+  let programa: string | null = null
+  for (const registro of registros) {
+    for (const valores of lerRegistro(registro).values()) {
+      const codigo = /Blizzard Uninstaller\.exe.*--uid=([\w.-]+)/i.exec(valores.uninstallstring ?? '')?.[1]?.toLowerCase()
+      const nome = limparNome(valores.displayname ?? '')
+      const instalado = valores.installlocation?.replace(/[\\/]+$/, '')
+      if (!codigo || !nome || !instalado) continue
+      const pasta = prefixo ? noPrefixo(prefixo, instalado) : normalize(instalado)
+      if (!existsSync(pasta)) continue
+      if (codigo !== 'battle.net') jogos.set(codigo, { nome, pasta })
+      else if (existsSync(join(pasta, 'Battle.net.exe'))) programa = join(pasta, 'Battle.net.exe')
+    }
+  }
+  return [...jogos].map(([codigo, { nome, pasta }]) => {
+    const abrir = CODIGOS_DO_BATTLENET[codigo]
+    return {
+      id: `battlenet:${codigo}`,
+      origem: 'battlenet',
+      nome,
+      pasta,
+      programa: prefixo ? null : programa,
+      // Em um jogo que o Kymera ainda não conhece, o Battle.net abre, e a pessoa clica em Jogar nele.
+      argumentos: abrir ? [`--exec="launch ${abrir}"`] : [],
+      prefixo
+    }
+  })
+}
+
+/** `C:\Jogos` de um Windows simulado, no caminho do Linux. */
+function noPrefixo(prefixo: string, caminho: string): string {
+  const [disco = '', ...partes] = caminho.split('\\')
+  return join(prefixo, disco.toLowerCase() === 'c:' ? 'drive_c' : join('dosdevices', disco.toLowerCase()), ...partes)
+}
+
+/** Pastas em que cada programa do Linux guarda os Windows simulados dele. */
+const PASTAS_DE_PREFIXOS = [
+  'Games',
+  'Games/Heroic/Prefixes',
+  'Games/Heroic/Prefixes/default',
+  'Games/umu',
+  'Faugus',
+  '.local/share/wineprefixes',
+  '.local/share/bottles/bottles',
+  '.var/app/com.usebottles.bottles/data/bottles/bottles',
+  '.local/share/Steam/steamapps/compatdata',
+  '.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/compatdata'
+]
+
+/** No Linux, o Battle.net roda dentro de um Windows simulado, criado pelo Lutris, pela Steam ou por outro programa. */
+export function lerBattleNetDoLinux(casa = homedir()): JogoBattleNet[] {
+  const candidatas = PASTAS_DE_PREFIXOS.flatMap((nome) => {
+    try {
+      return readdirSync(join(casa, nome)).map((filha) => join(casa, nome, filha))
+    } catch {
+      return []
+    }
+  })
+  const jogos = new Map<string, JogoBattleNet>()
+  for (const pasta of [join(casa, '.wine'), ...candidatas]) {
+    for (const prefixo of [pasta, join(pasta, 'pfx')]) {
+      // O registro é grande, e a Steam cria um prefixo por jogo: só vale abrir o de quem tem o Battle.net.
+      if (!existsSync(join(prefixo, 'drive_c/ProgramData/Battle.net'))) continue
+      try {
+        for (const jogo of lerJogosBattleNet([readFileSync(join(prefixo, 'system.reg'), 'utf8')], prefixo)) {
+          if (!jogos.has(jogo.id)) jogos.set(jogo.id, jogo)
+        }
+      } catch (erro) {
+        console.error(`Não foi possível ler os jogos do Battle.net em ${prefixo}:`, erro)
+      }
+    }
+  }
+  return [...jogos.values()]
+}
+
 /** O `reg export` grava em UTF-16, então acentos nos nomes e nas pastas não se perdem. */
-async function lerGogDoWindows(): Promise<JogoGog[]> {
-  const pasta = mkdtempSync(join(tmpdir(), 'kymera-gog-'))
-  const arquivo = join(pasta, 'jogos.reg')
+async function doWindows<T>(chaves: string[], ler: (registros: string[]) => T): Promise<T> {
+  const pasta = mkdtempSync(join(tmpdir(), 'kymera-lojas-'))
   try {
-    await executar('reg', ['export', REGISTRO_GOG, arquivo, '/y'], { windowsHide: true })
-    return lerJogosGog(arquivo)
-  } catch {
-    // Sem a chave no registro, o comando falha: a GOG não tem jogos aqui.
-    return []
+    const arquivos = chaves.map((_, i) => join(pasta, `${i}.reg`))
+    // Sem a chave no registro, o comando falha e o arquivo não existe: a loja não tem jogos aqui.
+    await Promise.allSettled(chaves.map((c, i) => executar('reg', ['export', c, arquivos[i]!, '/y'], { windowsHide: true })))
+    return ler(arquivos.filter((a) => existsSync(a)).map((a) => readFileSync(a, 'utf16le')))
   } finally {
     rmSync(pasta, { recursive: true, force: true })
   }
 }
 
-/** Jogos da Epic e da GOG instalados. As duas lojas só gravam essas listas no Windows. */
+/** Jogos da Epic, da GOG e do Battle.net instalados. No Linux, só os do Battle.net são procurados. */
 export async function lerJogosDasLojas(): Promise<JogoLoja[]> {
-  const { KYMERA_PASTA_EPIC, KYMERA_REGISTRO_GOG, PROGRAMDATA } = process.env
+  const { KYMERA_PASTA_EPIC, KYMERA_REGISTRO_GOG, KYMERA_REGISTRO_BATTLENET, PROGRAMDATA } = process.env
   const windows = process.platform === 'win32'
   const manifestos =
     KYMERA_PASTA_EPIC ??
     (windows
       ? join(PROGRAMDATA ?? 'C:\\ProgramData', 'Epic\\EpicGamesLauncher\\Data\\Manifests')
       : undefined)
-  const gog = KYMERA_REGISTRO_GOG
-    ? lerJogosGog(KYMERA_REGISTRO_GOG)
-    : windows
-      ? await lerGogDoWindows()
-      : []
-  return [...(manifestos ? lerJogosEpic(manifestos) : []), ...gog]
+  const doRegistro = async <J>(copia: string | undefined, chaves: string[], ler: (registros: string[]) => J[]) =>
+    copia ? (existsSync(copia) ? ler([readFileSync(copia, 'utf16le')]) : []) : windows ? doWindows(chaves, ler) : []
+  const [gog, battlenet] = await Promise.all([
+    doRegistro(KYMERA_REGISTRO_GOG, [REGISTRO_GOG], (registros) => registros.flatMap(lerJogosGog)),
+    process.platform === 'linux' && !KYMERA_REGISTRO_BATTLENET
+      ? lerBattleNetDoLinux()
+      : doRegistro(KYMERA_REGISTRO_BATTLENET, REGISTROS_DOS_PROGRAMAS, (registros) => lerJogosBattleNet(registros))
+  ])
+  return [...(manifestos ? lerJogosEpic(manifestos) : []), ...gog, ...battlenet]
 }

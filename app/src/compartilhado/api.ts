@@ -99,7 +99,7 @@ export interface SobreOJogo {
 
 export interface JogoNaTela {
   id: string
-  origem: 'manual' | 'emulador' | 'steam' | 'epic' | 'gog'
+  origem: 'manual' | 'emulador' | 'steam' | 'epic' | 'gog' | 'battlenet'
   nome: string
   segundosJogados: number
   ultimaVez: string | null
@@ -1377,7 +1377,7 @@ export interface ApiKymera {
   favoritarJogo(id: string, favorito: boolean): Promise<Resultado>
   /** Abre o jogo. Se ele não estiver instalado, abre a instalação na Steam. */
   abrirJogo(id: string): Promise<Resultado>
-  /** Traz os jogos da Steam, da Epic e da GOG, e passa a acompanhá-los. */
+  /** Traz os jogos da Steam, da Epic, da GOG e do Battle.net, e passa a acompanhá-los. */
   importarJogos(): Promise<Resultado>
   /** Avisa quando a biblioteca muda. Devolve a função que cancela o aviso. */
   aoMudarJogos(avisar: (jogos: JogoNaTela[]) => void): () => void

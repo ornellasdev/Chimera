@@ -27,7 +27,7 @@ type Forma = 'pc' | 'importar'
 
 const FORMAS: { id: Forma; nome: string; texto: string; icone: LucideIcon }[] = [
   { id: 'pc', nome: t('Jogo do PC'), texto: t('Escolha um executável ou uma pasta.'), icone: Folder },
-  { id: 'importar', nome: t('Importar de outro launcher'), texto: t('Encontre jogos da Steam, Epic e GOG.'), icone: Copy }
+  { id: 'importar', nome: t('Importar de outro launcher'), texto: t('Encontre jogos da Steam, Epic, GOG e Battle.net.'), icone: Copy }
 ]
 
 interface Props {
@@ -276,7 +276,7 @@ function ComOutroPrograma({ aoVoltar, aoFechar }: Passo) {
   )
 }
 
-const LOJAS = ['steam', 'epic', 'gog'] as const
+const LOJAS = ['steam', 'epic', 'gog', 'battlenet'] as const
 
 function Importar({ jogos, aoVoltar, aoFechar }: Passo & { jogos: JogoNaTela[] }) {
   const [resultado, setResultado] = useState<Resultado | null>(null)
@@ -293,16 +293,16 @@ function Importar({ jogos, aoVoltar, aoFechar }: Passo & { jogos: JogoNaTela[] }
     comecou.current = true
     void importar()
   }, [])
-  // A Epic e a GOG só têm launcher no Windows.
-  const lojas = LOJAS.filter((loja) => loja === 'steam' || sistema !== 'linux')
+  // No Linux, o Battle.net roda pelo Wine, e a Epic e a GOG são abertas por outros programas.
+  const lojas = LOJAS.filter((loja) => loja === 'steam' || loja === 'battlenet' || sistema !== 'linux')
   const deuCerto = resultado?.ok === true
   return (
     <Dialogo
       titulo={t('Importar de outro launcher')}
       subtitulo={
         sistema === 'linux'
-          ? t('O Kymera procura os jogos da Steam. No Linux, a Epic e a GOG não têm launcher próprio.')
-          : t('O Kymera procura os jogos da Steam, da Epic e da GOG.')
+          ? t('O Kymera procura os jogos da Steam e do Battle.net. No Linux, a Epic e a GOG não têm launcher próprio.')
+          : t('O Kymera procura os jogos da Steam, da Epic, da GOG e do Battle.net.')
       }
       confirmar={deuCerto || !resultado ? t('Concluir') : t('Procurar de novo')}
       cancelar={deuCerto || !resultado ? null : t('Fechar')}
