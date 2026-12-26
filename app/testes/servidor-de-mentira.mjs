@@ -67,7 +67,7 @@ const PREFIXO = '/functions/v1/kymera'
  */
 export async function criarServidor() {
   /** Com `steamFora`, a lista de jogos falha como no servidor de verdade. */
-  const servidorFalso = { steamFora: false }
+  const servidorFalso = { steamFora: false, retro: null }
   let desafio = ''
   let provedor = 'steam'
   /** Verificações já usadas, porque cada uma vale uma vez. */
@@ -164,6 +164,11 @@ export async function criarServidor() {
     }
     if (url.pathname === `${PREFIXO}/eu/nome`) {
       Object.assign(conta, { nome: JSON.parse(corpo).nome, semNome: false })
+      return json({ ok: true })
+    }
+    if (url.pathname === `${PREFIXO}/eu/retro`) {
+      if (pedido.method === 'GET') return json({ ligacao: servidorFalso.retro })
+      servidorFalso.retro = pedido.method === 'PUT' ? JSON.parse(corpo) : null
       return json({ ok: true })
     }
     if (url.pathname === `${PREFIXO}/eu/drive`) {

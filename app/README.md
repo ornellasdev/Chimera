@@ -139,7 +139,7 @@ Se os detalhes de jogos da conta forem privados na Steam, só os jogos instalado
 
 `src/main/retro.ts` serve ao computador e ao celular. Ele lê a [API pública do site](https://github.com/RetroAchievements/api-docs) com a "Web API Key" da própria pessoa. Essa API só lê: quem confere e desbloqueia as conquistas é o emulador, com a conta ligada nele. A API que desbloqueia é reservada aos emuladores e aos jogos aprovados pelo site.
 
-A chave e as conquistas ficam só no aparelho, em `retro-<conta>.json`, com a chave cifrada pelo cofre de senhas do sistema. Nada disso passa pelo servidor do Kymera.
+As conquistas ficam só no aparelho, em `retro-<conta>.json`, com a chave cifrada pelo cofre de senhas do sistema. A chave também vai para a conta do Kymera, cifrada pelo servidor, para valer nos outros aparelhos. Cada um compara a sua ligação com a da conta ao abrir, ao voltar ao Kymera e ao entrar em Conquistas, no máximo uma vez por minuto. Desligar em um desliga em todos e precisa do servidor.
 
 Com a conta ligada, `src/main/emulador-aberto.ts` procura a cada 20 segundos um emulador entre os programas abertos. Enquanto houver um, o Kymera pergunta ao site, no máximo uma vez por minuto, qual é o jogo. O nome dele aparece para os amigos, com as mesmas escolhas de privacidade dos outros jogos.
 

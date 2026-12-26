@@ -119,6 +119,10 @@ Os saves ficam no Google Drive de cada pessoa e nunca passam por aqui. O servido
 
 A renovação sai daqui cifrada e só volta a valer com a sessão da mesma conta. O banco não guarda nada disso. `/entrar/opcoes` diz em `drive` se este servidor tem as chaves do Google.
 
+## RetroAchievements
+
+O banco guarda a conta do RetroAchievements que a pessoa ligou, para ela valer em todos os aparelhos: `GET`, `PUT` e `DELETE /eu/retro`, com `usuario` e `chave`. A chave só lê, e fica cifrada com um segredo que não está no banco. Se ele mudar, a resposta é 409, e o aplicativo que ainda tem a chave a manda de novo. As conquistas não passam por aqui: cada aplicativo as busca no site.
+
 ## Amigos
 
 O banco guarda, de cada conta: nome, foto, descrição, jogo da capa, formas de entrar (SteamID, número da conta Google ou Epic, e-mail), código de convite, situação, jogo aberto, música do Spotify de quem ligou a opção, hora do último aviso, pedidos e amizades. Não há histórico: cada aviso substitui o anterior. `DELETE /eu` apaga tudo.
