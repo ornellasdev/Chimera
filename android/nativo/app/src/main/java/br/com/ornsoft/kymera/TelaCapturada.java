@@ -46,7 +46,7 @@ final class TelaCapturada {
     private final HandlerThread linha = new HandlerThread("tela");
     private final Handler tarefas;
     private final Handler telas;
-    private final VirtualDisplay espelho;
+    private VirtualDisplay espelho;
     private final DisplayManager.DisplayListener giro;
     private MediaCodec codificador;
     private Surface entrada;
