@@ -1,3 +1,4 @@
+import { Buffer } from 'node:buffer'
 import { Hono } from 'hono'
 import type { Banco } from './banco.ts'
 import { limpar, type Variaveis } from './contas.ts'
