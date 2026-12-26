@@ -794,10 +794,9 @@ input::placeholder {
   height: calc(300px + var(--topo));
 }
 
-/* No perfil, a arte termina onde o cabeçalho termina, qualquer que seja o tamanho da letra. */
+/* No perfil, a arte termina no meio da foto, para nenhum texto ficar por cima dela. */
 .perfil > header > .arte {
-  bottom: 0;
-  height: auto;
+  height: calc(150px + var(--topo));
 }
 
 .jogo > .arte::after,
@@ -953,18 +952,16 @@ input::placeholder {
 .perfil > header {
   position: relative;
   display: grid;
-  justify-items: center;
-  gap: 10px;
-  padding: 8px 0 20px;
+  justify-items: start;
+  padding: 8px 0 16px;
   isolation: isolate;
-  text-align: center;
 }
 
 .perfil > header > .botoes {
   display: flex;
   justify-self: end;
   gap: 8px;
-  margin-bottom: 36px;
+  margin-bottom: 30px;
 }
 
 .perfil > header > .botoes .icone {
@@ -974,7 +971,7 @@ input::placeholder {
 /* A borda da faixa de nível cresce até a foto caber inteira dentro dela. */
 .foto-perfil {
   position: relative;
-  margin: 14px 0 20px;
+  margin: 8px 0 22px 12px;
 }
 
 .foto-perfil .borda-nivel {
@@ -994,8 +991,8 @@ input::placeholder {
   position: relative;
   display: grid;
   place-items: center;
-  width: 112px;
-  height: 112px;
+  width: 104px;
+  height: 104px;
   overflow: hidden;
   border-radius: 50%;
   background: var(--elevada);
@@ -1012,16 +1009,47 @@ input::placeholder {
 .numeros {
   display: grid;
   grid-template-columns: repeat(4, auto);
-  gap: 10px;
+  margin-top: 10px;
+  padding: 16px 12px;
+  border-radius: 20px;
+  background: var(--superficie);
+}
+
+.nome-e-plano {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  max-width: 100%;
+}
+
+.nome-e-plano .selos {
+  margin: 0;
+}
+
+.nome-e-plano .selo {
+  border: 1px solid var(--linha);
+}
+
+.nome-e-plano .selo-explicado {
+  flex-basis: 100%;
+  order: 1;
+}
+
+.perfil .descricao {
+  margin-top: 6px;
+}
+
+.blocos-do-perfil .bloco-do-perfil {
+  border: 0;
+  border-radius: 20px;
 }
 
 .numeros > li {
   display: grid;
   justify-items: center;
   min-width: 0;
-  padding: 14px 4px;
-  border-radius: 20px;
-  background: var(--superficie);
+  padding: 0 4px;
 }
 
 .numeros > li > svg {
@@ -1042,7 +1070,7 @@ input::placeholder {
   display: flex;
   grid-column: 1 / -1;
   gap: 14px;
-  padding: 16px;
+  padding: 0 4px 14px;
 }
 
 .nivel > div {
@@ -2109,11 +2137,6 @@ input[type='range']::-webkit-slider-thumb {
 /* O toque na música precisa de espaço, e não pode abrir a conversa por engano. */
 .lista-amigos .musica {
   min-height: 48px;
-}
-
-.perfil > header .musica {
-  min-height: 48px;
-  margin-inline: auto;
 }
 
 /* Modo teatro com o celular deitado: a imagem na tela toda, e os botões por cima dela até a pessoa parar de tocar. */

@@ -169,7 +169,7 @@ function Quadro({ alvo, resumo, aoEntrar, aoSair, aoFechar }: PropsDoQuadro) {
         )}
         {musica && (
           <Parte titulo={t('Escutando no Spotify')}>
-            <MusicaDoSpotify musica={musica} inteira />
+            <MusicaDoSpotify musica={musica} forma="inteira" />
           </Parte>
         )}
         {descricao && (

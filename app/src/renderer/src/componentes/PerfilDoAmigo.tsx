@@ -25,7 +25,7 @@ export function PerfilDoAmigo({ amigo, aoFechar }: { amigo: AmigoNaTela; aoFecha
         <p>{descreverAmigo(amigo)}</p>
       </div>
       <SeloExplicado selo={amigo.verificacao} />
-      {amigo.musica && <MusicaDoSpotify musica={amigo.musica} inteira />}
+      {amigo.musica && <MusicaDoSpotify musica={amigo.musica} forma="inteira" />}
       <p className={amigo.descricao ? 'descricao' : 'dica'}>{amigo.descricao || t('Ainda sem descrição.')}</p>
       <div className="proteger">
         <OpcoesDeProtecao pessoa={amigo} aoEscolher={aoFechar} />

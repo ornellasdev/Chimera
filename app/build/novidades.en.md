@@ -1,5 +1,5 @@
-# 0.44.0
+# 0.45.0
 
-- When someone streams their screen, their tile in the room shows a "Watch screen" button. The video is only downloaded after you click.
-- The stream opens in the new theater mode: it takes up the whole window, without the side columns, and the call controls and chat stay within reach. Esc goes back to the room.
-- On the phone, turning the device in theater mode makes the video fill the screen. A tap shows the buttons again.
+- Your profile has been rearranged: the cover stays clean at the top, and your name, plan and description sit below it, easy to read with any image.
+- The game and your Spotify music each get their own block. Anything you don't use doesn't appear and leaves no empty space.
+- Your level and numbers take up a shorter strip. On the phone, the layout is the same, in one column, and now shows the game too.

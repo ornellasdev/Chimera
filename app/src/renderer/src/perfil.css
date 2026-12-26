@@ -119,6 +119,67 @@ dialog:has(.editar-foto) .escolha {
   height: 20px;
 }
 
+/* Jogo e música, no perfil da própria pessoa. Um bloco sozinho ocupa a linha toda. */
+.blocos-do-perfil {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 14px;
+}
+
+.bloco-do-perfil {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--superficie);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+button.bloco-do-perfil {
+  cursor: pointer;
+}
+
+button.bloco-do-perfil:hover {
+  background: var(--elevada);
+}
+
+.bloco-do-perfil .figura {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  background: var(--elevada);
+}
+
+.bloco-do-perfil > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+.bloco-do-perfil > span:last-child > * {
+  overflow: hidden;
+  color: var(--texto-suave);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bloco-do-perfil > span:last-child > strong {
+  color: var(--texto);
+  font-size: 1rem;
+}
+
+.bloco-do-perfil.jogando :is(small, .figura) {
+  color: var(--destaque);
+}
+
 /* No alto da conversa, a foto e o nome abrem o perfil do amigo. */
 .abrir-perfil {
   display: flex;
