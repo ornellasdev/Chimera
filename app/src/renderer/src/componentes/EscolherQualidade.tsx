@@ -1,20 +1,19 @@
-import { nomeDaAltura, QUADROS, type Qualidade } from '../voz/qualidade'
+import { useVoz } from '../voz/contexto'
+import { LIBERADAS, mesmaQualidade, nomeDaQualidade, QUADROS, type Qualidade } from '../voz/qualidade'
 import { t } from '../../../compartilhado/idioma'
 
 interface Props {
-  /** De quem é a imagem, para o leitor de tela: “da sua tela”. */
+  /** De quem é a imagem, para o leitor de tela: “do vídeo de Bia”. */
   de: string
   valor: Qualidade
   alturas: number[]
-  /** Nome da opção sem limite, que não existe em todo aparelho. */
-  semLimite?: string
   aoMudar: (qualidade: Qualidade) => void
 }
 
 const lerNumero = (valor: string) => (valor === '' ? null : Number(valor))
 
-/** O tamanho da imagem e os quadros por segundo. */
-export function EscolherQualidade({ de, valor, alturas, semLimite, aoMudar }: Props) {
+/** O tamanho da imagem e os quadros por segundo que quem assiste quer receber. */
+export function EscolherQualidade({ de, valor, alturas, aoMudar }: Props) {
   return (
     <div className="qualidade">
       <label>
@@ -24,10 +23,10 @@ export function EscolherQualidade({ de, valor, alturas, semLimite, aoMudar }: Pr
           value={valor.altura ?? ''}
           onChange={(e) => aoMudar({ ...valor, altura: lerNumero(e.target.value) })}
         >
-          {semLimite && <option value="">{semLimite}</option>}
+          <option value="">{t('Automática')}</option>
           {alturas.map((altura) => (
             <option key={altura} value={altura}>
-              {nomeDaAltura(altura)}
+              {altura}p
             </option>
           ))}
         </select>
@@ -39,10 +38,33 @@ export function EscolherQualidade({ de, valor, alturas, semLimite, aoMudar }: Pr
           value={valor.quadros ?? ''}
           onChange={(e) => aoMudar({ ...valor, quadros: lerNumero(e.target.value) })}
         >
-          {semLimite === t('Automática') && <option value="">{t('Automático')}</option>}
+          <option value="">{t('Automático')}</option>
           {QUADROS.map((quadros) => (
             <option key={quadros} value={quadros}>
               {quadros}
+            </option>
+          ))}
+        </select>
+      </label>
+    </div>
+  )
+}
+
+/** A qualidade com que a própria tela é transmitida, agora e nas próximas vezes. */
+export function QualidadeDaTela() {
+  const { chamada, estado } = useVoz()
+  return (
+    <div className="qualidade">
+      <label>
+        {t('Qualidade')}
+        <select
+          aria-label={t('Qualidade {de}', { de: t('da sua tela') })}
+          value={LIBERADAS.findIndex((q) => mesmaQualidade(q, estado.qualidade))}
+          onChange={(e) => void chamada.mudarQualidade(LIBERADAS[Number(e.target.value)]!)}
+        >
+          {LIBERADAS.map((q, i) => (
+            <option key={i} value={i}>
+              {nomeDaQualidade(q)}
             </option>
           ))}
         </select>

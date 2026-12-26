@@ -4,7 +4,7 @@ import type { FonteDeTela, Resultado } from '../../../compartilhado/api'
 import { useVoz } from '../voz/contexto'
 import { pedidoDeCaptura, type Qualidade } from '../voz/qualidade'
 import { Dialogo } from './Dialogo'
-import { EscolherQualidade } from './EscolherQualidade'
+import { QualidadeDaTela } from './EscolherQualidade'
 import { t } from '../../../compartilhado/idioma'
 
 const SEM_AJUSTES = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 }
@@ -52,7 +52,7 @@ async function procurarSom(nome: string): Promise<string | undefined> {
 
 /** Escolhe a tela ou a janela e começa a transmitir. */
 export function TransmitirTela({ aoFechar, aoFalhar }: { aoFechar: () => void; aoFalhar: (erro: string) => void }) {
-  const { chamada, estado, escolhas } = useVoz()
+  const { chamada, estado } = useVoz()
   const { qualidade } = estado
   /** Indefinida enquanto carrega, e nula quando o sistema pergunta. */
   const [fontes, setFontes] = useState<FonteDeTela[] | null>()
@@ -112,14 +112,7 @@ export function TransmitirTela({ aoFechar, aoFalhar }: { aoFechar: () => void; a
           ))}
         </fieldset>
       )}
-      <EscolherQualidade
-        de={t('da sua tela')}
-        valor={qualidade}
-        alturas={escolhas.alturas}
-        semLimite={escolhas.semLimite}
-        aoMudar={(q) => void chamada.mudarQualidade(q)}
-      />
-      <p className="dica">{t('Mais qualidade gasta mais internet. Dá para mudar durante a transmissão.')}</p>
+      <QualidadeDaTela />
       <label className="com-som">
         <input type="checkbox" checked={som} onChange={(e) => setSom(e.target.checked)} />
         <span>

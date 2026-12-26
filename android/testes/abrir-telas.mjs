@@ -534,7 +534,7 @@ try {
     await pagina.keyboard.press('Escape')
     await pagina.getByRole('button', { name: 'Ver a transmissão de Caio' }).click()
     await comVideo('Vídeo de Caio')
-    await pagina.getByText(/^\d+p \d+ FPS$/).waitFor()
+    await pagina.getByText('720p 60 FPS', { exact: true }).waitFor()
     await conferir('destaque')
     await pagina.getByRole('button', { name: 'Qualidade', exact: true }).click()
     await pagina.getByLabel('Qualidade do vídeo de Caio').selectOption('480')

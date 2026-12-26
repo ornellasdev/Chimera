@@ -16,7 +16,6 @@ import { useJogos } from '@app/renderer/src/useJogos'
 import { useRetro } from '@app/renderer/src/useRetro'
 import { DialogoDoJogo } from '@app/renderer/src/componentes/RetroAchievements'
 import { ContextoDosServidores, useServidores } from '@app/renderer/src/useServidores'
-import { DO_CELULAR } from '@app/renderer/src/voz/qualidade'
 import { tocarPedido } from '@app/renderer/src/voz/sons'
 import { ProvedorDaVoz, useVoz } from '@app/renderer/src/voz/contexto'
 import type { SalaAberta } from '@app/renderer/src/voz/chamada'
@@ -223,7 +222,6 @@ export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa, aoOu
       aoFalhar={setErro}
       aoMudarSala={(sala) => motor.mudarSala(sala?.nome ?? null)}
       Transmitir={TransmitirTela}
-      escolhas={DO_CELULAR}
       janelinhaDoSistema={janelinhaDoAndroid}
     >
     <ProvedorDePartidas jogos={jogos} amigos={amigos?.amigos ?? []} aoFalhar={setErro}>

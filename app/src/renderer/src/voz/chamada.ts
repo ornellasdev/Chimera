@@ -2,7 +2,7 @@ import type { ApiDaVoz, AvisoDaVoz, PessoaNaVoz, Rele, ResultadoDaVoz, Sala, Sin
 import { abrirCamera, abrirMicrofone, criarMedidor, explicarFalha } from './aparelhos'
 import { acharEfeito, tocarEfeito, type Efeito } from './efeitos'
 import { Ligacao } from './ligacao'
-import { guardarQualidade, pedidoDeCaptura, qualidadeEscolhida, type Medida, type Qualidade } from './qualidade'
+import { ateOLiberado, guardarQualidade, pedidoDeCaptura, qualidadeEscolhida, type Limite, type Qualidade, type QualidadeFixa } from './qualidade'
 import { mudarVista, qualidadeDasCameras, qualidadeNaVista, SEM_VISTA, type Modo, type Vista } from './vistas'
 import { guardarVolumes, lerVolumes, VOLUME_CHEIO, type Volumes } from './volumes'
 import { t } from '../../../compartilhado/idioma'
@@ -60,14 +60,12 @@ export interface EstadoDaChamada extends Vista {
   minhaCamera: MediaStream | null
   /** Os volumes que a pessoa mudou. */
   volumes: ReadonlyMap<string, Volumes>
-  /** O limite que a pessoa escolheu para a própria tela. */
-  qualidade: Qualidade
+  /** A que a pessoa escolheu para a própria tela. */
+  qualidade: QualidadeFixa
   /** O que ela pediu a cada pessoa que transmite. */
   pedidas: ReadonlyMap<string, Qualidade>
-  /** O que sai daqui agora, por quem está vendo. Nulo enquanto a imagem não começa a passar. */
-  enviando: ReadonlyMap<string, Medida | null>
-  /** O que chega agora, por quem transmite. */
-  recebendo: ReadonlyMap<string, Medida | null>
+  /** Quem está vendo a própria tela, e o que segura a qualidade para cada um. */
+  enviando: ReadonlyMap<string, Limite | null>
 }
 
 const NENHUMA = new Map<string, never>()
@@ -89,8 +87,7 @@ const PARADA: Omit<EstadoDaChamada, 'mudo' | 'surdo' | 'qualidade' | 'volumes'> 
   minhaTela: null,
   minhaCamera: null,
   pedidas: NENHUMA,
-  enviando: NENHUMA,
-  recebendo: NENHUMA
+  enviando: NENHUMA
 }
 
 /** A entrada deste aparelho na sala. */
@@ -107,8 +104,6 @@ interface Opcoes {
   api: ApiDaVoz
   /** Diz, a cada entrada, se os outros não podem ver o IP deste aparelho. */
   ocultarIp(): boolean
-  /** Com que qualidade transmitir até a pessoa escolher outra. */
-  qualidade: Qualidade
   aoFalhar(erro: string): void
   /** Entrou em uma sala, ou saiu dela. A chamada espera, porque no celular a pessoa responde às permissões. */
   aoMudarSala?(sala: SalaAberta | null): Promise<void> | void
@@ -118,7 +113,7 @@ interface OpcoesDaTela {
   /** Desliga o que a captura ligou. */
   aoParar?: () => void
   /** Muda o tamanho e os quadros da captura, quando não é o navegador que a faz. */
-  aoMudarCaptura?: (qualidade: Qualidade) => void
+  aoMudarCaptura?: (qualidade: QualidadeFixa) => void
 }
 
 class Recusa extends Error {}
@@ -163,13 +158,13 @@ export class Chamada {
   private teveGente = false
   /** Desliga o que a captura da tela ligou. */
   private aoPararTela: (() => void) | undefined
-  private aoMudarCaptura: ((qualidade: Qualidade) => void) | undefined
+  private aoMudarCaptura: ((qualidade: QualidadeFixa) => void) | undefined
   private abrindoCamera = false
   /** Quando cada pessoa tocou o último efeito. */
   private readonly ultimoEfeito = new Map<string, number>()
 
   constructor(private readonly opcoes: Opcoes) {
-    this.estado = { ...PARADA, mudo: false, surdo: false, qualidade: qualidadeEscolhida(opcoes.qualidade), volumes: lerVolumes() }
+    this.estado = { ...PARADA, mudo: false, surdo: false, qualidade: qualidadeEscolhida(), volumes: lerVolumes() }
   }
 
   readonly ouvir = (avisar: () => void) => {
@@ -319,8 +314,8 @@ export class Chamada {
     this.ajustarVolumes()
   }
 
-  /** O limite da própria tela, agora e nas próximas vezes. */
-  async mudarQualidade(qualidade: Qualidade): Promise<void> {
+  /** A qualidade da própria tela, agora e nas próximas vezes. */
+  async mudarQualidade(qualidade: QualidadeFixa): Promise<void> {
     guardarQualidade(qualidade)
     this.mudar({ qualidade })
     const { minhaTela } = this.estado
@@ -615,7 +610,7 @@ export class Chamada {
     const comCamera = this.olhando && modo === 'sala' ? pessoas.filter((p) => !p.eu && p.camera) : []
     for (const [pessoa, ligacao] of this.ligacoes) {
       ligacao.ver({
-        tela: vendo.has(pessoa) ? (pedidas.get(pessoa) ?? qualidadeNaVista(this.estado, pessoa)) : null,
+        tela: vendo.has(pessoa) ? ateOLiberado(pedidas.get(pessoa) ?? qualidadeNaVista(this.estado, pessoa)) : null,
         camera: comCamera.some((p) => p.id === pessoa) ? qualidadeDasCameras(comCamera.length) : null
       })
     }
@@ -641,19 +636,18 @@ export class Chamada {
     for (const ligacao of ligacoes) void ligacao.enviar({ tela: minhaTela, camera: minhaCamera, minha: qualidade, quantosVeem })
   }
 
-  /** Conta a qualidade de agora, de cada tela que sai e de cada uma que chega, e a demora da conexão. */
+  /** Vê quem recebe a própria tela, o que a segura e a demora da conexão. */
   private async medirImagem(): Promise<void> {
     const { vez } = this
-    const { minhaTela, vendo, enviando, recebendo } = this.estado
-    const parada = vendo.size === 0 && !minhaTela && enviando.size === 0 && recebendo.size === 0
+    const { minhaTela, vendo, enviando } = this.estado
+    const parada = vendo.size === 0 && !minhaTela && enviando.size === 0
     if (parada && this.medidas++ % MEDIR_SEM_IMAGEM > 0) return
     const medidas = await Promise.all([...this.ligacoes].map(async ([pessoa, l]) => ({ pessoa, l, ...(await l.medir()) })))
     if (vez !== this.vez) return
     const atrasos = medidas.flatMap((m) => m.atraso ?? [])
     this.mudar({
       atraso: atrasos.length > 0 ? Math.round(atrasos.reduce((a, b) => a + b) / atrasos.length) : null,
-      enviando: new Map(medidas.filter(({ l }) => this.estado.minhaTela && l.quer.tela).map((m) => [m.pessoa, m.envio])),
-      recebendo: new Map(medidas.filter((m) => this.estado.vendo.has(m.pessoa)).map((m) => [m.pessoa, m.chegada]))
+      enviando: new Map(medidas.filter(({ l }) => this.estado.minhaTela && l.quer.tela).map((m) => [m.pessoa, m.limite]))
     })
   }
 

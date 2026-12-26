@@ -1,4 +1,4 @@
-import { DO_CELULAR, type Qualidade } from '@app/renderer/src/voz/qualidade'
+import type { QualidadeFixa } from '@app/renderer/src/voz/qualidade'
 import { celular } from './motor/celular'
 
 /** O que o `TelaService` põe no primeiro byte de cada pacote. */
@@ -13,11 +13,6 @@ const formato = ({ altura }: { altura: number }): VideoDecoderConfig => ({
   codec: altura > 720 ? 'avc1.42E033' : 'avc1.42E02A',
   optimizeForLatency: true
 })
-const completar = ({ altura, quadros }: Qualidade) => ({
-  altura: altura ?? DO_CELULAR.padrao.altura,
-  quadros: quadros ?? DO_CELULAR.padrao.quadros
-})
-
 interface Canal {
   onmessage: ((evento: { data: ArrayBuffer }) => void) | null
   postMessage(texto: string): void
@@ -34,7 +29,7 @@ declare global {
 
 interface Captura {
   tela: MediaStream
-  mudar: (qualidade: Qualidade) => void
+  mudar: (qualidade: QualidadeFixa) => void
   parar: () => void
 }
 
@@ -46,8 +41,8 @@ export const daParaTransmitir = () =>
  * Captura a tela em H.264 na parte nativa e devolve as imagens como uma trilha, que funciona mesmo com
  * o Kymera em segundo plano. Nula se a pessoa recusar.
  */
-export async function capturarTela(escolhida: Qualidade): Promise<Captura | null> {
-  let qualidade = completar(escolhida)
+export async function capturarTela(escolhida: QualidadeFixa): Promise<Captura | null> {
+  let qualidade = escolhida
   const canal = window.telaDoCelular!
   const { aceitou } = await celular.capturarTela(qualidade)
   if (!aceitou) return null
@@ -99,8 +94,8 @@ export async function capturarTela(escolhida: Qualidade): Promise<Captura | null
   canal.postMessage('comecar')
 
   // A parte nativa manda um recomeço quando troca, e o decodificador novo já nasce no formato certo.
-  const mudar = (nova: Qualidade) => {
-    qualidade = completar(nova)
+  const mudar = (nova: QualidadeFixa) => {
+    qualidade = nova
     void celular.mudarTela(qualidade)
   }
 

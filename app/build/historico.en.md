@@ -1,3 +1,10 @@
+# 0.42.0
+
+- Friend requests now show up within seconds, on PC and phone. They used to take up to 3 minutes.
+- When someone asks to be your friend, Kymera plays a sound and shows a notification. On the phone, it also shows up with Kymera closed. The volume is in Settings, Voice and video.
+- Whoever sent the request also sees right away when it is accepted.
+- On PC, the connection between your saves and Google Drive is more reliable on networks with a proxy.
+
 # 0.41.2
 
 - The Steam page and achievements now also show up when a game's name in Kymera is in English and the one on Steam is in Portuguese, or the other way around. One example is The Plucky Squire, called "O Escudeiro Valente" on Steam in Brazil.
