@@ -1,15 +1,12 @@
 import { Headphones, HeadphoneOff, Mic, MicOff, Phone, PhoneOff, Signal, Video, VolumeX } from 'lucide-react'
 import { useEffect } from 'react'
 import type { AmigoNaTela, PessoaNaVoz } from '../../../compartilhado/api'
-import toque from '../../../../../Sons/OGG/geral.ogg'
 import type { SalaAberta } from '../voz/chamada'
 import { useVoz } from '../voz/contexto'
-import { usarSaida } from '../voz/aparelhos'
+import { tocarLigacao } from '../voz/sons'
 import { Foto } from './ListaAmigos'
 import { NomeDaPessoa } from './Verificado'
 import { t } from '../../../compartilhado/idioma'
-
-const INTERVALO_DO_TOQUE_MS = 3_000
 
 /** O microfone, o fone e o botão de desligar, sempre à mão durante uma chamada. */
 export function PainelDeVoz({ aoAbrir, soLigado = false }: { aoAbrir: (sala: SalaAberta) => void; soLigado?: boolean }) {
@@ -124,20 +121,28 @@ export function BotaoLigar({ amigo }: { amigo: Pick<AmigoNaTela, 'id' | 'nome'> 
   )
 }
 
+interface PropsDaLigacao {
+  aoAtender: (amigo: string) => void
+  /** O aparelho está no modo silencioso. Falta no computador, que não tem um. */
+  silencioso?: () => Promise<boolean>
+}
+
 /** O telefone tocando, por cima de qualquer tela. */
-export function ChamadaRecebida({ aoAtender }: { aoAtender: (amigo: string) => void }) {
+export function ChamadaRecebida({ aoAtender, silencioso }: PropsDaLigacao) {
   const { ligando, chamadas, atender, recusar } = useVoz()
   const amigo = chamadas.find((c) => c.amigo === ligando)?.pessoas.find((p) => p.id === ligando)
   const tocando = amigo !== undefined
   useEffect(() => {
     if (!tocando) return
-    const som = new Audio(toque)
-    const tocar = () => void som.play().catch(() => {})
-    void usarSaida(som).catch(() => {}).then(tocar)
-    const repetir = setInterval(tocar, INTERVALO_DO_TOQUE_MS)
+    let vale = true
+    let parar = () => {}
+    const ver = silencioso ? silencioso().catch(() => false) : Promise.resolve(false)
+    void ver.then((quieto) => {
+      if (vale && !quieto) parar = tocarLigacao()
+    })
     return () => {
-      clearInterval(repetir)
-      som.pause()
+      vale = false
+      parar()
     }
   }, [tocando])
   if (!amigo) return null

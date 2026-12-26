@@ -75,6 +75,8 @@ export interface Celular {
   /** Pede o microfone e segura a chamada aberta enquanto a pessoa usa outro aplicativo. */
   comecarChamada(dados: { sala: string }): Promise<void>
   terminarChamada(): Promise<void>
+  /** O celular está no modo silencioso ou só vibra. O som das telas não respeita isso sozinho. */
+  verSilencioso(): Promise<{ silencioso: boolean }>
   /** O Android pergunta o que transmitir. As imagens chegam por `window.telaDoCelular`. */
   capturarTela(qualidade: QualidadeDaCaptura): Promise<{ aceitou: boolean }>
   mudarTela(qualidade: QualidadeDaCaptura): Promise<void>
@@ -125,6 +127,7 @@ export const celular = registerPlugin<Celular>('Celular', {
     marcarLembretes: async () => {},
     comecarChamada: async () => {},
     terminarChamada: async () => {},
+    verSilencioso: async () => ({ silencioso: localStorage.getItem('silencioso-de-teste') !== null }),
     capturarTela: async () => ({ aceitou: false }),
     mudarTela: async () => {},
     pararTela: async () => {},

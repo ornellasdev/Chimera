@@ -192,6 +192,7 @@ try {
   const chamada = () => adb('shell', 'dumpsys', 'activity', 'services', `${PACOTE}/.ChamadaService`).includes('isForeground=true')
   await ate('o serviço da chamada', chamada)
   assert.equal(await naTela('return typeof window.telaDoCelular'), 'object')
+  assert.equal(await naTela('return typeof (await Capacitor.Plugins.Celular.verSilencioso()).silencioso'), 'boolean')
   await naTela(`
     window.pacotes = []
     window.telaDoCelular.onmessage = ({ data }) => window.pacotes.push(new Uint8Array(data)[0])

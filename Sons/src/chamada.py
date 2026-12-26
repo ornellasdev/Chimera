@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cria os sons da chamada (Sons/OGG/chamada) e os efeitos sonoros da sala (Sons/OGG/efeitos).
+"""Cria o toque de quem recebe uma ligação (Sons/OGG/toque.ogg), os sons da chamada (Sons/OGG/chamada) e os efeitos sonoros da sala (Sons/OGG/efeitos).
 
 Todos nascem aqui, de contas, sem gravação de ninguém. Precisa do numpy e do ffmpeg:
 
@@ -105,6 +105,18 @@ def caiu():
 def voltou():
     notas = [("F#4", 0), ("A#4", 0.08), ("C#5", 0.16), ("F#5", 0.24)]
     return sala(juntar(0.85, *((q, (0.7 if n != "F#5" else 1) * sino(n, 0.55, 8)) for n, q in notas)))
+
+
+def toque():
+    """Duas subidas e um silêncio, para tocar em repetição. As notas ficam onde o ouvido percebe melhor, entre 700 e
+    3.000 Hz, e duram bastante: é isso, mais do que o pico, que faz um som se destacar de um jogo ou de uma música."""
+    subida = [("F#5", 0), ("A#5", 0.13), ("C#6", 0.26), ("F#6", 0.39)]
+    partes = [
+        (vez + q, (1 if n == "F#6" else 0.85) * sino(n, 0.75 if n == "F#6" else 0.3, 3.2, 1.6))
+        for vez in (0, 0.95)
+        for n, q in subida
+    ]
+    return juntar(3, (0, sala(juntar(2.2, *partes))))
 
 
 # Os efeitos.
@@ -313,10 +325,20 @@ def forca(som):
     return 10 * np.log10(energia.max())
 
 
-def salvar(pasta, nome, som, alvo):
+def segurar(som, teto):
+    """Abaixa só os instantes que passariam do teto, aos poucos. Cortar as pontas da onda distorceria."""
+    janela = int(0.01 * TAXA) | 1
+    picos = np.lib.stride_tricks.sliding_window_view(np.pad(np.abs(som), janela - 1), janela).max(axis=1)
+    ganho = np.minimum(1, teto / np.maximum(picos, 1e-9))
+    return som * np.convolve(ganho, np.hanning(janela + 2)[1:-1] / np.hanning(janela + 2).sum(), "valid")
+
+
+def salvar(pasta, nome, som, alvo, teto=None):
     som = som * 10 ** ((alvo - forca(som)) / 20)
     pico = np.abs(som).max()
-    if pico > 0.7:
+    if teto:
+        som = segurar(som, teto)
+    elif pico > 0.7:
         # Só as pontas são arredondadas.
         som = 0.7 * np.tanh(som / 0.7)
     bruto = (som * 32767).astype("<i2").tobytes()
@@ -329,6 +351,7 @@ def salvar(pasta, nome, som, alvo):
 
 if __name__ == "__main__":
     for nome, criar in CHAMADA.items():
-        salvar("chamada", nome, criar(), -20)
+        salvar("chamada", nome, criar(), -12, 0.8)
     for nome, criar in EFEITOS.items():
         salvar("efeitos", nome, criar(), -18)
+    salvar(".", "toque", toque(), -7, 0.8)
