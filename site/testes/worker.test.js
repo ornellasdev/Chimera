@@ -91,6 +91,33 @@ test('só abre a página para um código de convite', async () => {
   }
 })
 
+test('recusa caminhos suspeitos em /api/ e métodos inválidos em convites e partidas', async () => {
+  const pedidos = servidorFalso(new Response('ok'))
+  for (const caminho of ['/api/%2e%2e/outra', '/api/a%2fb', '/api/a%5cb', '/api/%c0']) {
+    const resposta = await worker.fetch(new Request(`https://kymera.ornsoft.com.br${caminho}`))
+    assert.ok([400, 404].includes(resposta.status), `${caminho}: ${resposta.status}`)
+    assert.equal(resposta.headers.get('X-Content-Type-Options'), 'nosniff')
+    assert.match(resposta.headers.get('Content-Security-Policy'), /default-src 'none'/)
+  }
+  // Em URLs já recebidas cruas pelo runtime, %2e%2e chega sem normalizar.
+  const cru = await worker.fetch({ url: 'https://kymera.ornsoft.com.br/api/%2e%2e/outra', method: 'GET', headers: new Headers() })
+  assert.ok([400, 404].includes(cru.status))
+  assert.equal(cru.headers.get('X-Content-Type-Options'), 'nosniff')
+  const barra = await worker.fetch({ url: 'https://kymera.ornsoft.com.br/api/a%2fb', method: 'GET', headers: new Headers() })
+  assert.equal(barra.status, 400)
+  assert.equal(barra.headers.get('X-Content-Type-Options'), 'nosniff')
+  for (const caminho of ['/convite/TAVE2345', '/partida/MARE2345']) {
+    const resposta = await worker.fetch(new Request(`https://kymera.ornsoft.com.br${caminho}`, { method: 'POST' }))
+    assert.equal(resposta.status, 405, caminho)
+    assert.equal(resposta.headers.get('Allow'), 'GET, HEAD')
+    assert.equal(resposta.headers.get('X-Content-Type-Options'), 'nosniff')
+  }
+  const cabeca = await worker.fetch(new Request('https://kymera.ornsoft.com.br/convite/TAVE2345', { method: 'HEAD' }))
+  assert.equal(cabeca.status, 200)
+  assert.equal(await cabeca.text(), '')
+  assert.equal(pedidos.length, 0)
+})
+
 test('avisa quando o servidor não responde', async (t) => {
   t.mock.method(console, 'error', () => {})
   globalThis.fetch = async () => {
@@ -98,5 +125,7 @@ test('avisa quando o servidor não responde', async (t) => {
   }
   const resposta = await worker.fetch(new Request('https://kymera.ornsoft.com.br/api/saude'))
   assert.equal(resposta.status, 502)
+  assert.equal(resposta.headers.get('X-Content-Type-Options'), 'nosniff')
+  assert.match(resposta.headers.get('Content-Security-Policy'), /default-src 'none'/)
   assert.match((await resposta.json()).erro, /Tente de novo/)
 })

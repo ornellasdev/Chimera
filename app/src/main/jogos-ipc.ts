@@ -220,6 +220,8 @@ export function registrarJogos(): Jogos {
   let abertoNaSteam: string | null = null
   let jogosDasLojas: JogoLoja[] = []
 
+  let contaAberta: string | null = null
+  let limparSessao: (() => void) | null = null
   const conta = new Conta({
     arquivo: join(app.getPath('userData'), 'conta.json'),
     servidor: SERVIDOR,
@@ -228,6 +230,9 @@ export function registrarJogos(): Jogos {
     buscar: (url, opcoes) => net.fetch(url, opcoes),
     aoReceberJogos: () => void atualizarConquistas(),
     aoMudar: () => {
+      const anterior = contaAberta
+      contaAberta = conta.id
+      if (anterior !== null && (!conta.conectada || anterior !== conta.id)) limparSessao?.()
       trocarBiblioteca()
       enviar(CANAIS.contaMudou, conta.naTela())
       amigos.ligar(conta.conectada)
@@ -601,13 +606,17 @@ export function registrarJogos(): Jogos {
 
   /** Só depois de a biblioteca da conta estar aberta, para os jogos dela já estarem na lista. */
   let savesDe: string | null = null
+  let esperaSaves: NodeJS.Timeout | undefined
   const comecarSaves = () => {
     if (conta.id === savesDe) return
     savesDe = conta.id
+    clearTimeout(esperaSaves)
     vigiaDoSave.esquecer()
+    const idDaConta = conta.id
     // O Kymera acabou de abrir, e as listas das lojas ainda estão chegando.
-    if (conta.id) {
-      setTimeout(() => {
+    if (idDaConta) {
+      esperaSaves = setTimeout(() => {
+        if (conta.id !== idDaConta) return
         void saves.comecar()
         void lerSaves()
       }, ESPERA_DOS_SAVES_MS)
@@ -1026,7 +1035,12 @@ export function registrarJogos(): Jogos {
     const daLoja = jogosDasLojas.find((j) => j.id === id)
     if (daLoja?.origem === 'epic') return abrirEpic(daLoja)
     if (daLoja?.origem === 'battlenet') return abrirBattleNet(daLoja)
-    if (daLoja) return sessoes.abrir(id, () => iniciarProcesso(daLoja.comando))
+    if (daLoja) {
+      const desde = Date.now()
+      const continuar =
+        daLoja.pasta && process.platform === 'win32' ? () => continuaNaPasta(daLoja.pasta!, desde) : undefined
+      return sessoes.abrir(id, () => iniciarProcesso(daLoja.comando), continuar)
+    }
     const jogo = biblioteca.buscar(id)
     if (!jogo) return { ok: false, erro: 'Esse jogo não está mais na biblioteca.' }
     const desde = Date.now()
@@ -1061,7 +1075,8 @@ export function registrarJogos(): Jogos {
   })
 
   // Quem volta para o Kymera pode ter instalado, removido ou jogado algo nas lojas.
-  app.on('browser-window-focus', () => {
+  app.on('browser-window-focus', (_, focada) => {
+    if (focada !== janelaPrincipal()) return
     // O Kymera pode ter aberto sem internet.
     void conta.buscarProvedores()
     amigos.voltou()
@@ -1092,7 +1107,7 @@ export function registrarJogos(): Jogos {
       ok: true,
       conquistas: resultado.conquistas.map((c, i) => ({
         ...c,
-        raridade: (c.nome !== null && raridades?.get(c.nome)) || null,
+        raridade: c.nome !== null ? (raridades?.get(c.nome) ?? null) : null,
         icone: c.icone?.startsWith('https://') ? `${PROTOCOLO_CAPA}://conquista/${jogo.appId}/${i}` : null
       }))
     }
@@ -1159,19 +1174,24 @@ export function registrarJogos(): Jogos {
   atender(CANAIS.escolherNome, (_, nome: unknown) => conta.escolherNome(String(nome)))
   atender(CANAIS.editarPerfil, (_, mudancas: unknown) => conta.editarPerfil(Object(mudancas)))
   atender(CANAIS.cancelarEntrada, () => conta.cancelar())
-  const sair = () => {
+  limparSessao = () => {
     aviso?.close()
     fecharAvisosDeAmizade()
     fecharAvisosDePartida()
     fecharAvisosDeConquista()
     overlay.esquecerAvisos()
-    conta.sair()
     pararBusca()
     colecao.apagar()
+    void voz.despedir()
+  }
+  const sair = () => {
+    limparSessao?.()
+    conta.sair()
   }
   atender(CANAIS.sair, () => {
     // O pedido já leva a sessão, então a saída não precisa esperar.
     void amigos.despedir()
+    void voz.despedir()
     sair()
   })
 
@@ -1302,7 +1322,12 @@ export function registrarJogos(): Jogos {
       return foto?.startsWith('https://') ? net.fetch(foto).catch(() => ausente) : ausente
     }
     if (hostname === 'loja' && conta.conectada) {
-      const endereco = decodeURIComponent(pathname.slice(1))
+      let endereco: string
+      try {
+        endereco = decodeURIComponent(pathname.slice(1))
+      } catch {
+        return ausente
+      }
       return IMAGENS_DA_LOJA.test(endereco) ? net.fetch(endereco).catch(() => ausente) : ausente
     }
     if (hostname === 'video' && conta.conectada) {
@@ -1339,7 +1364,7 @@ export function registrarJogos(): Jogos {
     const jogo = jogosSteam().find((j) => j.appId === pathname.slice(1))
     const arte = hostname === 'arte'
     const local = arte ? jogo?.arte : jogo?.capa
-    if (local) return net.fetch(pathToFileURL(local).href)
+    if (local) return net.fetch(pathToFileURL(local).href).catch(() => ausente)
     if (!jogo || !conta.conectada) return ausente
     return (await buscarNaLoja(jogo.appId, arte)) ?? ausente
   }
@@ -1361,7 +1386,7 @@ export function registrarJogos(): Jogos {
   }
   const verSteam = async () => {
     // Um jogo adicionado à mão também pode ser aberto pela Steam, e o save dele precisa ser guardado.
-    const olhar = biblioteca.steam.ativa || biblioteca.listar().some((j) => j.tipo !== 'emulador')
+    const olhar = (!SERVIDOR || conta.conectada) && (biblioteca.steam.ativa || biblioteca.listar().some((j) => j.tipo !== 'emulador'))
     const appId = olhar ? await lerJogoAbertoNaSteam() : null
     if (appId === abertoNaSteam) return
     if (contadoPelaSteam && sessoes.rodando(contadoPelaSteam)) {
@@ -1411,6 +1436,7 @@ export function registrarJogos(): Jogos {
     abrirPartida,
     overlay,
     idiomaMudou: () => {
+      void voz.despedir()
       overlay.abrirDeNovo()
       lojaSteam.esquecer()
       // Os nomes das conquistas também vêm da Steam no idioma da pessoa.

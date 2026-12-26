@@ -737,4 +737,12 @@ describe('saves', () => {
     expect((await outra.saves.atualizar()).ok).toBe(false)
     expect(await outra.saves.ver()).toMatchObject({ drive: 'desligado', erro: 'Ligue o Google Drive de novo.' })
   })
+
+  it('sai da conta quando recebe 401 em uma ação autenticada', async () => {
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    aparelho.estado.vencida = true
+    expect((await motor.editarPerfil({ nome: 'Ana' })).ok).toBe(false)
+    expect(aparelho.cofre.sessao).toBeNull()
+  })
 })

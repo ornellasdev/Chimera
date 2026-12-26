@@ -163,6 +163,7 @@ export class Saves implements ApiDosSaves {
     this.perfil = perfil
     if (perfil.dados.drive) {
       const renovacao = await this.opcoes.cofre.decifrar(perfil.dados.drive).catch(() => null)
+      if (this.perfil !== perfil) return
       if (renovacao) perfil.drive = this.criarDrive(renovacao)
     }
     this.avisar()
@@ -179,6 +180,7 @@ export class Saves implements ApiDosSaves {
     this.avisar()
     try {
       const resposta = await this.opcoes.conta.ligarDrive()
+      if (this.perfil !== perfil) return OK
       if (!resposta.ok) return resposta
       // Sem dados, a pessoa cancelou.
       if (!resposta.dados) return OK
@@ -186,10 +188,13 @@ export class Saves implements ApiDosSaves {
       const drive = this.criarDrive(renovacao)
       drive.usar(acesso, segundos)
       const { email, livre } = await drive.conta()
+      if (this.perfil !== perfil) return OK
       // As horas de outro Drive não dizem nada sobre as cópias deste.
       if (email !== perfil.dados.email) for (const jogo of Object.values(perfil.dados.jogos)) delete jogo.ate
       Object.assign(perfil, { drive, livre, copias: [], listadoEm: 0 })
-      Object.assign(perfil.dados, { drive: await this.opcoes.cofre.cifrar(renovacao), email })
+      const cifrada = await this.opcoes.cofre.cifrar(renovacao)
+      if (this.perfil !== perfil) return OK
+      Object.assign(perfil.dados, { drive: cifrada, email })
       this.erro = null
       this.gravar(perfil)
       void this.atualizar()
@@ -265,7 +270,7 @@ export class Saves implements ApiDosSaves {
 
       // O save daqui precisa estar na nuvem antes de sair do lugar.
       if (local.save && !this.copias(perfil, chave).some((c) => c.resumo === local.save!.resumo)) {
-        await this.enviar(perfil, chave, 'antes')
+        await this.enviar(perfil, chave, 'antes', undefined, copia.id)
       }
       if (await this.rodando(chave, local)) throw new ErroDeSave('Feche o jogo antes de restaurar.')
       const { save } = local
@@ -529,7 +534,13 @@ export class Saves implements ApiDosSaves {
     this.lembrarAte(perfil, chave, ate)
   }
 
-  private async enviar(perfil: Perfil, chave: string, tipo: Copia['tipo'], ate = perfil.dados.jogos[chave]?.ate ?? ''): Promise<void> {
+  private async enviar(
+    perfil: Perfil,
+    chave: string,
+    tipo: Copia['tipo'],
+    ate = perfil.dados.jogos[chave]?.ate ?? '',
+    proteger?: string
+  ): Promise<void> {
     const drive = this.exigirDrive(perfil)
     const local = this.locais.get(chave)
     if (!local?.save) throw new ErroDeSave('Nenhum save deste jogo foi encontrado.')
@@ -553,7 +564,7 @@ export class Saves implements ApiDosSaves {
     )
     perfil.copias.push(copia)
     this.lembrarAte(perfil, chave, ate)
-    for (const velha of sobrando(this.copias(perfil, chave))) {
+    for (const velha of sobrando(this.copias(perfil, chave)).filter((v) => v.id !== proteger)) {
       // O backup já deu certo, então uma falha na limpeza espera a próxima vez.
       const apagada = await drive.apagar(velha.id).then(
         () => true,

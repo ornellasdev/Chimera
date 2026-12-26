@@ -63,7 +63,7 @@ export function criarCampainha(
 
 /** Ninguém descobre o canal de outra pessoa sem o segredo do servidor. */
 export const canalDaPessoa = (segredo: string, pessoa: string) =>
-  createHmac('sha256', segredo).update(`canal:${pessoa}`).digest('base64url')
+  createHmac('sha256', segredo).update(`canal:${pessoa.toLowerCase()}`).digest('base64url')
 
 /** Texto com quebras de linha, sem os outros caracteres invisíveis de controle. */
 function lerTexto(valor: unknown): string | null {
@@ -78,16 +78,16 @@ export function lerMensagem(corpo: any): { erro: string } | { p_texto: string; p
   const vazio = typeof texto === 'string' && texto.trim() === ''
   const lido = vazio ? '' : lerTexto(texto)
   const comImagens = Array.isArray(imagens) && imagens.length > 0
-  if (lido === null || (vazio && !comImagens && !gif) || typeof chave !== 'string' || !UUID.test(chave)) {
+  if (lido === null || (vazio && !comImagens && gif === null) || typeof chave !== 'string' || !UUID.test(chave)) {
     return { erro: `A mensagem precisa ter de 1 a ${TEXTO_MAXIMO} letras.` }
   }
   const diferentes = Array.isArray(imagens) && new Set(imagens).size === imagens.length
   if (!diferentes || imagens.length > IMAGENS_POR_MENSAGEM || !imagens.every((id) => typeof id === 'string' && UUID.test(id))) {
     return { erro: `Uma mensagem leva até ${IMAGENS_POR_MENSAGEM} imagens.` }
   }
-  const lidoDoGif = gif && lerGif(gif)
-  if (gif && !lidoDoGif) return { erro: 'Não deu para usar esse GIF. Escolha outro.' }
-  return { p_texto: lido, p_chave: chave, p_imagens: imagens, p_gif: lidoDoGif }
+  const lidoDoGif = gif === null ? null : lerGif(gif)
+  if (gif !== null && !lidoDoGif) return { erro: 'Não deu para usar esse GIF. Escolha outro.' }
+  return { p_texto: lido, p_chave: chave, p_imagens: imagens.map((id: string) => id.toLowerCase()), p_gif: lidoDoGif }
 }
 
 /** Um emoji só, posto ou tirado. */

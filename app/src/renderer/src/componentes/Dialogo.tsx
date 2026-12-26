@@ -55,8 +55,12 @@ export function Dialogo({
     if (!aoConfirmar || enviando || ocupado) return
     setErro(null)
     setEnviando(true)
-    const resultado = await aoConfirmar()
-    setEnviando(false)
+    let resultado: Resultado
+    try {
+      resultado = await aoConfirmar()
+    } finally {
+      setEnviando(false)
+    }
     if (!resultado.ok) setErro(resultado.erro)
     else if (fecharAoConfirmar) aoFechar()
   }

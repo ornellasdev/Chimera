@@ -92,7 +92,8 @@ export class JanelasDeFora implements Anfitriao {
 
   private async responderImagem(numero: number, resposta: Promise<Response>): Promise<void> {
     const chegou = await resposta.catch(() => null)
-    const dados = chegou?.ok ? Buffer.from(await chegou.arrayBuffer()).toString('base64') : null
+    const bytes = chegou?.ok ? await chegou.arrayBuffer().catch(() => null) : null
+    const dados = bytes ? Buffer.from(bytes).toString('base64') : null
     this.enviar({ tipo: 'imagem', numero, dados, formato: chegou?.headers.get('content-type') ?? 'image/jpeg' })
   }
 }

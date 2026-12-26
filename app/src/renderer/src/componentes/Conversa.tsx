@@ -49,6 +49,12 @@ const rascunhos = new Map<string, string>()
 /** E as imagens que ela escolheu. */
 const rascunhosDeImagens = new Map<string, ImagemPronta[]>()
 
+/** Limpa os rascunhos ao sair ou trocar de conta. */
+export function limparRascunhos(): void {
+  rascunhos.clear()
+  rascunhosDeImagens.clear()
+}
+
 /** O que se sabe agora de quem escreveu. */
 export interface QuemEscreveu {
   estado?: SituacaoNaTela['estado']
@@ -184,7 +190,8 @@ export function Conversa({ lugar, novas, quem, alvo, acoes, aoFalhar }: Props) {
       else erro = resultado.erro
     }
     setPreparando(false)
-    escolher([...imagens, ...novas])
+    const atuais = rascunhosDeImagens.get(lugar.id) ?? []
+    escolher([...atuais, ...novas].slice(0, IMAGENS_POR_MENSAGEM))
     setRecusa(erro)
     campo.current?.focus()
   }

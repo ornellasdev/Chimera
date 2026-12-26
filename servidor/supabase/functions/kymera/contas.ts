@@ -260,9 +260,10 @@ export class Contas {
       const nome = corpo.nome === undefined ? null : limpar(corpo.nome, 32)
       if (nome === '') return c.json({ erro: 'Digite um nome.' }, 400)
       const fundo = corpo.fundo === undefined ? null : (corpo.fundo ?? '')
-      if (fundo && !/^steam:\d{1,10}$/.test(fundo)) return c.json({ erro: 'Escolha outro jogo para a capa.' }, 400)
+      if (fundo && (typeof fundo !== 'string' || !/^steam:\d{1,10}$/.test(fundo))) return c.json({ erro: 'Escolha outro jogo para a capa.' }, 400)
       const imagem = corpo.foto ? lerFoto(corpo.foto) : null
-      if (corpo.foto && !imagem) return c.json({ erro: 'Não deu para usar essa foto. Escolha outra.' }, 400)
+      // `false`, `0` ou texto vazio não são uma foto, nem o pedido para voltar à da Steam.
+      if (corpo.foto !== undefined && corpo.foto !== null && !imagem) return c.json({ erro: 'Não deu para usar essa foto. Escolha outra.' }, 400)
 
       const { id, steamId } = await c.get('conta')()
       const foto = imagem && randomUUID()

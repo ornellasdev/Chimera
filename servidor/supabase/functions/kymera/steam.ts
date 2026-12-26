@@ -85,6 +85,9 @@ export async function conferirLogin(
   volta: string,
   buscar: Buscar = fetch
 ): Promise<string | null> {
+  // Um campo repetido faria o Kymera ler um valor e a Steam conferir outro.
+  const chaves = [...resposta.keys()].filter((chave) => chave.startsWith('openid.'))
+  if (new Set(chaves).size !== chaves.length) return null
   const campo = (nome: string) => resposta.get(`openid.${nome}`) ?? ''
   const steamId = /^https?:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/.exec(campo('claimed_id'))?.[1]
   const assinados = campo('signed').split(',')

@@ -205,12 +205,19 @@ export class Conversas {
     }
 
     soquete.onopen = () => {
+      if (soquete !== this.soquete) return
       this.dizer = dizer
       this.entrarEm(nome)
     }
     soquete.onmessage = ({ data }) => {
       if (soquete !== this.soquete) return
-      const { topic, event, payload } = JSON.parse(String(data))
+      let mensagem: any
+      try {
+        mensagem = JSON.parse(String(data))
+      } catch {
+        return
+      }
+      const { topic, event, payload } = mensagem ?? {}
       if (event === 'broadcast' && (topic === topico || this.seguidos.has(topic.slice(PREFIXO.length)))) {
         const aviso: Aviso = payload?.payload ?? {}
         if (topic === topico && (aviso.tipo ?? 'conversas') === 'conversas') return void this.buscar()

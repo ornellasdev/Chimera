@@ -90,7 +90,7 @@ public class MusicaService extends Service {
     }
 
     static void desligar(Context contexto) {
-        preferencias(contexto).edit().clear().apply();
+        preferencias(contexto).edit().remove(LIGADO).remove(SERVIDOR).apply();
         contexto.stopService(new Intent(contexto, MusicaService.class));
         tocando = null;
     }
@@ -125,7 +125,13 @@ public class MusicaService extends Service {
     @Override
     public int onStartCommand(Intent pedido, int opcoes, int id) {
         int tipo = Build.VERSION.SDK_INT >= 34 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE : 0;
-        ServiceCompat.startForeground(this, NOTIFICACAO, notificacao(), tipo);
+        try {
+            ServiceCompat.startForeground(this, NOTIFICACAO, notificacao(), tipo);
+        } catch (IllegalStateException | SecurityException erro) {
+            Log.w("Kymera", "Música", erro);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         return START_STICKY;
     }
 

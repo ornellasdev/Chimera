@@ -128,7 +128,8 @@ export function criarServidor({
     c.header('Cross-Origin-Resource-Policy', 'cross-origin')
   })
   app.use(secureHeaders({ referrerPolicy: 'no-referrer' }))
-  const limite = bodyLimit({ maxSize: 8 * 1024 })
+  // Uma mensagem de 2.000 letras com emojis, aspas e um GIF passa de 8 KB.
+  const limite = bodyLimit({ maxSize: 32 * 1024 })
   // A descrição de uma conexão com voz e tela pode passar de 8 KB.
   const limiteDaVoz = bodyLimit({ maxSize: 64 * 1024 })
   const limiteDoPerfil = bodyLimit({ maxSize: 128 * 1024 })
@@ -293,8 +294,9 @@ export function criarServidor({
       return aberta
     }
     c.set('conta', conta)
-    // As sessões antigas já dizem o SteamID, sem consultar o banco.
-    c.set('steamId', async () => sessao.steamId ?? (await conta()).steamId)
+    // Mesmo nas sessões antigas, que já dizem o SteamID, a conta é conferida: ela pode estar suspensa ou ter
+    // desligado a Steam.
+    c.set('steamId', async () => (await conta()).steamId)
     await next()
   })
 
@@ -305,8 +307,8 @@ export function criarServidor({
   }
 
   const voz = criarVoz(banco, segredo, campainha, despertador, rele)
-  // Quem sai de um servidor, ou deixa de ser amigo, sai também da chamada.
-  app.on('DELETE', ['/eu/servidores/*', '/eu/amigos/*'], async (_, next) => {
+  // Quem sai de um servidor, deixa de ser amigo ou apaga a conta sai também da chamada.
+  app.on('DELETE', ['/eu', '/eu/servidores/*', '/eu/amigos/*'], async (_, next) => {
     await next()
     await voz.faxina()
   })

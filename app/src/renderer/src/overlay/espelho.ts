@@ -38,15 +38,30 @@ export class Espelho {
 
   /** A imagem de alguém mudou: quem voltou a transmitir tem outra trilha. */
   async atualizar(): Promise<void> {
-    for (const { pc, pessoa } of this.conexoes.values()) {
+    for (const [janela, { pc, pessoa }] of this.conexoes.entries()) {
       const [envio] = pc.getSenders()
       const trilha = this.tela(pessoa)?.getVideoTracks()[0] ?? null
-      if (envio && envio.track !== trilha) await envio.replaceTrack(trilha).catch(() => {})
+      if (!envio || envio.track === trilha) continue
+      await envio.replaceTrack(trilha).catch(() => {})
+      this.aplicarLimite(envio, janela, trilha)
     }
   }
 
   fechar(): void {
     for (const janela of [...this.conexoes.keys()]) this.soltar(janela)
+  }
+
+  private aplicarLimite(envio: RTCRtpSender, janela: JanelaDoOverlay, trilha: MediaStreamTrack | null): void {
+    const { altura, ...limite } = LIMITES[janela]
+    const parametros = envio.getParameters()
+    if (!parametros.encodings?.[0]) return
+    const original = trilha?.getSettings().height
+    parametros.encodings[0] = {
+      ...parametros.encodings[0],
+      ...limite,
+      scaleResolutionDownBy: Math.max(1, (original ?? altura) / altura)
+    }
+    void envio.setParameters(parametros).catch(() => {})
   }
 
   private async enviar(janela: JanelaDoOverlay, pessoa: string, vez: string): Promise<void> {

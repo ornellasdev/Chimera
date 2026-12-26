@@ -161,7 +161,7 @@ export function Sala({ sala, pessoas, jogoDe, antes, opcoes, chat, novas }: Prop
         <span className="quantos" title={contar(presentes.length, t('pessoa'), t('pessoas'))}>
           <Users aria-hidden size={20} />
           {presentes.length}
-          <span className="so-leitor"> {presentes.length === 1 ? 'pessoa' : 'pessoas'}</span>
+          <span className="so-leitor"> {presentes.length === 1 ? t('pessoa') : t('pessoas')}</span>
         </span>
         {dentro && estado.desde !== null && <Duracao desde={estado.desde} />}
         <span className="folga" />
@@ -678,7 +678,7 @@ function Imagem({ imagem, rotulo, classe, aoClicarDuasVezes }: PropsImagem) {
 }
 
 const alternarTelaCheia = (alvo: Element | null) =>
-  void (document.fullscreenElement ? document.exitFullscreen() : alvo?.requestFullscreen())
+  void (document.fullscreenElement === alvo ? document.exitFullscreen() : alvo?.requestFullscreen())
 
 function BotaoTelaCheia({ alvo, nome }: { alvo: RefObject<Element | null>; nome: string }) {
   const [cheia, setCheia] = useState(false)

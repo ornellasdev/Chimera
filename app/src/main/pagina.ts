@@ -18,6 +18,15 @@ import type { ConquistaNaLoja, LojaSteam } from './loja-steam'
 import type { DoSave } from '../compartilhado/progresso'
 import { t } from '../compartilhado/idioma'
 
+function enderecoHttp(endereco: string): boolean {
+  try {
+    const { protocol } = new URL(endereco)
+    return protocol === 'https:' || protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
 interface Opcoes {
   loja: LojaSteam
   pedir<T>(metodo: string, caminho: string, corpo?: unknown): Promise<Resposta<T>>
@@ -100,7 +109,9 @@ export class Pagina implements ApiDaPagina {
     const resposta = await this.opcoes.pedir<{ ofertas: OfertaNaTela[] | null }>('GET', `/jogos/${appId}/precos`)
     if (!resposta.ok) return resposta
     const { ofertas } = resposta.dados
-    for (const { endereco } of ofertas ?? []) this.ofertas.add(endereco)
+    for (const { endereco } of ofertas ?? []) {
+      if (enderecoHttp(endereco)) this.ofertas.add(endereco)
+    }
     return { ok: true, ofertas }
   }
 
@@ -241,7 +252,7 @@ export class Pagina implements ApiDaPagina {
       case 'mod':
         return /^\d{1,20}$/.test(lugar.id) ? daSteam(`https://steamcommunity.com/sharedfiles/filedetails/?id=${lugar.id}`) : null
       case 'oferta':
-        return this.ofertas.has(lugar.endereco) ? lugar.endereco : null
+        return this.ofertas.has(lugar.endereco) && enderecoHttp(lugar.endereco) ? lugar.endereco : null
       case 'xbox':
         return `https://www.xbox.com/pt-BR/search?q=${nome}`
       case 'playstation':

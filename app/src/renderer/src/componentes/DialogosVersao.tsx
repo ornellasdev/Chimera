@@ -65,6 +65,7 @@ export function DialogoAtualizacao({
         titulo={t('Kymera {versao} pronto para instalar', { versao })}
         confirmar={estado === 'instalando' ? t('Instalando…') : noCelular ? t('Instalar') : t('Reiniciar e instalar')}
         cancelar={t('Depois')}
+        ocupado={estado === 'instalando'}
         aoConfirmar={() => window.kymera.instalarAtualizacao()}
         aoFechar={aoFechar}
       >

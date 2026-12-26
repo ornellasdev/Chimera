@@ -49,6 +49,7 @@ export async function capturarTela(escolhida: QualidadeFixa): Promise<Captura | 
   const trilha = new MediaStreamTrackGenerator({ kind: 'video' })
   const escritor = trilha.writable.getWriter()
   let esperandoChave = true
+  let parado = false
   let decodificador = criar()
 
   function criar() {
@@ -59,13 +60,14 @@ export async function capturarTela(escolhida: QualidadeFixa): Promise<Captura | 
       },
       error: (erro) => {
         console.error('Tela:', erro)
-        if (decodificador === novo) recomecar()
+        if (!parado && decodificador === novo) recomecar()
       }
     })
     novo.configure(formato(qualidade))
     return novo
   }
   function recomecar() {
+    if (parado) return
     if (decodificador.state !== 'closed') decodificador.close()
     decodificador = criar()
     esperandoChave = true
@@ -73,6 +75,7 @@ export async function capturarTela(escolhida: QualidadeFixa): Promise<Captura | 
   }
 
   canal.onmessage = ({ data }) => {
+    if (parado) return
     const dados = new DataView(data)
     const tipo = dados.getUint8(0)
     // A tela girou, e as imagens novas têm outro tamanho.
@@ -100,6 +103,7 @@ export async function capturarTela(escolhida: QualidadeFixa): Promise<Captura | 
   }
 
   const parar = () => {
+    parado = true
     canal.onmessage = null
     if (decodificador.state !== 'closed') decodificador.close()
     trilha.stop()

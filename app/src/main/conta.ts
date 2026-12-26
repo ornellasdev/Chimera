@@ -382,7 +382,13 @@ export class Conta {
   }
 
   sair(): void {
+    this.cancelarLogin?.()
     this.guardado = null
+    this.aJuntar = null
+    this.email = null
+    this.nivelPronto = false
+    clearTimeout(this.buscaDosJogos)
+    this.buscaDosJogos = undefined
     rmSync(this.opcoes.arquivo, { force: true })
     this.opcoes.aoMudar()
   }

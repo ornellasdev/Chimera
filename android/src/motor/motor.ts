@@ -578,10 +578,14 @@ export class Motor implements ApiDoCelular {
   async desligarLogin(provedor: Provedor): Promise<Resultado> {
     const { sessao } = this
     if (!sessao) return { ok: false, erro: t('Entre na sua conta primeiro.') }
-    return this.tentar(async () => {
+    try {
       const { token } = await this.pedir<{ token: string }>(`/eu/logins/${provedor}`, sessao, comCorpo('DELETE'))
       await this.trocarSessao(sessao, token)
-    })
+      return { ok: true }
+    } catch (erro) {
+      if (erro instanceof ErroServidor && erro.sessaoVencida && this.sessao === sessao) await this.sair()
+      return { ok: false, erro: this.mensagem(erro) }
+    }
   }
 
   async escolherNome(nome: string): Promise<Resultado> {
@@ -843,6 +847,7 @@ export class Motor implements ApiDoCelular {
     try {
       return { ok: true, conquistas: (await this.listarConquistas(this.appId(id), sessao)).conquistas }
     } catch (erro) {
+      if (erro instanceof ErroServidor && erro.sessaoVencida && this.sessao === sessao) await this.sair()
       return { ok: false, erro: this.mensagem(erro) }
     }
   }
@@ -1072,6 +1077,10 @@ export class Motor implements ApiDoCelular {
       this.amigosFalharam = false
     } catch (erro) {
       if (this.sessao !== sessao) return
+      if (erro instanceof ErroServidor && erro.sessaoVencida) {
+        await this.sair()
+        return
+      }
       console.error('Amigos:', erro)
       this.amigosFalharam = true
     }
@@ -1297,6 +1306,7 @@ export class Motor implements ApiDoCelular {
     try {
       return { ok: true, dados: await this.pedir<T>(`/eu${caminho}`, sessao, comCorpo(metodo, corpo)) }
     } catch (erro) {
+      if (erro instanceof ErroServidor && erro.sessaoVencida && this.sessao === sessao) await this.sair()
       const status = erro instanceof ErroServidor ? erro.status : undefined
       return { ok: false, erro: this.mensagem(erro), ...(status !== undefined && { status }) }
     }

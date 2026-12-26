@@ -166,6 +166,7 @@ export class Mods implements ApiDosMods {
         arquivos: []
       }
       const novos = this.guardados(id, 'mod')
+      let preservarBackup = false
       try {
         // Tudo é copiado antes de a pasta do jogo mudar, porque o .zip pode estar estragado.
         for (const [caminho, arquivo] of await this.caminhos(proposta)) {
@@ -174,14 +175,16 @@ export class Mods implements ApiDosMods {
           await arquivo.copiar(copia)
           mod.arquivos.push({ caminho, sha256: await resumir(copia), trocou: false })
         }
-        await this.por(jogo, pasta, mod)
+        await this.por(jogo, pasta, mod, () => {
+          preservarBackup = true
+        })
       } catch (erro) {
-        await rm(join(this.opcoes.dados, 'mods', id), { recursive: true, force: true }).catch(() => {})
+        if (!preservarBackup) await rm(join(this.opcoes.dados, 'mods', id), { recursive: true, force: true }).catch(() => {})
         throw erro
       }
       this.jogos[jogo] = [...this.doJogo(jogo), mod]
       this.salvar()
-      this.proposta = null
+      if (this.proposta === proposta) this.proposta = null
     }, this.proposta?.jogo)
   }
 
@@ -209,7 +212,7 @@ export class Mods implements ApiDosMods {
   }
 
   /** Copia o mod para o jogo, guardando antes o que havia no lugar. Se algo falhar, tudo volta. */
-  private async por(jogo: string, pasta: string, mod: Mod): Promise<void> {
+  private async por(jogo: string, pasta: string, mod: Mod, aoFalharDevolucao?: () => void): Promise<void> {
     const outros = new Map(
       this.doJogo(jogo)
         .filter((m) => m.ligado && m !== mod)
@@ -238,7 +241,12 @@ export class Mods implements ApiDosMods {
       }
     } catch (erro) {
       for (const { caminho } of mod.arquivos) await rm(join(pasta, caminho) + TEMPORARIO, { force: true }).catch(() => {})
-      await this.devolver(pasta, mod, postos)
+      try {
+        await this.devolver(pasta, mod, postos)
+      } catch (falha) {
+        aoFalharDevolucao?.()
+        console.error('Devolver mod:', falha)
+      }
       throw erro
     }
     mod.ligado = true
@@ -271,7 +279,11 @@ export class Mods implements ApiDosMods {
   /** Cria a pasta do arquivo sem sair da do jogo, nem por um atalho que exista dentro dela. */
   private async conferirPasta(pasta: string, destino: string): Promise<void> {
     let existente = dirname(destino)
-    while (!(await existe(existente))) existente = dirname(existente)
+    while (!(await existe(existente))) {
+      const pai = dirname(existente)
+      if (pai === existente) break
+      existente = pai
+    }
     const fora = relative(await realpath(pasta), await realpath(existente))
     if (isAbsolute(fora) || fora.split(sep)[0] === '..') throw new ErroDeMod('Esse mod tentaria gravar fora da pasta do jogo.')
     await mkdir(dirname(destino), { recursive: true })

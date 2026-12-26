@@ -140,7 +140,11 @@ export class Saves implements ApiDosSavesNoCelular {
         ])
         // A pessoa pode ter trocado de conta ou desligado o Drive.
         if (drive !== this.drive) return
-        if (email !== this.email) await this.guardar(conta, { ...(await this.lerPermissao(conta))!, email })
+        if (email !== this.email) {
+          const permissao = await this.lerPermissao(conta)
+          if (drive !== this.drive || !permissao) return
+          await this.guardar(conta, { ...permissao, email })
+        }
         Object.assign(this, { copias, email, livre })
         if (progressos) {
           this.progresso = somarTudo(progressos.flatMap((p) => p.progresso ?? []))

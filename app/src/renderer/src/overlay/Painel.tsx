@@ -401,11 +401,18 @@ function Chat({ estado }: { estado: EstadoDoOverlay }) {
 
 function Medicao({ estado }: { estado: EstadoDoOverlay }) {
   const { desempenho } = estado
+  const atual = useRef(desempenho)
+  atual.current = desempenho
   const [historico, setHistorico] = useState<number[]>([])
   useEffect(() => {
-    const uso = desempenho.gpu ?? desempenho.cpu
-    if (uso !== null) setHistorico((h) => [...h, uso].slice(-MEDIDAS_NO_GRAFICO))
-  }, [desempenho])
+    const anotar = () => {
+      const uso = atual.current.gpu ?? atual.current.cpu
+      if (uso !== null) setHistorico((h) => [...h, uso].slice(-MEDIDAS_NO_GRAFICO))
+    }
+    anotar()
+    const relogio = setInterval(anotar, 2_000)
+    return () => clearInterval(relogio)
+  }, [])
   const passo = 120 / (MEDIDAS_NO_GRAFICO - 1)
   return (
     <section className="medicao" aria-label={t('Desempenho')}>

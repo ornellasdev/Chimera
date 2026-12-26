@@ -71,6 +71,7 @@ final class Atualizador {
         );
         dados.setAppPackageName(contexto.getPackageName());
         int id = instalador.createSession(dados);
+        boolean enviado = false;
         try (PackageInstaller.Session sessao = instalador.openSession(id)) {
             try (InputStream entrada = new FileInputStream(arquivo);
                 OutputStream saida = sessao.openWrite("kymera", 0, arquivo.length())) {
@@ -83,6 +84,15 @@ final class Atualizador {
             int opcoes = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
             Intent aviso = new Intent(RESULTADO).setPackage(contexto.getPackageName());
             sessao.commit(PendingIntent.getBroadcast(contexto, id, aviso, opcoes).getIntentSender());
+            enviado = true;
+        } finally {
+            if (!enviado) {
+                try {
+                    instalador.abandonSession(id);
+                } catch (SecurityException ignored) {
+                    // A sessão já pode ter sido descartada pelo sistema.
+                }
+            }
         }
     }
 

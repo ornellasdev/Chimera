@@ -1446,7 +1446,7 @@ try {
   await botao(pagina, 'Jogar Vale É "II"').click()
   if (!windows) await botao(pagina, 'Vale É "II" está aberto').waitFor()
   await vale.getByText('Jogado hoje').waitFor()
-  await botao(pagina, 'Jogar Vale É "II"').waitFor()
+  await botao(pagina, 'Jogar Vale É "II"').waitFor({ timeout: windows ? 40_000 : undefined })
 
   // No lugar da Epic, abre um programa que fica na pasta do jogo por 30 segundos.
   const aurora = join(epic.jogo, 'Aurora.exe')

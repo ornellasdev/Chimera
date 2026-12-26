@@ -46,6 +46,7 @@ import { useAmigos } from './useAmigos'
 import { ProvedorDaAtualizacao, useJanelaDaAtualizacao, type JanelaDaAtualizacao } from './atualizar'
 import { useAtualizacao } from './useAtualizacao'
 import { ContextoDaPessoa, pessoaDaConta, useConta } from './useConta'
+import { limparRascunhos } from './componentes/Conversa'
 import { useConversas } from './useConversas'
 import { useGuardado } from './useGuardado'
 import { useJogos } from './useJogos'
@@ -72,6 +73,9 @@ const ABA_DA_TELA: Partial<Record<Tela, Tela>> = { servidores: 'social' }
 
 export function App() {
   const conta = useConta()
+  useEffect(() => {
+    limparRascunhos()
+  }, [conta?.id])
   const atualizacao = useAtualizacao()
   const janela = useJanelaDaAtualizacao(atualizacao)
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)

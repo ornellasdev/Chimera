@@ -127,8 +127,12 @@ const mesmaSala = (a: Sala, b: Sala) =>
   'canal' in a ? 'canal' in b && a.canal === b.canal : 'amigo' in b && a.amigo === b.amigo
 
 /** Quem não tem microfone também entra, com uma trilha muda no lugar dele. */
-function criarSilencio(): MediaStream {
-  return new AudioContext().createMediaStreamDestination().stream
+function criarSilencio(): { stream: MediaStream; fechar: () => void } {
+  const contexto = new AudioContext()
+  return {
+    stream: contexto.createMediaStreamDestination().stream,
+    fechar: () => void contexto.close().catch(() => {})
+  }
 }
 
 /** A chamada aberta neste aparelho. Só existe uma por vez, e ela continua ao trocar de tela. */
@@ -145,6 +149,8 @@ export class Chamada {
   private medidorDoMicrofone: ReturnType<typeof criarMedidor> | null = null
   /** Muda a cada troca de aparelho, para valer a última. */
   private troca = 0
+  private trocaCamera = 0
+  private silencio: (() => void) | null = null
   private quando = 0
   /** O servidor recebe uma situação de cada vez, para a última valer. */
   private fila: Promise<unknown> = Promise.resolve()
@@ -239,7 +245,7 @@ export class Chamada {
     const [trilha] = microfone.getAudioTracks()
     trilha!.enabled = !this.estado.mudo
     this.mudar({ semMicrofone: false })
-    await Promise.all([...this.ligacoes.values()].map((l) => l.trocarMicrofone(trilha!)))
+    await Promise.all([...this.ligacoes.values()].map((l) => l.trocarMicrofone(trilha!).catch(() => {})))
   }
 
   /** Passa o som da chamada para a saída escolhida agora. */
@@ -344,6 +350,7 @@ export class Chamada {
     this.aoPararTela = aoParar
     this.aoMudarCaptura = aoMudarCaptura
     this.mudar({ minhaTela: tela })
+    this.enviarImagens()
     // A pessoa também pode parar pelo próprio sistema, ou fechar a janela transmitida.
     imagem?.addEventListener('ended', () => {
       if (this.estado.minhaTela === tela) void this.pararTela()
@@ -408,6 +415,7 @@ export class Chamada {
   }
 
   private soltarCamera(): void {
+    this.trocaCamera++
     soltar(this.estado.minhaCamera)
     this.mudar({ minhaCamera: null })
     this.enviarImagens()
@@ -417,15 +425,17 @@ export class Chamada {
   async trocarCamera(): Promise<void> {
     const { minhaCamera: antiga } = this.estado
     if (!antiga) return
+    const { vez } = this
+    const troca = ++this.trocaCamera
     // Alguns celulares só abrem uma câmera por vez.
     soltar(antiga)
     try {
       const camera = await abrirCamera()
-      if (this.estado.minhaCamera !== antiga) return soltar(camera)
+      if (vez !== this.vez || troca !== this.trocaCamera || this.estado.minhaCamera !== antiga) return soltar(camera)
       this.usarCamera(camera)
     } catch (erro) {
       console.error('Trocar a câmera:', erro)
-      if (this.estado.minhaCamera !== antiga) return
+      if (vez !== this.vez || troca !== this.trocaCamera || this.estado.minhaCamera !== antiga) return
       await this.desligarCamera()
       this.opcoes.aoFalhar(explicarFalha(erro, 'a câmera'))
     }
@@ -468,7 +478,11 @@ export class Chamada {
     let ligacao = this.ligacoes.get(de)
     if (ligacao && ligacao.entrou > entrou) return
     // Quem acabou de entrar pode chamar antes de o aviso da sala chegar.
-    if (ligacao?.entrou !== entrou) ligacao = this.ligar(entrada, de, entrou)
+    if (ligacao?.entrou !== entrou) {
+      const pessoa = this.estado.pessoas.find((p) => p.id === de)
+      const comCamera = pessoa ? typeof pessoa.camera === 'boolean' : sdp.split('\nm=video').length > 2
+      ligacao = this.ligar(entrada, de, entrou, comCamera)
+    }
     void ligacao.receber({ sinal, vez, sdp })
   }
 
@@ -572,7 +586,7 @@ export class Chamada {
     this.soltarCamera()
     this.quando = 0
     this.teveGente = false
-    this.mudar({ ...PARADA, mudo: this.estado.mudo && !this.estado.semMicrofone })
+    this.mudar({ ...PARADA, mudo: this.estado.surdo || (this.estado.mudo && !this.estado.semMicrofone) })
     void this.opcoes.aoMudarSala?.(null)
     if (motivo) this.opcoes.aoFalhar(motivo)
     if (entrada) await this.opcoes.api.sair(entrada.bilhete)
@@ -674,11 +688,15 @@ export class Chamada {
       console.error('Microfone:', erro)
       this.opcoes.aoFalhar(t('{motivo} Você ouve, mas ninguém ouve você.', { motivo: explicarFalha(erro, 'o microfone') }))
       this.mudar({ semMicrofone: true, mudo: true })
-      return criarSilencio()
+      const silencio = criarSilencio()
+      this.silencio = silencio.fechar
+      return silencio.stream
     }
   }
 
   private desligarMicrofone(): void {
+    this.silencio?.()
+    this.silencio = null
     soltar(this.microfone)
     this.microfone = null
     this.medidorDoMicrofone?.fechar()

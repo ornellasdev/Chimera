@@ -20,7 +20,10 @@ export function criarGuarda(): Guarda {
     if (!banco) {
       const pedido = indexedDB.open('kymera', 1)
       pedido.onupgradeneeded = () => pedido.result.createObjectStore(TABELA)
-      banco = esperar(pedido)
+      banco = esperar(pedido).catch((erro) => {
+        banco = null
+        throw erro
+      })
     }
     return (await banco).transaction(TABELA, modo).objectStore(TABELA)
   }

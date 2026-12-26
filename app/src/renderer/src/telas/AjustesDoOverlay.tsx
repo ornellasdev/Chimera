@@ -68,8 +68,8 @@ export function AjustesDoOverlay({ jogos, aoFalhar }: Props) {
   }
   const salvar = async () => {
     const resultado = await window.kymera.overlay.guardar(config)
+    if (!resultado.ok) return aoFalhar(resultado.erro)
     setRascunho(null)
-    if (!resultado.ok) aoFalhar(resultado.erro)
   }
   const experimentar = async () => {
     const resultado = await window.kymera.overlay.experimentar()
@@ -294,9 +294,11 @@ function Previa({ ajustes, arte, aoMover }: PropsPrevia) {
     if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
     const tela = area.current!.getBoundingClientRect()
     const { width, height } = e.currentTarget.getBoundingClientRect()
+    const largura = tela.width - width
+    const altura = tela.height - height
     aoMover(peca, {
-      x: limitar((e.clientX - pega.current.x - tela.left) / (tela.width - width)),
-      y: limitar((e.clientY - pega.current.y - tela.top) / (tela.height - height))
+      x: largura > 0 ? limitar((e.clientX - pega.current.x - tela.left) / largura) : 0,
+      y: altura > 0 ? limitar((e.clientY - pega.current.y - tela.top) / altura) : 0
     })
   }
   const teclar = (e: KeyboardEvent, peca: Peca) => {

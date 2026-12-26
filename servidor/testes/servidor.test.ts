@@ -47,7 +47,7 @@ const LISTA = {
 }
 
 /** Steam de mentira. */
-function criar({ valido = true, privado = false, fora = false, chaveSteam = 'chave-secreta' } = {}) {
+function criar({ valido = true, privado = false, fora = false, chaveSteam = 'chave-secreta', suspensa = false } = {}) {
   const pedidos: URL[] = []
   const buscar = (async (entrada: string | URL, opcoes?: RequestInit) => {
     const url = new URL(entrada)
@@ -76,8 +76,8 @@ function criar({ valido = true, privado = false, fora = false, chaveSteam = 'cha
     })
   }) as typeof fetch
   /** Banco de mentira com uma conta da Steam. O de verdade é testado em `contas.test.ts`. */
-  const conta = { id: 'conta', nome: 'Ana', avatar: null, nomeEscolhido: false, fotoEscolhida: false, descricao: '', fundo: null, steamId: STEAM_ID, logins: [] }
-  let criada = false
+  const conta = { id: 'conta', nome: 'Ana', avatar: null, nomeEscolhido: false, fotoEscolhida: false, descricao: '', fundo: null, steamId: STEAM_ID, logins: [], suspensa }
+  let criada = suspensa
   const banco: Banco = async (funcao) => {
     if (funcao === 'entrar') criada = true
     return funcao === 'entrar' ? conta.id : criada ? conta : null
@@ -178,6 +178,9 @@ describe('login', () => {
     for (const falsa of falsas) {
       assert.equal((await app.request(await irAteSteam(app, falsa))).status, 400)
     }
+    const volta = await irAteSteam(app)
+    const duplicada = `${volta}&openid.claimed_id=${encodeURIComponent('https://steamcommunity.com/openid/id/76561197960265729')}`
+    assert.equal((await app.request(duplicada)).status, 400)
     assert.equal(pedidos.length, 0)
   })
 
@@ -222,6 +225,14 @@ describe('saúde', () => {
 })
 
 describe('conta', () => {
+  it('recusa token antigo de conta suspensa em /eu/jogos', async () => {
+    const { app, pedidos } = criar({ suspensa: true })
+    const token = new Selo(SEGREDO).criar('sessao', { steamId: STEAM_ID }, 60)
+    const resposta = await app.request('/kymera/eu/jogos', { headers: { Authorization: `Bearer ${token}` } })
+    assert.equal(resposta.status, 401)
+    assert.equal(pedidos.length, 0)
+  })
+
   it('exige sessão', async () => {
     const { app, pedidos } = criar()
     assert.equal((await app.request('/kymera/eu/jogos')).status, 401)

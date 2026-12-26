@@ -57,22 +57,33 @@ public class ChamadaService extends Service {
 
     /** `permissao` é o que o Android devolve quando a pessoa aceita transmitir a tela. */
     static void capturar(Context contexto, Intent permissao, int ladoMenor, int imagensPorSegundo) {
-        contexto.startService(
-            new Intent(contexto, ChamadaService.class)
-                .putExtra(CAPTURA, permissao)
-                .putExtra(LADO_MENOR, ladoMenor)
-                .putExtra(IMAGENS, imagensPorSegundo)
-        );
+        try {
+            contexto.startService(
+                new Intent(contexto, ChamadaService.class)
+                    .putExtra(CAPTURA, permissao)
+                    .putExtra(LADO_MENOR, ladoMenor)
+                    .putExtra(IMAGENS, imagensPorSegundo)
+            );
+        } catch (IllegalStateException erro) {
+            Log.w("Kymera", "Chamada", erro);
+            if (ouvinte != null) ouvinte.telaParou();
+        }
     }
 
     static void pararTela(Context contexto) {
-        if (tela != null) contexto.startService(new Intent(contexto, ChamadaService.class).setAction(PARAR_TELA));
+        if (tela == null) return;
+        try {
+            contexto.startService(new Intent(contexto, ChamadaService.class).setAction(PARAR_TELA));
+        } catch (IllegalStateException erro) {
+            Log.w("Kymera", "Chamada", erro);
+        }
     }
 
     @Override
     public int onStartCommand(Intent pedido, int opcoes, int id) {
         if (SAIR.equals(pedido.getAction())) {
             if (ouvinte != null) ouvinte.sair();
+            else stopSelf();
             return START_NOT_STICKY;
         }
         if (PARAR_TELA.equals(pedido.getAction())) {
@@ -82,8 +93,15 @@ public class ChamadaService extends Service {
         }
         if (pedido.hasExtra(SALA)) sala = pedido.getStringExtra(SALA);
         Intent permissao = IntentCompat.getParcelableExtra(pedido, CAPTURA, Intent.class);
-        segurar(permissao != null || tela != null);
-        if (permissao != null) comecarTela(permissao, pedido.getIntExtra(LADO_MENOR, 720), pedido.getIntExtra(IMAGENS, 30));
+        if (permissao != null) {
+            if (segurar(true)) comecarTela(permissao, pedido.getIntExtra(LADO_MENOR, 720), pedido.getIntExtra(IMAGENS, 30));
+            else {
+                segurar(false);
+                if (ouvinte != null) ouvinte.telaParou();
+            }
+        } else {
+            segurar(tela != null);
+        }
         // Se o Android fechar o Kymera, a chamada também acabou.
         return START_NOT_STICKY;
     }
@@ -107,8 +125,10 @@ public class ChamadaService extends Service {
 
     private void comecarTela(Intent permissao, int ladoMenor, int imagensPorSegundo) {
         soltarTela();
-        MediaProjection captura = getSystemService(MediaProjectionManager.class).getMediaProjection(Activity.RESULT_OK, permissao);
+        MediaProjection captura = null;
         try {
+            captura = getSystemService(MediaProjectionManager.class).getMediaProjection(Activity.RESULT_OK, permissao);
+            if (captura == null) throw new IllegalStateException("sem_captura");
             tela = new TelaCapturada(this, captura, ladoMenor, imagensPorSegundo, () -> {
                 soltarTela();
                 segurar(false);
@@ -116,7 +136,7 @@ public class ChamadaService extends Service {
             });
         } catch (Exception erro) {
             Log.w("Kymera", "Tela", erro);
-            captura.stop();
+            if (captura != null) captura.stop();
             segurar(false);
             if (ouvinte != null) ouvinte.telaParou();
         }
@@ -129,7 +149,7 @@ public class ChamadaService extends Service {
     }
 
     /** O Android exige dizer o que o serviço usa, e recusa o microfone sem a permissão dele. */
-    private void segurar(boolean comTela) {
+    private boolean segurar(boolean comTela) {
         int tipos = 0;
         if (Build.VERSION.SDK_INT >= 30) {
             boolean microfone = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
@@ -138,9 +158,11 @@ public class ChamadaService extends Service {
         if (comTela && Build.VERSION.SDK_INT >= 29) tipos |= ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION;
         try {
             ServiceCompat.startForeground(this, NOTIFICACAO, notificacao(), tipos);
+            return true;
         } catch (IllegalStateException | SecurityException erro) {
             // Com o Kymera na frente, a chamada funciona mesmo assim.
             Log.w("Kymera", "Chamada em segundo plano", erro);
+            return false;
         }
     }
 

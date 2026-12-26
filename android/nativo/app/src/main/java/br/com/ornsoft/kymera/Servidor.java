@@ -43,7 +43,8 @@ final class Servidor {
             if (resposta == 404) throw new NaoExiste();
             if (resposta != 200) throw new IOException("Resposta " + resposta);
             try (InputStream entrada = pedido.getInputStream(); Scanner texto = new Scanner(entrada, "UTF-8")) {
-                return new JSONObject(texto.useDelimiter("\\A").next());
+                String conteudo = texto.useDelimiter("\\A").hasNext() ? texto.next() : "{}";
+                return new JSONObject(conteudo);
             }
         } finally {
             pedido.disconnect();
