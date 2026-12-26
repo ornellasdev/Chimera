@@ -5,6 +5,7 @@ import type { Guarda } from '../src/motor/guarda'
 import { criarMotorDeAtualizacao, maisNova } from '../src/motor/atualizacao'
 import { Motor } from '../src/motor/motor'
 import { criarDrive } from '../../app/testes/drive-de-mentira.mjs'
+import { CHAVE, criarRetro } from '../../app/testes/retro-de-mentira.mjs'
 
 const SERVIDOR = 'https://servidor.exemplo/api'
 const RETORNO = 'br.com.ornsoft.kymera:/entrar'
@@ -55,8 +56,10 @@ function criarCelular() {
   const paginas: URL[] = []
   const falhas: string[] = []
   const pedidos: string[] = []
-  const estado = { visivel: true, vencida: false, semInternet: false, steamId: '1', deOutraConta: false, versao: '0.17.0', semRaridade: false, steamFora: false, sessao: 'sessao-certa', juntar: 0, driveVencido: false, drive: '', perfil: {}, partidas: [] as unknown[], recebidos: [] as unknown[] }
+  const estado = {
+    retro: null as { usuario: string; chave: string } | null, visivel: true, vencida: false, semInternet: false, steamId: '1', deOutraConta: false, versao: '0.17.0', semRaridade: false, steamFora: false, sessao: 'sessao-certa', juntar: 0, driveVencido: false, drive: '', perfil: {}, partidas: [] as unknown[], recebidos: [] as unknown[] }
 
+  const siteDoRetro = criarRetro()
   const responder = (url: URL, opcoes?: RequestInit): unknown => {
     if (url.hostname === 'api.steampowered.com') {
       if (url.pathname.includes('GetGameAchievements')) {
@@ -73,6 +76,10 @@ function criarCelular() {
           }))
         }
       }
+    }
+    if (url.hostname === 'retroachievements.org') {
+      const { status, corpo } = siteDoRetro.responder(url.href)
+      return Response.json(corpo, { status })
     }
     const caminho = url.href.slice(SERVIDOR.length)
     if (caminho === '/sessao') {
@@ -113,6 +120,7 @@ function criarCelular() {
     if (caminho === '/eu/celular') return { invisivel: false }
     if (caminho === '/eu/canal') return { canal: { endereco: 'wss://avisos', chave: 'x', nome: 'ana' }, firebase: { projeto: 'p', remetente: '1', app: 'a', chave: 'c' } }
     if (caminho === '/eu/partidas') return { partidas: estado.partidas }
+    if (caminho === '/eu/retro') return { ligacao: estado.retro }
     if (caminho === '/eu/partilha') return { com: null, ocultos: [] }
     if (caminho === '/eu/conversas') {
       return { conversas: [{ amigo: 'b', nome: 'Bia', novas: 1, ultima: { id: 1, minha: false, texto: 'Oi', em: '2026-12-01T00:00:00.000Z' } }] }
@@ -406,10 +414,10 @@ describe('biblioteca', () => {
     aparelho.pedidos.length = 0
     await outro.aoVoltar()
     await new Promise((pronto) => setTimeout(pronto, 50))
-    expect(aparelho.pedidos.sort()).toEqual(['/api/eu/canal', '/api/eu/conversas', '/api/eu/jogos', '/api/eu/partidas', '/api/eu/perfil', '/api/eu/servidores'])
+    expect(aparelho.pedidos.sort()).toEqual(['/api/eu/canal', '/api/eu/conversas', '/api/eu/jogos', '/api/eu/partidas', '/api/eu/perfil', '/api/eu/retro', '/api/eu/servidores'])
     // Logo depois, voltar ao aplicativo não gasta nenhum pedido.
     await outro.aoVoltar()
-    expect(aparelho.pedidos).toHaveLength(6)
+    expect(aparelho.pedidos).toHaveLength(7)
   })
 
   it('continua ouvindo os avisos em segundo plano durante uma chamada', async () => {
@@ -483,10 +491,18 @@ describe('biblioteca', () => {
     await motor.entrar('steam')
     await motor.receberRetorno(`${RETORNO}?codigo=certo`)
     await new Promise((pronto) => setTimeout(pronto, 50))
-    expect(aparelho.pedidos).toEqual(['/api/sessao', '/api/eu/perfil', '/api/eu/jogos'])
+    expect(aparelho.pedidos).toEqual(['/api/sessao', '/api/eu/perfil', '/api/eu/jogos', '/api/eu/retro'])
     aparelho.estado.visivel = true
     await motor.aoVoltar()
     expect(await motor.verColecao()).toHaveLength(1)
+  })
+
+  it('já abre com o RetroAchievements que a pessoa ligou no computador', async () => {
+    aparelho.estado.retro = { usuario: '00ANA', chave: CHAVE }
+    const motor = aparelho.abrir()
+    await entrar(motor)
+    await vi.waitFor(async () => expect((await motor.retro.ver()).conta?.nome).toBe('ana'))
+    await vi.waitFor(async () => expect((await motor.verColecao()).filter((c) => c.fonte === 'retro')).toHaveLength(2))
   })
 
   it('abre a página do jogo na Steam', async () => {

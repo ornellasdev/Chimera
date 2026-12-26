@@ -473,6 +473,7 @@ export class Motor implements ApiDoCelular {
     this.retro = new Retro({
       versao: opcoes.versao,
       buscar: (url, o) => opcoes.buscar(url, o),
+      conta: (metodo, caminho, corpo) => this.pedirComSessao(metodo, caminho, corpo),
       abrir: (endereco) => opcoes.celular.abrirFora({ endereco }),
       aoMudar: (retro) => {
         this.retroMudou.enviar(retro)
@@ -597,7 +598,7 @@ export class Motor implements ApiDoCelular {
     const resultado = await this.pedirPelaPessoa('DELETE', '')
     if (!resultado.ok) return resultado
     await this.saves.desligar()
-    await this.retro.desligar()
+    await this.retro.esquecer()
     await this.sair()
     return resultado
   }

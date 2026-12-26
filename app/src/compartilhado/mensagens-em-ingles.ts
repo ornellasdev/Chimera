@@ -66,6 +66,8 @@ export const MENSAGENS = {
   'As análises da Steam não responderam. Tente de novo em alguns minutos.': 'Steam reviews didn\'t respond. Try again in a few minutes.',
   'Esse endereço não é conhecido.': 'That address is unknown.',
   'Não foi possível abrir a página.': 'Could not open the page.',
+  'Ligue o RetroAchievements de novo.': 'Connect RetroAchievements again.',
+  'Conta do RetroAchievements inválida.': 'Invalid RetroAchievements account.',
   'Ligue a sua conta do RetroAchievements primeiro.': 'Connect your RetroAchievements account first.',
   'Entre na sua conta do Kymera primeiro.': 'Sign in to your Kymera account first.',
   'Preencha o nome e a chave.': 'Fill in the name and the key.',
