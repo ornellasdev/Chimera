@@ -346,12 +346,14 @@ try {
   await ouvir('saiu')
 
   // A Bia liga, e a Ana atende.
-  await app.evaluate(({ BrowserWindow }) => {
-    const bia = { id: 'bia', nome: 'Bia', avatar: null, mudo: false, surdo: false, tela: false, camera: false, entrou: 5, eu: false }
-    for (const janela of BrowserWindow.getAllWindows()) {
-      janela.webContents.send('voz:mudou', { disponivel: true, chamadas: [{ amigo: 'bia', pessoas: [bia] }] })
-    }
-  })
+  const biaNaSala = (entrou) =>
+    app.evaluate(({ BrowserWindow }, entrou) => {
+      const bia = { id: 'bia', nome: 'Bia', avatar: null, mudo: false, surdo: false, tela: false, camera: false, entrou, eu: false }
+      for (const janela of BrowserWindow.getAllWindows()) {
+        janela.webContents.send('voz:mudou', { disponivel: true, chamadas: [{ amigo: 'bia', pessoas: [bia] }] })
+      }
+    }, entrou)
+  await biaNaSala(1)
   await pagina.getByRole('alertdialog', { name: 'Bia está ligando' }).waitFor()
   await foto('chamada-recebida')
   await botao(pagina, 'Atender').click()
@@ -379,6 +381,14 @@ try {
   assert.equal(await solta.isVisible(), false)
   await botao(comBia, 'Sair da chamada').click()
   await comBia.getByRole('textbox', { name: 'Mensagem para Bia' }).waitFor()
+
+  // A Bia fica mais alguns segundos na sala, e isso não é outra ligação. Quando ela liga de novo, toca.
+  const tocando = pagina.getByRole('alertdialog', { name: 'Bia está ligando' })
+  await biaNaSala(1)
+  await new Promise((pronto) => setTimeout(pronto, 1000))
+  assert.equal(await tocando.count(), 0, 'a chamada encerrada não pode tocar')
+  await biaNaSala(10_000_000)
+  await tocando.waitFor()
   assert.deepEqual(erros, [])
   console.log('A chamada funciona do começo ao fim.')
 } catch (erro) {
