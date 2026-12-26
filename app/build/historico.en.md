@@ -1,3 +1,7 @@
+# 0.41.1
+
+- Ending a call with a friend no longer shows that they're calling you. If they call again, it rings as usual, on PC and on phones.
+
 # 0.41.0
 
 - In Stardew Valley, Kymera now unlocks the Steam achievements on its own, even if the game doesn't come from Steam. It reads your save while the game is open, tells you a few seconds after the game saves, and adds the XP. Other games will follow.

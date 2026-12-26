@@ -67,6 +67,21 @@ describe('página do jogo', () => {
     expect(await pagina.ver('sumiu')).toMatchObject({ ok: false })
   })
 
+  it('acha o jogo pelo nome em inglês ou em português, seja qual for o da loja', async () => {
+    // No Brasil, a loja chama The Plucky Squire de O Escudeiro Valente.
+    steam = (url) => {
+      if (!url.pathname.includes('SearchSuggestions')) return responderDaLoja(url)
+      const { language } = JSON.parse(url.searchParams.get('input_json')!).context
+      const name = language === 'english' ? 'The Plucky Squire' : 'O Escudeiro Valente'
+      return { response: { store_items: [{ success: 1, appid: 100, name }] } }
+    }
+    const achar = (nome: string) => criar({ achar: () => ({ nome, appId: null }) }).conquistas('meu')
+    for (const nome of ['The Plucky Squire', 'O Escudeiro Valente']) {
+      expect(await achar(nome)).toMatchObject({ ok: true, lista: { secretas: 1, conquistas: { length: 2 } } })
+    }
+    expect(await achar('Plucky')).toEqual({ ok: true, lista: null })
+  })
+
   it('mostra as conquistas da Steam sem contar as secretas, e vê uma nova na consulta seguinte', async () => {
     const publicadas = [
       { internal_name: 'luz', localized_name: 'Luz', localized_desc: 'Acenda.', icon: 'a.jpg', player_percent_unlocked: '8.2', hidden: false },

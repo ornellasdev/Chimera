@@ -8,7 +8,7 @@ import type {
   PrecoNaTela,
   SobreOJogo
 } from '../compartilhado/api'
-import { idioma } from '../compartilhado/idioma'
+import { idioma, type Idioma } from '../compartilhado/idioma'
 
 const API = 'https://api.steampowered.com/IStoreBrowseService/GetItems/v1/'
 const CONQUISTAS = 'https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/'
@@ -30,9 +30,9 @@ const ANALISES_POR_VEZ = 20
 const VALIDADE_DA_PAGINA_MS = 10 * 60_000
 /** Marca da Steam para jogos de sexo explícito, que ficam fora da busca. */
 const SO_ADULTOS = 3
-const lingua = () => (idioma() === 'en' ? 'english' : 'brazilian')
+const lingua = (qual = idioma()) => (qual === 'en' ? 'english' : 'brazilian')
 /** Em inglês, a pessoa continua no Brasil, e os preços em reais. */
-const contexto = () => ({ language: lingua(), country_code: 'BR' })
+const contexto = (qual?: Idioma) => ({ language: lingua(qual), country_code: 'BR' })
 
 export interface ConquistaNaLoja extends ConquistaPublicada {
   /** Nome interno, igual em todos os idiomas. */
@@ -248,11 +248,12 @@ export class LojaSteam {
     return pagina
   }
 
-  async procurar(busca: string): Promise<JogoDaLoja[]> {
+  /** Os nomes vêm no idioma pedido: `The Plucky Squire`, em português, é `O Escudeiro Valente`. */
+  async procurar(busca: string, qual?: Idioma): Promise<JogoDaLoja[]> {
     const dados = await this.comJson(BUSCA, {
       search_term: busca,
       max_results: RESULTADOS_DA_BUSCA,
-      context: contexto(),
+      context: contexto(qual),
       data_request: { include_assets: true },
       filters: { type_filters: { include_games: true } }
     })

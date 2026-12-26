@@ -600,7 +600,9 @@ export function registrarJogos(): Jogos {
     pedir: (metodo, caminho, corpo) => conta.pedirComSessao(metodo, caminho, corpo),
     achar: (id) => {
       const jogo = listar().find((j) => j.id === id)
-      return jogo ? { nome: jogo.nome, appId: buscarSteam(id)?.appId ?? null } : null
+      if (!jogo) return null
+      const daqui = instaladosAqui().find((j) => j.id === id)
+      return { nome: jogo.nome, appId: buscarSteam(id)?.appId ?? (daqui ? catalogo.naSteam(daqui) : null) }
     },
     abrir: (endereco) => shell.openExternal(endereco),
     noProgramaDaSteam: () => raizSteam !== null,

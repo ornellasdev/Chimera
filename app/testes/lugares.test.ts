@@ -60,6 +60,18 @@ describe('Catalogo', () => {
     expect(catalogo.buscarParecido(jogo({ id: 'steam:1', origem: 'steam', nome: 'Elden Ring Deluxe Edition' }))).toBeNull()
   })
 
+  it('diz o número na Steam pelo nome, pela versão, pela pasta ou pelo programa', () => {
+    const iguais = [
+      { nome: 'The Plucky Squire' },
+      { nome: 'The Plucky Squire v1.0.3' },
+      { nome: 'Meu favorito', pasta: '/jogos/Storybook/Binaries/Win64' },
+      { nome: 'Meu favorito', executavel: '/jogos/x/ThePluckySquire-Win64-Shipping.exe' }
+    ]
+    expect(iguais.map((j) => catalogo.naSteam(jogo(j)))).toEqual(iguais.map(() => '1627570'))
+    expect(catalogo.naSteam(jogo({ nome: 'Um jogo que não existe' }))).toBeNull()
+    expect(catalogo.naSteam(jogo({ origem: 'emulador', nome: 'The Plucky Squire' }))).toBeNull()
+  })
+
   it('não adivinha um jogo da Steam pelo nome', () => {
     expect(catalogo.buscar(jogo({ id: 'steam:1', origem: 'steam', nome: 'Stardew Valley' }))).toBeNull()
   })

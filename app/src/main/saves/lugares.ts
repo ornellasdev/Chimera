@@ -119,6 +119,12 @@ export class Catalogo {
     return null
   }
 
+  /** Número na Steam de um jogo que não veio dela, para a página e o save serem do mesmo jogo. */
+  naSteam(jogo: JogoInstalado): string | null {
+    const numero = (this.buscar(jogo) ?? this.buscarParecido(jogo))?.steam?.[0]
+    return numero === undefined ? null : String(numero)
+  }
+
   /** Chave de hoje de uma cópia antiga: a lista pode ter mudado o número principal de um jogo. */
   chaveAtual(chave: string): string {
     const [origem, numero] = chave.split(':')
