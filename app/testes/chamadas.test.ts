@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { AvisoDaVoz, EstadoDaVoz } from '../src/compartilhado/api'
 import { ligacoesQueFaltam, SAIDA, type ObjetoDoPipeWire } from '../src/main/pipewire'
 import { Voz } from '../src/main/voz'
+import { Campainha } from '../src/renderer/src/voz/campainha'
 import { descreverMedida, lerQualidade, limitesDoEnvio, medir, SEM_LIMITE, taxaDaImagem } from '../src/renderer/src/voz/qualidade'
 import { ajustarOpus, ocultarIp } from '../src/renderer/src/voz/sdp'
 import { mudarVista, quemTransmite, SEM_VISTA, type Vista } from '../src/renderer/src/voz/vistas'
@@ -201,5 +202,62 @@ describe('o que a sala mostra', () => {
   it('uma transmissão nova no Multiview chega sem som', () => {
     const antes = mudarVista(SEM_VISTA, [caio], { modo: 'multiview' })
     expect(resumir(mudarVista(antes, [caio, duda]))).toMatchObject({ destaque: 'caio', vendo: ['caio', 'duda'], semSom: ['duda'] })
+  })
+})
+
+describe('campainha', () => {
+  const pessoa = (id: string, entrou: number) => ({
+    id,
+    nome: id,
+    avatar: null,
+    mudo: false,
+    surdo: false,
+    tela: false,
+    camera: false,
+    entrou,
+    eu: id === 'ana'
+  })
+  const criar = () => {
+    const campainha = new Campainha()
+    const receber = (...pessoas: ReturnType<typeof pessoa>[]) => {
+      campainha.receber({ disponivel: true, chamadas: pessoas.length > 0 ? [{ amigo: 'bia', pessoas }] : [] })
+      return campainha.ligando
+    }
+    return { campainha, receber }
+  }
+
+  it('não toca quando a pessoa desliga e o amigo ainda está na sala', () => {
+    const { receber } = criar()
+    expect(receber(pessoa('bia', 5))).toBe('bia')
+    expect(receber(pessoa('bia', 5), pessoa('ana', 6))).toBeNull()
+    expect(receber(pessoa('bia', 5))).toBeNull()
+    expect(receber()).toBeNull()
+  })
+
+  it('também não toca para quem fez a ligação', () => {
+    const { receber } = criar()
+    expect(receber(pessoa('ana', 5))).toBeNull()
+    expect(receber(pessoa('ana', 5), pessoa('bia', 6))).toBeNull()
+    expect(receber(pessoa('bia', 6))).toBeNull()
+  })
+
+  it('toca de novo quando o amigo liga outra vez, e deixa voltar quem caiu', () => {
+    const { receber } = criar()
+    receber(pessoa('bia', 5), pessoa('ana', 6))
+    receber(pessoa('bia', 5))
+    // A volta não muda a entrada do amigo.
+    expect(receber(pessoa('bia', 5), pessoa('ana', 9))).toBeNull()
+    receber()
+    expect(receber(pessoa('bia', 20))).toBe('bia')
+  })
+
+  it('cala a ligação recusada, e vale o que a chamada sabe se o aviso do servidor se perder', () => {
+    const { campainha, receber } = criar()
+    receber(pessoa('bia', 5))
+    campainha.recusar('bia')
+    expect(campainha.ligando).toBeNull()
+    campainha.atender('bia', [pessoa('ana', 9), pessoa('bia', 8)])
+    expect(receber(pessoa('bia', 8))).toBeNull()
+    expect(receber(pessoa('bia', 30))).toBe('bia')
   })
 })

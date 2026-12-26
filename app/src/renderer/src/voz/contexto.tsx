@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react'
 import type { EstadoDaVoz } from '../../../compartilhado/api'
 import { AvisosDaChamada } from './avisos'
+import { Campainha } from './campainha'
 import { Chamada, type EstadoDaChamada, type SalaAberta } from './chamada'
 import { ipOculto } from './ip'
 import { DO_COMPUTADOR, type EscolhasDaTela } from './qualidade'
@@ -53,41 +54,48 @@ export function ProvedorDaVoz({ aoFalhar, aoMudarSala, Transmitir, escolhas = DO
   )
   const estado = useSyncExternalStore(chamada.ouvir, chamada.ver)
   const [voz, setVoz] = useState<EstadoDaVoz>({ disponivel: false, chamadas: [] })
-  /** A entrada do amigo em cada chamada recusada, para o telefone não tocar de novo por ela. */
-  const [recusadas, setRecusadas] = useState<Record<string, number>>({})
+  const campainha = useMemo(() => new Campainha(), [])
+  const [ligando, setLigando] = useState<string | null>(null)
 
   const [escolhendo, setEscolhendo] = useState(false)
 
-  const entradaDo = (amigo: string) =>
-    voz.chamadas.find((c) => c.amigo === amigo)?.pessoas.find((p) => p.id === amigo)?.entrou ?? 0
-  const silenciar = (amigo: string) => setRecusadas((r) => ({ ...r, [amigo]: entradaDo(amigo) }))
-  const aoRecusar = useRef(silenciar)
-  aoRecusar.current = silenciar
+  const silenciar = (amigo: string) => {
+    campainha.recusar(amigo)
+    setLigando(campainha.ligando)
+  }
 
   useEffect(() => {
-    const pararEstado = window.kymera.aoMudarVoz(setVoz)
+    // Cada estado passa pela campainha, porque o React pode juntar dois e pular o que diz que a pessoa atendeu.
+    const receber = (novo: EstadoDaVoz) => {
+      campainha.receber(novo)
+      setVoz(novo)
+      setLigando(campainha.ligando)
+    }
+    const pararEstado = window.kymera.aoMudarVoz(receber)
     const pararAvisos = window.kymera.aoAvisarVoz((aviso) => {
       chamada.receberAviso(aviso)
-      if (aviso.tipo === 'recusei') aoRecusar.current(aviso.amigo)
+      if (aviso.tipo === 'recusei') silenciar(aviso.amigo)
     })
-    void window.kymera.voz.ver().then(setVoz)
+    void window.kymera.voz.ver().then(receber)
     // Quem desligou o som da chamada também não ouve os avisos dela.
     const sons = new AvisosDaChamada((aviso) => chamada.ver().surdo || tocarAviso(aviso))
     const pararSons = chamada.ouvir(() => sons.receber(chamada.ver()))
+    // A própria chamada também sabe quem está nela, mesmo se um aviso do servidor se perder.
+    const pararCampainha = chamada.ouvir(() => {
+      const { sala, pessoas } = chamada.ver()
+      if (!sala || !('amigo' in sala.onde)) return
+      campainha.atender(sala.onde.amigo, pessoas)
+      setLigando(campainha.ligando)
+    })
     return () => {
       pararEstado()
       pararAvisos()
       pararSons()
+      pararCampainha()
       sons.parar()
       void chamada.sair()
     }
-  }, [chamada])
-
-  const ligando =
-    voz.chamadas.find(
-      ({ amigo, pessoas }) =>
-        pessoas.some((p) => p.id === amigo) && !pessoas.some((p) => p.eu) && recusadas[amigo] !== entradaDo(amigo)
-    )?.amigo ?? null
+  }, [chamada, campainha])
 
   const janela = useJanelinha(estado, aoFalhar, janelinhaDoSistema)
   const valor: Voz = {
