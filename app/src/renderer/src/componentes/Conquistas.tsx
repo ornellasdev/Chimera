@@ -34,16 +34,24 @@ interface Props {
   aoAbrir: (id: string) => void
 }
 
-export function ListaVitrine({ conquistas, aoAbrir }: Props) {
+/** Sem `aoAbrir`, como no perfil de um amigo, as conquistas não levam ao jogo. */
+export function ListaVitrine({ conquistas, aoAbrir }: Pick<Props, 'conquistas'> & Partial<Props>) {
   return (
     <ul className="vitrine">
       {conquistas.map((c, i) => (
         <li key={`${c.jogo.id} ${c.nome} ${i}`}>
           <IconeConquista icone={c.icone} />
-          <button type="button" title={c.descricao ?? undefined} onClick={() => aoAbrir(c.jogo.id)}>
-            <strong>{c.nome}</strong>
-            <span>{c.jogo.nome}</span>
-          </button>
+          {aoAbrir ? (
+            <button type="button" title={c.descricao ?? undefined} onClick={() => aoAbrir(c.jogo.id)}>
+              <strong>{c.nome}</strong>
+              <span>{c.jogo.nome}</span>
+            </button>
+          ) : (
+            <div className="conquista-do-amigo">
+              <strong>{c.nome}</strong>
+              <span>{c.jogo.nome}</span>
+            </div>
+          )}
           <Raridade valor={c.raridade} />
         </li>
       ))}

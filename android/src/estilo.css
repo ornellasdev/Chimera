@@ -968,6 +968,27 @@ input::placeholder {
   background: rgb(0 0 0 / 0.5);
 }
 
+/* Voltar à esquerda, e o resto à direita. */
+.do-amigo > header > .botoes {
+  justify-self: stretch;
+}
+
+.do-amigo > header > .botoes > :first-child {
+  margin-right: auto;
+}
+
+.do-amigo > header > .secundario {
+  margin-top: 14px;
+}
+
+.titulo-das-partes {
+  margin-top: 28px;
+}
+
+.titulo-das-partes + .nota {
+  margin: 4px 0 12px;
+}
+
 /* A borda da faixa de nível cresce até a foto caber inteira dentro dela. */
 .foto-perfil {
   position: relative;
@@ -1194,7 +1215,7 @@ dialog .acoes > * {
   flex: 1 1 auto;
 }
 
-dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
+dialog :is(input, textarea, .secundario) {
   background: #2a2f39;
 }
 
@@ -1429,6 +1450,10 @@ dialog :is(input, textarea, .secundario, .perfil-do-amigo .avatar) {
   .jogo > .arte,
   .perfil > header > .arte {
     left: calc(-1 * var(--margem));
+  }
+
+  .jogos-do-amigo {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
   .aviso,

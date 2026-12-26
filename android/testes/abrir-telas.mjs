@@ -12,6 +12,7 @@ import { criarEstudio } from '../../app/testes/estudio-de-mentira.mjs'
 import { criarPartidas } from '../../app/testes/partidas-de-mentira.mjs'
 import { criarPaginas, desenharImagem, responderDaLoja } from '../../app/testes/paginas-de-mentira.mjs'
 import { CHAVE, criarRetro } from '../../app/testes/retro-de-mentira.mjs'
+import { criarPerfis } from '../../app/testes/perfis-de-mentira.mjs'
 import { criarProtecao } from '../../app/testes/protecao-de-mentira.mjs'
 import { criarServidores, reagir } from '../../app/testes/servidores-de-mentira.mjs'
 import { mostrarVerificacao, PAGINA_HUMANA } from '../../app/testes/verificacao-de-mentira.mjs'
@@ -58,6 +59,7 @@ let servidores
 let administracao
 let protecao
 let partidas
+let perfis
 let paginas
 let anexos
 /** Enquanto não termina, as contagens de conquistas ficam sem resposta. */
@@ -74,6 +76,8 @@ async function responder(url, metodo, corpo) {
   if (daAdministracao) return daAdministracao
   const daProtecao = protecao(metodo, pathname.split('/eu')[1] ?? '', corpo)
   if (daProtecao) return daProtecao
+  const dosPerfis = perfis(metodo, pathname.split('/eu')[1] ?? '', corpo)
+  if (dosPerfis) return dosPerfis
   const dasPartidas = await partidas(metodo, pathname.split('/eu')[1] ?? '', corpo)
   if (dasPartidas) return dasPartidas
   const dosServidores = await servidores(metodo, pathname.split('/eu')[1] ?? '', corpo, searchParams.get('texto'))
@@ -244,6 +248,8 @@ try {
 
     anexos = criarAnexos()
     protecao = criarProtecao()
+    // Aqui o número da Bia é zero.
+    perfis = criarPerfis('0')
     servidores = criarServidores('ana', anexos, protecao.bloqueou)
     administracao = criarAdministracao()
     // Aqui o número da Bia é zero, e o convite vai pela conversa dela.
@@ -713,9 +719,14 @@ try {
     const abrirPerfil = pagina.getByTitle('Ver perfil')
     if (nome === 'dex') await abrirPerfil.click()
     else await abrirPerfil.tap()
-    await pagina.getByRole('dialog', { name: 'Bia' }).getByText('Chame depois das 21h.').waitFor()
+    const doAmigo = pagina.locator('.do-amigo')
+    await doAmigo.getByText('Chame depois das 21h.').waitFor()
+    await doAmigo.getByRole('heading', { name: 'Mais jogados' }).waitFor()
+    await doAmigo.getByText('Nível 34').waitFor()
     await conferir('perfil-do-amigo')
-    await pagina.getByRole('button', { name: 'Fechar' }).click()
+    await doAmigo.getByRole('button', { name: 'Bloquear' }).scrollIntoViewIfNeeded()
+    await conferir('perfil-do-amigo-embaixo')
+    await doAmigo.getByRole('button', { name: 'Voltar' }).click()
     await pagina.getByRole('textbox', { name: 'Mensagem para Bia' }).fill('Levo sim!\nAté já.')
     await pagina.getByRole('button', { name: 'Enviar' }).click()
     await pagina.getByText('Levo sim!').waitFor()
@@ -835,7 +846,10 @@ try {
     await trocarCategoria('Notificações')
     await pagina.getByText('Ligado, mesmo com o Kymera fechado.').waitFor()
     await trocarCategoria('Dados e privacidade')
+    await pagina.getByRole('switch', { name: /^Conquistas/, checked: true, disabled: false }).click()
+    await pagina.getByRole('switch', { name: /^Conquistas/, checked: false, disabled: false }).waitFor()
     await conferir('privacidade')
+    assert.equal(perfis.enviados.at(-1)?.celular, true, 'o resumo do celular vai marcado')
     await trocarCategoria('Atividade')
     await pagina.getByRole('switch', { name: 'Mostrar a música do Spotify' }).click()
     await conferir('ligar-musica')

@@ -470,6 +470,48 @@ export interface ApiDaProtecao {
   contestar(denuncia: string, texto: string): Promise<Resultado>
 }
 
+/** Partes do perfil que cada pessoa pode esconder dos amigos. */
+export const PARTES_DO_PERFIL = ['nivel', 'horas', 'jogos', 'jogados', 'conquistas'] as const
+export type ParteDoPerfil = (typeof PARTES_DO_PERFIL)[number]
+
+/** O que os amigos veem dos jogos e das conquistas de alguém, somado no aparelho da pessoa. */
+export interface ResumoDoPerfil {
+  nivel: { numero: number; feito: number; meta: number }
+  horas: number
+  jogos: number
+  conquistas: { feitas: number; platinas: number }
+  /** Os mais jogados, do maior tempo para o menor. */
+  jogados: { nome: string; appId: string | null; segundos: number }[]
+  /** `icone` é o número do jogo e o arquivo na Steam, ou o caminho no RetroAchievements. */
+  vitrine: { nome: string; jogo: string; icone: string | null; raridade: number | null }[]
+}
+
+/** O perfil de um amigo. Falta tudo o que ele esconde. */
+export interface PerfilNaTela {
+  capa: { capa: string | null; arte: string | null } | null
+  /** `null` se o amigo ainda não usou uma versão que envia o resumo. */
+  resumo: {
+    /** Sem o progresso quando ele deixaria descobrir algo escondido. */
+    nivel?: { numero: number; feito?: number; meta?: number }
+    horas?: number
+    jogos?: number
+    conquistas?: { feitas: number; platinas: number }
+    jogados?: { nome: string; capa: string | null; segundos?: number }[]
+    vitrine?: { nome: string; jogo: string; icone: string | null; raridade: number | null }[]
+  } | null
+}
+
+/** O perfil completo dos amigos e o que a pessoa mostra do dela. */
+export interface ApiDosPerfis {
+  ver(amigo: string): Promise<ResultadoCom<{ perfil: PerfilNaTela }>>
+  publicar(resumo: ResumoDoPerfil): Promise<Resultado>
+  verEscondidas(): Promise<ResultadoCom<{ escondidas: ParteDoPerfil[] }>>
+  /** A lista inteira do que fica escondido. */
+  esconder(escondidas: ParteDoPerfil[]): Promise<Resultado>
+}
+
+export const ACOES_DOS_PERFIS = ['ver', 'publicar', 'verEscondidas', 'esconder'] as const satisfies (keyof ApiDosPerfis)[]
+
 export const ACOES_DA_PROTECAO = [
   'bloqueadas',
   'bloquear',
@@ -1471,6 +1513,7 @@ export interface ApiKymera {
   copiarTexto(texto: string): Promise<void>
   administracao: ApiDaAdministracao
   protecao: ApiDaProtecao
+  perfis: ApiDosPerfis
   pagina: ApiDaPagina
   /** Falta no celular. */
   mods?: ApiDosMods
@@ -1577,6 +1620,7 @@ export const CANAIS = {
   copiarTexto: 'app:copiar',
   administracao: 'administracao:pedir',
   protecao: 'protecao:pedir',
+  perfis: 'perfis:pedir',
   retro: 'retro:pedir',
   retroMudou: 'retro:mudou',
   saves: 'saves:pedir',

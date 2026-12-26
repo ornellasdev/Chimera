@@ -31,7 +31,7 @@ import { ListaAmigos } from '../componentes/ListaAmigos'
 import { Vazio } from '../componentes/Vazio'
 import { NOMES_DAS_LOJAS } from '../formato'
 import { contarConquistas, maisJogados } from '../jogos'
-import { calcularNivel, coresDaFaixa, faixaDoNivel, raioInterno, REGRA_DO_NIVEL, type Nivel } from '../nivel'
+import { calcularNivel, coresDaFaixa, faixaDoNivel, raioInterno, REGRA_DO_NIVEL, type Nivel, type NivelDoPerfil, type NumerosDoPerfil } from '../nivel'
 import { daConta, useGuardado } from '../useGuardado'
 import { localidade, t } from '../../../compartilhado/idioma'
 
@@ -109,7 +109,7 @@ function PerfilConectado(props: Props & { nome: string }) {
           {conta.descricao && <p className="descricao">{conta.descricao}</p>}
         </div>
       </header>
-      <Numeros jogos={jogos} retro={retro ?? []} nivel={nivel} />
+      <MeusNumeros jogos={jogos} retro={retro ?? []} nivel={nivel} />
       <BlocosDoPerfil jogos={jogos} musica={amigos?.musica.tocando} />
       {conta.jogosPrivados && (
         <p className="nota">
@@ -208,22 +208,32 @@ function Lojas({ jogos }: { jogos: JogoNaTela[] }) {
   )
 }
 
-/** Sem o nível, as conquistas ainda estão sendo contadas. */
-function Numeros({ jogos, retro, nivel }: { jogos: JogoNaTela[]; retro: JogoDoRetro[]; nivel: Nivel | null }) {
-  const horas = Math.floor(jogos.reduce((soma, j) => soma + j.segundosJogados, 0) / 3600)
+/** Os números da própria pessoa. Sem o nível, as conquistas ainda estão sendo contadas. */
+function MeusNumeros({ jogos, retro, nivel }: { jogos: JogoNaTela[]; retro: JogoDoRetro[]; nivel: Nivel | null }) {
   const contagem = contarConquistas(jogos, retro)
-  const conquistas = nivel && contagem.feitas
-  const platinas = nivel && contagem.platinas
-  const numeros: [string, LucideIcon, number | null, string][] = [
+  return (
+    <Numeros
+      nivel={nivel}
+      horas={Math.floor(jogos.reduce((soma, j) => soma + j.segundosJogados, 0) / 3600)}
+      jogos={jogos.length}
+      conquistas={nivel && contagem.feitas}
+      platinas={nivel && contagem.platinas}
+    />
+  )
+}
+
+/** Cada número é `null` enquanto é contado e falta quando um amigo o esconde. */
+export function Numeros({ nivel, horas, jogos, conquistas, platinas }: NumerosDoPerfil) {
+  const numeros: [string, LucideIcon, number | null | undefined, string][] = [
     ['horas', Clock, horas, horas === 1 ? t('Hora jogada') : t('Horas jogadas')],
-    ['jogos', Gamepad2, jogos.length, jogos.length === 1 ? t('Jogo') : t('Jogos')],
+    ['jogos', Gamepad2, jogos, jogos === 1 ? t('Jogo') : t('Jogos')],
     ['conquistas-ganhas', Trophy, conquistas, conquistas === 1 ? t('Conquista') : t('Conquistas')],
     ['platinas', Gem, platinas, platinas === 1 ? t('Platina') : t('Platinas')]
   ]
   return (
     <ul className="numeros">
-      {nivel ? <CartaoNivel nivel={nivel} /> : <NivelCarregando />}
-      {numeros.map(([id, Icone, valor, texto]) => (
+      {nivel ? <CartaoNivel nivel={nivel} /> : nivel === null && <NivelCarregando />}
+      {numeros.filter(([, , valor]) => valor !== undefined).map(([id, Icone, valor, texto]) => (
         <li key={id} className={id} title={id === 'platinas' ? t('Jogos com todas as conquistas') : undefined}>
           <Icone aria-hidden size={22} strokeWidth={1.75} />
           <span>
@@ -235,7 +245,8 @@ function Numeros({ jogos, retro, nivel }: { jogos: JogoNaTela[]; retro: JogoDoRe
   )
 }
 
-function CartaoNivel({ nivel: { numero, feito, meta } }: { nivel: Nivel }) {
+/** Um amigo pode não mostrar o progresso. */
+function CartaoNivel({ nivel: { numero, feito, meta } }: { nivel: NivelDoPerfil }) {
   const faixa = faixaDoNivel(numero)
   return (
     <li className="nivel" title={REGRA_DO_NIVEL} style={coresDaFaixa(faixa)}>
@@ -246,11 +257,13 @@ function CartaoNivel({ nivel: { numero, feito, meta } }: { nivel: Nivel }) {
       <div>
         <p>
           <strong>{t('Nível {numero}', { numero })}</strong>
-          <span>
-            {t('{feito} / {meta} XP', { feito: feito.toLocaleString(localidade()), meta: meta.toLocaleString(localidade()) })}
-          </span>
+          {feito !== undefined && meta !== undefined && (
+            <span>
+              {t('{feito} / {meta} XP', { feito: feito.toLocaleString(localidade()), meta: meta.toLocaleString(localidade()) })}
+            </span>
+          )}
         </p>
-        <Progresso feitas={feito} total={meta} />
+        {feito !== undefined && meta !== undefined && <Progresso feitas={feito} total={meta} />}
       </div>
     </li>
   )

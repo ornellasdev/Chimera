@@ -1,5 +1,5 @@
-# 0.45.0
+# 0.46.0
 
-- O seu perfil foi reorganizado: a capa fica limpa em cima, e o nome, o plano e a descrição vêm embaixo dela, fáceis de ler com qualquer imagem.
-- O jogo e a música do Spotify têm cada um o seu bloco. O que você não usa não aparece e não deixa espaço vazio.
-- O nível e os números ocupam uma faixa mais baixa. No celular, a organização é a mesma, em uma coluna, e agora mostra também o jogo.
+- "Ver perfil" agora abre a página inteira do seu amigo: capa, nível, horas, jogos mais jogados, conquistas, platinas e as três mais raras. Vale no computador e no celular.
+- Os amigos que você aceitou também passam a ver isso no seu perfil. Para esconder o nível, as horas, a quantidade de jogos, os mais jogados ou as conquistas, abra Configurações, "Dados e privacidade".
+- Um amigo que ainda não atualizou o Kymera aparece só com o nome, a foto, a descrição e o que está jogando ou ouvindo.

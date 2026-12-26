@@ -14,7 +14,7 @@ import { TituloDoPerfil } from '@app/renderer/src/componentes/Verificado'
 import { Progresso } from '@app/renderer/src/componentes/Progresso'
 import { iniciais } from '@app/renderer/src/formato'
 import { contarConquistas, maisJogados } from '@app/renderer/src/jogos'
-import { calcularNivel, coresDaFaixa, faixaDoNivel, raioInterno, REGRA_DO_NIVEL, type Nivel } from '@app/renderer/src/nivel'
+import { calcularNivel, coresDaFaixa, faixaDoNivel, raioInterno, REGRA_DO_NIVEL, type Nivel, type NivelDoPerfil, type NumerosDoPerfil } from '@app/renderer/src/nivel'
 import { daConta, useGuardado } from '@app/renderer/src/useGuardado'
 import { useAmigos } from '@app/renderer/src/useAmigos'
 import { Fileira } from '../Cartao'
@@ -70,7 +70,7 @@ export function Perfil(props: Props) {
         {conta.descricao && <p className="descricao">{conta.descricao}</p>}
       </header>
       <BlocosDoPerfil jogos={jogos} musica={musica} />
-      <Numeros jogos={jogos} retro={retro ?? []} nivel={nivel} />
+      <MeusNumeros jogos={jogos} retro={retro ?? []} nivel={nivel} />
       <button type="button" className="ir-para-saves" onClick={abrirSaves}>
         <CloudUpload aria-hidden size={22} strokeWidth={1.75} />
         {t('Saves na nuvem')}
@@ -117,7 +117,7 @@ export function Perfil(props: Props) {
   )
 }
 
-function Foto({ nome, endereco }: { nome: string; endereco: string | null }) {
+export function Foto({ nome, endereco }: { nome: string; endereco: string | null }) {
   const [falhou, setFalhou] = useState(false)
   return (
     <span className="foto" aria-hidden>
@@ -126,22 +126,32 @@ function Foto({ nome, endereco }: { nome: string; endereco: string | null }) {
   )
 }
 
-/** Sem o nível, as conquistas ainda estão sendo contadas. */
-function Numeros({ jogos, retro, nivel }: { jogos: JogoNaTela[]; retro: JogoDoRetro[]; nivel: Nivel | null }) {
-  const horas = Math.floor(jogos.reduce((soma, j) => soma + j.segundosJogados, 0) / 3600)
+/** Os números da própria pessoa. Sem o nível, as conquistas ainda estão sendo contadas. */
+function MeusNumeros({ jogos, retro, nivel }: { jogos: JogoNaTela[]; retro: JogoDoRetro[]; nivel: Nivel | null }) {
   const contagem = contarConquistas(jogos, retro)
-  const conquistas = nivel && contagem.feitas
-  const platinas = nivel && contagem.platinas
-  const numeros: [LucideIcon, number | null, string][] = [
+  return (
+    <Numeros
+      nivel={nivel}
+      horas={Math.floor(jogos.reduce((soma, j) => soma + j.segundosJogados, 0) / 3600)}
+      jogos={jogos.length}
+      conquistas={nivel && contagem.feitas}
+      platinas={nivel && contagem.platinas}
+    />
+  )
+}
+
+/** Cada número é `null` enquanto é contado e falta quando um amigo o esconde. */
+export function Numeros({ nivel, horas, jogos, conquistas, platinas }: NumerosDoPerfil) {
+  const numeros: [LucideIcon, number | null | undefined, string][] = [
     [Clock, horas, horas === 1 ? t('Hora') : t('Horas')],
-    [Gamepad2, jogos.length, jogos.length === 1 ? t('Jogo') : t('Jogos')],
+    [Gamepad2, jogos, jogos === 1 ? t('Jogo') : t('Jogos')],
     [Trophy, conquistas, conquistas === 1 ? t('Conquista') : t('Conquistas')],
     [Gem, platinas, platinas === 1 ? t('Platina') : t('Platinas')]
   ]
   return (
     <ul className="numeros">
-      {nivel ? <CartaoNivel nivel={nivel} /> : <NivelCarregando />}
-      {numeros.map(([Icone, valor, texto]) => (
+      {nivel ? <CartaoNivel nivel={nivel} /> : nivel === null && <NivelCarregando />}
+      {numeros.filter(([, valor]) => valor !== undefined).map(([Icone, valor, texto]) => (
         <li key={texto}>
           <Icone aria-hidden size={22} strokeWidth={1.75} />
           <strong>{valor?.toLocaleString(localidade()) ?? '…'}</strong>
@@ -152,7 +162,8 @@ function Numeros({ jogos, retro, nivel }: { jogos: JogoNaTela[]; retro: JogoDoRe
   )
 }
 
-function CartaoNivel({ nivel: { numero, feito, meta } }: { nivel: Nivel }) {
+/** Um amigo pode não mostrar o progresso. */
+function CartaoNivel({ nivel: { numero, feito, meta } }: { nivel: NivelDoPerfil }) {
   const faixa = faixaDoNivel(numero)
   return (
     <li className="nivel" style={coresDaFaixa(faixa)}>
@@ -163,11 +174,13 @@ function CartaoNivel({ nivel: { numero, feito, meta } }: { nivel: Nivel }) {
       <div>
         <p>
           <strong>{t('Nível {numero}', { numero })}</strong>
-          <span>
-            {t('{feito} / {meta} XP', { feito: feito.toLocaleString(localidade()), meta: meta.toLocaleString(localidade()) })}
-          </span>
+          {feito !== undefined && meta !== undefined && (
+            <span>
+              {t('{feito} / {meta} XP', { feito: feito.toLocaleString(localidade()), meta: meta.toLocaleString(localidade()) })}
+            </span>
+          )}
         </p>
-        <Progresso feitas={feito} total={meta} />
+        {feito !== undefined && meta !== undefined && <Progresso feitas={feito} total={meta} />}
         <details>
           <summary>{t('Como subir de nível')}</summary>
           <p>{REGRA_DO_NIVEL}</p>

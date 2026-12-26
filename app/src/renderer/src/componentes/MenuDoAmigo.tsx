@@ -1,12 +1,12 @@
 import { Ellipsis } from 'lucide-react'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import type { AmigoNaTela } from '../../../compartilhado/api'
+import { ContextoDoPerfilDoAmigo } from '../perfilDoAmigo'
 import { usePartidas } from '../usePartidas'
 import { useMeusServidores } from '../useServidores'
 import { DialogoConvidarAmigo } from './Convites'
 import { Dialogo } from './Dialogo'
 import { Menu } from './Menu'
-import { PerfilDoAmigo } from './PerfilDoAmigo'
 import { OpcoesDeProtecao } from './Protecao'
 import { t } from '../../../compartilhado/idioma'
 
@@ -17,11 +17,14 @@ interface Props {
   naLinha?: boolean
   /** Esconde o botão, onde só o botão direito abre o menu. */
   semBotao?: boolean
+  /** O menu da própria página do amigo, que não precisa abri-la. */
+  noPerfil?: boolean
 }
 
 /** O que dá para fazer com um amigo, igual em todos os lugares em que ele aparece. */
-export function MenuDoAmigo({ amigo, aoConversar, naLinha, semBotao }: Props) {
-  const [aberto, setAberto] = useState<'perfil' | 'convidar' | 'desfazer' | null>(null)
+export function MenuDoAmigo({ amigo, aoConversar, naLinha, semBotao, noPerfil }: Props) {
+  const [aberto, setAberto] = useState<'convidar' | 'desfazer' | null>(null)
+  const abrirPerfil = useContext(ContextoDoPerfilDoAmigo)
   const { servidores } = useMeusServidores()
   const { jogos, criar } = usePartidas()
   // O jogo que o amigo está jogando só serve se a pessoa também o tiver.
@@ -31,9 +34,11 @@ export function MenuDoAmigo({ amigo, aoConversar, naLinha, semBotao }: Props) {
   return (
     <>
       <Menu nome={t('Opções de {nome}', { nome: amigo.nome })} icone={<Ellipsis aria-hidden size={20} />} naLinha={naLinha} semBotao={semBotao}>
-        <button type="button" onClick={() => setAberto('perfil')}>
-          {t('Ver perfil')}
-        </button>
+        {abrirPerfil && !noPerfil && (
+          <button type="button" onClick={() => abrirPerfil(amigo.id)}>
+            {t('Ver perfil')}
+          </button>
+        )}
         <button type="button" onClick={() => criar({ amigos: [amigo.id], jogo })}>
           {t('Convidar para jogar')}
         </button>
@@ -47,7 +52,6 @@ export function MenuDoAmigo({ amigo, aoConversar, naLinha, semBotao }: Props) {
         </button>
         <OpcoesDeProtecao pessoa={amigo} />
       </Menu>
-      {aberto === 'perfil' && <PerfilDoAmigo amigo={amigo} aoFechar={fechar} />}
       {aberto === 'convidar' && (
         <DialogoConvidarAmigo amigo={amigo} servidores={meus} aoConvidar={aoConversar} aoFechar={fechar} />
       )}

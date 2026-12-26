@@ -9,7 +9,7 @@ export type CategoriaDoCelular = 'conta' | 'privacidade' | 'bloqueios' | 'ativid
 
 export interface Lugar {
   tela: Tela
-  /** Página aberta por cima da tela: um jogo, uma conversa, um servidor, os saves, as configurações, a administração, as partidas ou os jogos em comum. */
+  /** Página aberta por cima da tela: um jogo, uma conversa, o perfil de um amigo, um servidor, os saves, as configurações, a administração, as partidas ou os jogos em comum. */
   aberto:
     | { tipo: 'jogo'; id: string }
     /** Um jogo da loja da Steam. */
@@ -21,6 +21,8 @@ export interface Lugar {
     | { tipo: 'partidas' }
     | { tipo: 'comuns' }
     | { tipo: 'conversa'; amigo: string }
+    /** `antes` é a conversa de onde ele foi aberto, para o gesto de voltar. */
+    | { tipo: 'perfil-do-amigo'; amigo: string; antes: Lugar['aberto'] }
     /** Sem `canal`, mostra os canais do servidor. */
     | { tipo: 'servidor'; id: string; canal?: LugarNoServidor }
     | null
@@ -49,6 +51,7 @@ export function useNavegacao() {
         return { ...atual, aberto: { tipo: 'servidor', id: atual.aberto.id } }
       }
       if (atual.aberto?.tipo === 'administracao' || (atual.aberto?.tipo === 'configuracoes' && atual.aberto.categoria)) return { ...atual, aberto: { tipo: 'configuracoes' } }
+      if (atual.aberto?.tipo === 'perfil-do-amigo') return { ...atual, aberto: atual.aberto.antes }
       if (atual.aberto) return { ...atual, aberto: null }
       // As conquistas abrem pelo perfil.
       if (atual.tela === 'conquistas') return { tela: 'perfil', aberto: null }
@@ -82,6 +85,11 @@ export function useNavegacao() {
     ),
     abrirConversa: useCallback(
       (amigo: string) => setLugar({ tela: 'amigos', aberto: { tipo: 'conversa', amigo } }),
+      []
+    ),
+    abrirPerfilDoAmigo: useCallback(
+      (amigo: string) =>
+        setLugar((l) => ({ ...l, aberto: { tipo: 'perfil-do-amigo', amigo, antes: l.aberto?.tipo === 'conversa' ? l.aberto : null } })),
       []
     ),
     abrirServidor: useCallback(

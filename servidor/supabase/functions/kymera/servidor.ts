@@ -18,6 +18,7 @@ import { Memoria } from './memoria.ts'
 import type { Precos } from './precos.ts'
 import type { Provedor } from './provedores.ts'
 import type { Rele } from './rele.ts'
+import { rotasDoResumo } from './resumo.ts'
 import { rotasDoRetro } from './retro.ts'
 import { Selo } from './selo.ts'
 import { rotasDeProtecao } from './protecao.ts'
@@ -326,6 +327,7 @@ export function criarServidor({
   app.route('/eu', rotasDeProtecao(banco, segredo, campainha, voz.faxina, album))
   app.route('/eu', rotasDeJogos(banco, steam, precos))
   app.route('/eu', rotasDoRetro(banco, segredo))
+  app.route('/eu', rotasDoResumo(banco))
   if (drive) app.route('/eu', criarDrive({ google: drive, selo, segredo, volta: volta.href }))
 
   /** `jogos` é `null` quando os detalhes de jogos da conta são privados, e vazio para quem não ligou a Steam. */

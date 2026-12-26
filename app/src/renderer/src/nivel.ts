@@ -18,6 +18,17 @@ export interface Nivel {
   meta: number
 }
 
+/** Um amigo pode não mostrar o progresso dentro do nível. */
+export type NivelDoPerfil = Pick<Nivel, 'numero'> & Partial<Nivel>
+
+export interface NumerosDoPerfil {
+  nivel?: NivelDoPerfil | null
+  horas?: number | null
+  jogos?: number | null
+  conquistas?: number | null
+  platinas?: number | null
+}
+
 /** O nível 1 pede 100 XP, o 2 pede 108 e assim por diante. Chegar ao 1000 pede 4,1 milhões. */
 export function calcularNivel(jogos: JogoNaTela[], retro: JogoDoRetro[]): Nivel {
   const segundos = jogos.reduce((soma, j) => soma + j.segundosJogados, 0)

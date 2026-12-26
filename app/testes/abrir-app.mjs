@@ -663,9 +663,39 @@ try {
   await botao(online, 'Bia Criador de conteúdo verificado').click()
   const conversa = pagina.getByRole('region', { name: 'Bia' })
   await conversa.getByTitle('Ver perfil').click()
-  await pagina.getByRole('dialog', { name: 'Bia' }).getByText('Chame depois das 21h.').waitFor()
+  const doAmigo = pagina.locator('.do-amigo')
+  await doAmigo.getByText('Chame depois das 21h.').waitFor()
+  await doAmigo.getByText('Nível 34').waitFor()
+  await doAmigo.getByText('1.234').waitFor()
+  await doAmigo.getByText('Última volta').waitFor()
+  await botao(doAmigo, 'Denunciar').waitFor()
+  await botao(doAmigo, 'Bloquear').waitFor()
+  const cabe = async () => assert.ok(await doAmigo.evaluate((e) => e.parentElement.scrollWidth <= e.parentElement.clientWidth), 'o perfil do amigo passa da largura')
+  await cabe()
   await foto('perfil-do-amigo')
-  await botao(pagina, 'Fechar').click()
+  const tamanhoDaJanela = await pagina.evaluate(() => ({ width: innerWidth, height: innerHeight }))
+  await pagina.setViewportSize({ width: 960, height: 600 })
+  await cabe()
+  await foto('perfil-do-amigo-estreito')
+  await pagina.setViewportSize(tamanhoDaJanela)
+  await botao(doAmigo, 'Voltar').click()
+  // O que o amigo esconde não deixa espaço vazio.
+  const { horas: _horas, conquistas: _conquistas, vitrine: _vitrine, ...resto } = servidor.perfis.cheio.resumo
+  servidor.perfis.doAmigo = {
+    fundo: 'steam:100',
+    resumo: { ...resto, nivel: { numero: 34 }, jogados: resto.jogados.map(({ segundos: _, ...j }) => j) }
+  }
+  await conversa.getByTitle('Ver perfil').click()
+  await doAmigo.getByText('Nível 34').waitFor()
+  assert.equal(await doAmigo.getByText(/XP|Platina|Vitrine|Horas/).count(), 0)
+  await foto('perfil-do-amigo-com-partes-escondidas')
+  await pagina.keyboard.press('Escape')
+  servidor.perfis.doAmigo = { fundo: null, resumo: {} }
+  await conversa.getByTitle('Ver perfil').click()
+  await doAmigo.getByText('Bia prefere não mostrar os jogos nem as conquistas.').waitFor()
+  await foto('perfil-do-amigo-escondido')
+  await botao(doAmigo, 'Conversar').click()
+  await doAmigo.waitFor({ state: 'detached' })
   await conversa.getByText('Vi! Valeu cada hora.').waitFor()
   const escrever = conversa.getByRole('textbox', { name: 'Mensagem para Bia' })
   await escrever.fill('Hoje às 21h?')
@@ -1068,7 +1098,17 @@ try {
   await foto('configuracoes-busca')
   await categorias.getByRole('searchbox').fill('')
   await botao(categorias, 'Dados e privacidade').click()
+  // Cada parte do perfil pode ser escondida dos amigos.
+  const chaveDasHoras = (checked) => pagina.getByRole('switch', { name: /^Horas jogadas/, checked, disabled: false })
+  await chaveDasHoras(true).click()
+  await chaveDasHoras(false).waitFor()
+  assert.deepEqual(servidor.perfis('GET', '/resumo').escondidas, ['horas'])
   await foto('configuracoes-privacidade')
+  // O resumo que os amigos veem já foi para o servidor, com os números da própria pessoa.
+  const { resumo, celular } = servidor.perfis.enviados.at(-1)
+  assert.equal(celular, false)
+  assert.ok(resumo.jogos > 0 && resumo.jogados.length > 0 && resumo.nivel.numero > 0)
+  assert.ok(resumo.vitrine.some((c) => c.icone === '100/icone.jpg'), 'o ícone vai sem o endereço')
   await botao(categorias, 'Atividade').click()
   // A caixa só muda depois que o processo principal guarda a escolha.
   await caixaDaMusica(false).click()

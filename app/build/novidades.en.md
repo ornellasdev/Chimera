@@ -1,5 +1,5 @@
-# 0.45.0
+# 0.46.0
 
-- Your profile has been rearranged: the cover stays clean at the top, and your name, plan and description sit below it, easy to read with any image.
-- The game and your Spotify music each get their own block. Anything you don't use doesn't appear and leaves no empty space.
-- Your level and numbers take up a shorter strip. On the phone, the layout is the same, in one column, and now shows the game too.
+- "View profile" now opens your friend's full page: cover, level, hours, most played games, achievements, platinums and the three rarest. It works on the computer and on the phone.
+- Friends you accepted can now see this on your profile too. To hide your level, hours, number of games, most played games or achievements, open Settings, "Data and privacy".
+- A friend who hasn't updated Kymera yet shows only their name, photo, description and what they are playing or listening to.

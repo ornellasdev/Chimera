@@ -125,13 +125,15 @@ O banco guarda a conta do RetroAchievements que a pessoa ligou, para ela valer e
 
 ## Amigos
 
-O banco guarda, de cada conta: nome, foto, descrição, jogo da capa, formas de entrar (SteamID, número da conta Google ou Epic, e-mail), código de convite, situação, jogo aberto, música do Spotify de quem ligou a opção, hora do último aviso, pedidos e amizades. Não há histórico: cada aviso substitui o anterior. `DELETE /eu` apaga tudo.
+O banco guarda, de cada conta: nome, foto, descrição, jogo da capa, formas de entrar (SteamID, número da conta Google ou Epic, e-mail), código de convite, situação, jogo aberto, resumo do perfil e o que ela esconde dele, música do Spotify de quem ligou a opção, hora do último aviso, pedidos e amizades. Não há histórico: cada aviso substitui o anterior. `DELETE /eu` apaga tudo.
 
 - **Pedidos:** só com o código da pessoa, que ela pode trocar. Antes do aceite, os dois lados veem apenas nome e foto. Pedir, aceitar, recusar e desfazer avisam na hora os aplicativos abertos dos dois (`amigos`, no mesmo canal das conversas), sem dizer quem é, e um pedido novo também acorda o celular de quem o recebe. Repetir um pedido que já existe não avisa de novo.
 - **Situação, jogo e descrição:** só para amigos aceitos. Quem está invisível fica no banco como quem fechou o Kymera, sem hora nem jogo.
 - **Celular:** lê a lista por `GET /eu/amigos`, que não muda a situação, e diz o jogo aberto nele por `POST /eu/celular`. O jogo do computador vem primeiro, e quem está invisível no computador também fica no celular.
 - **Música do Spotify:** só para amigos aceitos e só de quem ligou a opção. O computador a manda em `musica`, dentro de `POST /eu/presenca`, e ela vale por 7 minutos. O celular a manda em `POST /eu/musica`, com os segundos que faltam para ela acabar. Um aparelho em silêncio não apaga a música do outro. Quem está invisível não mostra nada.
 - **Fechar o Kymera no computador:** ele manda `invisivel` com `saindo`, que tira a pessoa de online sem esconder o que ela mostra pelo celular.
+- **Perfil completo:** `GET /eu/amigos/<id>/perfil`, só para amigos aceitos, devolve a capa e o resumo: nível, horas, quantidade de jogos, os 6 mais jogados, conquistas, platinas e as 3 mais raras. O aplicativo soma tudo no aparelho e manda em `PUT /eu/resumo`, no máximo a cada 10 minutos. O celular conhece menos jogos, então o resumo dele não troca um do computador com menos de 30 dias.
+- **O que cada um esconde:** `PUT /eu/resumo/escondidas` recebe a lista das partes, e o que está nela nem sai do banco. Esconder as horas tira também o tempo de cada jogo, e esconder as horas ou as conquistas tira o progresso do nível, que deixaria calculá-las. Ao juntar contas, continua escondido o que qualquer uma escondia.
 - **SteamID, e-mail e outros logins:** nunca vão para os amigos. Cada pessoa tem um número próprio no Kymera.
 
 ## Conversas

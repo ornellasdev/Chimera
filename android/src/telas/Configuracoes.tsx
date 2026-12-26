@@ -1,7 +1,7 @@
 import { Activity, Bell, ChevronRight, Info, Languages, Mic, Palette, Search, ShieldCheck, UserRound, UserRoundX, Wrench } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { version } from '../../../app/package.json'
-import type { AtualizacaoNaTela, ContaNaTela } from '@app/compartilhado/api'
+import { PARTES_DO_PERFIL, type AtualizacaoNaTela, type ContaNaTela } from '@app/compartilhado/api'
 import { IDIOMAS, idioma, t } from '@app/compartilhado/idioma'
 import { procurarCategorias, type GrupoDeCategorias } from '@app/renderer/src/categorias'
 import { EscolherIdioma } from '@app/renderer/src/componentes/EscolherIdioma'
@@ -14,6 +14,7 @@ import { AjustesDeProtecao } from '@app/renderer/src/componentes/Protecao'
 import { AjustarSons } from '@app/renderer/src/componentes/Sons'
 import { SITUACAO } from '@app/renderer/src/telas/Configuracoes'
 import { EXPLICACAO_DO_IP, useIpOculto } from '@app/renderer/src/voz/ip'
+import { EXPLICACAO_DAS_PARTES, NOMES_DAS_PARTES, TITULO_DAS_PARTES, usePartesEscondidas } from '@app/renderer/src/perfilDoAmigo'
 import { useAmigos } from '@app/renderer/src/useAmigos'
 import { Cabecalho } from '../Cabecalho'
 import { mudarFundo, pretoPuro } from '../fundo'
@@ -28,7 +29,7 @@ const GRUPOS: GrupoDeCategorias<CategoriaDoCelular>[] = [
     nome: t('Sua conta'),
     categorias: [
       { id: 'conta', nome: t('Conta'), icone: UserRound, partes: [t('Nome'), t('Formas de entrar'), t('Sair')], palavras: t('apagar login e-mail steam google epic') },
-      { id: 'privacidade', nome: t('Dados e privacidade'), icone: ShieldCheck, partes: [t('IP nas chamadas'), t('Seus dados')], palavras: t('ocultar') },
+      { id: 'privacidade', nome: t('Dados e privacidade'), icone: ShieldCheck, partes: [t('IP nas chamadas'), TITULO_DAS_PARTES, t('Seus dados')], palavras: t('ocultar esconder perfil') },
       { id: 'bloqueios', nome: t('Bloqueios e denúncias'), icone: UserRoundX, partes: [t('Pessoas bloqueadas'), t('Denúncias e decisões')], palavras: t('desbloquear denunciar') },
       { id: 'atividade', nome: t('Atividade'), icone: Activity, partes: [t('Jogo aberto'), t('Música do Spotify')], palavras: t('amigos') }
     ]
@@ -89,7 +90,7 @@ export function Configuracoes(props: Props) {
       <div className="configuracoes">
         <Cabecalho titulo={grupos.flatMap((g) => g.categorias).find((c) => c.id === categoria)!.nome} aoVoltar={aoVoltar} />
         {categoria === 'conta' && <Conta motor={motor} conta={conta} aoSair={aoSair} aoFalhar={aoFalhar} />}
-        {categoria === 'privacidade' && <Privacidade />}
+        {categoria === 'privacidade' && <Privacidade aoFalhar={aoFalhar} />}
         {categoria === 'bloqueios' && (
           <div className="opcao grupo">
             <AjustesDeProtecao />
@@ -219,7 +220,7 @@ function Conta({ motor, conta, aoSair, aoFalhar }: Pick<Props, 'motor' | 'conta'
   )
 }
 
-function Privacidade() {
+function Privacidade({ aoFalhar }: Pick<Props, 'aoFalhar'>) {
   const [ocultar, setOcultar] = useIpOculto()
   return (
     <>
@@ -230,10 +231,46 @@ function Privacidade() {
         </span>
         <input type="checkbox" role="switch" checked={ocultar} onChange={(e) => setOcultar(e.target.checked)} />
       </label>
+      <OQueOsAmigosVeem aoFalhar={aoFalhar} />
       <section className="opcao grupo" aria-label={t('Seus dados')}>
         <h2>{t('Seus dados')}</h2>
         <SeusDados />
       </section>
+    </>
+  )
+}
+
+/** Uma chave para cada parte do perfil. */
+function OQueOsAmigosVeem({ aoFalhar }: Pick<Props, 'aoFalhar'>) {
+  const { escondidas, erro, salvando, buscar, mostrar } = usePartesEscondidas(aoFalhar)
+  return (
+    <>
+      <h2 className="titulo-das-partes">{TITULO_DAS_PARTES}</h2>
+      <p className="nota">{EXPLICACAO_DAS_PARTES}</p>
+      {erro ? (
+        <div className="opcao">
+          <span>{erro}</span>
+          <button type="button" className="secundario" onClick={() => void buscar()}>
+            {t('Tentar de novo')}
+          </button>
+        </div>
+      ) : (
+        PARTES_DO_PERFIL.map((parte) => (
+          <label key={parte} className="opcao">
+            <span>
+              <strong>{NOMES_DAS_PARTES[parte].nome}</strong>
+              <small>{NOMES_DAS_PARTES[parte].detalhe}</small>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={escondidas !== null && !escondidas.includes(parte)}
+              disabled={escondidas === null || salvando}
+              onChange={(e) => void mostrar(parte, e.target.checked)}
+            />
+          </label>
+        ))
+      )}
     </>
   )
 }
