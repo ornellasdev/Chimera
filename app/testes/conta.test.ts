@@ -25,17 +25,34 @@ const inverter = async (texto: string) => [...texto].reverse().join('')
 function criar(
   abrirNavegador: (endereco: string) => Promise<void> = async (e) => void fetch(e),
   aoMudar = () => {},
-  aoReceberJogos = () => {}
+  aoReceberJogos = () => {},
+  buscar?: (url: string, opcoes: RequestInit) => Promise<Response>
 ) {
   return new Conta({
     arquivo,
     servidor: servidor.endereco,
     cofre: { cifrar: inverter, decifrar: inverter },
     abrirNavegador,
+    buscar,
     aoMudar,
     aoReceberJogos
   })
 }
+
+it('usa o transporte de rede fornecido ao buscar as formas de entrar', async () => {
+  const buscar = vi.fn(async (url: string) => {
+    expect(url).toBe(`${servidor.endereco}/entrar/opcoes`)
+    return new Response(JSON.stringify({ provedores: ['steam'], drive: false }), {
+      headers: { 'content-type': 'application/json' }
+    })
+  })
+  const conta = criar(undefined, undefined, undefined, buscar)
+
+  await conta.buscarProvedores()
+
+  expect(buscar).toHaveBeenCalledOnce()
+  expect(conta.naTela().provedores).toEqual(['steam'])
+})
 
 it('entra, guarda a sessão cifrada e continua na próxima vez', async () => {
   expect(await criar().entrar('steam')).toEqual({ ok: true })
