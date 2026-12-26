@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { ComoAbrir, Jogo, Resultado } from '../compartilhado/api'
+import { ID_DE_LOJA } from '../compartilhado/progresso'
 
 const TAMANHO_MAXIMO_NOME = 120
 const OK: Resultado = { ok: true }
@@ -36,10 +37,10 @@ export interface Uso {
   ultimaVez: string
 }
 
-/** Escolhas e horas dos jogos da Epic e da GOG. Os jogos em si são lidos das lojas a cada vez. */
+/** Escolhas e horas dos jogos da Epic, da GOG e do Battle.net. Os jogos em si são lidos das lojas a cada vez. */
 export interface EscolhasLojas {
   ativa: boolean
-  /** Ids no formato `epic:…` ou `gog:…`, como nas horas. */
+  /** Ids no formato `epic:…`, `gog:…` ou `battlenet:…`, como nas horas. */
   ocultos: string[]
   uso: Record<string, Uso>
 }
@@ -58,7 +59,6 @@ const ESTADO_INICIAL: Estado = {
   lojas: { ativa: false, ocultos: [], uso: {} },
   favoritos: []
 }
-const ID_DE_LOJA = /^(epic|gog):/
 
 function lerEscolhasSteam(v: unknown): EscolhasSteam {
   if (v === undefined) return ESTADO_INICIAL.steam
@@ -141,7 +141,7 @@ export class Biblioteca {
     return this.estado.lojas
   }
 
-  /** Liga a importação da Epic e da GOG e volta a mostrar o que estava oculto. */
+  /** Liga a importação das lojas e volta a mostrar o que estava oculto. */
   ativarLojas(): Resultado {
     return this.gravar({ lojas: { ...this.lojas, ativa: true, ocultos: [] } })
   }

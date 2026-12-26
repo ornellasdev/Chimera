@@ -38,34 +38,18 @@ while ($ausencias -lt 2 -and -not (Sozinho)) {
 `
 
 /** Tempo para o outro programa abrir. */
-const ESPERA_DA_LOJA_S = 10 * 60
 const ESPERA_DO_INICIADOR_S = 15
 /** Depois de um tempo aberto, ou o outro programa já abriu, ou aquele era o próprio jogo. */
 const ESPERA_CURTA_S = 2
 const PARTIDA_MS = 60_000
-
-const vigiadas = new Set<string>()
 
 interface Avisos {
   aoAbrir: () => void
   aoFechar: () => void
 }
 
-/** Acompanha um jogo que outro programa abre, pela pasta em que ele está. Só funciona no Windows. */
-export function vigiarPasta(pasta: string, { aoAbrir, aoFechar }: Avisos): void {
-  if (process.platform !== 'win32' || vigiadas.has(pasta)) return
-  vigiadas.add(pasta)
-  rodar(pasta, { KYMERA_ESPERA: String(ESPERA_DA_LOJA_S) }, {
-    aoAbrir,
-    aoFechar: () => {
-      vigiadas.delete(pasta)
-      aoFechar()
-    }
-  })
-}
-
 /**
- * Para um jogo cujo arquivo só abre outro programa da mesma pasta e fecha. Responde `true` depois de
+ * Para um jogo cujo programa só abre outro da mesma pasta e fecha. Responde `true` depois de
  * esse programa fechar, ou `false` se nenhum abriu desde `desde`. Só funciona no Windows.
  */
 export function continuaNaPasta(pasta: string, desde: number): Promise<boolean> {

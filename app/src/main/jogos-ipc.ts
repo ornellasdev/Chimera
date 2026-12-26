@@ -50,7 +50,7 @@ import { resumir } from '../compartilhado/anexos'
 import { ACOES_DO_OVERLAY } from '../compartilhado/overlay'
 import { enderecoDaMusica, type Musica } from '../compartilhado/musica'
 import { partidasNoTexto } from '../compartilhado/partida'
-import { contagem, temProgresso } from '../compartilhado/progresso'
+import { contagem, ID_DE_LOJA, temProgresso } from '../compartilhado/progresso'
 import { procurarProgramas } from './achados'
 import { Administracao } from './administracao'
 import { Protecao } from './protecao'
@@ -70,7 +70,7 @@ import { lerEmuladorAberto } from './emulador-aberto'
 import { comRom, descreverEmulador, procurarEmuladores } from './emuladores'
 import { descobrirSistema, ehDeWindows, montarComandoLinux, prefixoDoJogo, procurarFerramentas } from './linux'
 import { enderecoDoIcone, LojaSteam } from './loja-steam'
-import { lerJogosDasLojas, type JogoEpic, type JogoLoja } from './lojas'
+import { lerJogosDasLojas, type JogoBattleNet, type JogoEpic, type JogoLoja } from './lojas'
 import { Mods } from './mods/mods'
 import { Pagina } from './pagina'
 import { Catalogo, type JogoInstalado } from './saves/lugares'
@@ -103,7 +103,7 @@ import {
 } from './steam'
 import { Spotify } from './spotify'
 import { lerJogoAbertoNaSteam } from './steam-aberto'
-import { continuaNaPasta, vigiarPasta } from './vigia'
+import { continuaNaPasta } from './vigia'
 import lugaresDosSaves from '../../dados/lugares-dos-saves.json?asset'
 import { t } from '../compartilhado/idioma'
 import { traduzirMensagem } from '../compartilhado/mensagens'
@@ -448,7 +448,7 @@ export function registrarJogos(): Jogos {
         })),
       ...(biblioteca.lojas.ativa ? jogosDasLojas : [])
         .filter((j) => !biblioteca.lojas.ocultos.includes(j.id))
-        .map(({ id, origem, nome, pasta }) => ({ id, origem, nome, pasta, prefixo: null })),
+        .map((j) => ({ id: j.id, origem: j.origem, nome: j.nome, pasta: j.pasta, prefixo: 'prefixo' in j ? j.prefixo : null })),
       ...biblioteca.listar().map(({ id, nome, executavel, tipo }) => ({
         id,
         origem: tipo === 'emulador' ? ('emulador' as const) : ('manual' as const),
@@ -540,7 +540,7 @@ export function registrarJogos(): Jogos {
   const progresso: Progresso = new Progresso({
     arquivo: arquivo('progresso', null),
     jogos: jogosContados,
-    naBiblioteca: (id) => (/^(epic|gog):/.test(id) ? lojaNaBiblioteca(id) : biblioteca.buscar(id) !== undefined),
+    naBiblioteca: (id) => (ID_DE_LOJA.test(id) ? lojaNaBiblioteca(id) : biblioteca.buscar(id) !== undefined),
     comDrive: (fazer) => saves.comDrive(fazer),
     aoMudar: () => {
       enviar(CANAIS.jogosMudaram, listar())
@@ -786,13 +786,13 @@ export function registrarJogos(): Jogos {
     if (biblioteca.lojas.ativa) void atualizarLojas().then((mudou) => mudou && avisar())
   }
 
-  /** Lê de novo os jogos da Epic e da GOG. Devolve `true` se algo mudou. */
+  /** Lê de novo os jogos da Epic, da GOG e do Battle.net. Devolve `true` se algo mudou. */
   const atualizarLojas = async (): Promise<boolean> => {
     const antes = JSON.stringify(jogosDasLojas)
     try {
       jogosDasLojas = await lerJogosDasLojas()
     } catch (erro) {
-      console.error('Não foi possível ler os jogos da Epic e da GOG:', erro)
+      console.error('Não foi possível ler os jogos das lojas:', erro)
     }
     progresso.conferir()
     return JSON.stringify(jogosDasLojas) !== antes
@@ -820,7 +820,8 @@ export function registrarJogos(): Jogos {
     return registrado
   }
 
-  const abrirEpic = async ({ id, endereco, pasta }: JogoEpic): Promise<Resultado> => {
+  /** Quem abre o jogo é a loja, e a sessão começa quando ele aparece entre os programas abertos. */
+  const abrirEpic = async ({ id, endereco }: JogoEpic): Promise<Resultado> => {
     if (sessoes.rodando(id)) return { ok: false, erro: 'Esse jogo já está aberto.' }
     try {
       await shell.openExternal(endereco)
@@ -828,10 +829,20 @@ export function registrarJogos(): Jogos {
       console.error('Não foi possível chamar a Epic:', erro)
       return { ok: false, erro: 'Não foi possível abrir a Epic Games.' }
     }
-    vigiarPasta(pasta, {
-      aoAbrir: () => sessoes.comecar(id),
-      aoFechar: () => sessoes.terminar(id)
+    return eAvisar(registrarTempo(id, 0, new Date()))
+  }
+  const abrirBattleNet = async ({ id, programa, argumentos, prefixo }: JogoBattleNet): Promise<Resultado> => {
+    if (sessoes.rodando(id)) return { ok: false, erro: 'Esse jogo já está aberto.' }
+    // Abrir com um Wine diferente do que a pessoa usa poderia estragar a instalação dela.
+    if (prefixo) return { ok: false, erro: 'No Linux, abra este jogo pelo Battle.net. O Kymera percebe e conta as horas.' }
+    const falhou = await new Promise<Error | null>((responder) => {
+      if (!programa) return responder(new Error('Programa ausente'))
+      iniciarProcesso({ programa, argumentos, pasta: dirname(programa), literal: true }).once('error', responder).once('spawn', () => responder(null))
     })
+    if (falhou) {
+      console.error('Não foi possível chamar o Battle.net:', falhou)
+      return { ok: false, erro: 'Não foi possível abrir o Battle.net.' }
+    }
     return eAvisar(registrarTempo(id, 0, new Date()))
   }
 
@@ -1003,6 +1014,7 @@ export function registrarJogos(): Jogos {
     if (steam) return abrirSteam(steam)
     const daLoja = jogosDasLojas.find((j) => j.id === id)
     if (daLoja?.origem === 'epic') return abrirEpic(daLoja)
+    if (daLoja?.origem === 'battlenet') return abrirBattleNet(daLoja)
     if (daLoja) return sessoes.abrir(id, () => iniciarProcesso(daLoja.comando))
     const jogo = biblioteca.buscar(id)
     if (!jogo) return { ok: false, erro: 'Esse jogo não está mais na biblioteca.' }
@@ -1027,7 +1039,7 @@ export function registrarJogos(): Jogos {
     if (instalados.length > 0 || conta.jogos.length > 0) return eAvisar(biblioteca.ativarSteam())
     if (jogosDasLojas.length > 0) return { ok: true }
     if (process.platform === 'win32') {
-      return { ok: false, erro: 'Nenhum jogo da Steam, da Epic ou da GOG foi encontrado.' }
+      return { ok: false, erro: 'Nenhum jogo da Steam, da Epic, da GOG ou do Battle.net foi encontrado.' }
     }
     return {
       ok: false,
@@ -1347,8 +1359,10 @@ export function registrarJogos(): Jogos {
   const vistos = new Map<string, number>()
   const adicionados = () =>
     SERVIDOR && !conta.conectada ? [] : biblioteca.listar().filter((j) => j.tipo !== 'emulador')
+  const dasLojas = () => (SERVIDOR && !conta.conectada ? [] : jogosDasLojas.filter((j) => lojaNaBiblioteca(j.id)))
   const porFora = new PorFora({
     jogos: adicionados,
+    dasLojas,
     rodando: (id) => sessoes.rodando(id),
     comecar: (id) => {
       vistos.set(id, Date.now())
@@ -1356,12 +1370,14 @@ export function registrarJogos(): Jogos {
     },
     terminar: (id) => {
       const jogo = biblioteca.buscar(id)
-      sessoes.fechou(id, jogo && continuarNoWindows(jogo, vistos.get(id) ?? Date.now()))
+      const desde = vistos.get(id) ?? Date.now()
+      const pasta = jogosDasLojas.find((j) => j.id === id)?.pasta
+      sessoes.fechou(id, jogo ? continuarNoWindows(jogo, desde) : pasta ? () => continuaNaPasta(pasta, desde) : undefined)
     }
   })
   acompanharAbertos(
-    (abertos) => porFora.receber(abertos),
-    () => adicionados().length > 0
+    (abertos) => void porFora.receber(abertos),
+    () => adicionados().length > 0 || dasLojas().length > 0
   )
   void verSteam()
   setInterval(() => void verSteam(), INTERVALO_STEAM_MS)

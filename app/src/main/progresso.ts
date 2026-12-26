@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname } from 'node:path'
 import type { ConquistaFeita, ConquistaNaTela } from '../compartilhado/api'
 import {
+  ID_DE_LOJA,
   conquistasNaTela,
   DIAS_GUARDADOS,
   type DoSave,
@@ -46,8 +47,7 @@ interface Dados extends ProgressoDoComputador {
   deFora: ProgressoDoComputador[]
 }
 
-const DA_LOJA = /^(epic|gog):/
-const chaveDe = ({ id, nome }: JogoContado) => (DA_LOJA.test(id) ? id : `nome:${simplificar(nome) || id}`)
+const chaveDe = ({ id, nome }: JogoContado) => (ID_DE_LOJA.test(id) ? id : `nome:${simplificar(nome) || id}`)
 const diaLocal = (quando: Date) => quando.toLocaleDateString('sv-SE')
 
 function lerDados(arquivo: string): Dados {

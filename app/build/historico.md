@@ -1,3 +1,8 @@
+# 0.42.1
+
+- A transmissão de tela agora é sempre em 720p a 60 FPS, no computador e no celular.
+- O contador que mudava durante a transmissão saiu. A tela mostra só a qualidade escolhida, para quem transmite e para quem assiste.
+
 # 0.42.0
 
 - Os pedidos de amizade agora aparecem em poucos segundos, no computador e no celular. Antes, demoravam até 3 minutos.

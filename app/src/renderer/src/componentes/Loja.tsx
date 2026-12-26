@@ -1,8 +1,8 @@
 import { AppWindow, FolderPlus } from 'lucide-react'
-import { siEpicgames, siGogdotcom, siSteam } from 'simple-icons'
+import { siBattledotnet, siEpicgames, siGogdotcom, siSteam } from 'simple-icons'
 import type { JogoNaTela } from '../../../compartilhado/api'
 
-const DESENHOS = { steam: siSteam, epic: siEpicgames, gog: siGogdotcom }
+const DESENHOS = { steam: siSteam, epic: siEpicgames, gog: siGogdotcom, battlenet: siBattledotnet }
 
 /** Marca da loja de onde o jogo vem. */
 export function IconeLoja({ origem, size = 18 }: { origem: JogoNaTela['origem']; size?: number }) {
