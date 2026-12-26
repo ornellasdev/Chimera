@@ -1,6 +1,7 @@
 import { execFile, execFileSync } from 'node:child_process'
 import { promisify } from 'node:util'
 import { app } from 'electron'
+import { limparAmbiente } from './comando'
 import { ligacoesQueFaltam, SAIDA, type ObjetoDoPipeWire } from './pipewire'
 
 const executar = promisify(execFile)
@@ -51,7 +52,7 @@ export class SomDaTela {
     clearInterval(this.relogio)
     for (const modulo of this.modulos.splice(0).reverse()) {
       try {
-        execFileSync('pactl', ['unload-module', modulo], { stdio: 'ignore', timeout: 2_000 })
+        execFileSync('pactl', ['unload-module', modulo], { env: limparAmbiente(process.env), stdio: 'ignore', timeout: 2_000 })
       } catch {
         // A próxima transmissão limpa o que sobrou.
       }
@@ -60,31 +61,35 @@ export class SomDaTela {
 
   private async juntar(): Promise<void> {
     if (this.modulos.length === 0) return
-    const { stdout } = await executar('pw-dump', [], { maxBuffer: 64 * 1024 * 1024 })
+    const { stdout } = await executar('pw-dump', [], { env: limparAmbiente(process.env), maxBuffer: 64 * 1024 * 1024 })
     const nossos = new Set([process.pid, ...app.getAppMetrics().map((p) => p.pid)])
     for (const [de, para] of ligacoesQueFaltam(JSON.parse(stdout) as ObjetoDoPipeWire[], nossos)) {
       // O programa pode ter parado de tocar neste meio tempo.
-      await executar('pw-link', [String(de), String(para)]).catch(() => {})
+      await executar('pw-link', [String(de), String(para)], { env: limparAmbiente(process.env) }).catch(() => {})
     }
   }
 
   private async carregar(...modulo: string[]): Promise<void> {
-    const { stdout } = await executar('pactl', ['load-module', ...modulo])
+    const { stdout } = await executar('pactl', ['load-module', ...modulo], { env: limparAmbiente(process.env) })
     this.modulos.push(stdout.trim())
   }
 
   private async descarregar(): Promise<void> {
     clearInterval(this.relogio)
     for (const modulo of this.modulos.splice(0).reverse()) {
-      await executar('pactl', ['unload-module', modulo]).catch((erro) => console.error('Som da tela:', erro))
+      await executar('pactl', ['unload-module', modulo], { env: limparAmbiente(process.env) }).catch((erro) =>
+        console.error('Som da tela:', erro)
+      )
     }
   }
 
   /** Apaga o que sobrou de uma vez em que o Kymera fechou de repente. */
   private async limpar(): Promise<void> {
-    const { stdout } = await executar('pactl', ['list', 'short', 'modules'])
+    const { stdout } = await executar('pactl', ['list', 'short', 'modules'], { env: limparAmbiente(process.env) })
     for (const linha of stdout.split('\n').reverse()) {
-      if (linha.includes(SAIDA)) await executar('pactl', ['unload-module', linha.split('\t')[0]!])
+      if (linha.includes(SAIDA)) {
+        await executar('pactl', ['unload-module', linha.split('\t')[0]!], { env: limparAmbiente(process.env) })
+      }
     }
   }
 

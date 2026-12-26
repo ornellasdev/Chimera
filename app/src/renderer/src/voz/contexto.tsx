@@ -137,6 +137,14 @@ function useJanelinha({ telas }: EstadoDaChamada, aoFalhar: (erro: string) => vo
       if (video.current && video.current.srcObject !== imagem) video.current.srcObject = imagem
     } else if (document.pictureInPictureElement) void document.exitPictureInPicture()
   }, [janelinha, imagem, doSistema])
+  useEffect(
+    () => () => {
+      if (video.current && document.pictureInPictureElement === video.current) {
+        void document.exitPictureInPicture().catch(() => {})
+      }
+    },
+    []
+  )
   if (!doSistema && !document.pictureInPictureEnabled) return { janelinha }
 
   const abrirNoSistema = async (pessoa: string, sistema: JanelinhaDoSistema) => {
@@ -158,8 +166,13 @@ function useJanelinha({ telas }: EstadoDaChamada, aoFalhar: (erro: string) => vo
       setJanelinha((aberta) => (video.current === novo ? null : aberta))
       novo.srcObject = null
     })
-    await novo.play()
-    await novo.requestPictureInPicture()
+    try {
+      await novo.play()
+      await novo.requestPictureInPicture()
+    } catch (erro) {
+      novo.srcObject = null
+      throw erro
+    }
     video.current = novo
     setJanelinha(pessoa)
   }

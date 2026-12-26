@@ -282,7 +282,7 @@ export class Partidas implements ApiDasPartidas {
     const { vez } = this
     const resposta = await this.opcoes.pedir<{ partida: Partida }>('GET', caminho(codigo))
     // Sem internet, vale o que já se sabe. Se o servidor respondeu, a partida foi cancelada.
-    const guardada = () => (!resposta.ok && resposta.status ? undefined : this.lista.find((p) => p.codigo === codigo))
+    const guardada = () => (!resposta.ok && resposta.status && resposta.status < 500 ? undefined : this.lista.find((p) => p.codigo === codigo))
     const partida = resposta.ok ? await this.comTudo(resposta.dados.partida) : guardada()
     if (vez === this.vez && partida?.vai) this.opcoes.aoLembrar?.(partida)
   }

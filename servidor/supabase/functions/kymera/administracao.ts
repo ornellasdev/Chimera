@@ -131,7 +131,8 @@ export function rotasDeAdministracao(banco: Banco, segredo: string, campainha: C
     const servidor = c.req.param('servidor')
     const aberto = await abrir(servidor)
     if (!aberto) return c.json({ erro: SEM_SERVIDOR }, 404)
-    const membros: any[] = await banco('listar_membros', { p_eu: aberto.dono, p_servidor: servidor })
+    const membros: any[] | null = await banco('listar_membros', { p_eu: aberto.dono, p_servidor: servidor })
+    if (!membros) return c.json({ erro: SEM_SERVIDOR }, 404)
     // Quem o dono bloqueou é assunto dele.
     return c.json({ membros: membros.map(({ bloqueada: _, ...m }) => m) })
   })
@@ -143,7 +144,7 @@ export function rotasDeAdministracao(banco: Banco, segredo: string, campainha: C
     const aberto = await abrir(servidor)
     if (!aberto) return c.json({ erro: SEM_SERVIDOR }, 404)
     const pedido = { p_eu: aberto.dono, p_servidor: servidor, p_pessoa: corpo?.pessoa, p_papel: 'dono' }
-    if (!UUID.test(corpo?.pessoa ?? '') || !(await banco('mudar_papel', pedido))) {
+    if (typeof corpo?.pessoa !== 'string' || !UUID.test(corpo.pessoa) || !(await banco('mudar_papel', pedido))) {
       return c.json({ erro: 'Escolha outra pessoa que esteja no servidor.' }, 400)
     }
     await mudou(servidor, aberto.giro)

@@ -190,8 +190,10 @@ function useChat(lugar: Lugar | null, novas: number) {
 
   const enviar = async (texto: string) => {
     if (!lugar) return
+    const destino = id
     setFalha(null)
     const resultado = await lugar.enviar({ texto }, crypto.randomUUID())
+    if (aqui.current?.id !== destino) return
     if (!resultado.ok) return setFalha({ erro: resultado.erro, devolvido: texto })
     await carregar.current()
   }

@@ -42,7 +42,7 @@ type Novidade =
 
 /** Um canal por servidor, para um aviso chegar a todos os membros de uma vez. */
 export const canalDoServidor = (segredo: string, servidor: string, giro: number) =>
-  createHmac('sha256', segredo).update(`servidor:${servidor}:${giro}`).digest('base64url')
+  createHmac('sha256', segredo).update(`servidor:${servidor.toLowerCase()}:${giro}`).digest('base64url')
 
 /** Servidores com canais. Todas as rotas valem para quem está na sessão. */
 export function rotasDeServidores({ banco, segredo, campainha, voz, album }: {
@@ -67,13 +67,13 @@ export function rotasDeServidores({ banco, segredo, campainha, voz, album }: {
     banco('listar_servidores', { p_eu: eu })
   /** Diz a todos que o nome, os canais ou as pessoas do servidor mudaram. */
   const mudou = async (eu: string, servidor: string) => {
-    const giro = (await listar(eu)).find((s) => s.id === servidor)?.giro
+    const giro = (await listar(eu)).find((s) => s.id === servidor.toLowerCase())?.giro
     if (giro !== undefined) await avisar(servidor, giro, { tipo: 'servidor' })
   }
 
   const lerServidor = (corpo: any) => {
     const nome = limpar(corpo?.nome, NOME_MAXIMO)
-    const valido = nome && PALAVRA.test(corpo.simbolo) && PALAVRA.test(corpo.cor)
+    const valido = nome && typeof corpo.simbolo === 'string' && PALAVRA.test(corpo.simbolo) && typeof corpo.cor === 'string' && PALAVRA.test(corpo.cor)
     return valido ? { p_nome: nome, p_simbolo: corpo.simbolo as string, p_cor: corpo.cor as string } : null
   }
 
@@ -143,7 +143,7 @@ export function rotasDeServidores({ banco, segredo, campainha, voz, album }: {
   app.delete('/servidores/:servidor', async (c) => {
     const eu = (await c.get('conta')()).id
     const servidor = c.req.param('servidor')
-    const giro = (await listar(eu)).find((s) => s.id === servidor)?.giro
+    const giro = (await listar(eu)).find((s) => s.id === servidor.toLowerCase())?.giro
     if (giro === undefined) return c.json({ erro: SEM_ACESSO }, 404)
     if (!(await banco('apagar_servidor', { p_eu: eu, p_servidor: servidor }))) {
       return c.json({ erro: RECUSAS.permissao }, 403)
@@ -174,7 +174,7 @@ export function rotasDeServidores({ banco, segredo, campainha, voz, album }: {
   app.post('/servidores/:servidor/links', async (c) => {
     const corpo: any = await c.req.json().catch(() => null)
     const para = corpo?.para ?? null
-    if (!HORAS_DOS_LINKS.includes(corpo?.horas) || (para !== null && !UUID.test(para))) return c.json({ erro: 'Convite inválido.' }, 400)
+    if (!HORAS_DOS_LINKS.includes(corpo?.horas) || (para !== null && (typeof para !== 'string' || !UUID.test(para)))) return c.json({ erro: 'Convite inválido.' }, 400)
     const { recusa, ...link } = await banco('criar_link', {
       p_eu: (await c.get('conta')()).id,
       p_servidor: c.req.param('servidor'),

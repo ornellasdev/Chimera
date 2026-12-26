@@ -68,54 +68,62 @@ final class TelaCapturada {
         telas = new Handler(contexto.getMainLooper());
         linha.start();
         tarefas = new Handler(linha.getLooper());
-        captura.registerCallback(new MediaProjection.Callback() {
-            @Override
-            public void onStop() {
-                if (!parada) telas.post(aoParar);
-            }
+        try {
+            captura.registerCallback(new MediaProjection.Callback() {
+                @Override
+                public void onStop() {
+                    if (!parada) telas.post(aoParar);
+                }
 
-            @Override
-            public void onCapturedContentResize(int novaLargura, int novaAltura) {
-                mudarTamanho(novaLargura, novaAltura);
-            }
-        }, tarefas);
-        DisplayMetrics medidas = medidas();
-        deLargura = medidas.widthPixels;
-        deAltura = medidas.heightPixels;
-        medir();
-        prepararCodificador();
-        espelho = captura.createVirtualDisplay(
-            "Kymera",
-            largura,
-            altura,
-            medidas.densityDpi,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-            entrada,
-            null,
-            tarefas
-        );
-        giro = new DisplayManager.DisplayListener() {
-            @Override
-            public void onDisplayAdded(int id) {}
+                @Override
+                public void onCapturedContentResize(int novaLargura, int novaAltura) {
+                    mudarTamanho(novaLargura, novaAltura);
+                }
+            }, tarefas);
+            DisplayMetrics medidas = medidas();
+            deLargura = medidas.widthPixels;
+            deAltura = medidas.heightPixels;
+            medir();
+            prepararCodificador();
+            espelho = captura.createVirtualDisplay(
+                "Kymera",
+                largura,
+                altura,
+                medidas.densityDpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                entrada,
+                null,
+                tarefas
+            );
+            giro = new DisplayManager.DisplayListener() {
+                @Override
+                public void onDisplayAdded(int id) {}
 
-            @Override
-            public void onDisplayRemoved(int id) {}
+                @Override
+                public void onDisplayRemoved(int id) {}
 
-            @Override
-            public void onDisplayChanged(int id) {
-                if (id != Display.DEFAULT_DISPLAY) return;
-                DisplayMetrics novas = medidas();
-                mudarTamanho(novas.widthPixels, novas.heightPixels);
-            }
-        };
-        // Do Android 14 em diante, `onCapturedContentResize` avisa, também quando só um aplicativo é transmitido.
-        if (Build.VERSION.SDK_INT < 34) contexto.getSystemService(DisplayManager.class).registerDisplayListener(giro, tarefas);
+                @Override
+                public void onDisplayChanged(int id) {
+                    if (id != Display.DEFAULT_DISPLAY) return;
+                    DisplayMetrics novas = medidas();
+                    mudarTamanho(novas.widthPixels, novas.heightPixels);
+                }
+            };
+            // Do Android 14 em diante, `onCapturedContentResize` avisa, também quando só um aplicativo é transmitido.
+            if (Build.VERSION.SDK_INT < 34) contexto.getSystemService(DisplayManager.class).registerDisplayListener(giro, tarefas);
+        } catch (IOException | RuntimeException erro) {
+            parada = true;
+            soltarCodificador();
+            if (espelho != null) espelho.release();
+            linha.quit();
+            throw erro;
+        }
     }
 
     /** As telas começaram a ouvir, ou perderam uma imagem, e só entendem a partir de uma imagem inteira. */
     void pedirChave() {
         tarefas.post(() -> {
-            if (parada) return;
+            if (parada || codificador == null) return;
             Bundle pedido = new Bundle();
             pedido.putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0);
             codificador.setParameters(pedido);
@@ -224,8 +232,14 @@ final class TelaCapturada {
     }
 
     private void soltarCodificador() {
-        codificador.release();
-        entrada.release();
+        if (codificador != null) {
+            codificador.release();
+            codificador = null;
+        }
+        if (entrada != null) {
+            entrada.release();
+            entrada = null;
+        }
     }
 
     private void enviar(byte tipo, long instante, byte[] antes, ByteBuffer imagem) {
@@ -247,6 +261,10 @@ final class TelaCapturada {
             // Sobrou do codificador de antes de a tela girar.
             if (parada || codec != codificador) return;
             ByteBuffer saida = codec.getOutputBuffer(indice);
+            if (saida == null) {
+                codec.releaseOutputBuffer(indice, false);
+                return;
+            }
             saida.position(dados.offset).limit(dados.offset + dados.size);
             if ((dados.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
                 // Vai junto de cada imagem inteira, para quem começa a ver no meio.

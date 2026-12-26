@@ -128,13 +128,14 @@ if (ehProcessoDoOverlay()) {
       return (tela[acao] as (...dados: unknown[]) => unknown).apply(tela, dados)
     })
     // Das permissões do navegador, a interface só usa o microfone, a câmera e a tela, nas chamadas.
-    session.defaultSession.setPermissionRequestHandler((_, permissao, responder, pedido) =>
+    session.defaultSession.setPermissionRequestHandler((_, permissao, responder, pedido) => {
+      const tipos = (pedido as MediaAccessPermissionRequest).mediaTypes ?? []
       responder(
         permissao === 'fullscreen' ||
-        (permissao === 'media' && ['audio', 'video'].includes((pedido as MediaAccessPermissionRequest).mediaTypes?.join() ?? '')) ||
+          (permissao === 'media' && tipos.length > 0 && tipos.every((tipo) => tipo === 'audio' || tipo === 'video')) ||
           (permissao === 'display-capture' && tela.esperando())
       )
-    )
+    })
     if (!app.commandLine.hasSwitch('user-data-dir')) {
       const antigas = NOMES_ANTIGOS.map((nome) => join(app.getPath('appData'), nome))
       trazerDadosAntigos(antigas, app.getPath('userData'))
@@ -157,6 +158,7 @@ if (ehProcessoDoOverlay()) {
     if (partida) abrirPartida(partida)
     atender(CANAIS.mudarIdioma, (_, novo: unknown) => {
       if (!mudarIdioma(app.getPath('userData'), novo)) return
+      void tela.desligarSom()
       jogos.idiomaMudou()
       if (janela) abrirInterface(janela)
     })

@@ -180,7 +180,7 @@ function DialogoAnalisar({ denuncia: d, aoMudar, aoFechar }: PropsDeAnalisar) {
         {d.contestacao && (
           <section aria-label={t('Contestação')}>
             <p>
-              <strong>{t('Contestação de quem')} {d.contestadaPor === 'autor' ? 'publicou' : 'denunciou'}</strong>
+              <strong>{d.contestadaPor === 'autor' ? t('Contestação de quem publicou') : t('Contestação de quem denunciou')}</strong>
             </p>
             <blockquote>{d.contestacao}</blockquote>
           </section>

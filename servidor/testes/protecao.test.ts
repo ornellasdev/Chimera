@@ -445,4 +445,27 @@ describe('denúncias', () => {
     assert.equal((await decidir(corpo.id, 'suspender')).status, 409)
     assert.equal((await decidir(corpo.id, 'remover')).status, 200)
   })
+
+  it('promover suspensão para banimento atualiza irmãs e exige laudo se houver irmã de crime', async () => {
+    const id = await noCanal(caio, { texto: 'grave' })
+    const um = (await denunciar(bia, 'canal', id, { motivo: 'odio' })).corpo.id
+    const dois = (await denunciar(lia, 'canal', id, { motivo: 'menor' })).corpo.id
+    assert.equal((await decidir(um, 'suspender', 'Em investigação.', { dias: 7 })).status, 200)
+    assert.equal((await decidir(um, 'banir', 'Banido.')).status, 400)
+    assert.equal((await decidir(um, 'banir', 'Banido.', { laudo: 'Laudo 123.' })).status, 200)
+    const fechadas = (await fila(true)).denuncias.filter((d: any) => [um, dois].includes(d.id))
+    assert.deepEqual(fechadas.map((d: any) => [d.decisao, d.laudo]), [['banir', 'Laudo 123.'], ['banir', 'Laudo 123.']])
+  })
+
+  it('deixa o autor contestar remoção depois que o denunciante contestou manter', async () => {
+    const contestar = (quem: Pessoa, qual: string, texto: string) => quem.eu('POST', `/denuncias/${qual}/contestacao`, { texto })
+    const id = await noCanal(caio, { texto: 'duvida' })
+    const denuncia = (await denunciar(bia, 'canal', id)).corpo.id
+    assert.equal((await decidir(denuncia, 'manter', 'Nada demais.')).status, 200)
+    assert.equal((await contestar(bia, denuncia, 'Revejam.')).status, 200)
+    assert.equal((await decidir(denuncia, 'remover', 'Reavaliado.')).status, 200)
+    const [doCaio] = await minhas(caio)
+    assert.equal(doCaio.podeContestar, true)
+    assert.equal((await contestar(caio, doCaio.id, 'Foi fora de contexto.')).status, 200)
+  })
 })

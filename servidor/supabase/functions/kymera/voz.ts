@@ -7,6 +7,9 @@ import { acordarPessoa, type Despertador } from './despertador.ts'
 import type { Rele } from './rele.ts'
 import { canalDoServidor } from './servidores.ts'
 
+/** Só texto no formato de UUID; uma lista com um UUID dentro também passaria no `test`. */
+const uuid = (valor: unknown): valor is string => typeof valor === 'string' && UUID.test(valor)
+
 const SDP_MAXIMO = 50_000
 const SINAIS = ['oferta', 'resposta']
 
@@ -81,8 +84,8 @@ export function criarVoz(
   /** Entra na sala de um canal ou liga para um amigo. */
   app.post('/voz/entrar', async (c) => {
     const corpo: any = await c.req.json().catch(() => null)
-    const canal = NUMERO.test(String(corpo?.canal ?? '')) ? corpo.canal : null
-    const amigo = canal === null && UUID.test(corpo?.amigo ?? '') ? corpo.amigo : null
+    const canal = ['number', 'string'].includes(typeof corpo?.canal) && NUMERO.test(String(corpo.canal)) ? corpo.canal : null
+    const amigo = canal === null && uuid(corpo?.amigo) ? corpo.amigo : null
     if (canal === null && amigo === null) return c.json({ erro: 'Pedido inválido.' }, 400)
     // Só o servidor no meio esconde o IP. Sem ele, é melhor não ligar.
     if (corpo.oculto === true && !rele) return recusar('oculto')
@@ -107,7 +110,7 @@ export function criarVoz(
   /** Sinal de vida, a cada minuto, com o microfone, o fone, a tela e a câmera. */
   app.put('/voz', async (c) => {
     const corpo: any = await c.req.json().catch(() => null)
-    if (!UUID.test(corpo?.bilhete ?? '')) return recusar('fora')
+    if (!uuid(corpo?.bilhete)) return recusar('fora')
     const chamada = await banco('manter_voz', {
       p_eu: (await c.get('conta')()).id,
       p_bilhete: corpo.bilhete,
@@ -124,7 +127,7 @@ export function criarVoz(
   app.delete('/voz', async (c) => {
     const corpo: any = await c.req.json().catch(() => null)
     const eu = (await c.get('conta')()).id
-    const sala = UUID.test(corpo?.bilhete ?? '') && (await banco('sair_da_voz', { p_eu: eu, p_bilhete: corpo.bilhete }))
+    const sala = uuid(corpo?.bilhete) && (await banco('sair_da_voz', { p_eu: eu, p_bilhete: corpo.bilhete }))
     if (sala) await avisar(sala)
     return c.json({ ok: true })
   })
@@ -133,7 +136,7 @@ export function criarVoz(
   app.post('/voz/recusar', async (c) => {
     const corpo: any = await c.req.json().catch(() => null)
     const eu = (await c.get('conta')()).id
-    if (!UUID.test(corpo?.amigo ?? '') || !(await banco('sao_amigos', { p_eu: eu, p_com: corpo.amigo }))) return recusar('amigo')
+    if (!uuid(corpo?.amigo) || !(await banco('sao_amigos', { p_eu: eu, p_com: corpo.amigo }))) return recusar('amigo')
     await campainha!
       .tocar([
         { canal: canalDaPessoa(segredo, corpo.amigo), dados: { tipo: 'recusada', amigo: eu } },
@@ -151,11 +154,11 @@ export function criarVoz(
   app.post('/voz/sinal', async (c) => {
     const corpo: any = await c.req.json().catch(() => null)
     const { bilhete, para, entrou, sinal, vez, sdp } = corpo ?? {}
-    if (!SINAIS.includes(sinal) || !UUID.test(vez ?? '') || typeof sdp !== 'string' || !sdp || sdp.length > SDP_MAXIMO) {
+    if (!SINAIS.includes(sinal) || !uuid(vez) || typeof sdp !== 'string' || !sdp || sdp.length > SDP_MAXIMO) {
       return c.json({ erro: 'Pedido inválido.' }, 400)
     }
     const eu = (await c.get('conta')()).id
-    if (!UUID.test(bilhete ?? '') || !UUID.test(para ?? '')) return c.json({ erro: 'Pedido inválido.' }, 400)
+    if (!uuid(bilhete) || !uuid(para)) return c.json({ erro: 'Pedido inválido.' }, 400)
     const juntos = await banco('juntos_na_voz', { p_eu: eu, p_bilhete: bilhete, p_com: para })
     // A outra pessoa saiu, ou entrou de novo depois desta descrição.
     if (!juntos || juntos.com !== entrou) return c.json({ entregue: false })

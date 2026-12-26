@@ -134,6 +134,19 @@ describe('conversas', () => {
     assert.deepEqual(await bia.textos(idAna), ['uma vez'])
   })
 
+  it('recusa gif inválido e impede reusar chave em outra conversa', async () => {
+    const idCaio = await caio.id()
+    await ficarAmigos(ana, caio)
+    const gifInvalido = await ana.pedir('POST', `/conversas/${idBia}`, { texto: 'oi', chave: randomUUID(), gif: false })
+    assert.equal(gifInvalido.status, 400)
+    const chave = randomUUID()
+    assert.equal((await ana.dizer(idBia, 'primeira', chave)).status, 200)
+    toques = []
+    assert.equal((await ana.dizer(idCaio, 'outra', chave)).status, 400)
+    assert.deepEqual(toques, [])
+    assert.deepEqual(await caio.textos(idAna), [])
+  })
+
   it('só conversa quem é amigo, e desfazer a amizade fecha a conversa', async () => {
     const idCaio = await caio.id()
     for (const alvo of [idCaio, idAna, randomUUID(), 'nada']) {

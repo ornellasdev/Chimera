@@ -14,7 +14,13 @@ export function TransmitirTela({ aoFechar, aoFalhar }: { aoFechar: () => void; a
     const transmitir = async () => {
       if (!daParaTransmitir()) return aoFalhar(t('Atualize o "Android System WebView" na Play Store para transmitir a tela.'))
       const captura = await capturarTela(qualidade)
-      if (captura) await chamada.transmitir(captura.tela, { aoParar: captura.parar, aoMudarCaptura: captura.mudar })
+      if (!captura) return
+      try {
+        await chamada.transmitir(captura.tela, { aoParar: captura.parar, aoMudarCaptura: captura.mudar })
+      } catch (erro) {
+        captura.parar()
+        throw erro
+      }
     }
     transmitir()
       .catch((erro) => {

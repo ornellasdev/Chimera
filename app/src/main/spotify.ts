@@ -70,8 +70,14 @@ export const abrirRoteiro = () =>
 
 /** Lê uma linha do roteiro. Nos anúncios, o artista falta ou é o próprio Spotify. */
 export function lerDoWindows(linha: string): Musica | null {
-  const lida = JSON.parse(Buffer.from(linha.trim(), 'base64').toString('utf8'))
-  return lida?.nome && lida.artista && lida.artista !== 'Spotify' ? { nome: lida.nome, artista: lida.artista, faixa: null } : null
+  const limpa = linha.trim()
+  if (!limpa) return null
+  try {
+    const lida = JSON.parse(Buffer.from(limpa, 'base64').toString('utf8'))
+    return lida?.nome && lida.artista && lida.artista !== 'Spotify' ? { nome: lida.nome, artista: lida.artista, faixa: null } : null
+  } catch {
+    return null
+  }
 }
 
 /** A música que toca no aplicativo do Spotify deste computador. Nada é lido com a opção desligada. */

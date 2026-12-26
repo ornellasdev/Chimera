@@ -11,10 +11,14 @@ public class LembreteReceiver extends BroadcastReceiver {
     public void onReceive(Context contexto, Intent aviso) {
         if (aviso.getData() == null) return;
         String codigo = aviso.getData().getLastPathSegment();
+        if (codigo == null) return;
         PendingResult espera = goAsync();
         new Thread(() -> {
-            new Lembretes(contexto).tocar(codigo);
-            espera.finish();
+            try {
+                new Lembretes(contexto).tocar(codigo);
+            } finally {
+                espera.finish();
+            }
         }).start();
     }
 }

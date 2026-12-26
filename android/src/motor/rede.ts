@@ -8,7 +8,8 @@ const ESPERA_MS = 40_000
  */
 export async function buscar(url: string, opcoes: RequestInit = {}): Promise<Response> {
   if (!Capacitor.isNativePlatform()) return fetch(url, opcoes)
-  const { status, data } = await CapacitorHttp.request({
+  if (opcoes.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+  const { status, data, headers } = await CapacitorHttp.request({
     url,
     method: opcoes.method ?? 'GET',
     headers: opcoes.headers as Record<string, string> | undefined,
@@ -16,5 +17,8 @@ export async function buscar(url: string, opcoes: RequestInit = {}): Promise<Res
     connectTimeout: ESPERA_MS,
     readTimeout: ESPERA_MS
   })
-  return new Response(typeof data === 'string' ? data : JSON.stringify(data), { status })
+  if (opcoes.signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+  const semCorpo = status === 204 || status === 205 || status === 304
+  const corpo = semCorpo ? null : typeof data === 'string' ? data : JSON.stringify(data)
+  return new Response(corpo, { status, headers })
 }

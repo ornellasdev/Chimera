@@ -14,12 +14,14 @@ const TEXTOS = emIngles
       resumo: 'It is almost always automatic. After that, signing in continues on its own.',
       falhou: 'The check did not load. Check your internet connection or turn off your ad blocker. ',
       outraVez: 'Try again',
-      certo: 'All set. Continuing…'
+      certo: 'All set. Continuing…',
+      abrirPeloApp: 'Open sign-in from the Kymera app.'
     }
   : {
       falhou: 'A verificação não carregou. Confira a internet ou desligue o bloqueador de anúncios. ',
       outraVez: 'Tentar de novo',
-      certo: 'Tudo certo. Continuando…'
+      certo: 'Tudo certo. Continuando…',
+      abrirPeloApp: 'Abra o login pelo aplicativo Kymera.'
     }
 if (emIngles) {
   document.documentElement.lang = 'en'
@@ -54,7 +56,7 @@ function passar(token) {
 }
 
 if (!noAplicativo && !pedido.has('desafio')) {
-  situacao.textContent = 'Abra o login pelo aplicativo Kymera.'
+  situacao.textContent = TEXTOS.abrirPeloApp
 } else if (!window.turnstile) {
   falhar()
 } else {

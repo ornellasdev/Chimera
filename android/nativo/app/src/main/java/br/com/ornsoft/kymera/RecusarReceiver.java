@@ -12,10 +12,14 @@ public class RecusarReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context contexto, Intent aviso) {
         String amigo = aviso.getStringExtra(AMIGO);
+        if (amigo == null) return;
         PendingResult espera = goAsync();
         new Thread(() -> {
-            new Avisos(contexto).recusar(amigo);
-            espera.finish();
+            try {
+                new Avisos(contexto).recusar(amigo);
+            } finally {
+                espera.finish();
+            }
         }).start();
     }
 }

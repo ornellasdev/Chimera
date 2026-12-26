@@ -32,10 +32,14 @@ final class Cofre {
         if (guardada == null) return null;
         try {
             return decifrar(guardada);
-        } catch (Exception erro) {
+        } catch (GeneralSecurityException | IllegalArgumentException erro) {
             // A chave some se o aparelho for restaurado. Basta entrar de novo.
             Log.w("Kymera", "Sessão ilegível", erro);
             apagar();
+            return null;
+        } catch (Exception erro) {
+            // Falha temporária do cofre em segundo plano não apaga a sessão.
+            Log.w("Kymera", "Sessão indisponível", erro);
             return null;
         }
     }

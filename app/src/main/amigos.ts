@@ -122,10 +122,13 @@ export class Amigos {
     return this.lista?.amigos.some((a) => a.jogo?.appId === appId) ?? false
   }
 
+  private vez = 0
+
   /** Começa quando a conta entra e para quando ela sai. */
   ligar(ligado: boolean): void {
     if (ligado === this.ligado) return
     this.ligado = ligado
+    this.vez++
     clearTimeout(this.espera)
     this.lista = null
     this.pedidos.esquecer()
@@ -232,7 +235,7 @@ export class Amigos {
     this.ligar(false)
     const resposta = await pedido
     if (resposta.ok) return { ok: true }
-    this.ligar(true)
+    if (resposta.status !== 401) this.ligar(true)
     return resposta
   }
 
@@ -268,6 +271,7 @@ export class Amigos {
   }
 
   private async avisarUmaVez(): Promise<void> {
+    const { vez } = this
     const jogo = this.opcoes.jogoAberto()
     const musica = this.modo === 'invisivel' ? null : this.opcoes.spotify.tocando
     const apagando = this.apagarMusica
@@ -281,7 +285,7 @@ export class Amigos {
       ...((this.mostraMusica || apagando) && { musica })
     })
     // A pessoa pode ter saído enquanto o servidor respondia.
-    if (!this.ligado) return
+    if (!this.ligado || vez !== this.vez) return
     this.falhou = !resposta.ok
     if (resposta.ok) {
       this.lista = resposta.dados

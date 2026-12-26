@@ -19,7 +19,8 @@ const RECUSAS: Record<string, string> = {
 function lerJogo(jogo: any): { nome: string; appId: string | null } | null {
   const nome = limpar(jogo?.nome, 120)
   if (!nome) return null
-  return { nome, appId: /^\d{1,10}$/.test(jogo.appId) ? String(jogo.appId) : null }
+  const appId = typeof jogo.appId === 'string' || typeof jogo.appId === 'number' ? String(jogo.appId) : ''
+  return { nome, appId: /^\d{1,10}$/.test(appId) ? appId : null }
 }
 
 /** Sem um aviso novo, a música do computador some junto com a pessoa. */
@@ -32,7 +33,7 @@ function lerMusica(musica: any): { p_musica: string | null; p_artista: string | 
   const nome = limpar(musica?.nome, 200)
   const artista = limpar(musica?.artista, 200)
   if (!nome || !artista) return { p_musica: null, p_artista: null, p_faixa: null }
-  return { p_musica: nome, p_artista: artista, p_faixa: /^[A-Za-z0-9]{22}$/.test(musica.faixa) ? musica.faixa : null }
+  return { p_musica: nome, p_artista: artista, p_faixa: typeof musica.faixa === 'string' && /^[A-Za-z0-9]{22}$/.test(musica.faixa) ? musica.faixa : null }
 }
 
 /** Rotas dos amigos. Todas valem para quem está na sessão. */

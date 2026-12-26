@@ -30,11 +30,17 @@ async function capturar(fonte: string | null, som: boolean, qualidade: Qualidade
     return captura && { ...captura, faltouSom: true }
   }
   if (som && sistema === 'linux') {
-    const nome = await tela.ligarSom()
-    const aparelho = nome && (await procurarSom(nome))
-    if (aparelho) {
-      const doSistema = await navigator.mediaDevices.getUserMedia({ audio: { ...SEM_AJUSTES, deviceId: { exact: aparelho } } })
-      for (const trilha of doSistema.getAudioTracks()) imagem.addTrack(trilha)
+    try {
+      const nome = await tela.ligarSom()
+      const aparelho = nome && (await procurarSom(nome))
+      if (aparelho) {
+        const doSistema = await navigator.mediaDevices.getUserMedia({ audio: { ...SEM_AJUSTES, deviceId: { exact: aparelho } } })
+        for (const trilha of doSistema.getAudioTracks()) imagem.addTrack(trilha)
+      }
+    } catch (erro) {
+      for (const trilha of imagem.getTracks()) trilha.stop()
+      void tela.desligarSom()
+      throw erro
     }
   }
   return { tela: imagem, faltouSom: som && imagem.getAudioTracks().length === 0 }

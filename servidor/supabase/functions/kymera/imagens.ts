@@ -101,20 +101,21 @@ export function lerImagem(valor: unknown, maximo: number): Arquivo | null {
   let tipo: Arquivo['tipo'] = 'image/webp'
   let largura = 0
   let altura = 0
-  if (/^GIF8[79]a$/.test(texto(0, 6))) {
+  // Cabeçalhos cortados davam lados lidos de bytes que nem existem.
+  if (/^GIF8[79]a$/.test(texto(0, 6)) && bytes.length >= 10) {
     tipo = 'image/gif'
     largura = numero(6, 2)
     altura = numero(8, 2)
   } else if (texto(0, 4) === 'RIFF' && texto(8, 12) === 'WEBP') {
     const forma = texto(12, 16)
-    if (forma === 'VP8 ') {
+    if (forma === 'VP8 ' && bytes.length >= 30) {
       largura = numero(26, 2) & 0x3fff
       altura = numero(28, 2) & 0x3fff
-    } else if (forma === 'VP8L') {
+    } else if (forma === 'VP8L' && bytes.length >= 25) {
       const lados = numero(21, 4)
       largura = (lados % 2 ** 14) + 1
       altura = (Math.floor(lados / 2 ** 14) % 2 ** 14) + 1
-    } else if (forma === 'VP8X') {
+    } else if (forma === 'VP8X' && bytes.length >= 30) {
       const [EXIF, XMP] = [0x08, 0x04]
       if (bytes[20]! & (EXIF | XMP)) return null
       largura = numero(24, 3) + 1
@@ -239,13 +240,20 @@ export function criarAlbum(banco: Banco, deposito: Deposito | null) {
     const previa = corpo?.previa ? lerImagem(corpo.previa, BYTES_NA_PREVIA) : null
     if (!imagem || (corpo.previa && !previa)) return c.json({ erro: 'Não deu para usar essa imagem. Escolha outra.' }, 400)
     const eu = (await c.get('conta')()).id
-    const { id, recusa } = await banco('reservar_imagem', {
-      p_eu: eu,
-      p_largura: imagem.largura,
-      p_altura: imagem.altura,
-      p_bytes: imagem.bytes.length + (previa?.bytes.length ?? 0),
-      p_tem_previa: previa !== null
-    })
+    const reservar = () =>
+      banco('reservar_imagem', {
+        p_eu: eu,
+        p_largura: imagem.largura,
+        p_altura: imagem.altura,
+        p_bytes: imagem.bytes.length + (previa?.bytes.length ?? 0),
+        p_tem_previa: previa !== null
+      })
+    let { id, recusa } = await reservar()
+    // Imagens de mensagens já apagadas ainda contam até a faxina. Ela roda antes de recusar.
+    if (recusa === 'espaco' || recusa === 'cheio') {
+      await faxina()
+      ;({ id, recusa } = await reservar())
+    }
     if (recusa) return c.json({ erro: RECUSAS[recusa] }, 400)
     try {
       await Promise.all([

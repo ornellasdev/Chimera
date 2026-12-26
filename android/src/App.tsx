@@ -11,6 +11,7 @@ import { useColecao } from '@app/renderer/src/colecao'
 import { ProvedorDaAtualizacao, useJanelaDaAtualizacao } from '@app/renderer/src/atualizar'
 import { useAtualizacao } from '@app/renderer/src/useAtualizacao'
 import { ContextoDaPessoa, pessoaDaConta, useConta } from '@app/renderer/src/useConta'
+import { limparRascunhos } from '@app/renderer/src/componentes/Conversa'
 import { useConversas } from '@app/renderer/src/useConversas'
 import type { JogoDeFora } from '@app/renderer/src/componentes/jogo/ForaDaBiblioteca'
 import { ContextoDosAlertas, useAlertasDaConta } from '@app/renderer/src/usePagina'
@@ -65,16 +66,19 @@ const ATENDER_MS = 10_000
 
 interface Props {
   motor: Motor
-  aoOuvirFalhas: (ouvir: (erro: string) => void) => void
-  aoOuvirJuntar: (ouvir: () => void) => void
+  aoOuvirFalhas: (ouvir: (erro: string) => void) => () => void
+  aoOuvirJuntar: (ouvir: () => void) => () => void
   /** A pessoa tocou na notificação de uma mensagem ou de uma ligação. */
-  aoOuvirConversa: (ouvir: (amigo: string, atender: boolean) => void) => void
+  aoOuvirConversa: (ouvir: (amigo: string, atender: boolean) => void) => () => void
   /** A pessoa tocou na notificação de um pedido de amizade. */
-  aoOuvirAmigos: (ouvir: () => void) => void
+  aoOuvirAmigos: (ouvir: () => void) => () => void
 }
 
 export function App({ motor, aoOuvirFalhas, aoOuvirJuntar, aoOuvirConversa, aoOuvirAmigos }: Props) {
   const conta = useConta()
+  useEffect(() => {
+    limparRascunhos()
+  }, [conta?.id])
   const jogos = useJogos()
   const colecao = useColecao(jogos)
   const retro = useRetro()?.jogos ?? null

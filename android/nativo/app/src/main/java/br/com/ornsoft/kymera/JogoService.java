@@ -127,7 +127,13 @@ public class JogoService extends Service {
     @Override
     public int onStartCommand(Intent pedido, int opcoes, int id) {
         int tipo = Build.VERSION.SDK_INT >= 34 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE : 0;
-        ServiceCompat.startForeground(this, NOTIFICACAO, notificacao(), tipo);
+        try {
+            ServiceCompat.startForeground(this, NOTIFICACAO, notificacao(), tipo);
+        } catch (IllegalStateException | SecurityException erro) {
+            Log.w("Kymera", "Jogo", erro);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         tarefas.removeCallbacks(olhar);
         tarefas.post(olhar);
         return START_STICKY;

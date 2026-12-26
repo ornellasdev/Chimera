@@ -285,11 +285,15 @@ export async function trocar({ atual, pacote, lugares, reserva }: Troca): Promis
     console.error('A restauração falhou, e o save anterior vai voltar:', erro)
     await limpar(novos)
     for (const { caminho } of novos) if (!daqui.has(caminho)) await rm(caminho, { force: true }).catch(() => {})
+    let falhou = false
     for (const { caminho, copia } of guardados) {
       await copyFile(copia, caminho).catch((falha) => {
+        falhou = true
         console.error('Não foi possível devolver um arquivo:', falha)
-        throw new ErroDeSave(`A restauração falhou no meio. O save anterior está guardado em ${reserva} e no Google Drive.`)
       })
+    }
+    if (falhou) {
+      throw new ErroDeSave(`A restauração falhou no meio. O save anterior está guardado em ${reserva} e no Google Drive.`)
     }
     throw new ErroDeSave('Não foi possível trocar o save, então o anterior continua no lugar. Feche o jogo e tente de novo.')
   }

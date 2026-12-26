@@ -52,6 +52,9 @@ const paginaDoConvite = (inicio, fim) =>
     ajuda: 'Se o botão não funcionar, use o código em Adicionar servidor.'
   })
 
+const CABECALHOS_TEXTO = { ...CABECALHOS, 'Content-Type': 'text/plain; charset=utf-8' }
+const CABECALHOS_JSON = { ...CABECALHOS, 'Content-Type': 'application/json; charset=utf-8' }
+
 const paginaDaPartida = (codigo) =>
   pagina({
     titulo: 'Convite para uma partida',
@@ -60,6 +63,13 @@ const paginaDaPartida = (codigo) =>
     ajuda: 'Só quem foi convidado, ou está no servidor da partida, consegue ver.'
   })
 
+const responderPagina = (pedido, corpo) => {
+  if (pedido.method !== 'GET' && pedido.method !== 'HEAD') {
+    return new Response('Método não permitido.', { status: 405, headers: { ...CABECALHOS_TEXTO, Allow: 'GET, HEAD' } })
+  }
+  return new Response(pedido.method === 'HEAD' ? null : corpo, { headers: CABECALHOS })
+}
+
 export default {
   /** Repassa /api/* ao servidor e mostra os convites de servidores e partidas. As outras páginas saem de `publico/` sem passar por aqui. */
   async fetch(pedido) {
@@ -67,13 +77,24 @@ export default {
     const convite = CONVITE.exec(pathname)
     if (convite) {
       const [, inicio, fim] = convite
-      return new Response(paginaDoConvite(inicio.toUpperCase(), fim.toUpperCase()), { headers: CABECALHOS })
+      return responderPagina(pedido, paginaDoConvite(inicio.toUpperCase(), fim.toUpperCase()))
     }
     const partida = PARTIDA.exec(pathname)
-    if (partida) return new Response(paginaDaPartida(partida[1].toUpperCase()), { headers: CABECALHOS })
-    if (!pathname.startsWith(API)) return new Response('Página não encontrada.', { status: 404 })
+    if (partida) return responderPagina(pedido, paginaDaPartida(partida[1].toUpperCase()))
+    if (!pathname.startsWith(API)) return new Response('Página não encontrada.', { status: 404, headers: CABECALHOS_TEXTO })
 
-    const repasse = new Request(`${SERVIDOR}/${pathname.slice(API.length)}${search}`, pedido)
+    const caminho = pathname.slice(API.length)
+    let decodificado
+    try {
+      decodificado = decodeURIComponent(caminho)
+    } catch {
+      return new Response('Pedido inválido.', { status: 400, headers: CABECALHOS_TEXTO })
+    }
+    if (/(?:^|\/)\.\.(?:\/|$)|\\/.test(decodificado) || /%2f|%5c/i.test(caminho)) {
+      return new Response('Pedido inválido.', { status: 400, headers: CABECALHOS_TEXTO })
+    }
+
+    const repasse = new Request(`${SERVIDOR}/${caminho}${search}`, pedido)
     // O navegador pode mandar cookies de outros sites em ornsoft.com.br, que não interessam ao Supabase.
     repasse.headers.delete('Cookie')
 
@@ -87,7 +108,7 @@ export default {
       console.error(JSON.stringify({ mensagem: 'O Supabase não respondeu', erro: String(erro) }))
       return Response.json(
         { erro: 'O servidor não respondeu. Tente de novo em alguns minutos.' },
-        { status: 502, headers: { 'Cache-Control': 'no-store' } }
+        { status: 502, headers: CABECALHOS_JSON }
       )
     }
   }

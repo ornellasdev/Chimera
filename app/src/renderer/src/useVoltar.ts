@@ -6,7 +6,9 @@ export function useVoltar(aoVoltar: () => void): void {
     const tecla = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !document.querySelector('dialog[open]')) aoVoltar()
     }
-    const mouse = (e: MouseEvent) => e.button === 3 && aoVoltar()
+    const mouse = (e: MouseEvent) => {
+      if (e.button === 3 && !document.querySelector('dialog[open]')) aoVoltar()
+    }
     window.addEventListener('keydown', tecla)
     window.addEventListener('mouseup', mouse)
     return () => {
