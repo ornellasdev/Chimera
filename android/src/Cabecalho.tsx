@@ -1,6 +1,7 @@
 import { ArrowLeft, RefreshCw } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { t } from '@app/compartilhado/idioma'
+import { BotaoDeAtualizar } from '@app/renderer/src/componentes/BotaoDeAtualizar'
 
 interface Props {
   titulo: string
@@ -19,6 +20,9 @@ export function Cabecalho({ titulo, detalhe, aoVoltar, aoAtualizar, children }: 
     setAtualizando(false)
   }
   return (
+    <>
+    {/* Só nas telas principais, em uma linha própria, para não apertar o título. */}
+    {!aoVoltar && <BotaoDeAtualizar />}
     <header className="cabecalho">
       {aoVoltar && (
         <button type="button" className="icone" aria-label={t('Voltar')} onClick={aoVoltar}>
@@ -42,5 +46,6 @@ export function Cabecalho({ titulo, detalhe, aoVoltar, aoAtualizar, children }: 
         </button>
       )}
     </header>
+    </>
   )
 }

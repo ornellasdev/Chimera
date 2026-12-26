@@ -523,6 +523,8 @@ export interface AtualizacaoNaTela {
   /** De 0 a 100. */
   progresso: number
   pedeSenha: boolean
+  /** Falso para uma versão achada nas verificações de rotina, que não interrompem com uma janela. */
+  avisar: boolean
 }
 
 export interface VersaoAnterior {

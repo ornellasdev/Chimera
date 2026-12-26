@@ -27,11 +27,20 @@ interface Opcoes {
   aoMudar: () => void
 }
 
+export const INTERVALO_PROCURA_MS = 15 * 60_000
+/** Quem volta ao Kymera várias vezes seguidas não gasta o limite de consultas do GitHub, de 60 por hora. */
+const ESPERA_ENTRE_PROCURAS_MS = 5 * 60_000
+
 /** Conduz a atualização: procurar, baixar e instalar, um passo de cada vez. */
 export class Atualizacao {
   private estado: AtualizacaoNaTela['estado']
   private nova: VersaoNova | null = null
   private progresso = 0
+  private procurouEm = 0
+  private busca: Promise<Resultado> | null = null
+  /** A busca de agora foi a da abertura ou a pessoa pediu. */
+  private pedida = false
+  private avisar = false
 
   constructor(private readonly opcoes: Opcoes) {
     this.estado = opcoes.motor ? 'parada' : 'indisponivel'
@@ -43,21 +52,49 @@ export class Atualizacao {
       versao: this.nova?.versao ?? null,
       novidades: lerItens(this.nova?.notas ?? ''),
       progresso: this.progresso,
-      pedeSenha: this.opcoes.motor?.pedeSenha ?? false
+      pedeSenha: this.opcoes.motor?.pedeSenha ?? false,
+      avisar: this.avisar
     }
   }
 
-  async procurar(): Promise<Resultado> {
+  /** A busca da abertura e a que a pessoa pede. */
+  procurar(): Promise<Resultado> {
+    this.pedida = true
+    return this.buscar()
+  }
+
+  /** A de rotina e a de quem volta ao Kymera. A primeira é sempre a da abertura. */
+  async procurarDeNovo(): Promise<void> {
+    if (this.procurouEm === 0 || Date.now() - this.procurouEm < ESPERA_ENTRE_PROCURAS_MS) return
+    await this.buscar()
+  }
+
+  private buscar(): Promise<Resultado> {
+    this.busca ??= this.buscarAgora().finally(() => {
+      this.busca = null
+      this.pedida = false
+    })
+    return this.busca
+  }
+
+  private async buscarAgora(): Promise<Resultado> {
     const { motor } = this.opcoes
     if (!motor || !['parada', 'em-dia', 'disponivel'].includes(this.estado)) return { ok: true }
+    this.procurouEm = Date.now()
     const antes = this.estado
-    this.mudar('procurando')
+    // Com uma versão já na tela, o botão dela não pode sumir enquanto a busca acontece.
+    const durante = antes === 'disponivel' ? antes : 'procurando'
+    if (durante !== antes) this.mudar(durante)
     try {
-      this.nova = await motor.procurar()
-      this.mudar(this.nova ? 'disponivel' : 'em-dia')
+      const nova = await motor.procurar()
+      // A pessoa pode ter começado o download no meio da busca.
+      if (this.estado !== durante) return { ok: true }
+      this.avisar = this.pedida || (this.avisar && nova?.versao === this.nova?.versao)
+      this.nova = nova
+      this.mudar(nova ? 'disponivel' : 'em-dia')
       return { ok: true }
     } catch (erro) {
-      this.mudar(antes)
+      if (this.estado === 'procurando') this.mudar(antes)
       return falhar(erro, 'Não foi possível procurar atualizações. Confira a internet.')
     }
   }

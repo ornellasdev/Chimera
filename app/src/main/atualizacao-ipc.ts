@@ -6,14 +6,13 @@ import notas from '../../build/novidades.md?raw'
 import { CANAIS, type NovidadesNaTela } from '../compartilhado/api'
 import { idioma } from '../compartilhado/idioma'
 import { lerItens, lerVersoes } from '../compartilhado/novidades'
-import { Atualizacao } from './atualizacao'
+import { Atualizacao, INTERVALO_PROCURA_MS } from './atualizacao'
 import { atender } from './canais'
 import { enviarAPrincipal } from './janela-principal'
 import { criarMotor } from './motor-atualizacao'
 import { NovidadesVistas } from './novidades'
 
 const PRIMEIRA_PROCURA_MS = 5_000
-const INTERVALO_PROCURA_MS = 6 * 60 * 60_000
 
 export function registrarAtualizacao(jogoAberto: () => boolean): void {
   const vistas = new NovidadesVistas(app.getPath('userData'), app.getVersion())
@@ -39,5 +38,6 @@ export function registrarAtualizacao(jogoAberto: () => boolean): void {
   atender(CANAIS.novidadesVistas, () => vistas.marcar())
 
   setTimeout(() => void atualizacao.procurar(), PRIMEIRA_PROCURA_MS)
-  setInterval(() => void atualizacao.procurar(), INTERVALO_PROCURA_MS)
+  setInterval(() => void atualizacao.procurarDeNovo(), INTERVALO_PROCURA_MS)
+  app.on('browser-window-focus', () => void atualizacao.procurarDeNovo())
 }

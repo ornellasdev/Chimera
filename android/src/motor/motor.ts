@@ -62,7 +62,6 @@ const VALIDADE_MS = 5 * MINUTO_MS
 const ESPERA_DOS_JOGOS_MS = MINUTO_MS
 const INTERVALO_DOS_AMIGOS_MS = MINUTO_MS
 const VALIDADE_LOGIN_MS = 15 * MINUTO_MS
-const INTERVALO_PROCURA_MS = 6 * 60 * MINUTO_MS
 const VALIDADE_CAPAS_MS = 7 * 24 * 60 * MINUTO_MS
 /** O máximo que o servidor aceita por pedido de conquistas. */
 const JOGOS_POR_PEDIDO = 20
@@ -318,7 +317,7 @@ export class Motor implements ApiDoCelular {
   /** O servidor sabe avisar com o Kymera fechado. */
   private temAvisos = false
   private readonly atualizacao: Atualizacao
-  private procurouEm = 0
+  private abriu = false
   private atualizando: Promise<Resultado> | null = null
   /** Sessão que está buscando conquistas agora. */
   private buscandoConquistas: string | null = null
@@ -742,7 +741,9 @@ export class Motor implements ApiDoCelular {
   /** Chamado ao abrir o aplicativo e ao voltar para ele. */
   async aoVoltar(): Promise<void> {
     await this.pronto
-    if (Date.now() - this.procurouEm > INTERVALO_PROCURA_MS) void this.procurarAtualizacao()
+    if (this.abriu) void this.atualizacao.procurarDeNovo()
+    else void this.atualizacao.procurar()
+    this.abriu = true
     if (!this.sessao) return this.buscarProvedores()
     this.ligarAvisosNaHora(this.visivel())
     if (this.amigosMudaram.alguemOuve) void this.atualizarAmigos()
@@ -1164,8 +1165,12 @@ export class Motor implements ApiDoCelular {
   }
 
   procurarAtualizacao(): Promise<Resultado> {
-    this.procurouEm = Date.now()
     return this.atualizacao.procurar()
+  }
+
+  /** Verificação de rotina, com o aplicativo na tela. */
+  procurarAtualizacaoDeNovo(): Promise<void> {
+    return this.atualizacao.procurarDeNovo()
   }
 
   baixarAtualizacao(): Promise<Resultado> {

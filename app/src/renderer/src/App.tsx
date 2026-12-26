@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { MODOS, PREFIXO_RETRO, type AtualizacaoNaTela, type ContaNaTela, type JogoNaTela, type Modo, type NovidadesNaTela } from '../../compartilhado/api'
 import { useColecao } from './colecao'
 import { PainelDeAdministracao } from './componentes/PainelDeAdministracao'
+import { BotaoDeAtualizar } from './componentes/BotaoDeAtualizar'
 import { Avatar } from './componentes/Avatar'
 import { BarraLateral } from './componentes/BarraLateral'
 import { Carregando } from './componentes/Carregando'
@@ -40,6 +41,7 @@ import { ChamadaRecebida, PainelDeVoz } from './componentes/Voz'
 import { DialogoDoJogo } from './componentes/RetroAchievements'
 import { Perfil, type AbaDoPerfil } from './telas/Perfil'
 import { useAmigos } from './useAmigos'
+import { ProvedorDaAtualizacao, useJanelaDaAtualizacao, type JanelaDaAtualizacao } from './atualizar'
 import { useAtualizacao } from './useAtualizacao'
 import { ContextoDaPessoa, pessoaDaConta, useConta } from './useConta'
 import { useConversas } from './useConversas'
@@ -69,9 +71,8 @@ const ABA_DA_TELA: Partial<Record<Tela, Tela>> = { servidores: 'social' }
 export function App() {
   const conta = useConta()
   const atualizacao = useAtualizacao()
+  const janela = useJanelaDaAtualizacao(atualizacao)
   const [novidades, setNovidades] = useState<NovidadesNaTela | null>(null)
-  /** Aviso que a pessoa deixou para depois. Quando o download termina, há um aviso novo. */
-  const [adiado, setAdiado] = useState<string | null>(null)
 
   useEffect(() => {
     void window.kymera.verNovidades().then((n) => n.mostrar && setNovidades(n))
@@ -86,13 +87,6 @@ export function App() {
     return () => window.removeEventListener('keydown', telaCheia)
   }, [])
 
-  const etapa =
-    atualizacao?.estado === 'disponivel' || atualizacao?.estado === 'baixando'
-      ? 'baixar'
-      : atualizacao?.estado === 'pronta' || atualizacao?.estado === 'instalando'
-        ? 'instalar'
-        : null
-  const aviso = etapa && `${etapa} ${atualizacao?.versao}`
   const dialogoNovidades = novidades && (
     <DialogoNovidades
       novidades={novidades}
@@ -102,8 +96,8 @@ export function App() {
       }}
     />
   )
-  const dialogoAtualizacao = atualizacao && aviso && aviso !== adiado && (
-    <DialogoAtualizacao atualizacao={atualizacao} aoFechar={() => setAdiado(aviso)} />
+  const dialogoAtualizacao = atualizacao && janela.aberta && (
+    <DialogoAtualizacao atualizacao={atualizacao} aoFechar={janela.fechar} />
   )
 
   if (!conta || (conta.disponivel && conta.nome === null)) {
@@ -121,8 +115,7 @@ export function App() {
       conta={conta}
       versoes={{
         atualizacao,
-        etapa,
-        abrirAtualizacao: () => setAdiado(null),
+        janela,
         abrirNovidades: () => void window.kymera.verNovidades().then(setNovidades),
         dialogoNovidades,
         dialogoAtualizacao
@@ -135,8 +128,7 @@ interface PropsDoAplicativo {
   conta: ContaNaTela
   versoes: {
     atualizacao: AtualizacaoNaTela | null
-    etapa: 'baixar' | 'instalar' | null
-    abrirAtualizacao: () => void
+    janela: JanelaDaAtualizacao
     abrirNovidades: () => void
     dialogoNovidades: ReactNode
     dialogoAtualizacao: ReactNode
@@ -144,7 +136,8 @@ interface PropsDoAplicativo {
 }
 
 function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
-  const { atualizacao, etapa, abrirAtualizacao, abrirNovidades } = versoes
+  const { atualizacao, janela, abrirNovidades } = versoes
+  const { etapa, abrir: abrirAtualizacao } = janela
   const [tela, setTela] = useState<Tela>('inicio')
   const [abaDoPerfil, setAbaDoPerfil] = useState<AbaDoPerfil>('geral')
   /** Jogo com a página aberta por cima da tela atual. */
@@ -281,6 +274,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
     <ProvedorDoMiniPerfil conta={conta} jogos={jogos ?? NENHUM_JOGO} amigos={amigos}>
     <ProvedorDeProtecao entrou={conta.nome != null} aoFalhar={setErro}>
     <ProvedorDaVoz aoFalhar={setErro} Transmitir={TransmitirTela}>
+    <ProvedorDaAtualizacao atualizacao={atualizacao} janela={janela} jogoAberto={jogos?.some((j) => j.rodando) ?? false} aoFalhar={setErro}>
     <ProvedorDePartidas jogos={jogos ?? NENHUM_JOGO} amigos={amigos?.amigos ?? []} aoFalhar={setErro}>
     <div className={amigosFechados ? 'app sem-amigos' : 'app'}>
       <header className="barra">
@@ -333,6 +327,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
         >
           <Monitor aria-hidden size={24} />
         </button>
+        <BotaoDeAtualizar />
         <Menu nome={t('Avisos')} icone={<Bell aria-hidden size={24} />} aviso={etapa !== null || pedidos.length > 0 || precosBons.length > 0}>
           {pedidos.map((p) => (
             <button key={p.id} type="button" onClick={() => abrirPerfil('amigos')}>
@@ -566,6 +561,7 @@ function Aplicativo({ conta, versoes }: PropsDoAplicativo) {
       )}
     </div>
     </ProvedorDePartidas>
+    </ProvedorDaAtualizacao>
     </ProvedorDaVoz>
     </ProvedorDeProtecao>
     </ProvedorDoMiniPerfil>

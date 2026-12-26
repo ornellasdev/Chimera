@@ -554,6 +554,42 @@ try {
     await pagina.getByText('Voz conectada').waitFor()
     await pagina.getByRole('button', { name: 'Voltar' }).click()
     await conferir('servidores')
+
+    // Uma versão nova na verificação de rotina: só o botão no topo, que baixa e, na chamada, espera a confirmação.
+    await abas.getByRole('button', { name: 'Início' }).click()
+    publicada = 'v99.0.0'
+    await pagina.evaluate(() => {
+      const { atualizacao } = window.kymera
+      atualizacao.procurouEm = 1
+      atualizacao.opcoes.motor.baixar = (aoProgredir) => {
+        aoProgredir(42)
+        return new Promise((pronto) => (window.terminarDownload = pronto))
+      }
+      return window.kymera.procurarAtualizacaoDeNovo()
+    })
+    const atualizarOKymera = pagina.getByRole('button', { name: 'Atualizar o Kymera para 99.0.0' })
+    await atualizarOKymera.waitFor()
+    assert.equal(await pagina.getByRole('dialog').count(), 0)
+    await conferir('botao-de-atualizar')
+    await atualizarOKymera.click()
+    await pagina.getByRole('button', { name: 'Baixando… 42%' }).waitFor()
+    await conferir('botao-baixando')
+    // O download continua com a pessoa em outra tela.
+    await abas.getByRole('button', { name: 'Biblioteca' }).click()
+    await conferir('botao-na-biblioteca')
+    await pagina.evaluate(() => window.terminarDownload())
+    await pagina.getByRole('dialog').getByText('Você está em uma chamada. Ao instalar, você sai dela.').waitFor()
+    await conferir('atualizar-na-chamada')
+    await pagina.getByRole('button', { name: 'Depois' }).click()
+    await pagina.getByRole('button', { name: 'Instalar o Kymera 99.0.0' }).waitFor()
+    await pagina.evaluate(() => {
+      const { atualizacao } = window.kymera
+      Object.assign(atualizacao, { nova: null, procurouEm: Date.now() })
+      atualizacao.mudar('em-dia')
+    })
+    publicada = 'v0.0.1'
+    await abas.getByRole('button', { name: 'Servidores' }).click()
+
     await pagina.getByRole('button', { name: 'Microfone' }).click()
     await pagina.getByRole('button', { name: 'Sala da galera' }).click()
     await pagina.getByRole('button', { name: 'Sair da chamada' }).click()

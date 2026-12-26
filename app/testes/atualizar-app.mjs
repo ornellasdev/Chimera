@@ -47,7 +47,7 @@ await escutar(servidor)
 writeFileSync(join(dados, 'janela.json'), '{}')
 const args = [`--user-data-dir=${dados}`, '--lang=pt-BR']
 if (process.env.KYMERA_SEM_SANDBOX) args.push('--no-sandbox')
-const app = await _electron.launch({
+const abrir = () => _electron.launch({
   executablePath: executavel,
   args,
   env: {
@@ -59,6 +59,7 @@ const app = await _electron.launch({
     KYMERA_ATUALIZACOES: `http://127.0.0.1:${servidor.address().port}`
   }
 })
+let app = await abrir()
 try {
   const pagina = await app.firstWindow()
   pagina.setDefaultTimeout(15_000)
@@ -89,9 +90,42 @@ try {
   await botao('Reiniciar e instalar').click()
   await pagina.getByText('A senha não foi informada. Nada mudou.').waitFor()
   await foto('sem-senha')
+  await botao('Depois').click()
   const [programa, opcao, confirmar, arquivo] = readFileSync(pedido, 'utf8').trim().split('\n')
   assert.deepEqual([programa, opcao, confirmar], ['pacman', '-U', '--noconfirm'])
   assert.ok(readFileSync(arquivo).equals(pacote))
+
+  // Com o Kymera já aberto há tempo, a versão nova só mostra o botão, que faz tudo com um clique.
+  writeFileSync(pedido, '')
+  await botao('Instalar o Kymera 99.0.0').click()
+  await pagina.getByRole('alert').getByText('A senha não foi informada. Nada mudou.').waitFor()
+  assert.ok(readFileSync(pedido, 'utf8').startsWith('pacman\n-U'))
+  await foto('botao-pronto')
+} finally {
+  await app.close()
+}
+
+app = await abrir()
+try {
+  writeFileSync(pedido, '')
+  const pagina = await app.firstWindow()
+  pagina.setDefaultTimeout(15_000)
+  await pagina.getByRole('dialog', { name: 'Kymera 99.0.0 disponível' }).waitFor()
+  await pagina.getByRole('button', { name: 'Depois', exact: true }).click()
+  const atualizar = pagina.getByRole('button', { name: 'Atualizar o Kymera para 99.0.0' })
+  await atualizar.waitFor()
+  // O topo cabe na janela padrão e na menor, mesmo com um nome comprido.
+  await pagina.evaluate(() => (document.querySelector('.conta button span:last-child').textContent = 'Um nome bem comprido'))
+  for (const width of [1280, 1181, 960]) {
+    await pagina.setViewportSize({ width, height: 700 })
+    if (capturas) await pagina.screenshot({ path: join(capturas, `botao-${width}.png`) })
+    const sobra = await pagina.evaluate(() => document.querySelector('.barra').scrollWidth - innerWidth)
+    assert.ok(sobra <= 0, `O topo passa ${sobra}px da largura de ${width}px`)
+  }
+  await atualizar.click()
+  await pagina.getByRole('alert').getByText('A senha não foi informada. Nada mudou.').waitFor()
+  assert.equal(await pagina.getByRole('dialog').count(), 0)
+  assert.ok(readFileSync(readFileSync(pedido, 'utf8').trim().split('\n')[3]).equals(pacote))
   console.log('A atualização foi avisada, baixada, conferida e entregue ao pacman.')
 } finally {
   await app.close()

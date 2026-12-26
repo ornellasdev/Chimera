@@ -1,0 +1,41 @@
+/* Botão da versão nova, no topo. Enquanto baixa, a cor clara enche o botão. */
+
+.atualizar-o-kymera {
+  flex: none;
+  padding: 7px 14px;
+  white-space: nowrap;
+}
+
+.atualizar-o-kymera span {
+  font-variant-numeric: tabular-nums;
+}
+
+.atualizar-o-kymera:disabled {
+  opacity: 1;
+}
+
+.atualizar-o-kymera[style] {
+  background: linear-gradient(90deg, var(--destaque) var(--baixado), rgb(123 243 187 / 0.55) var(--baixado));
+}
+
+/* O botão só aparece de vez em quando, e a busca cede o espaço dele. */
+.barra:has(> .atualizar-o-kymera) .busca {
+  flex: 0 1 280px;
+  min-width: 88px;
+}
+
+@media (max-width: 1279px) {
+  .barra:has(> .atualizar-o-kymera) .busca {
+    flex: 1 1 120px;
+    min-width: 64px;
+  }
+
+  .barra > .atualizar-o-kymera {
+    padding-inline: 12px;
+  }
+
+  .barra > .atualizar-o-kymera:not([style]) span,
+  .barra > .atualizar-o-kymera[style] svg {
+    display: none;
+  }
+}
