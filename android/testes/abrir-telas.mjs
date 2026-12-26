@@ -532,7 +532,34 @@ try {
     await pagina.getByLabel('Tocou Buzina').waitFor()
     await conferir('efeitos-sonoros')
     await pagina.keyboard.press('Escape')
-    await pagina.getByRole('button', { name: 'Ver a transmissão de Caio' }).click()
+    await conferir('ver-tela')
+    await pagina.getByRole('button', { name: 'Ver tela de Caio' }).click()
+    await comVideo('Vídeo de Caio')
+    await pagina.getByRole('button', { name: 'Sair do modo teatro' }).waitFor()
+    await conferir('modo-teatro')
+    // Sem toques, os botões somem. Um toque os traz de volta, e o gesto de voltar sai do modo teatro.
+    await pagina.locator('.transmissao.parado').waitFor()
+    // Com a outra página na frente, a transição não anda sozinha.
+    const opacidade = (seletor) =>
+      pagina.evaluate((s) => {
+        for (const animacao of document.getAnimations()) if (animacao instanceof CSSTransition) animacao.finish()
+        return getComputedStyle(document.querySelector(s)).opacity
+      }, seletor)
+    assert.equal(await opacidade('.pe-do-video'), '0')
+    assert.equal(await opacidade('.em-teatro > .controles'), nome === 'deitado' ? '0' : '1')
+    await pagina.screenshot({ path: `capturas/${nome}-modo-teatro-parado.png` })
+    await pagina.locator('.transmissao').dispatchEvent('pointerdown')
+    await pagina.locator('.transmissao:not(.parado)').waitFor()
+    await pagina.getByRole('button', { name: 'Abrir o chat' }).click()
+    await pagina.getByRole('button', { name: 'Fechar o chat' }).waitFor()
+    await conferir('modo-teatro-com-chat')
+    // Por cima da imagem, o chat fecha antes. No DeX ele fica ao lado, e Esc sairia direto do modo teatro.
+    if (nome === 'dex') await pagina.getByRole('button', { name: 'Fechar o chat' }).click()
+    else await pagina.keyboard.press('Escape')
+    await pagina.getByRole('button', { name: 'Fechar o chat' }).waitFor({ state: 'detached' })
+    await pagina.keyboard.press('Escape')
+    await pagina.getByRole('button', { name: 'Ver tela de Caio' }).waitFor()
+    await pagina.getByRole('button', { name: 'Destaque' }).click()
     await comVideo('Vídeo de Caio')
     await pagina.getByText('720p 60 FPS', { exact: true }).waitFor()
     await conferir('destaque')

@@ -279,6 +279,7 @@ export async function criarServidor() {
     anexos,
     denuncias: protecao.recebidas,
     ligarVoz: servidores.ligarVoz,
+    mudarTela: servidores.mudarTela,
     partilha: partidas.partilha,
     /** A Bia manda uma mensagem. */
     receber: (texto) => receber(false, texto),

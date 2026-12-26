@@ -178,5 +178,12 @@ export function criarServidores(ana, anexos, bloqueou = () => false) {
     else servidor.canais = servidor.canais.filter((c) => c !== canal)
     return { ok: true }
   }
-  return Object.assign(responder, { ligarVoz: (novo, aoAvisar) => void ([estudio, avisar] = [novo, aoAvisar]) })
+  /** Alguém da sala começa ou para de transmitir, e quem está nela fica sabendo. */
+  const mudarTela = (id, tela) => {
+    sala.find((p) => p.id === id).tela = tela
+    const canal = servidores.flatMap((s) => s.canais).find((c) => c.tipo === 'voz').id
+    const { pessoas, quando } = naSala()
+    avisar({ tipo: 'sala', sala: { canal }, pessoas: pessoas.map((p) => ({ ...p, eu: p.id === ana })), quando })
+  }
+  return Object.assign(responder, { mudarTela, ligarVoz: (novo, aoAvisar) => void ([estudio, avisar] = [novo, aoAvisar]) })
 }
